@@ -121,7 +121,8 @@ def _solve(wires, ports, drive_idx, f_mhz, term_r, ref_load=50.0, ref_idx=0):
 
 def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="absorptive", kind="dipole",
                   gp_half_mm=56.25, gp_mesh_mm=None, invert=False, box_model="fine", rot_deg=0.0,
-                  elem_xyz_mm=None, elem_slant_deg=None, tilt_deg=0.0, plate=None, tilt_axis="x"):
+                  elem_xyz_mm=None, elem_slant_deg=None, tilt_deg=0.0, plate=None, tilt_axis="x",
+                  elem_dir=None):
     """kind="custom": dipoles at arbitrary centres elem_xyz_mm (N, 3) [mm], vertical unless elem_slant_deg gives a
     tilt of each dipole inside its tangential plane (dual-slant heads); same box and centre reference as "dipole".
     tilt_deg: the whole head nodded about the x axis (box, reference and elements)."""
@@ -165,9 +166,12 @@ def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="abso
         wires.append((9000, nseg, (0.0, 0.0, ref_dz_mm - hl), (0.0, 0.0, ref_dz_mm + hl), 0.6))
         ports.append((9000, mid))
         sl = np.zeros(n_elem) if elem_slant_deg is None else np.radians(np.asarray(elem_slant_deg, dtype=np.float64))
+        Dd = None if elem_dir is None else np.asarray(elem_dir, dtype=np.float64)   # explicit dipole axes (2026-11-30)
         for i, (x, y, z) in enumerate(P):
             phi = np.arctan2(y, x) if (abs(x) + abs(y)) > 1e-9 else 0.0
             ax = np.array([np.sin(sl[i]) * -np.sin(phi), np.sin(sl[i]) * np.cos(phi), np.cos(sl[i])])
+            if Dd is not None:
+                ax = Dd[i] / np.linalg.norm(Dd[i])
             c = np.array([x, y, z])
             wires.append((9001 + i, nseg, tuple(c - hl * ax), tuple(c + hl * ax), 0.6))
             ports.append((9001 + i, mid))

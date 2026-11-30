@@ -18,7 +18,7 @@ import pickle
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "sim", "v1_ring"))
 sys.path.insert(0, HERE)
 from channel_sim import NEC2ArrayPattern, synthesize_ring_csi  # noqa: E402  (repository code, unchanged)
 from estimators import RingMapEstimator, make_room_grid, az_err_deg  # noqa: E402
@@ -620,6 +620,30 @@ def eval_file(npy_path, nec_db, configs, bw_hz=20e6, store_zone=True, node_overr
     return meta, out
 
 
+def _save_merged(out_path, key, meta, out_upd):
+    """Write one (scene, band, seed) result into out_path under a file lock: re-read the file, merge, replace
+    atomically.  Several processes may share one results file without losing each other's entries (2026-11-30)."""
+    import fcntl
+    with open(out_path + ".lock", "a") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            cur = {}
+            if os.path.exists(out_path):
+                with open(out_path, "rb") as f:
+                    cur = pickle.load(f)
+            if key in cur:
+                cur[key][1].update(out_upd)
+            else:
+                cur[key] = (meta, dict(out_upd))
+            tmp = f"{out_path}.tmp{os.getpid()}"
+            with open(tmp, "wb") as f:
+                pickle.dump(cur, f)
+            os.replace(tmp, out_path)
+            return cur
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
 def run(configs, scenes, bands, seeds, data_dir, nec_path, out_path, bw_hz=20e6, store_zone=True, verbose=True):
     nec_db = np.load(nec_path, allow_pickle=True).item()
     res = {}
@@ -646,8 +670,7 @@ def run(configs, scenes, bands, seeds, data_dir, nec_path, out_path, bw_hz=20e6,
                 if verbose:
                     msg = " ".join(f"{c}={np.mean(o['one']):.1f}/{np.mean(o['fused']['diag_equal']):.1f}" for c, o in out.items())
                     print(f"[{time.time()-t0:6.0f}s] {sc:12s} {band} s{s} | {msg}", flush=True)
-                with open(out_path, "wb") as f:
-                    pickle.dump(res, f)
+                res = _save_merged(out_path, key, meta, out)
     return res
 
 

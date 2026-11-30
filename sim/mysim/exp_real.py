@@ -12,7 +12,7 @@ import real_scenes as R
 from risk_synth import synth_risk
 
 ROOT = "/opt/detecam/sim"
-NEC_REAL = os.path.join(ROOT, "mysim", "nec_real.npy")
+NEC_REAL = os.environ.get("NEC_FILE") or os.path.join(ROOT, "mysim", "nec_real.npy")   # NEC_FILE: slim table (memory)
 S5 = dict(exact_manifold=True, tc_step_ns="auto", sig_xy=0.05, sig_z=0.025, sig_head=1.5)
 # hardware / driver risks of the "real" condition, each with its software counter-measure switched on
 REAL_KW = dict(p_swap=0.10, swap_fix="energy",
@@ -51,12 +51,55 @@ DESIGNS = {
     "G_polar": ("d120_16", "nod", dict(grid=("polar",))),
     "C_surf": ("d120_16", "nod", dict(cand="surface_furn", prior_logeps=-1.0, reg_sig=0.10)),     # cameras sit on surfaces
     "P0F": ("d120_16", "nod", dict(est_cls="EstFeat")),      # P0 with evidence values stored (same numbers as P0)
+    # plan_20261130_3d.md 1B: same as P0F, fine 3D candidate grid (xy 0.25 m, 16 height layers 4..98 % of the room height)
+    "P0F_z16": ("d120_16", "nod", dict(est_cls="EstFeat", grid=("cart", 0.25, tuple(float(v) for v in np.linspace(0.04, 0.98, 16))))),
     "P5F": ("d190_16", "nod", dict(est_cls="EstFeat")),
     # structure + nod mixes (POST-HOC): bigger rings keep the nod instead of the turn
     "P8": ("d190zz25", "nod", {}),
     "P9": ("d160_16", "nod", {}),          # D160 flat ring + nod
     "P10": ("d150_16", "nod", {}),         # D150 flat ring + nod
 }
+
+
+# plan_20261130_3d.md 1B: the fine grid split into height chunks so one run fits in memory (the maps are merged
+# afterwards with ll_max; same observations, same estimator).  P0F_z16k<n>c<i> = chunk i of n of the 16 layers.
+_Z16 = [float(v) for v in np.linspace(0.04, 0.98, 16)]
+for _n in (1, 2, 4, 8):
+    for _i in range(_n):
+        DESIGNS[f"P0F_z16k{_n}c{_i}"] = ("d120_16", "nod", dict(est_cls="EstFeat",
+                                          grid=("cart", 0.25, tuple(_Z16[_i * 16 // _n:(_i + 1) * 16 // _n]))))
+
+
+# plan_20261130_3d_heads.md: motor-free heads, one pose, same fine grid in height chunks.  H_<head>_k<n>c<i>
+_HEADS3D = {"N0": "d120_16", "Z25": "d120_16zz25", "Z40": "d120_16zz40", "T40": "d120_16t40",
+            "D3": "d120_16d3", "X8": "d120_16x8"}   # D3 / X8: stage 2 of plan_20261130_3d_heads.md addition 1
+# addition 2 (2026-11-30 22:30): (base table, looks mode, height-chunk counts)
+_HEADS3D_2 = {"R4L": ("d120_16r4l", "one", (1, 2)), "R432": ("d120_32r4l", "one", (2, 4)),
+              "T45F": ("d120_16_ty+45", "one", (1, 2)), "VRW": ("d120_16", "wallv", (1, 2)),
+              "FLIP": ("d120_16", "flip", (2, 4))}
+# addition 3 A: equal measuring time versions (+4.77 dB for one look of 16, +1.76 dB for 32 measurements)
+for _h, (_base, _looks, _ns) in list(_HEADS3D_2.items()) + [(k, (v, "one", (1, 2))) for k, v in _HEADS3D.items()]:
+    _add = 1.76 if _h in ("R432", "FLIP") else 4.77
+    for _n in _ns:
+        for _i in range(_n):
+            DESIGNS[f"H_{_h}T_k{_n}c{_i}"] = (_base, _looks, dict(est_cls="EstFeat", snr_add_db=_add,
+                                              grid=("cart", 0.25, tuple(_Z16[_i * 16 // _n:(_i + 1) * 16 // _n]))))
+# addition 4 (post hoc): the Z40 head nodded like the current design
+for _n in (1, 2, 4, 8):
+    for _i in range(_n):
+        DESIGNS[f"H_Z40N_k{_n}c{_i}"] = ("d120_16zz40", "nod", dict(est_cls="EstFeat",
+                                         grid=("cart", 0.25, tuple(_Z16[_i * 16 // _n:(_i + 1) * 16 // _n]))))
+VR_PAT = "d120_16vr_H4"   # ring stood up parallel to the wall, radial dipoles (cand_heads d120_16vr)
+for _h, _base in _HEADS3D.items():
+    for _n in (1, 2):
+        for _i in range(_n):
+            DESIGNS[f"H_{_h}_k{_n}c{_i}"] = (_base, "one", dict(est_cls="EstFeat",
+                                             grid=("cart", 0.25, tuple(_Z16[_i * 16 // _n:(_i + 1) * 16 // _n]))))
+for _h, (_base, _looks, _ns) in _HEADS3D_2.items():
+    for _n in _ns:
+        for _i in range(_n):
+            DESIGNS[f"H_{_h}_k{_n}c{_i}"] = (_base, _looks, dict(est_cls="EstFeat",
+                                             grid=("cart", 0.25, tuple(_Z16[_i * 16 // _n:(_i + 1) * 16 // _n]))))
 
 
 def build_nec_real(extra_files=("nec_cand.npy",)):
@@ -118,6 +161,20 @@ def setup_scene(sc, looks, pat):
             E.NODE_YAW[n + i] = yaw[i]
             E.NODE_YAW[2 * n + i] = yaw[i]
         L = lambda i: (i, n + i, 2 * n + i)  # noqa: E731
+    elif looks == "wallv":
+        # wall / bathroom hooks (W, B): ring stood up parallel to the wall; furniture tops and tables (F, T): flat ring
+        for i in range(n):
+            if spots[i][5] in ("W", "B"):
+                E.NODE_PAT[i] = VR_PAT
+        L = lambda i: (i,)  # noqa: E731
+    elif looks == "flip":
+        # every spot measured twice by hand: flat, then stood up (radial ring, faces the spot's yaw); placed again,
+        # so its pose error is drawn anew (no POSE_SHARE)
+        E.AUG_NODES = list(range(n))
+        E.NODE_PAT = {n + i: VR_PAT for i in range(n)}
+        for i in range(n):
+            E.NODE_YAW[n + i] = yaw[i]
+        L = lambda i: (i, n + i)  # noqa: E731
     else:
         L = lambda i: (i,)  # noqa: E731
     E.SINGLE_GROUPS = {spots[i][0]: list(L(i)) for i in range(n)}
@@ -156,6 +213,8 @@ def main():
                 base, looks, extra = DESIGNS[nm]
                 pat = f"{base}_H4"
                 cfg = dict(cond_cfg(cond, band, sc in R.EXAM, pat), **extra)
+                if "snr_add_db" in cfg:      # addition 3 A: same measuring time as the nod (more packets per element)
+                    cfg["snr_db"] = cfg["snr_db"] + cfg.pop("snr_add_db")
                 if isinstance(cfg.get("est_cls"), str):
                     import est_variants
                     cfg["est_cls"] = getattr(est_variants, cfg["est_cls"])

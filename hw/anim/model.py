@@ -1,5 +1,8 @@
 """Geometry of the DeteCam receiver (design values, not measured).  mm, origin = ring centre, +x = room side, z up.
-Each part is a function that adds triangles to a Mesh; PARTS lists them with the assembly step they belong to."""
+Head = XT40W40 (2026-12-01, sim/mysim/rod_heads.py layout "xrk2j"): 16 film antennas on a 120 mm circle, element k
+at z = +40 (even k) / -40 (odd k), its long axis leaning +45 (even) / -45 (odd) deg in its tangential plane; the
+reference film upright at the centre; cables in the two tier planes to the spine y = -11.25 and down at G.
+Each part is a function that adds triangles to a Mesh.  hw/cad/check.py compares the printed parts with these values."""
 import numpy as np
 from r3d import Mesh, box, cyl
 
@@ -27,7 +30,37 @@ G = (-45.0, -11.25) if LAYOUT == "k2i" else (-67.5, -11.25)     # where the cabl
 PLUG_BACK = 7.5 if LAYOUT == "k2i" else 5.0
 SP_DX = (G[0] - PLUG_BACK) - (-52.5 + DX)  # SP16T inside the box: its 8-port plug line sits this far behind the bundle
 PLATE_R = 70.0 if LAYOUT == "k2i" else 66.0
-YS = -11.25                   # spine of the in-plane wiring
+YS = -11.25                   # spine of the wiring in each tier plane
+ELEM_R = 60.0                 # film centres (element feed points) on a 120 mm circle
+TIER_DZ = 40.0                # element k at z = +40 (even k) / -40 (odd k)
+SLANT = 45.0                  # lean of the long axis in the tangential plane, + for even k, - for odd k
+NOD = (-40.0, 0.0, 40.0)      # nod poses (deg), + = top toward the room
+BASE_DROP = 30.0              # base 30 mm lower than the 11-27 exterior (hw/cad/parts.py)
+
+
+def tier_z(k):
+    return TIER_DZ if k % 2 == 0 else -TIER_DZ
+
+
+def slant(k):
+    return SLANT if k % 2 == 0 else -SLANT
+
+
+def place(k, pts):
+    """Local points of element k (built along +x, long axis = local z) -> world: lean about the radial axis,
+    lift to the tier, turn to the element angle.  Same transform as hw/cad/parts.py place_ring()."""
+    a = np.radians(-slant(k))
+    p = np.asarray(pts, dtype=float)
+    y = p[:, 1] * np.cos(a) - p[:, 2] * np.sin(a)
+    z = p[:, 1] * np.sin(a) + p[:, 2] * np.cos(a) + tier_z(k)
+    phi = 2.0 * np.pi * k / 16
+    return np.stack([p[:, 0] * np.cos(phi) - y * np.sin(phi), p[:, 0] * np.sin(phi) + y * np.cos(phi), z], axis=1)
+
+
+def elem_axis(k):
+    """Unit long axis of element k (ring_pynec: cos(sl) z + sin(sl) t)."""
+    c = place(k, [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    return c[1] - c[0]
 
 
 def _sp_shifted(fn):
@@ -227,42 +260,39 @@ def cable_post():
     return m
 
 
-def plate():
+def plate(tier):
+    """Ring plate of a tier (+1 upper z 36..39, -1 lower z -44..-41)."""
     m = Mesh()
-    cyl(m, (0, 0, -4), (0, 0, -1), PLATE_R, WHITE, n=48, edges=True)
+    z0 = tier * TIER_DZ - 4.0
+    cyl(m, (0, 0, z0), (0, 0, z0 + 3.0), PLATE_R, WHITE, n=48, edges=True)
     return m
 
 
 def fin(k):
-    """k = 0..15 ring fins (radial), k = 16 centre fin (in the y-z plane)."""
+    """k = 0..15 leaning ring fins on their tiers, k = 16 upright centre fin (in the y-z plane)."""
     m = Mesh()
     if k == 16:
         box(m, (-0.9, -7, -20), (0.9, 7, 20), WHITE)
         return m
-    a = 2.0 * np.pi * k / 16
-    c, s = np.cos(a), np.sin(a)
-    r0, r1, t = 52.0, PLATE_R - 3.0 if LAYOUT == "k2i" else 66.0, 0.9
-    v = []
-    for z in (-20.0, 20.0):
-        for (r, tt) in ((r0, -t), (r1, -t), (r1, t), (r0, t)):
-            v.append((r * c - tt * s, r * s + tt * c, z))
+    loc = [(r, t, z) for z in (-20.0, 20.0) for (r, t) in ((52.0, -0.9), (67.0, -0.9), (67.0, 0.9), (52.0, 0.9))]
+    v = [tuple(q) for q in place(k, loc)]
     m.add(v, [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 5), (0, 5, 1), (1, 5, 6), (1, 6, 2), (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0)],
           WHITE, [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)])
     return m
 
 
+def film_corners(k, t=0.0):
+    """Corners of film k (9 x 35 mm, centre r 60 on the fin face at offset t)."""
+    if k == 16:
+        return np.array([(t, -4.5, -17.5), (t, 4.5, -17.5), (t, 4.5, 17.5), (t, -4.5, 17.5)])
+    return place(k, [(55.5, t, -17.5), (64.5, t, -17.5), (64.5, t, 17.5), (55.5, t, 17.5)])
+
+
 def film(k):
-    """Film antenna 9 x 35 mm on its fin, long side vertical (drawn from z = -17.5 to 17.5; the lower part sits in
-    a slot of the plate)."""
+    """Film antenna 9 x 35 mm on its fin (drawn on both faces so that it shows from every side)."""
     m = Mesh()
-    for t in (1.3, -1.3):          # drawn on both faces of the fin so that it shows from every side
-        if k == 16:
-            v = [(t, -4.5, -17.5), (t, 4.5, -17.5), (t, 4.5, 17.5), (t, -4.5, 17.5)]
-        else:
-            a = 2.0 * np.pi * k / 16
-            c, s = np.cos(a), np.sin(a)
-            v = [((55.5) * c - t * s, 55.5 * s + t * c, -17.5), (64.5 * c - t * s, 64.5 * s + t * c, -17.5),
-                 (64.5 * c - t * s, 64.5 * s + t * c, 17.5), (55.5 * c - t * s, 55.5 * s + t * c, 17.5)]
+    for t in (1.3, -1.3):
+        v = [tuple(q) for q in film_corners(k, t)]
         m.add(v, [(0, 1, 2), (0, 2, 3)], FILM, [(0, 1), (1, 2), (2, 3), (3, 0)])
     return m
 
@@ -274,43 +304,44 @@ def _seg_dist0(p, q):
 
 
 def _spine_nodes():
-    """Slanted ribs (45 deg towards the back), same rule as sim/mysim/rod_heads.py."""
-    n = {}
-    for k in range(16):
-        x, y = ring_xy(k, 54.0)
-        n[k] = float(np.clip(5.625 * round((x - abs(y - YS)) / 5.625), -45.0, 45.0))
-        while _seg_dist0((x, y), (n[k], YS)) < 10.0 and n[k] > -45.0:
-            n[k] -= 5.625
-    return n
+    """Slanted ribs (45 deg towards the back), same rule as sim/mysim/rod_heads.py kind "back2" (no centre fin in the
+    tier planes, so no clearance step)."""
+    return {k: float(np.clip(5.625 * round((ring_xy(k, 54.0)[0] - abs(ring_xy(k, 54.0)[1] - YS)) / 5.625), -45.0, 45.0))
+            for k in range(16)}
 
 
 SPINE_NODE = _spine_nodes()
 
 
 def rib(k):
-    """Cable of ring element k inside the ring plane: film -> spine (polyline, z = 0)."""
+    """Cable of ring element k in its tier plane: film -> spine."""
     x, y = ring_xy(k, 54.0)
-    return np.array([[x, y, 0.0], [SPINE_NODE[k], YS, 0.0]])
+    z = tier_z(k)
+    return np.array([[x, y, z], [SPINE_NODE[k], YS, z]])
 
 
-def spine():
-    return np.array([[max(SPINE_NODE.values()), YS, 0.0], [G[0], YS, 0.0]])
+def spine(tier):
+    z = tier * TIER_DZ
+    ks = [k for k in range(16) if (k % 2 == 0) == (tier > 0)]
+    return np.array([[max(SPINE_NODE[k] for k in ks), YS, z], [G[0], YS, z]])
 
 
 def ref_cable():
-    return np.array([[1.3, -5.0, 0.0], [0.0, YS, 0.0]])
+    return np.array([[1.3, -5.0, 0.0], [0.0, YS, 0.0], [G[0], YS, 0.0]])
 
 
 def trunk():
-    return np.array([[G[0], YS, 0.0], [G[0], YS, Z_TOP - 6.0]])
+    """Bundle at the back rim: upper tier -> centre plane -> lower tier -> box top."""
+    return np.array([[G[0], YS, TIER_DZ], [G[0], YS, 0.0], [G[0], YS, -TIER_DZ], [G[0], YS, Z_TOP - 6.0]])
 
 
 @_shifted
 def base():
     m = Mesh()
-    box(m, (-95, -95, -186), (95, 138, -180), (0.55, 0.57, 0.60))
+    zd = -BASE_DROP
+    box(m, (-95, -95, -186 + zd), (95, 138, -180 + zd), (0.55, 0.57, 0.60))
     for y in (-87, 83):
-        box(m, (-14, y, -180), (14, y + 4, PIVOT[2] + 12), WHITE)
+        box(m, (-14, y, -180 + zd), (14, y + 4, PIVOT[2] + 12), WHITE)
     cyl(m, (0, -90, PIVOT[2]), (0, -79, PIVOT[2]), 4.0, STEEL, n=12)
     cyl(m, (0, 79, PIVOT[2]), (0, 92, PIVOT[2]), 4.0, STEEL, n=12)
     return m
@@ -322,14 +353,14 @@ def motor():
     zp = PIVOT[2]
     box(m, (-20, 92, zp - 20), (20, 132, zp + 20), (0.62, 0.64, 0.67))           # worm gearbox
     box(m, (20, 91, zp - 21), (62, 133, zp + 21), (0.20, 0.20, 0.22))            # NEMA17
-    box(m, (-60, 100, -180), (-25, 125, -178), PCB)                              # TMC2209 carrier (schematic)
+    box(m, (-60, 100, -180 - BASE_DROP), (-25, 125, -178 - BASE_DROP), PCB)      # TMC2209 carrier (schematic)
     return m
 
 
 @_shifted
 def power_bank():
     m = Mesh()
-    box(m, (-75, -190, -186), (75, -120, -161), BLUE)          # beside the base (not counted in the size)
+    box(m, (-37.5, -90, -203.5 - BASE_DROP), (37.5, 60, -176.5 - BASE_DROP), BLUE)   # in the base (hw/cad B1)
     return m
 
 

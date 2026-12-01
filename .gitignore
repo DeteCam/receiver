@@ -3,9 +3,9 @@ __pycache__/
 *.pyc
 .DS_Store
 # 다시 만들 수 있는 큰 중간 파일
-cad/_tmp/
-cad/slicing/shim/*.so
-print/_tmp/
+hw/cad/_tmp/
+hw/cad/slicing/shim/*.so
+hw/cad/print/_tmp/
 firmware/core/cache/
 sim/**/*.log
 firmware/data/

@@ -25,7 +25,7 @@ FONT_B = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
 # ---------------------------------------------------------------- colours
 WHITE_PLA = (0.94, 0.94, 0.92)
-BASE_PLA = (0.30, 0.33, 0.38)
+BASE_PLA = (0.13, 0.19, 0.36)              # 12-02 exterior: navy base and towers (suggested colour)
 WALL_PLA = (0.62, 0.65, 0.69)
 PCB = (0.10, 0.45, 0.27)
 PCB_BLUE = (0.10, 0.25, 0.55)
@@ -213,7 +213,7 @@ def ring_pt(k, r):
     return r * math.cos(a), r * math.sin(a)
 
 
-CORNERS = [(sx * 60.0, sy * 71.25) for sx in (-1, 1) for sy in (-1, 1)]
+CORNERS = [(sx * P.LID_SX, sy * P.LID_SY) for sx in (-1, 1) for sy in (-1, 1)]
 HUB_PTS = [(17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))) for a in (45, 135, 225, 315)]
 TRUN_PTS = [(15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
 SLEEVE_PTS = [(19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
@@ -221,7 +221,7 @@ BUTTRESS_PTS = [(-45.0, -24.0), (-45.0, 1.5)]
 CARRIER_PTS = [(-32.5, -70.5), (25.5, -70.5), (-32.5, -21.5), (25.5, -21.5)]
 PICO_PTS = [(42.8, 7.0), (54.2, 7.0), (42.8, 54.0), (54.2, 54.0)]
 COVER_PTS = [(-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)]
-FEET = [(-50.0, -80.0), (50.0, -80.0), (-50.0, 130.0), (50.0, 130.0)]
+FEET = [tuple(f) for f in P.FEET]
 Z_CARRIER = FLOOR + 9.0               # top of the carrier standoffs
 Z_PICO = FLOOR + 4.0
 Z_SHELF = -114.9                      # top of the SP16T shelf
@@ -269,11 +269,15 @@ def hdr40_pin(n):
     return np.array([-19.5 + 2.54 * col, -72.2 + 2.54 * row, Z_CARRIER + 1.6 + 8.5])
 
 
-WAGO_X = {"A": -24.0, "B": -9.0, "C": 6.0, "D": 21.0}
+# WAGO 221-415 at its real size (WAGO datasheet: 30 x 18.6 x 8.4 mm, 5 levers along the 30 mm side), 2 x 2 on the box
+# floor under the SP16T shelf (12-02: was drawn 13 mm wide in a row)
+WAGO_XY = {"A": (-28.0, -15.5), "B": (4.0, -15.5), "C": (-28.0, 5.0), "D": (4.0, 5.0)}
+WAGO_W, WAGO_D, WAGO_H = 30.0, 18.6, 8.4
 
 
 def wago_port(w, k):
-    return np.array([WAGO_X[w] + 6.5, 22.0 + 1.5 + 3.4 * k, FLOOR + 8.0])
+    x0, y0 = WAGO_XY[w]
+    return np.array([x0 + 3.0 + 6.0 * k, y0 + WAGO_D / 2.0, FLOOR + WAGO_H + 0.6])
 
 
 def sp_ports():
@@ -290,31 +294,31 @@ def sp_ports():
 def build():
     W_ = P.all_world()
     head_print = ["H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip",
-                  "H7_column", "H9_ring_plate", "H11_column_sleeve", "H12_rail_buttress", "H8_rail_1", "H8_rail_2"]
+                  "H7_column", "H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H11_column_sleeve", "H12_rail_buttress",
+                  "H8_rail_1", "H8_rail_2", "H13_post_1", "H13_post_2", "H13_post_3"]
     for n in head_print:
         add(n, cad_poly(W_[n]), WHITE_PLA, group="head")
     for k in range(17):
         add(f"H10_fin_{k:02d}", cad_poly(W_[f"H10_fin_{k:02d}"]), WHITE_PLA, group="head")
-    add("H14_fin_gauge", cad_poly(W_["H14_fin_gauge"].translate(P.cq.Vector(-6.05, 57.0, -1.0))), (0.95, 0.75, 0.30))
+    add("H14_fin_gauge", cad_poly(W_["H14_fin_gauge"].translate(P.cq.Vector(54.0, 15.5, P.UP_Z1))), (0.95, 0.75, 0.30))
     for n in ["B1_plinth_tray", "B2_deck_towers", "B3_tower_cover", "B5_tower_cap", "B4_battery_door"]:
         add(n, cad_poly(W_[n]), BASE_PLA, group="base")
     add("W1_wall_bracket", cad_poly(W_["W1_wall_bracket"]), WALL_PLA, group="wall")
-    # films (on the +tangent face of each fin) and the centre film
+    # films (on the +tangent face of each fin, leaning with it on its tier) and the upright centre film
     for k in range(17):
         if k == 16:
             pd = box(0.9, 1.1, -4.5, 4.5, -17.5, 17.5)
         else:
-            a = 2.0 * math.pi * k / 16
-            c, s = math.cos(a), math.sin(a)
             pd = box(55.5, 64.5, 0.9, 1.1, -17.5, 17.5)
-            tr = vtk.vtkTransform()
-            tr.RotateZ(math.degrees(a))
+            tr = vtk.vtkTransform()                     # applied right to left: lean, lift to the tier, turn
+            tr.RotateZ(22.5 * k)
+            tr.Translate(0.0, 0.0, P.tier_z(k))
+            tr.RotateX(-P.slant(k))
             f = vtk.vtkTransformPolyDataFilter()
             f.SetInputData(pd)
             f.SetTransform(tr)
             f.Update()
             pd = f.GetOutput()
-            del c, s
         add(f"film_{k:02d}", pd, FILM, group="head", spec=0.4)
     # ---------- electronics in the box
     zc = Z_CARRIER
@@ -342,12 +346,13 @@ def build():
     add("adxl_pins", merge(*[cyl(adxl_pin(nm) - [0, 0, 7.0], adxl_pin(nm), 0.32, 4) for nm in ADXL_PINS]), GOLD, group="head")
     add("adxl_arrow", merge(box(8, 20, 55.5, 57, za + 1.6, za + 1.8), cyl((20, 56.25, za + 1.7), (23, 56.25, za + 1.7), 1.6, 3)),
         WHITE_PLA, group="head")
-    add("buck", merge(box(-24, -2, 2, 19, FLOOR, FLOOR + 1.6), box(-20, -8, 5, 16, FLOOR + 1.6, FLOOR + 8.5)), PCB_BLUE, group="head")
-    for w, x in WAGO_X.items():
-        add(f"wago_{w}", merge(box(x, x + 13, 22, 40, FLOOR, FLOOR + 8.5),
-                               *[box(x + 1, x + 12, 22.5 + 3.4 * k, 24.0 + 3.4 * k, FLOOR + 8.5, FLOOR + 11.5) for k in range(5)]),
+    add("buck", merge(box(-28, -6, 29, 46, FLOOR, FLOOR + 1.6), box(-24, -12, 32, 43, FLOOR + 1.6, FLOOR + 8.5)), PCB_BLUE, group="head")
+    for w, (x, y) in WAGO_XY.items():
+        add(f"wago_{w}", merge(box(x, x + WAGO_W, y, y + WAGO_D, FLOOR, FLOOR + WAGO_H - 2.0),
+                               *[box(x + 0.6 + 6.0 * k, x + 5.4 + 6.0 * k, y + 1.0, y + WAGO_D - 1.0, FLOOR + WAGO_H - 2.0,
+                                     FLOOR + WAGO_H) for k in range(5)]),
             WAGO, group="head")
-    add("cap", cyl((-6.0, 46.0, FLOOR), (-6.0, 46.0, FLOOR + 13.0), 4.0, 20), (0.10, 0.20, 0.55), group="head")
+    add("cap", cyl((1.0, 38.0, FLOOR), (1.0, 38.0, FLOOR + 13.0), 4.0, 20), (0.10, 0.20, 0.55), group="head")
     for i, y0 in enumerate((14.0, 46.0)):
         add(f"wilk{i + 1}", merge(box(-62, -30, y0, y0 + 26, FLOOR, FLOOR + 9),
                                   cyl((-30, y0 + 13, FLOOR + 4.5), (-24, y0 + 13, FLOOR + 4.5), 3.1, 10),
@@ -379,20 +384,21 @@ def build():
          [(-24, 59, FLOOR + 4.5), (-30, 60, -128), (-36, -10, -128), (-20, -44, zc - 4)]]
     for i, pts in enumerate(J):
         add_wire(f"jumper{i + 1}", pts, WIRE["cable"], r=1.3, group="head")
-    # ---------- antenna cables: film -> spine -> bundle -> box -> SP16T port
+    # ---------- antenna cables: film -> spine in its tier plane -> bundle -> box -> SP16T port (sim layout "back2")
     YS, G = -11.25, (-45.0, -11.25)
     node = {}
     for k in range(16):
         x, y = ring_pt(k, 54.0)
         node[k] = float(np.clip(5.625 * round((x - abs(y - YS)) / 5.625), -45.0, 45.0))
-    pmap = [3, 2, 1, 0, 7, 8, 10, 12, 14, 15, 13, 11, 9, 6, 4, 5]     # element -> port index (drawing only)
+    pmap = [3, 6, 2, 12, 1, 14, 0, 13, 10, 15, 7, 11, 5, 9, 4, 8]     # element -> port index (sim/results/cable_budget_xt_88.txt)
     for k in range(17):
+        zt = 0.0 if k == 16 else P.tier_z(k)           # the cable lies on its plate (upper +40, lower -40, centre 0)
         if k == 16:
             pts = [(1.0, -5.0, 0.0), (0.0, YS, 0.0)]
         else:
             x, y = ring_pt(k, 53.0)
-            pts = [(x, y, 0.0), (node[k], YS, 0.0)]
-        pts += [(G[0], YS, 0.0), (G[0], YS, -1.0), (G[0], YS, Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, -104.0)]
+            pts = [(x, y, zt), (node[k], YS, zt)]
+        pts += [(G[0], YS, zt), (G[0], YS, zt - 1.0), (G[0], YS, Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, -104.0)]
         if k < 16:
             (p, d) = ports[pmap[k]]
             tip = np.array([p[0], p[1], zs + 0.8]) + 22.5 * np.array([d[0], d[1], 0.0])
@@ -432,10 +438,13 @@ def build():
     # power
     def wp(w, k):
         return wago_port(w, k)
-    add_wire("buck_in", [(-24, 6, FLOOR + 4), (-28, 14, FLOOR + 6), wp("A", 1) + [-6, 0, -2]], WIRE["red"], 0.9, "head")
-    add_wire("buck_in_g", [(-24, 9, FLOOR + 4), (-12, 16, FLOOR + 6), wp("B", 1) + [-6, 0, -2]], WIRE["black"], 0.9, "head")
-    add_wire("buck_out", [(-2, 6, FLOOR + 4), (4, 16, FLOOR + 6), wp("C", 0) + [-6, 0, -2]], WIRE["red"], 0.9, "head")
-    add_wire("buck_out_g", [(-2, 9, FLOOR + 4), (19, 14, FLOOR + 6), wp("D", 0) + [-6, 0, -2]], WIRE["black"], 0.9, "head")
+    def lead(p0, up, a):          # buck lead: out of the board edge, up over the WAGOs, down onto the port
+        a = np.asarray(a, float)
+        return [p0, (p0[0], p0[1], FLOOR + up), a + [0, 8, 6], a + [0, 0, 5], a]
+    add_wire("buck_in", lead((-28.5, 33, FLOOR + 3), 12, wp("A", 1)), WIRE["red"], 0.9, "head")
+    add_wire("buck_in_g", lead((-28.5, 36, FLOOR + 3), 13, wp("B", 1)), WIRE["black"], 0.9, "head")
+    add_wire("buck_out", lead((-5.5, 33, FLOOR + 3), 11, wp("C", 0)), WIRE["red"], 0.9, "head")
+    add_wire("buck_out_g", lead((-5.5, 36, FLOOR + 3), 12, wp("D", 0)), WIRE["black"], 0.9, "head")
     for nm, w, k, b, c in [("pw_vm", "A", 2, tmc_pin("VM"), "red"), ("pw_vmg", "B", 2, tmc_pin("GND_M"), "black")]:
         a = wp(w, k)
         add_wire(nm, [a, a + [0, 0, 10], [10, 50, -118], b + [0, 0, 8], b], WIRE[c], 0.7, "head")
@@ -443,8 +452,8 @@ def build():
                             ("pw_d14", "D", 2, 14, "black")]:
         a, b = wp(w, k), hdr40_pin(pn)
         add_wire(nm, [a, a + [0, 0, 8], [b[0] + 2 * k, -10, -116], b + [0, 0, 8], b], WIRE[c], 0.7, "head")
-    add_wire("pw_cap", [(-8, 46, FLOOR + 13), wp("A", 3)], WIRE["grey"], 0.4, "head")
-    add_wire("pw_capg", [(-4, 46, FLOOR + 13), wp("B", 3)], WIRE["grey"], 0.4, "head")
+    add_wire("pw_cap", [(-1, 38, FLOOR + 13), (-1, 38, FLOOR + 16), wp("A", 3) + [0, 0, 6], wp("A", 3)], WIRE["grey"], 0.4, "head")
+    add_wire("pw_capg", [(3, 38, FLOOR + 13), (3, 38, FLOOR + 16), wp("B", 3) + [0, 0, 6], wp("B", 3)], WIRE["grey"], 0.4, "head")
     xh = np.array([22.0, 36.0, zs + 4.0])
     add_wire("pw_xh", [wp("C", 3), wp("C", 3) + [0, 0, 10], [30, 44, -114], xh + [0, 2, 6], xh], WIRE["red"], 0.7, "head")
     add_wire("pw_xhg", [wp("D", 3), wp("D", 3) + [0, 0, 10], [32, 46, -114], xh + [2, 2, 6], xh + [2, 0, 0]], WIRE["black"], 0.7, "head")
@@ -464,19 +473,41 @@ def build():
                               [-1 + 0.6 * i, -91, ZP - 4.0], out_end + [-1 + 0.6 * i, 0, 0.5]], WIRE[mcol[i]], 0.55, "head")
     add("motor_plug_tmc", box(40.3, 49.0, 59.0, 63.0, tmc_pin("2B")[2] - 2, tmc_pin("2B")[2] + 7), WHITE_PLA, group="head")
     # base run: tower groove -> tunnel -> drop -> front strip
-    base_run = [out_end, (0, -87.5, -150), (0, -87.5, -159), (50, -87.5, -159), (50, -87.5, -186), (50, -82, -196)]
-    add_wire("b9v", base_run + [(50, -72, -199), (52, -66, -199.5)], WIRE["red"], 0.9)
-    add_wire("bgnd", [p + np.array([1.5, 0, 0]) for p in map(np.array, base_run)] + [(53, -72, -199), (55, -66, -199.5)], WIRE["black"], 0.9)
+    zf0 = P.PL_Z0 + P.PL_FLOOR                         # wires run inside the tray's front strip, under the deck
+    base_run = [out_end, (0, -87.5, -150), (0, -87.5, -159), (50, -87.5, -159), (50, -87.5, P.DECK_Z0 - 2.0), (47, -84, zf0 + 14)]
+    sx0 = P.PL_X - P.PL_WALL - 21.0
+    # 12-02 switch: P2 (red, from the head) ends in WAGO E (221-412, 13.1 x 18.6 x 8.4 mm, on the front-strip floor beside
+    # the peg boss); switch lead A joins it there, switch lead B goes to the PD trigger + screw
+    e_port = [np.array([43.0 + 3.3 + 6.5 * k, 79.3, zf0 + 9.0]) for k in range(2)]
+    add_wire("b9v", base_run + [(46, -40, zf0 + 12), (46, 60, zf0 + 12), (46.3, 72, zf0 + 13), e_port[0] + [0, 0, 4], e_port[0]],
+             WIRE["red"], 0.9)
+    add_wire("bsw_a", [e_port[1], e_port[1] + [0, 0, 5], (46, 97, zf0 + 20), (sx0 - 1.0, P.SW_Y + 2.6, P.SW_Z + 4.0)],
+             WIRE["red"], 0.8)
+    add_wire("b9v_sw", [(sx0 - 1.0, P.SW_Y - 2.6, P.SW_Z - 4.0), (40, 96, zf0 + 14), (44, 84, zf0 + 15), (44, 66, zf0 + 11),
+                        (44, -40, zf0 + 9), (47, -68, zf0 + 9), (50, -60, zf0 + 7.5)], WIRE["red"], 0.8)
+    add_wire("bgnd", [p + np.array([1.5, 0, 0]) for p in map(np.array, base_run)] + [(49, -68, zf0 + 9), (53, -60, zf0 + 7.5)],
+             WIRE["black"], 0.9)
     for i in range(4):
         dx = -1.5 + i
-        add_wire(f"bmot{i}", [np.array(p, float) + [dx, 0, 0] for p in base_run] + [(52 + dx, 0, -197), (52 + dx, 100, -196),
-                                                                                      (30, 108 + i, -194), (22, 108 + i, -193)],
+        add_wire(f"bmot{i}", [np.array(p, float) + [dx, 0, 0] for p in base_run] + [(46 + dx, 0, zf0 + 14), (46 + dx, 70, zf0 + 14),
+                                                                                      (26, 100 + i, zf0 + 16), (2 * dx, 136.5, P.DECK_Z0 - 4.0), (2 * dx, 134.5, -199.0)],
                  WIRE[mcol[i]], 0.55)
     # ---------- base: PD trigger, power bank, motor + gearbox, feet
     zf = P.PL_Z0 + P.PL_FLOOR
-    add("pdtrig", merge(box(44, 60, -82, -60, zf, zf + 1.6), box(46, 58, -66, -61, zf + 1.6, zf + 8)), PCB_RED)
-    add("dip", box(48, 56, -78, -72, zf + 1.6, zf + 4.5), (0.15, 0.30, 0.75))
-    add("usbc_cable", tube([(44, -80, zf + 4), (36, -86, zf + 6), (0, -88, zf + 10), (-30, -86, zf + 13), (-20, -89, zf + 14)], 1.6),
+    # PD trigger (size not measured: the front strip keeps 16 x 40 x 8 mm free at y -76..-36, check.py), clear of the
+    # deck-screw boss at (55, -82)
+    add("pdtrig", merge(box(42, 58, -76, -54, zf, zf + 1.6), box(44, 56, -60, -55, zf + 1.6, zf + 8)), PCB_RED)   # floor ends at x 58.1
+    add("dip", box(46, 54, -72, -66, zf + 1.6, zf + 4.5), (0.15, 0.30, 0.75))
+    add("wago_E", merge(box(43.0, 56.1, 70.0, 88.6, zf, zf + 6.4),
+                        *[box(43.6 + 6.5 * k, 49.0 + 6.5 * k, 71.0, 87.6, zf + 6.4, zf + 8.4) for k in range(2)]), WAGO)
+    # 12-02 power switch (KCD1-type rocker) in the front face at the right end, + its two leads
+    xs, ys, zs = P.PL_X, P.SW_Y, P.SW_Z
+    add("pswitch", merge(box(xs - 0.2, xs + 2.0, ys - 7.5, ys + 7.5, zs - 10.5, zs + 10.5),
+                         box(xs + 2.0, xs + 5.5, ys - 5.5, ys + 5.5, zs - 1.0, zs + 8.5),
+                         box(xs - P.PL_WALL - 13.0, xs - P.PL_WALL, ys - 6.2, ys + 6.2, zs - 9.5, zs + 9.5)), BLACK)
+    add("pswitch_tabs", merge(box(xs - P.PL_WALL - 21.0, xs - P.PL_WALL - 13.0, ys - 3.0, ys - 2.2, zs - 6.5, zs - 1.5),
+                              box(xs - P.PL_WALL - 21.0, xs - P.PL_WALL - 13.0, ys + 2.2, ys + 3.0, zs + 1.5, zs + 6.5)), GOLD)
+    add("usbc_cable", tube([(44, -76.5, zf + 4), (38, -84, zf + 6), (0, -88, zf + 10), (-30, -86, zf + 13), (-20, -89, zf + 14)], 1.6),
         WIRE["black"])
     add("bank", box(-37.5, 37.5, -90, 60, zf + 0.5, zf + 27.0), (0.20, 0.22, 0.26), spec=0.4)
     add("bank_label", box(-20, 20, -40, 10, zf + 27.0, zf + 27.2), (0.35, 0.65, 0.95))
@@ -485,10 +516,10 @@ def build():
     add("gearbox", gb, (0.70, 0.72, 0.75), group="drive", spec=0.5)
     add("dshaft", merge(cyl((0, P.GB_PLANE - 2.6, ZP), (0, 79.5, ZP), 4.0, 20)), STEEL, group="drive", spec=0.7)
     add("motor", merge(box(-21, 21, 88.9, 130.9, P.GB_BOT - 48.0, P.GB_BOT - 8.0),
-                       box(-21, 21, 88.9, 130.9, P.GB_BOT - 8.0, P.GB_BOT), box(21, 27, 104, 118, -198, -190)), DARK, group="drive")
+                       box(-21, 21, 88.9, 130.9, P.GB_BOT - 8.0, P.GB_BOT), box(-8, 8, 130.9, 137.4, -200.5, -191.5)), DARK, group="drive")   # connector on the +y face (cavity to y 141)
     add("motor_caps", merge(box(-21.2, 21.2, 88.7, 131.1, P.GB_BOT - 48.0, P.GB_BOT - 44.0),
                             box(-21.2, 21.2, 88.7, 131.1, P.GB_BOT - 8.0, P.GB_BOT - 4.0)), STEEL, group="drive", spec=0.5)
-    add("feet", merge(*[cyl((x, y, P.PL_Z0 - 1.0), (x, y, P.PL_Z0 + 1.0), 6.0, 20) for (x, y) in FEET]), BLACK)
+    add("feet", merge(*[cyl((x, y, P.PL_Z0 - 1.0), (x, y, P.PL_Z0 + 1.0), 4.0, 20) for (x, y) in FEET]), BLACK)   # 8 mm pads
     # ---------- fasteners
     def scr(name, head, axis, length, kind, color, group="head"):
         it = add(name, screw_pd(head, axis, length, kind), color, group=group, spec=0.5)
@@ -530,11 +561,11 @@ def build():
     # ---------- wall
     add("wall", box(P.WALL_X - 12.0, P.WALL_X, -160, 210, -420, 60), (0.90, 0.91, 0.93), group="wallplane", spec=0.0)
     yc = (P.PL_Y0 + P.PL_Y1) / 2.0
-    for i, z in enumerate((-140.0, -250.0)):
+    for i, z in enumerate((-140.0 - P.BASE_DROP, -250.0 - P.BASE_DROP)):
         add(f"cup_{i}", merge(cyl((P.WALL_X - 0.5, yc, z), (P.WALL_X + 9.0, yc, z), 32.0, 36),
                               cyl((P.WALL_X + 9.0, yc, z), (P.WALL_X + 20.0, yc, z), 6.0, 16)), (0.55, 0.75, 0.95), opacity=0.85,
             group="wall")
-    add_wire("lanyard", [(P.WALL_X + 7, yc, -118), (P.WALL_X + 9, yc, -95), (P.WALL_X + 2, yc, -40), (P.WALL_X + 1, yc + 10, 0)],
+    add_wire("lanyard", [(P.WALL_X + 7, yc, -118 - P.BASE_DROP), (P.WALL_X + 9, yc, -95), (P.WALL_X + 2, yc, -40), (P.WALL_X + 1, yc + 10, 0)],
              WIRE["blue"], 1.2, "wall")
     # temporary power bank + PD trigger for the first power test (C16), outside the box
     add("test_bank", box(90, 165, -150, 0, FLOOR - 30, FLOOR - 3), (0.20, 0.22, 0.26))
@@ -549,23 +580,25 @@ def cam(focal, az, el, dist):
     return (f + dist * np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)]), f)
 
 
-V_ALL = cam((0, 25, -105), 32, 22, 820)
-V_RING = cam((0, 0, 0), 28, 38, 380)
+V_ALL = cam((0, 25, -88), 32, 20, 930)
+V_RING = cam((0, 0, 0), 28, 26, 440)
 V_BOX = cam((0, -5, -132), 205, 68, 440)
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_CARRIER = cam((6, -46, -132), 125, 62, 270)
 V_PICO = cam((42, 40, -132), 205, 64, 250)
-V_WAGO = cam((-5, 30, -136), 200, 66, 260)
+V_WAGO = cam((0, 12, -136), 200, 66, 260)
 V_SP = cam((0, 0, -114), 205, 58, 340)
 V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
-V_LID = cam((0, -10, -60), 30, 28, 470)
-V_TOPC = cam((-20, -10, -20), 20, 55, 330)
+V_LID = cam((0, -10, -15), 30, 24, 560)
+V_TOPC = cam((-20, -10, 15), 25, 52, 390)
+V_TOPC2 = cam((-20, -10, 95), 20, 60, 380)
 V_BASE = cam((0, 25, -190), 35, 42, 560)
 V_BASEL = cam((15, -80, -170), -40, 30, 300)
 V_BASER = cam((0, 110, -150), 50, 26, 460)
-V_FRONT = cam((0, 25, -110), 8, 14, 760)
-V_WALL = cam((-40, 25, -170), 38, 12, 980)
+V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # 12-02: front strip (PD trigger, switch, WAGO E)
+V_FRONT = cam((0, 25, -88), 8, 12, 880)
+V_WALL = cam((-60, 25, -140), 38, 12, 1080)
 V_PRINT = cam((210, 150, 0), 30, 55, 900)
 
 
@@ -598,27 +631,38 @@ def grow(names, t0, t1):
 FINS = [f"H10_fin_{k:02d}" for k in range(17)]
 FILMS = [f"film_{k:02d}" for k in range(17)]
 UFL = [f"ufl_{k:02d}" for k in range(17)]
+UFL_LO = [f"ufl_{k:02d}" for k in range(1, 16, 2)]
+UFL_UP = [f"ufl_{k:02d}" for k in range(0, 16, 2)]
+FINS_LO = [f"H10_fin_{k:02d}" for k in range(1, 16, 2)]
+FINS_UP = [f"H10_fin_{k:02d}" for k in range(0, 16, 2)]
+FILMS_LO = [f"film_{k:02d}" for k in range(1, 16, 2)]
+FILMS_UP = [f"film_{k:02d}" for k in range(0, 16, 2)]
+POSTS = ["H13_post_1", "H13_post_2", "H13_post_3"]
+PLATES = ["H9_plate_upper", "H16_plate_lower", "H15_centre_strip"]
 SPW = [f"dup_sp{c}" for c in range(1, 10)] + ["dup_spgnd"]
 BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
           "adxl_pins", "adxl_arrow", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap", "wilk1", "wilk2", "att2"]
 XWIRES = ["x9v", "xgnd", "xmot0", "xmot1", "xmot2", "xmot3"]
-BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]
+BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]            # through the tower groove (F2)
+SWIRES = ["bsw_a", "b9v_sw"]                                            # the switch's own two leads (F3)
 
 STEPS = [
     S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다.", 4.0, V_FRONT,
       ops=[("show_final", None)]),
-    S("A1", "A. 출력 부품 19가지 (PLA)", "Bambu Studio에서 판 1~7로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hw/cad/stl).", 7.0, V_PRINT,
+    S("A1", "A. 출력 부품 22가지 (PLA)", "Bambu Studio에서 판 1~8로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hw/cad/stl).", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
-    S("B1", "B1. 고리 판에 날개 17장 꽂기", "날개 16장은 바깥 홈에, 1장은 가운데 홈에 꽂습니다. 윗끝의 작은 홈(필름 모서리 표시)이 바깥을 보게.", 7.0, V_RING,
-      parts=["H9_ring_plate"], ops=[("fly", "H9_ring_plate", (0, 0, 60), 0.0, 1.0)] + [("fly", f, (0, 0, 70), 1.2 + 0.3 * i, 1.2 + 0.3 * i + 0.6) for i, f in enumerate(FINS)]),
-    S("B2", "B2. 높이를 맞추고 붙이기", "높이 도구(H14)로 날개 윗끝을 판 위 21 mm에 맞춘 뒤, 판 아래에서 홈마다 순간접착제 한 방울.", 5.0, V_RING,
-      ops=[("fly", "H14_fin_gauge", (0, 40, 30), 0.3, 1.5)], labels=[("21 mm", (0, 62, 20))]),
-    S("B3", "B3. 필름 안테나 17장 붙이기", "긴 변을 세로로, 날개의 매끈한 면에. 케이블이 고리 안쪽을 보게. 30초씩 눌러 줍니다.", 7.0, V_RING,
+    S("B1", "B1. 위 · 아래 고리 판에 날개 8장씩", "위 판(H9)의 기운 홈 8개, 아래 판(H16)의 기운 홈 8개에 날개를 끼웁니다. 홈이 기운 방향 그대로(위 판 +45°, 아래 판 −45°) 밀어 넣고, 작은 홈(필름 모서리 표시)이 바깥을 보게.", 8.0, V_RING,
+      parts=["H9_plate_upper", "H16_plate_lower"], ops=[("fly", "H16_plate_lower", (0, 0, -60), 0.0, 1.0), ("fly", "H9_plate_upper", (0, 0, 60), 0.3, 1.3)]
+      + [("fly", f, (0, 0, 60), 1.4 + 0.3 * i, 2.0 + 0.3 * i) for i, f in enumerate(FINS_UP)]
+      + [("fly", f, (0, 0, -60), 1.5 + 0.3 * i, 2.1 + 0.3 * i) for i, f in enumerate(FINS_LO)]),
+    S("B2", "B2. 높이를 맞추고 붙이기", "높이 도구(H14)로 날개의 가장 높은 모서리를 판 윗면에서 15.8 mm에 맞춘 뒤, 판 아래에서 홈마다 순간접착제 한 방울. 필름 가운데가 판 윗면 1 mm 위(케이블 나오는 높이)가 됩니다.", 6.0, V_RING,
+      ops=[("fly", "H14_fin_gauge", (0, 40, 30), 0.3, 1.5)], labels=[("15.8 mm", (60, 22, 52))]),
+    S("B3", "B3. 필름 안테나 17장 붙이기", "날개의 매끈한 면에, 필름 긴 변을 날개 긴 쪽(기운 방향)으로 맞춰 붙입니다. 케이블이 고리 안쪽을 보게. 가운데 날개(H10-16)는 세운 채로 둡니다. 30초씩 눌러 줍니다.", 8.0, V_RING,
       ops=[("hide", ["H14_fin_gauge"])] + [("fly", f, (0, 0, 25), 0.3 + 0.35 * i, 0.3 + 0.35 * i + 0.5) for i, f in enumerate(FILMS)]),
     S("C1", "C1. 상자 통에 너트 넣기", "네 모서리 홈에 나일론 너트 4개, 오른쪽 둥근 패드 안쪽에 M3 너트 4개(허브용). 핀셋으로 밀어 넣습니다.", 7.0, V_BOX,
-      parts=["H1_box_tray"], ops=[("hide", ["H9_ring_plate"] + FINS + FILMS), ("fly", "H1_box_tray", (0, 0, -60), 0.0, 1.0)]
+      parts=["H1_box_tray"], ops=[("hide", PLATES + FINS + FILMS), ("fly", "H1_box_tray", (0, 0, -60), 0.0, 1.0)]
       + nuts("N1n", 4, 1.2, 3.8, (0, 0, 30)) + nuts("S1n", 4, 4.0, 6.6, (0, 0, 30)),
-      labels=[("N1 너트(나일론)", (60, 71.25, Z_RIM - 7.8)), ("S1 너트", (17, 74.5, ZP + 12))]),
+      labels=[("N1 너트(나일론)", (P.LID_SX, P.LID_SY, Z_RIM - 7.8)), ("S1 너트", (17, 74.5, ZP + 12))]),
     S("C2", "C2. CM4 보드 준비", "뒷면 M.2에 어댑터와 AX210, 앞면에 CM4와 방열판. AX210 두 단자에 MHF4–SMA 피그테일.", 7.0, V_CARRIER,
       ops=[("fly", "carrier", (0, 0, 90), 0.0, 1.0), ("fly", "hdr40_pins", (0, 0, 90), 0.0, 1.0), ("fly", "ax210", (-60, 0, 0), 1.2, 2.4),
            ("fly", "cm4", (0, 0, 40), 2.6, 3.8), ("fly", "heatsink", (0, 0, 40), 4.0, 5.0), ("grow", "pigtails", 5.2, 6.6)]),
@@ -636,7 +680,7 @@ STEPS = [
       + [("fly", "cap", (0, 0, 40), 3.6, 4.4), ("fly", "wilk1", (0, 0, 40), 4.6, 5.4), ("fly", "wilk2", (0, 0, 40), 5.0, 5.8),
          ("fly", "att2", (0, 0, 40), 5.4, 6.2)],
       labels=[("A 9V", wago_port("A", 4) + [0, 4, 6]), ("B GND", wago_port("B", 4) + [0, 4, 6]), ("C 5V", wago_port("C", 4) + [0, 4, 6]),
-              ("D GND", wago_port("D", 4) + [0, 4, 6]), ("벅 9→5 V", (-13, 10, -128))]),
+              ("D GND", wago_port("D", 4) + [0, 4, 6]), ("벅 9→5 V", (-17, 37, -128))]),
     S("C7", "C7. 신호선 ① Pico → SP16T 제어선 10가닥", "GP2~GP10(핀 4·5·6·7·9·10·11·12·14) → CTRL1~9, 핀 3 → GND. SP16T가 아직 없으니 끝을 위로 빼 둡니다.", 7.0, V_PICO,
       ops=grow([n + "_park" for n in SPW], 0.3, 6.5), labels=[("GP2 → CTRL1", pico_pin(4)), ("GND → GND", pico_pin(3))]),
     S("C8", "C8. 신호선 ② TMC2209 · ADXL345", "핀 15 EN · 16 STEP · 17 DIR · 18 GND → TMC, 핀 36 3.3 V(Y 갈래) → TMC VDD · ADXL VCC, 19 SDA · 20 SCL · 38 GND → ADXL.", 8.0, V_PICO,
@@ -670,36 +714,50 @@ STEPS = [
       ops=[("hide", ["test_bank", "test_pd", "test_9v"]), ("lift", ["H2_box_lid", "H7_column", "N3", "N3n"], 70.0),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.4), ("fly", "H7_column", (0, 0, 120), 1.6, 2.8), ("screw", "N3", 3.2, 4.6),
            ("fly", "N3n", (12, 0, 0), 4.7, 5.6)]),
-    S("D2", "D2. 기둥 덧대 · N2 (M3 × 10 나일론) 3개", "덧대를 기둥 위로 씌워 내리고, 위에서 3개를 넣어 뚜껑 아래 너트에 조입니다. 덧대는 고리 면 50 mm 아래까지만.", 6.0, V_LID,
+    S("D2", "D2. 기둥 덧대 · N2 (M3 × 10 나일론) 3개", "덧대를 기둥 위로 씌워 내리고, 위에서 3개를 넣어 뚜껑 아래 너트에 조입니다. 덧대는 고리 면 70 mm 아래까지만(아래 단 필름에서 15 mm 넘게).", 6.0, V_LID,
       ops=[("lift", ["H11_column_sleeve"] + [f"N2_{i}" for i in range(3)] + [f"N2n_{i}" for i in range(3)], 70.0),
            ("fly", "H11_column_sleeve", (0, 0, 90), 0.2, 1.4)] + nuts("N2n", 3, 1.5, 2.4, (0, 0, -20)) + screws("N2", 3, 2.5, 5.6)),
-    S("D3", "D3. 레일 2개 · 레일 받침 · N2 2개", "레일을 뚜껑 뒤 홈에 꽂고 받침을 씌워 2개로 조입니다. 레일 아래 끝은 순간접착제 한 방울.", 6.0, V_LID,
+    S("D3", "D3. 긴 레일 2개 · 레일 받침 · N2 2개", "레일(위 판까지 오는 긴 것)을 뚜껑 뒤 홈에 꽂고 받침을 씌워 2개로 조입니다. 레일 아래 끝은 순간접착제 한 방울.", 6.0, V_LID,
       ops=[("lift", ["H8_rail_1", "H8_rail_2", "H12_rail_buttress", "N2_3", "N2_4", "N2n_3", "N2n_4"], 70.0),
            ("fly", "H8_rail_1", (0, 0, 120), 0.2, 1.2), ("fly", "H8_rail_2", (0, 0, 120), 0.6, 1.6),
            ("fly", "H12_rail_buttress", (0, 0, 80), 1.9, 2.9), ("fly", "N2n_3", (0, 0, -20), 3.0, 3.4), ("fly", "N2n_4", (0, 0, -20), 3.2, 3.6),
            ("screw", "N2_3", 3.7, 4.7), ("screw", "N2_4", 4.8, 5.8)]),
-    S("D4", "D4. 고리 판 얹기", "가운데 구멍을 기둥 윗 돌기에, 레일 윗끝을 판의 레일 홈에 맞춰 내려 얹습니다.", 5.0, V_LID,
-      ops=[("lift", ["H9_ring_plate"] + FINS + FILMS, 70.0), ("show_fly", ["H9_ring_plate"] + FINS + FILMS, (0, 0, 80), 0.3, 2.5)]),
-    S("D5", "D5. 안테나 케이블 17가닥", "판 위에서 벽 쪽으로 비스듬히(약 45°) 등뼈에 모아, 판 뒤 묶음 구멍 → 두 레일 사이 → 상자 안 → SP16T 포트(4절 표).", 9.0, V_TOPC,
-      ops=[("lift", UFL, 70.0)] + grow(UFL, 0.3, 8.5)),
-    S("D6", "D6. 뚜껑 닫기 · N1 (M3 × 14 나일론) 4개", "선이 끼지 않았는지 보고 뚜껑을 덮어 네 모서리를 조입니다. 머리 완성.", 7.0, V_ALL,
+    S("D4", "D4. 다리 3개(H13) 꽂기", "다리 아래 돌기를 뚜껑의 네모 구멍 3개에 꽂고 순간접착제 한 방울. 굵은 아랫부분 끝(z −44)이 아래 판 받침, 가는 윗부분 끝이 위 판 받침입니다.", 5.0, V_LID,
+      ops=[("lift", POSTS, 70.0)] + [("fly", n, (0, 0, 120), 0.3 + 0.6 * i, 1.3 + 0.6 * i) for i, n in enumerate(POSTS)]),
+    S("D5", "D5. 아래 고리 판 얹기", "가운데 구멍을 기둥에, 네모 구멍을 다리에, 레일 홈을 레일에 맞춰 내려 다리 턱에 얹습니다. 날개 · 필름이 붙은 채로.", 6.0, V_LID,
+      ops=[("lift", ["H16_plate_lower"] + FINS_LO + FILMS_LO, 70.0), ("show_fly", ["H16_plate_lower"] + FINS_LO + FILMS_LO, (0, 0, 120), 0.3, 2.8)]),
+    S("D6", "D6. 아래 단 케이블 8가닥", "아래 판 위에서 벽 쪽으로 비스듬히(약 45°) 등뼈(중심에서 옆으로 11 mm 줄)에 모아, 판 뒤 묶음 구멍 → 두 레일 사이 → 상자 안 → SP16T 포트(4절 표).", 8.0, V_TOPC,
+      ops=[("lift", UFL_LO, 70.0)] + grow(UFL_LO, 0.3, 7.5)),
+    S("D7", "D7. 가운데 띠 · 기준 안테나", "가운데 띠(H15)를 기둥 윗 돌기와 레일에 끼우고, 가운데 날개(필름 붙은 것)를 띠와 기둥의 홈에 세워 꽂습니다. 기준 케이블은 띠 위 등뼈를 따라 묶음 구멍으로.", 7.0, V_LID,
+      ops=[("lift", ["H15_centre_strip", "H10_fin_16", "film_16", "ufl_16"], 70.0),
+           ("show_fly", ["H15_centre_strip", "H10_fin_16", "film_16"], (0, 0, 120), 0.3, 2.3)] + grow(["ufl_16"], 3.0, 6.5)),
+    S("D8", "D8. 위 고리 판 얹기", "네모 구멍을 다리 윗 돌기 3개에, 레일 홈을 레일 윗끝에 맞춰 얹고 돌기에 순간접착제 한 방울.", 6.0, V_LID,
+      ops=[("lift", ["H9_plate_upper"] + FINS_UP + FILMS_UP, 70.0), ("show_fly", ["H9_plate_upper"] + FINS_UP + FILMS_UP, (0, 0, 120), 0.3, 2.8)]),
+    S("D9", "D9. 위 단 케이블 8가닥", "위 판 위에서 같은 방식으로 등뼈에 모아 판 뒤 묶음 구멍 → 두 레일 사이(가운데 띠 · 아래 판의 묶음 구멍을 지나) → 상자 안. 가장 긴 가닥은 279 mm(셈, 300 mm판 여유 21 mm)이니 4절 표의 포트 짝을 지킵니다.", 9.0, V_TOPC2,
+      ops=[("lift", UFL_UP, 70.0)] + grow(UFL_UP, 0.3, 8.5)),
+    S("D10", "D10. 뚜껑 닫기 · N1 (M3 × 14 나일론) 4개", "선이 끼지 않았는지 보고 뚜껑을 덮어 네 모서리를 조입니다. 머리 완성.", 7.0, V_ALL,
       ops=[("unlift", None, 0.3, 2.3)] + screws("N1", 4, 2.6, 6.6)),
     S("E1", "E1. 받침 통 · 고무발 4개 · 너트 6개", "바닥 둥근 자리에 고무발, 안쪽 기둥 6개의 옆 홈에 M3 너트.", 7.0, V_BASE,
       ops=[("away_head", 260.0), ("fly", "B1_plinth_tray", (0, 0, -60), 0.2, 1.2), ("fly", "feet", (0, 0, -20), 1.4, 2.2)]
       + nuts("S6n", 6, 2.6, 6.6, (0, 0, 25))),
-    S("E2", "E2. PD 트리거(9 V) · USB-C 케이블", "딥 스위치를 9 V로. 앞쪽 칸 왼쪽 끝에 붙이고 USB-C 케이블 끝을 배터리 칸 쪽으로 넘겨 둡니다.", 6.0, V_BASEL,
-      ops=[("fly", "pdtrig", (0, 0, 40), 0.3, 1.3), ("fly", "dip", (0, 0, 40), 0.3, 1.3), ("fly", "usbc_cable", (0, 0, 30), 2.0, 3.2)],
-      labels=[("PD 트리거 9 V", (52, -70, -196)), ("딥 스위치", (52, -75, -197))]),
+    S("E2", "E2. PD 트리거(9 V) · USB-C 케이블 · 전원 스위치 · 와고 E", "딥 스위치를 9 V로. 트리거는 앞쪽 칸 왼쪽, USB-C 케이블 끝은 배터리 칸 쪽으로. 전원 스위치는 앞면 오른쪽 구멍에 밖에서 눌러 끼우고, 와고 E(2구)는 스위치 앞쪽 바닥에 붙입니다.", 7.5, V_STRIP,
+      ops=[("opacity", "B1_plinth_tray", 0.5), ("fly", "pdtrig", (0, 0, 40), 0.3, 1.3), ("fly", "dip", (0, 0, 40), 0.3, 1.3),
+           ("fly", "usbc_cable", (0, 0, 30), 2.0, 3.2),
+           ("fly", "pswitch", (40, 0, 0), 3.4, 4.6), ("fly", "pswitch_tabs", (40, 0, 0), 3.4, 4.6), ("fly", "wago_E", (0, 0, 40), 5.0, 6.0)],
+      labels=[("PD 트리거(딥 스위치 9 V)", (52, -64, P.PL_Z0 + 14), "base"),
+              ("전원 스위치", (P.PL_X - 4, P.SW_Y, P.SW_Z + 12), "base"), ("와고 E", (50, 79, P.PL_Z0 + 12), "base")]),
     S("E3", "E3. 덮개판 고정 · S6 (M3 × 12 접시머리) 6개", "왼쪽 탑 축받이 앞 홈에 너트 2개를 먼저 넣고, 덮개판을 얹어 6개를 조입니다.", 8.0, V_BASE,
-      ops=[("fly", "S8n_0", (0, 25, 0), 0.2, 0.8), ("fly", "S8n_1", (0, 25, 0), 0.5, 1.1), ("fly", "B2_deck_towers", (0, 0, 80), 1.3, 2.5)]
+      ops=[("opacity", "B1_plinth_tray", 1.0), ("fly", "S8n_0", (0, 25, 0), 0.2, 0.8), ("fly", "S8n_1", (0, 25, 0), 0.5, 1.1),
+           ("fly", "B2_deck_towers", (0, 0, 80), 1.3, 2.5)]
       + screws("S6", 6, 2.8, 7.6)),
     S("F1", "F1. 머리 내려놓기", "속 빈 축을 왼쪽 탑의 반달 축받이에, 허브를 오른쪽 탑 벽 앞에. 오른쪽은 아직 받침이 없으니 손으로 받칩니다.", 6.0, V_ALL,
       ops=[("head_down", None, 0.3, 4.5)]),
     S("F2", "F2. 선 6가닥을 탑 홈에 눌러 넣기", "탑 바깥쪽 홈(위 → 아래) → 아래 가로 홈 → 덮개판 내림 구멍 → 받침 앞 칸. 홈 위는 전기 테이프로.", 7.0, V_BASEL,
       ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55)] + grow(BWIRES[:2], 0.3, 3.0) + grow(BWIRES[2:], 3.0, 6.5),
       labels=[("탑 홈", (0, -91, -140)), ("내림 구멍", (50, -91, -172))]),
-    S("F3", "F3. 9 V 선 → PD 트리거 나사 단자", "빨강을 +, 검정을 −에 끼우고 작은 일자 드라이버로 조입니다.", 4.5, V_BASEL,
-      labels=[("+ 빨강", (52, -66, -198)), ("− 검정", (55, -66, -198))]),
+    S("F3", "F3. 9 V 선 → 스위치 · PD 트리거", "검정(P3)은 PD 트리거 −에 조입니다. 빨강(P2)은 와고 E에서 스위치 선 하나와 잇고, 스위치의 다른 선을 PD 트리거 +에 조입니다. 스위치는 끈 쪽(O)으로.", 6.0, V_BASEL,
+      ops=grow(SWIRES, 0.3, 3.5),
+      labels=[("+ 스위치 선 · − 검정", (51, -58, P.PL_Z0 + 12), "base"), ("와고 E", (50, 79, P.PL_Z0 + 16), "base")]),
     S("F4", "F4. 축받이 뚜껑 · S8 (M3 × 20) 2개 · 축 고리", "뚜껑을 덮고 위에서 2개를 조인 뒤, 축 끝 홈에 축 고리(H6)를 눌러 끼웁니다.", 7.0, V_TRUN,
       ops=[("opacity", "B2_deck_towers", 1.0), ("opacity", "B1_plinth_tray", 1.0), ("fly", "B5_tower_cap", (0, 0, 50), 0.2, 1.4)]
       + screws("S8", 2, 1.6, 4.6) + [("fly", "H6_trunnion_clip", (0, -30, 0), 5.0, 6.4)]),
@@ -716,14 +774,14 @@ STEPS = [
       ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55), ("fly", "bank", (0, -200, 0), 0.3, 2.5),
            ("fly", "bank_label", (0, -200, 0), 0.3, 2.5), ("fly", "B4_battery_door", (0, -60, 0), 3.0, 4.2),
            ("opacity_at", "B2_deck_towers", 1.0, 5.0), ("opacity_at", "B1_plinth_tray", 1.0, 5.0)]),
-    S("G1", "G1. 켜고 끄덕여 보기  −20° · 0° · +20°", "날개 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다.", 9.0, V_FRONT,
+    S("G1", "G1. 켜고 끄덕여 보기  −40° · 0° · +40°", "앞면 스위치를 켜고(I) 앱으로 끄덕여 봅니다. 날개 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다. 재는 동안은 모터를 끕니다.", 9.0, V_FRONT,
       ops=[("nod", None)]),
-    S("G2", "완성  가로 23.8 × 세로 14 × 높이 22.7 cm, 약 2.2 kg(추정)", "보조배터리와 모터가 받침 안에 들어가 밖으로 나오는 것이 없습니다. 기본은 선반 · 세면대 위에 그대로 세웁니다.", 7.0, V_ALL,
+    S("G2", "완성  가로 23.8 × 세로 14 × 높이 29.6 cm, 약 2.1 kg(추정)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 삼각대 없이 가구 위에 세우고, 놓은 자리와 방향은 폰 AR로 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
       ops=[("orbit", 70.0)]),
-    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 축은 벽에서 120 mm.", 8.0, V_WALL,
+    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 축은 벽에서 175 mm(−40°에서 날개가 벽과 13 mm).", 8.0, V_WALL,
       ops=[("show", ["wall"]), ("fly", "W1_wall_bracket", (0, 0, 80), 0.3, 1.8), ("fly", "cup_0", (-40, 0, 0), 2.0, 3.0),
            ("fly", "cup_1", (-40, 0, 0), 2.3, 3.3), ("whole_fly", (0, 0, 120), 3.6, 6.0), ("grow", "lanyard", 6.0, 7.6)]),
-    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.2 kg이 벽에서 10 cm 떨어져 있어 위쪽이 떨어지려는 힘을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
+    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.1 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽이 떨어지려는 힘을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
       ops=[]),
 ]
 
@@ -852,7 +910,7 @@ def apply(st, t, step, frames_t):
         elif k == "nod":
             T = step["dur"]
             u = t / T
-            st.nod = 20.0 * math.sin(2 * math.pi * u) if u < 1.0 else 0.0
+            st.nod = P.NOD_MAX * math.sin(2 * math.pi * u) if u < 1.0 else 0.0
         elif k == "orbit":
             pass
         elif k == "whole_fly":
@@ -925,11 +983,12 @@ def overlay(img, step, t, idx, n_steps, head_pos=None):
     d.rectangle((24, H - 22, 24 + (W - 48) * f, H - 16), fill=(45, 110, 200, 255))
     # labels
     fl = font(18, True)
-    for i, (txt, p) in enumerate(step["labels"]):
+    for i, lab in enumerate(step["labels"]):
+        txt, p = lab[0], lab[1]
         if t < 0.6:
             continue
         q = np.array(p, float)
-        if head_pos is not None:
+        if head_pos is not None and not (len(lab) > 2 and lab[2] == "base"):     # base labels do not move with the head
             q = head_pos(q)
         x, y = project(q)
         lx, ly = x + 40 + 0 * i, y - 46 - 26 * (i % 3)
@@ -986,9 +1045,10 @@ PRINT_ACTORS = []
 def print_bed(on):
     """A1: the STL files laid out on two print beds."""
     if not PRINT_ACTORS and on:
-        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H9_ring_plate", "H10_fins_x17",
-                 "W1_wall_bracket", "H7_column", "H11_column_sleeve", "H12_rail_buttress", "B3_tower_cover", "B4_battery_door",
-                 "H4_hub_right", "H5_trunnion_left", "B5_tower_cap", "H6_trunnion_clip", "H8_rails_x2", "H14_fin_gauge"]
+        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H9_plate_upper", "H16_plate_lower",
+                 "H10_fins_x17", "W1_wall_bracket", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve",
+                 "H12_rail_buttress", "B3_tower_cover", "B4_battery_door", "H4_hub_right", "H5_trunnion_left", "B5_tower_cap",
+                 "H6_trunnion_clip", "H8_rails_x2", "H14_fin_gauge"]
         x, y, rowh, col = 0.0, 0.0, 0.0, 0
         for f in files:
             r = vtk.vtkSTLReader()

@@ -20,15 +20,15 @@ V.RW.SetMultiSamples(8)
 V.build()
 st = V.State()
 V.apply(st, 1.0, V.STEPS[0], None)
-shots = {"정면": V.cam((0, 25, -100), 18, 16, 700), "비스듬히": V.cam((0, 25, -100), 40, 26, 720),
-         "뒤": V.cam((0, 25, -100), 215, 22, 720)}
+shots = {"정면": V.cam((0, 25, -88), 18, 14, 820), "비스듬히": V.cam((0, 25, -88), 40, 24, 840),
+         "뒤": V.cam((0, 25, -88), 215, 20, 840)}
 for name, view in shots.items():
     V.set_cam(view, None, 1.0, None)
     V.grab().save(os.path.join(OUT, f"수신기_외형_{name}.png"))
 # on the wall bracket
 st.visible |= {"wall", "W1_wall_bracket", "cup_0", "cup_1", "lanyard"}
 V.apply(st, 1.0, dict(ops=[], dur=1.0), None)
-V.set_cam(V.cam((-40, 25, -170), 35, 14, 980), None, 1.0, None)
+V.set_cam(V.cam((-60, 25, -140), 35, 12, 1080), None, 1.0, None)
 V.grab().save(os.path.join(OUT, "수신기_외형_벽.png"))
 print("ok")
 
@@ -58,5 +58,5 @@ def transparent(view, path, size=(1600, 1200)):
     img.save(path)
 
 
-transparent(V.cam((0, 25, -100), 40, 26, 640), os.path.join(OUT, "수신기_외형_투명.png"))
+transparent(V.cam((0, 25, -88), 40, 24, 760), os.path.join(OUT, "수신기_외형_투명.png"))
 print("ok2")

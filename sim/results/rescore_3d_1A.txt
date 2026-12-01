@@ -1,0 +1,168 @@
+
+### A 설계 2.4GHz   cfg=P0F   [simulation]
+  group four n=480
+    within 0.5 m  plane  67.9 %  | 3D  45.0 %      within 1 m  plane  89.6 % | 3D  83.5 %
+    error (m) mean median p90 p95:  plane  0.52  0.33  1.03  1.49 | 3D  0.72  0.53  1.33  1.89 | height  0.39  0.33  0.75  1.08
+    kind lodging  0.5 m plane  69.6 % | 3D  51.2 %    height median 0.30 m  n=240
+    kind restroom 0.5 m plane  65.8 % | 3D  32.5 %    height median 0.37 m  n=120
+    kind locker   0.5 m plane  66.7 % | 3D  45.0 %    height median 0.35 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 135): 3D 0.5 m  43.7 %, height  0.48  0.46  0.56  1.18
+    other cams (345): 3D 0.5 m  45.5 %, height  0.35  0.27  0.77  1.02
+    worst room (3D 0.5 m): restroom_d  32.5 % (plane  65.8 %)
+    per seed 3D 0.5 m: s0  38.8 %  s1  53.1 %  s2  43.1 %
+  group all  n=480
+    within 0.5 m  plane  83.5 %  | 3D  64.6 %      within 1 m  plane  94.8 % | 3D  91.9 %
+    error (m) mean median p90 p95:  plane  0.34  0.23  0.69  1.00 | 3D  0.52  0.43  0.87  1.33 | height  0.33  0.29  0.54  0.75
+    kind lodging  0.5 m plane  90.4 % | 3D  76.7 %    height median 0.23 m  n=240
+    kind restroom 0.5 m plane  78.3 % | 3D  50.0 %    height median 0.34 m  n=120
+    kind locker   0.5 m plane  75.0 % | 3D  55.0 %    height median 0.31 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 135): 3D 0.5 m  57.8 %, height  0.42  0.39  0.51  0.56
+    other cams (345): 3D 0.5 m  67.2 %, height  0.29  0.21  0.56  0.82
+    worst room (3D 0.5 m): restroom_d  50.0 % (plane  78.3 %)
+    per seed 3D 0.5 m: s0  65.6 %  s1  71.2 %  s2  56.9 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.31  0.30  0.50  0.53;  > 0.25 m  63.1 %, > 0.5 m   9.8 %
+  per-spot elevation error (deg) mean median p90 p95: all  9.39  6.85 19.51 26.31 | ceiling 12.00  8.96 23.76 30.05 | other  8.37  5.97 17.28 23.45
+
+### A real2 2.4GHz   cfg=P0F   [simulation]
+  group four n=480
+    within 0.5 m  plane  65.8 %  | 3D  43.3 %      within 1 m  plane  87.5 % | 3D  79.6 %
+    error (m) mean median p90 p95:  plane  0.56  0.34  1.16  1.81 | 3D  0.76  0.54  1.41  2.13 | height  0.41  0.34  0.84  1.14
+    kind lodging  0.5 m plane  68.3 % | 3D  49.2 %    height median 0.29 m  n=240
+    kind restroom 0.5 m plane  68.3 % | 3D  35.0 %    height median 0.39 m  n=120
+    kind locker   0.5 m plane  58.3 % | 3D  40.0 %    height median 0.37 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 135): 3D 0.5 m  40.7 %, height  0.49  0.46  0.56  1.18
+    other cams (345): 3D 0.5 m  44.3 %, height  0.37  0.27  0.85  1.07
+    worst room (3D 0.5 m): restroom_d  35.0 % (plane  68.3 %)
+    per seed 3D 0.5 m: s0  40.6 %  s1  49.4 %  s2  40.0 %
+  group all  n=480
+    within 0.5 m  plane  83.1 %  | 3D  62.3 %      within 1 m  plane  94.6 % | 3D  91.0 %
+    error (m) mean median p90 p95:  plane  0.36  0.25  0.70  1.01 | 3D  0.54  0.44  0.93  1.42 | height  0.34  0.30  0.56  0.81
+    kind lodging  0.5 m plane  89.6 % | 3D  71.7 %    height median 0.24 m  n=240
+    kind restroom 0.5 m plane  80.8 % | 3D  53.3 %    height median 0.35 m  n=120
+    kind locker   0.5 m plane  72.5 % | 3D  52.5 %    height median 0.34 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 135): 3D 0.5 m  52.6 %, height  0.43  0.39  0.51  0.56
+    other cams (345): 3D 0.5 m  66.1 %, height  0.30  0.22  0.62  0.89
+    worst room (3D 0.5 m): fitting_a  52.5 % (plane  72.5 %)
+    per seed 3D 0.5 m: s0  60.6 %  s1  68.8 %  s2  57.5 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.31  0.30  0.50  0.53;  > 0.25 m  63.1 %, > 0.5 m   9.8 %
+  per-spot elevation error (deg) mean median p90 p95: all  9.84  7.27 20.37 26.68 | ceiling 12.62  9.63 23.67 30.65 | other  8.75  6.42 18.40 25.12
+
+### B 설계 2.4GHz   cfg=P0F   [simulation]
+  group four n=480
+    within 0.5 m  plane  67.5 %  | 3D  44.0 %      within 1 m  plane  88.3 % | 3D  81.0 %
+    error (m) mean median p90 p95:  plane  0.52  0.34  1.12  1.42 | 3D  0.70  0.53  1.36  1.72 | height  0.37  0.35  0.57  1.05
+    kind lodging  0.5 m plane  79.6 % | 3D  60.0 %    height median 0.27 m  n=240
+    kind restroom 0.5 m plane  49.2 % | 3D  25.0 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  61.7 % | 3D  30.8 %    height median 0.43 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  30.4 %, height  0.53  0.46  1.12  1.30
+    other cams (365): 3D 0.5 m  48.2 %, height  0.32  0.27  0.56  0.90
+    worst room (3D 0.5 m): restroom_e  25.0 % (plane  49.2 %)
+    per seed 3D 0.5 m: s0  47.5 %  s1  40.6 %  s2  43.8 %
+  group all  n=480
+    within 0.5 m  plane  77.1 %  | 3D  56.0 %      within 1 m  plane  90.6 % | 3D  86.7 %
+    error (m) mean median p90 p95:  plane  0.42  0.26  0.97  1.37 | 3D  0.58  0.47  1.12  1.47 | height  0.33  0.31  0.54  0.74
+    kind lodging  0.5 m plane  93.8 % | 3D  75.0 %    height median 0.24 m  n=240
+    kind restroom 0.5 m plane  49.2 % | 3D  26.7 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  71.7 % | 3D  47.5 %    height median 0.41 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  44.3 %, height  0.45  0.45  0.53  0.55
+    other cams (365): 3D 0.5 m  59.7 %, height  0.30  0.24  0.53  0.87
+    worst room (3D 0.5 m): restroom_e  26.7 % (plane  49.2 %)
+    per seed 3D 0.5 m: s0  58.8 %  s1  53.1 %  s2  56.2 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.33  0.33  0.50  0.53;  > 0.25 m  66.5 %, > 0.5 m   9.4 %
+  per-spot elevation error (deg) mean median p90 p95: all 11.23  7.49 24.86 33.95 | ceiling 17.30 12.85 34.32 49.40 | other  9.31  6.29 22.06 29.87
+
+### B real2 2.4GHz   cfg=P0F   [simulation]
+  group four n=480
+    within 0.5 m  plane  60.4 %  | 3D  38.1 %      within 1 m  plane  86.2 % | 3D  79.6 %
+    error (m) mean median p90 p95:  plane  0.58  0.40  1.20  1.67 | 3D  0.75  0.57  1.43  1.80 | height  0.39  0.36  0.73  1.06
+    kind lodging  0.5 m plane  72.9 % | 3D  52.1 %    height median 0.29 m  n=240
+    kind restroom 0.5 m plane  42.5 % | 3D  21.7 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  53.3 % | 3D  26.7 %    height median 0.44 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  20.9 %, height  0.53  0.46  1.07  1.27
+    other cams (365): 3D 0.5 m  43.6 %, height  0.34  0.29  0.69  0.95
+    worst room (3D 0.5 m): restroom_e  21.7 % (plane  42.5 %)
+    per seed 3D 0.5 m: s0  41.2 %  s1  33.1 %  s2  40.0 %
+  group all  n=480
+    within 0.5 m  plane  73.5 %  | 3D  53.5 %      within 1 m  plane  90.0 % | 3D  86.2 %
+    error (m) mean median p90 p95:  plane  0.45  0.29  1.00  1.37 | 3D  0.61  0.48  1.18  1.47 | height  0.33  0.31  0.51  0.72
+    kind lodging  0.5 m plane  90.4 % | 3D  71.7 %    height median 0.26 m  n=240
+    kind restroom 0.5 m plane  45.0 % | 3D  24.2 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  68.3 % | 3D  46.7 %    height median 0.40 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  39.1 %, height  0.45  0.45  0.53  0.55
+    other cams (365): 3D 0.5 m  58.1 %, height  0.30  0.24  0.51  0.75
+    worst room (3D 0.5 m): restroom_e  24.2 % (plane  45.0 %)
+    per seed 3D 0.5 m: s0  58.8 %  s1  49.4 %  s2  52.5 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.33  0.33  0.50  0.53;  > 0.25 m  66.5 %, > 0.5 m   9.4 %
+  per-spot elevation error (deg) mean median p90 p95: all 11.69  7.87 26.14 34.55 | ceiling 18.31 13.83 36.90 48.38 | other  9.60  6.43 22.70 30.34
+
+### C 설계 2.4GHz   cfg=P0F   [simulation]
+  group four n=600
+    within 0.5 m  plane  69.5 %  | 3D  46.8 %      within 1 m  plane  84.7 % | 3D  79.7 %
+    error (m) mean median p90 p95:  plane  0.58  0.33  1.30  2.08 | 3D  0.77  0.52  1.53  2.31 | height  0.40  0.38  0.67  1.03
+    kind lodging  0.5 m plane  62.5 % | 3D  43.8 %    height median 0.35 m  n=240
+    kind restroom 0.5 m plane  85.8 % | 3D  50.8 %    height median 0.42 m  n=120
+    kind locker   0.5 m plane  68.3 % | 3D  47.9 %    height median 0.36 m  n=240
+    ceiling cams (within 0.3 m of ceiling, 147): 3D 0.5 m  37.4 %, height  0.52  0.46  0.54  1.21
+    other cams (453): 3D 0.5 m  49.9 %, height  0.36  0.31  0.72  0.97
+    worst room (3D 0.5 m): hotel_c  32.5 % (plane  52.5 %)
+    per seed 3D 0.5 m: s0  52.5 %  s1  43.5 %  s2  44.5 %
+  group all  n=600
+    within 0.5 m  plane  83.7 %  | 3D  63.2 %      within 1 m  plane  95.2 % | 3D  92.7 %
+    error (m) mean median p90 p95:  plane  0.34  0.24  0.70  0.94 | 3D  0.51  0.45  0.83  1.12 | height  0.33  0.33  0.50  0.59
+    kind lodging  0.5 m plane  85.4 % | 3D  60.4 %    height median 0.31 m  n=240
+    kind restroom 0.5 m plane  88.3 % | 3D  59.2 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  79.6 % | 3D  67.9 %    height median 0.32 m  n=240
+    ceiling cams (within 0.3 m of ceiling, 147): 3D 0.5 m  53.7 %, height  0.46  0.46  0.50  0.53
+    other cams (453): 3D 0.5 m  66.2 %, height  0.28  0.26  0.49  0.62
+    worst room (3D 0.5 m): hotel_c  53.3 % (plane  84.2 %)
+    per seed 3D 0.5 m: s0  68.0 %  s1  54.5 %  s2  67.0 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.33  0.34  0.49  0.51;  > 0.25 m  70.2 %, > 0.5 m   7.3 %
+  per-spot elevation error (deg) mean median p90 p95: all 10.12  7.28 21.23 30.19 | ceiling 14.33 10.32 27.62 38.49 | other  8.75  6.01 19.51 26.65
+
+### C real2 2.4GHz   cfg=P0F   [simulation]
+  group four n=600
+    within 0.5 m  plane  64.2 %  | 3D  40.7 %      within 1 m  plane  84.3 % | 3D  77.5 %
+    error (m) mean median p90 p95:  plane  0.60  0.37  1.26  1.94 | 3D  0.79  0.56  1.56  2.17 | height  0.41  0.38  0.79  1.10
+    kind lodging  0.5 m plane  56.2 % | 3D  36.2 %    height median 0.38 m  n=240
+    kind restroom 0.5 m plane  74.2 % | 3D  44.2 %    height median 0.42 m  n=120
+    kind locker   0.5 m plane  67.1 % | 3D  43.3 %    height median 0.36 m  n=240
+    ceiling cams (within 0.3 m of ceiling, 147): 3D 0.5 m  32.0 %, height  0.52  0.46  0.54  1.21
+    other cams (453): 3D 0.5 m  43.5 %, height  0.37  0.31  0.82  1.04
+    worst room (3D 0.5 m): pool_locker  25.8 % (plane  53.3 %)
+    per seed 3D 0.5 m: s0  46.5 %  s1  34.5 %  s2  41.0 %
+  group all  n=600
+    within 0.5 m  plane  82.8 %  | 3D  61.7 %      within 1 m  plane  95.3 % | 3D  92.3 %
+    error (m) mean median p90 p95:  plane  0.34  0.26  0.66  0.95 | 3D  0.52  0.46  0.83  1.13 | height  0.33  0.33  0.50  0.59
+    kind lodging  0.5 m plane  85.4 % | 3D  58.3 %    height median 0.31 m  n=240
+    kind restroom 0.5 m plane  84.2 % | 3D  58.3 %    height median 0.37 m  n=120
+    kind locker   0.5 m plane  79.6 % | 3D  66.7 %    height median 0.32 m  n=240
+    ceiling cams (within 0.3 m of ceiling, 147): 3D 0.5 m  49.0 %, height  0.47  0.46  0.50  0.54
+    other cams (453): 3D 0.5 m  65.8 %, height  0.28  0.26  0.48  0.63
+    worst room (3D 0.5 m): hotel_c  54.2 % (plane  85.0 %)
+    per seed 3D 0.5 m: s0  66.5 %  s1  49.5 %  s2  69.0 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.33  0.34  0.49  0.51;  > 0.25 m  70.2 %, > 0.5 m   7.3 %
+  per-spot elevation error (deg) mean median p90 p95: all 10.53  7.62 22.19 31.53 | ceiling 15.10 10.84 30.64 38.63 | other  9.05  6.45 19.55 27.23
+
+### B 설계 5GHz   cfg=P0F   [simulation]
+  group four n=480
+    within 0.5 m  plane  71.9 %  | 3D  48.8 %      within 1 m  plane  86.7 % | 3D  80.4 %
+    error (m) mean median p90 p95:  plane  0.51  0.30  1.19  1.55 | 3D  0.69  0.51  1.38  1.70 | height  0.36  0.33  0.55  0.95
+    kind lodging  0.5 m plane  82.5 % | 3D  62.9 %    height median 0.27 m  n=240
+    kind restroom 0.5 m plane  54.2 % | 3D  29.2 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  68.3 % | 3D  40.0 %    height median 0.42 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  30.4 %, height  0.50  0.46  0.55  1.02
+    other cams (365): 3D 0.5 m  54.5 %, height  0.32  0.27  0.54  0.86
+    worst room (3D 0.5 m): restroom_e  29.2 % (plane  54.2 %)
+    per seed 3D 0.5 m: s0  53.1 %  s1  43.8 %  s2  49.4 %
+  group all  n=480
+    within 0.5 m  plane  79.0 %  | 3D  61.3 %      within 1 m  plane  90.2 % | 3D  86.7 %
+    error (m) mean median p90 p95:  plane  0.40  0.24  0.97  1.37 | 3D  0.56  0.44  1.17  1.43 | height  0.32  0.31  0.51  0.57
+    kind lodging  0.5 m plane  92.1 % | 3D  78.8 %    height median 0.24 m  n=240
+    kind restroom 0.5 m plane  52.5 % | 3D  30.0 %    height median 0.38 m  n=120
+    kind locker   0.5 m plane  79.2 % | 3D  57.5 %    height median 0.39 m  n=120
+    ceiling cams (within 0.3 m of ceiling, 115): 3D 0.5 m  49.6 %, height  0.43  0.45  0.51  0.55
+    other cams (365): 3D 0.5 m  64.9 %, height  0.29  0.23  0.48  0.64
+    worst room (3D 0.5 m): restroom_e  30.0 % (plane  52.5 %)
+    per seed 3D 0.5 m: s0  63.1 %  s1  55.6 %  s2  65.0 %
+  grid limit (nearest candidate point, m) mean median p90 p95:  0.33  0.33  0.50  0.53;  > 0.25 m  66.5 %, > 0.5 m   9.4 %
+  per-spot elevation error (deg) mean median p90 p95: all 10.00  6.13 23.09 31.98 | ceiling 16.79 12.28 32.59 48.20 | other  7.86  4.95 18.29 26.43

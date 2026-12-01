@@ -1,0 +1,36 @@
+
+### P0   n=1080 cameras   [simulation]
+  four 3D 0.5 m  58.1 % (plane  71.9 %) 1 m  80.0 % | 3D err   0.68   0.42   1.48   2.12 | height   0.33   0.20   0.82   1.15 | lodging  57.9  restroom  62.9  locker  55.3
+  mix4 3D 0.5 m  63.7 % (plane  73.7 %) 1 m  84.9 % | 3D err   0.63   0.37   1.30   2.19 | height   0.26   0.15   0.64   0.87 | lodging  70.4  restroom  71.7  locker  49.4
+  all  3D 0.5 m  79.4 % (plane  86.4 %) 1 m  93.0 % | 3D err   0.40   0.27   0.80   1.22 | height   0.20   0.12   0.45   0.66 | lodging  87.1  restroom  74.2  locker  72.8
+  worst room (four, 3D 0.5 m): hotel_c  42.5 %;  per seed: s0  56.9 s1  58.3 s2  59.2
+  ceiling cams 282: four 3D 0.5 m  69.9 % | others  54.0 %
+  one spot azimuth err (deg) mean median p90 p95  13.66   4.15  42.11  68.45 | elevation err   8.75   5.52  20.51  27.54
+  looks per spot 3.00 (motor moves per spot 2.00, nodded spots 100.0 %)
+
+### P0A   n=1080 cameras   [simulation]
+  four 3D 0.5 m  57.8 % (plane  71.9 %) 1 m  79.8 % | 3D err   0.68   0.42   1.49   2.08 | height   0.34   0.20   0.83   1.20 | lodging  57.3  restroom  62.5  locker  55.3
+  mix4 3D 0.5 m  64.1 % (plane  74.0 %) 1 m  85.0 % | 3D err   0.62   0.37   1.28   2.12 | height   0.26   0.15   0.64   0.88 | lodging  70.8  restroom  71.7  locker  50.0
+  all  3D 0.5 m  79.4 % (plane  86.5 %) 1 m  93.0 % | 3D err   0.39   0.27   0.79   1.21 | height   0.20   0.12   0.43   0.66 | lodging  86.9  restroom  74.2  locker  72.8
+  worst room (four, 3D 0.5 m): hotel_c  41.7 %;  per seed: s0  56.9 s1  57.2 s2  59.2
+  ceiling cams 282: four 3D 0.5 m  68.8 % | others  53.9 %
+  one spot azimuth err (deg) mean median p90 p95  13.66   4.15  42.11  68.45 | elevation err   8.85   5.66  20.64  27.59
+  looks per spot 2.95 (motor moves per spot 1.95, nodded spots 97.4 %)
+
+### FLIP   n=1080 cameras   [simulation]
+  four 3D 0.5 m  53.5 % (plane  66.7 %) 1 m  78.8 % | 3D err   0.74   0.44   1.59   2.39 | height   0.34   0.21   0.83   1.09 | lodging  53.5  restroom  57.1  locker  51.1
+  mix4 3D 0.5 m  59.8 % (plane  71.1 %) 1 m  82.7 % | 3D err   0.70   0.40   1.54   2.50 | height   0.28   0.15   0.68   0.97 | lodging  68.5  restroom  63.3  locker  45.8
+  all  3D 0.5 m  75.6 % (plane  83.3 %) 1 m  91.1 % | 3D err   0.43   0.29   0.90   1.33 | height   0.21   0.12   0.50   0.72 | lodging  82.3  restroom  75.8  locker  66.7
+  worst room (four, 3D 0.5 m): pool_locker  40.8 %;  per seed: s0  55.0 s1  54.7 s2  50.8
+  ceiling cams 282: four 3D 0.5 m  63.5 % | others  50.0 %
+  one spot azimuth err (deg) mean median p90 p95  15.69   5.10  47.18  72.64 | elevation err  10.00   6.01  23.70  33.29
+  looks per spot 2.00 (motor moves per spot 2.00, nodded spots 100.0 %)
+
+## judgement 1 (vs P0, group four): 3D 0.5 m paired diff, room bootstrap 95 %; azimuth mean ratio
+  P0A    diff  -0.4 %p [ -0.7,  +0.0] n=1080 | azimuth mean 13.66 vs 13.66 ( -0.0 %) -> replaces the nod
+  FLIP   diff  -4.6 %p [ -7.2,  -2.5] n=1080 | azimuth mean 15.69 vs 13.66 (+14.9 %) -> no
+
+## judgement 2 (same head): mix4 - four, 3D 0.5 m paired diff, room bootstrap 95 %
+  P0      +5.6 %p [ -0.6, +11.3] -> not shown
+  P0A     +6.3 %p [ +0.1, +12.1] -> helps
+  FLIP    +6.3 %p [ -0.7, +12.4] -> not shown

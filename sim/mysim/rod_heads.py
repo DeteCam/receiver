@@ -86,12 +86,51 @@ def _rect_box(z_top, x0, x1, hy, height, mesh):
     return w
 
 
+def _rect_plate(z, x0, x1, hy, mesh):
+    """One-layer wire grid (a board's ground plane) x0..x1 by -hy..hy at height z."""
+    nx = int(round((x1 - x0) / mesh)); ny = int(round(2 * hy / mesh))
+    xs = np.linspace(x0, x1, nx + 1); ys = np.linspace(-hy, hy, ny + 1)
+    rad = mesh / (2.0 * np.pi)
+    w = []
+    for y in ys:
+        for i in range(nx):
+            w.append((1, (xs[i], y, z), (xs[i + 1], y, z), rad))
+    for x in xs:
+        for j in range(ny):
+            w.append((1, (x, ys[j], z), (x, ys[j + 1], z), rad))
+    return w
+
+
+def _parts(z_top, mesh):
+    """plan_20261201_3d_best.md "추가 13": the metal inside a 3-D printed (plastic) box, the plastic left out.
+    Switch board 101 x 68 mm at z_top (the cables land on it), computer board 90 x 68 mm 22.5 mm lower on four
+    stand-offs, motor 45 x 45 x 45 mm under the computer board, joined by one wire."""
+    z2 = z_top - 22.5
+    w = _rect_plate(z_top, -56.25, 45.0, 33.75, mesh) + _rect_plate(z2, -45.0, 45.0, 33.75, mesh)
+    for x in (-45.0, 45.0):
+        for y in (-33.75, 33.75):
+            w.append(_w((x, y, z_top), (x, y, z2), 1.5))
+    zm = z2 - 11.25
+    w += _rect_box(zm, 0.0, 45.0, 22.5, 45.0, mesh)
+    w.append(_w((22.5, 0.0, z2), (22.5, 0.0, zm), 1.5))
+    return w
+
+
 def _with_layout(z_top_mm, half_w=45.0, height=35.0, mesh_mm=11.25, sides=True, rad_mm=None):
-    if LAY is not None and LAY.get("box"):
+    if LAY is not None and LAY.get("parts"):
+        w = _parts(z_top_mm, mesh_mm)
+    elif LAY is not None and LAY.get("box"):
         bx0, bx1, bhy, bh = LAY["box"]
         w = _rect_box(z_top_mm, bx0, bx1, bhy, bh, mesh_mm)
     else:
         w = _orig_box(z_top_mm, half_w=half_w, height=height, mesh_mm=mesh_mm, sides=sides, rad_mm=rad_mm)
+    if LAY is not None and LAY.get("box2"):
+        # plan_20261201_3d_best.md "추가 10": a second (big) metal block further below, joined to the first box by one
+        # wire (the electronics split in two: only the switch board stays under the ring)
+        bx0, bx1, bhy, bh, zt2 = LAY["box2"]
+        z_bot1 = z_top_mm - (LAY["box"][3] if LAY.get("box") else height)
+        w = w + _rect_box(zt2, bx0, bx1, bhy, bh, mesh_mm)
+        w.append(_w((0.0, 0.0, z_bot1), (0.0, 0.0, zt2), 1.5))
     del EXTRA_LOADS[:]
     if LAY is None:
         return w
@@ -184,6 +223,30 @@ def _with_layout(z_top_mm, half_w=45.0, height=35.0, mesh_mm=11.25, sides=True, 
             w.append(_w((-45.0, ys, 0.0), (-45.0, ys, z_top_mm), tr))
             if LAY.get("trunk_ohm"):
                 EXTRA_LOADS.append((len(w), 1, w[-1][0], float(LAY["trunk_ohm"])))
+        return w
+    if LAY["kind"] == "back2":
+        # zig-zag ring (elements alternately at +dz / -dz, plan_20261201_3d_best.md "추가 8"): one herringbone per tier,
+        # so every cable stays in the plane of its own tier; the trunk at the back rim joins both tiers and the
+        # reference cable (film at the centre, z = 0) and drops to the box top
+        ys = -11.25
+        dz = float(LAY["dz"])
+        zk = [dz if k % 2 == 0 else -dz for k in range(16)]
+        S = [(54.0 * np.cos(2.0 * np.pi * k / 16), 54.0 * np.sin(2.0 * np.pi * k / 16), zk[k]) for k in range(16)]
+        sl = float(LAY.get("chevron", 1.0))
+        node = {k: float(np.clip(5.625 * round((S[k][0] - sl * abs(S[k][1] - ys)) / 5.625), -45.0, 45.0)) for k in range(16)}
+        for z in (dz, -dz):
+            ks = [k for k in range(16) if zk[k] == z]
+            xs = sorted({node[k] for k in ks} | {-45.0}, reverse=True)
+            for k in ks:
+                w.append(_w(S[k], (node[k], ys, z), 0.565))
+            for a, b2 in zip(xs[:-1], xs[1:]):
+                w.append(_w((a, ys, z), (b2, ys, z), 1.5))
+        w.append(_w((0.0, -6.0, 0.0), (0.0, ys, 0.0), 0.565))
+        w.append(_w((0.0, ys, 0.0), (-45.0, ys, 0.0), 0.565))
+        tr = float(LAY.get("trunk_rad", 2.0))
+        w.append(_w((-45.0, ys, dz), (-45.0, ys, 0.0), tr))
+        w.append(_w((-45.0, ys, 0.0), (-45.0, ys, -dz), tr))
+        w.append(_w((-45.0, ys, -dz), (-45.0, ys, z_top_mm), tr))
         return w
     # rods on a plate
     z_plate = -float(LAY["d_base"])
@@ -317,12 +380,44 @@ LAYOUTS = {
     # plan_20261126_risk3.md section 3: off ports of a reflective switch seen through the cable (|gamma| 0.78)
     "t1": dict(kind="back", z_top=-88.9, ref_dz=0.0, off_z=(404.5, 0.0)),        # reflection phase 0 deg
     "t2": dict(kind="back", z_top=-88.9, ref_dz=0.0, off_z=(12.2, 48.5)),        # reflection phase 90 deg
+    # plan_20261201_3d_best.md "추가 8": zig-zag +-40 mm with two herringbone tiers; zbk2i = with the real-size box
+    "zk2i": dict(kind="back2", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0,
+                 cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)])),
+    "zbk2i": dict(kind="back2", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0,
+                  box=(-67.5, 67.5, 78.75, 56.25),
+                  cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)])),
+    # plan_20261201_3d_best.md "추가 10": K2i cables + small box under the ring + the real-size metal block 200 / 300 mm below
+    "sk2i20": dict(kind="back", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, box2=(-67.5, 67.5, 78.75, 56.25, -200.0)),
+    "sk2i30": dict(kind="back", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, box2=(-67.5, 67.5, 78.75, 56.25, -300.0)),
+    # plan_20261201_3d_best.md "추가 9": XT40 (zig-zag +-40 mm, elements slanted +-45 deg in the tangential plane) with the
+    # two-tier herringbone cables and the small box (split electronics); the box top is 28 mm under the lowest element end
+    "xk2i": dict(kind="back2", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0,
+                 cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)],
+                          elem_slant_deg=[45.0 if k % 2 == 0 else -45.0 for k in range(16)])),
+    # xk2j: the same head with the box raised by 40 mm, so that the longest cable (upper tier) is 298 mm and the ordered
+    # 300 mm film antennas reach; the box top is then 88.9 mm under the centre plane (28 mm under the lowest element end)
+    "xk2j": dict(kind="back2", z_top=-48.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0,
+                 cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)],
+                          elem_slant_deg=[45.0 if k % 2 == 0 else -45.0 for k in range(16)])),
+    # zk2j: zig-zag with the small box raised by 40 mm (longest cable 298 mm, buildable with the 300 mm film antennas);
+    # the box top is 88.9 mm under the centre plane, 20 mm under the lower tier's element ends
+    "zk2j": dict(kind="back2", z_top=-48.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0,
+                 cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)])),
+    # plan "추가 13": K2i cables + only the metal of the parts (boards and motor) inside a plastic box
+    "rk2i": dict(kind="back", z_top=-88.9, ref_dz=0.0, thin_fix=True, chevron=1.0, parts=True),
+    # plan "추가 13": zig-zag, box raised for the 300 mm cables (as zk2j), with only the metal of the parts (plastic box)
+    "zrk2j": dict(kind="back2", z_top=-48.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0, parts=True,
+                  cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)])),
+    # plan "추가 14": XT40 buildable with the 300 mm cables (as xk2j), plastic box (only the parts' metal)
+    "xrk2j": dict(kind="back2", z_top=-48.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0, parts=True,
+                  cfg=dict(n_elem=16, diam_mm=120.0, kind="custom", elem_xyz_mm=[[60.0 * float(np.cos(2.0 * np.pi * k / 16)), 60.0 * float(np.sin(2.0 * np.pi * k / 16)), 40.0 if k % 2 == 0 else -40.0] for k in range(16)],
+                           elem_slant_deg=[45.0 if k % 2 == 0 else -45.0 for k in range(16)])),
     "k5": dict(kind="l5", z_top=-88.9, ref_dz=0.0,
                cfg=dict(n_elem=16, diam_mm=0.0, kind="custom", elem_xyz_mm=[[float(x), float(y), 0.0] for x, y in P17[:16]])),
 }
 SPECS = {}
 for _name in LAYOUTS:
-    for _t in (0, 20, -20):
+    for _t in (0, 20, -20, 40, -40):
         SPECS[f"d120_16{_name}" + ("" if _t == 0 else f"_ty{_t:+d}")] = (_name, float(_t))
 BANDS = {"2g4": 2437.0, "5g": 5220.0}
 

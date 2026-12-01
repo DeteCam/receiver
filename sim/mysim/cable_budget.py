@@ -8,7 +8,10 @@ faces the back, its plug points 5 to 7.5 mm behind the bundle.
   k2i  slanted ribs (45 deg), bundle inside the back rim (the wiring chosen on 2026-11-27)
   k2   slanted ribs, bundle outside the ring, 78.75 mm behind the axis
   k2n  slanted ribs, bundle outside the ring, 67.5 mm behind the axis
-Run: python3 mysim/cable_budget.py [layout, default k2i] [box top in mm below the ring plane, default 88.9]"""
+  xt   XT40W40 (2026-12-01, rod_heads.py "xrk2j"): elements alternately 40 mm above (even k) / below (odd k) the centre
+       plane, slanted ribs in each tier plane (no centre clearance step, as kind "back2"), the bundle runs from the upper
+       tier past the centre plane and the lower tier to the box top
+Run: python3 mysim/cable_budget.py [layout, default k2i] [box top in mm below the ring (centre) plane, default 88.9]"""
 import sys
 import numpy as np
 
@@ -16,7 +19,9 @@ YS = -11.25
 SQUARE = {0: 50.0, 1: 45.0, 15: 45.0, 2: 33.75, 14: 33.75, 3: 22.5, 13: 22.5, 4: 11.25, 12: 11.25,
           5: -11.25, 11: -11.25, 6: -33.75, 10: -33.75, 7: -45.0, 8: -45.0, 9: -45.0}
 # layout: (slanted ribs, bundle x, plug line of the 8-port edge behind the bundle [mm])
-LAYOUTS = {"k1": (False, -45.0, 7.5), "k2i": (True, -45.0, 7.5), "k2": (True, -78.75, 7.5), "k2n": (True, -67.5, 5.0)}
+LAYOUTS = {"k1": (False, -45.0, 7.5), "k2i": (True, -45.0, 7.5), "k2": (True, -78.75, 7.5), "k2n": (True, -67.5, 5.0),
+           "xt": ("back2", -45.0, 7.5)}
+TIER = {"xt": 40.0}       # tier height of the zig-zag layouts (even k up, odd k down)
 
 
 def elem_xy(k):
@@ -35,6 +40,8 @@ def nodes(slanted):
     """Spine node of every rib (same rule as rod_heads.py: 45 deg, 5.625 mm steps, 10 mm clear of the centre)."""
     if not slanted:
         return dict(SQUARE)
+    if slanted == "back2":
+        return {k: float(np.clip(5.625 * round((elem_xy(k)[0] - abs(elem_xy(k)[1] - YS)) / 5.625), -45.0, 45.0)) for k in range(16)}
     n = {}
     for k in range(16):
         x, y = elem_xy(k)
@@ -64,7 +71,8 @@ def main():
     z_top = float(sys.argv[2]) if len(sys.argv) > 2 else 88.9
     slanted, gx, back = LAYOUTS[name]
     node = nodes(slanted)
-    elem = np.array([in_plane(k, node, gx) + z_top for k in range(16)])
+    dz = TIER.get(name, 0.0)
+    elem = np.array([in_plane(k, node, gx) + z_top + (dz if k % 2 == 0 else -dz) for k in range(16)])
     port = np.array(ports(gx, back))
     eo = np.argsort(-elem)             # longest cables to the nearest ports minimises the longest total
     po = np.argsort(port)

@@ -1,0 +1,47 @@
+
+### P0   n=1080 cameras   [simulation]
+  four 3D 0.5 m  58.1 % (plane  71.9 %) 1 m  80.0 % | 3D err   0.68   0.42   1.48   2.12 | height   0.33   0.20   0.82   1.15 | lodging  57.9  restroom  62.9  locker  55.3
+  mix4 3D 0.5 m  63.7 % (plane  73.7 %) 1 m  84.9 % | 3D err   0.63   0.37   1.30   2.19 | height   0.26   0.15   0.64   0.87 | lodging  70.4  restroom  71.7  locker  49.4
+  all  3D 0.5 m  79.4 % (plane  86.4 %) 1 m  93.0 % | 3D err   0.40   0.27   0.80   1.22 | height   0.20   0.12   0.45   0.66 | lodging  87.1  restroom  74.2  locker  72.8
+  worst room (four, 3D 0.5 m): hotel_c  42.5 %;  per seed: s0  56.9 s1  58.3 s2  59.2
+  ceiling cams 282: four 3D 0.5 m  69.9 % | others  54.0 %
+  one spot azimuth err (deg) mean median p90 p95  13.66   4.15  42.11  68.45 | elevation err   8.75   5.52  20.51  27.54
+  looks per spot 3.00 (motor moves per spot 2.00, nodded spots 100.0 %)
+
+### P0A   n=1080 cameras   [simulation]
+  four 3D 0.5 m  57.8 % (plane  71.9 %) 1 m  79.8 % | 3D err   0.68   0.42   1.49   2.08 | height   0.34   0.20   0.83   1.20 | lodging  57.3  restroom  62.5  locker  55.3
+  mix4 3D 0.5 m  64.1 % (plane  74.0 %) 1 m  85.0 % | 3D err   0.62   0.37   1.28   2.12 | height   0.26   0.15   0.64   0.88 | lodging  70.8  restroom  71.7  locker  50.0
+  all  3D 0.5 m  79.4 % (plane  86.5 %) 1 m  93.0 % | 3D err   0.39   0.27   0.79   1.21 | height   0.20   0.12   0.43   0.66 | lodging  86.9  restroom  74.2  locker  72.8
+  worst room (four, 3D 0.5 m): hotel_c  41.7 %;  per seed: s0  56.9 s1  57.2 s2  59.2
+  ceiling cams 282: four 3D 0.5 m  68.8 % | others  53.9 %
+  one spot azimuth err (deg) mean median p90 p95  13.66   4.15  42.11  68.45 | elevation err   8.85   5.66  20.64  27.59
+  looks per spot 2.95 (motor moves per spot 1.95, nodded spots 97.4 %)
+
+### D3   n=1080 cameras   [simulation]
+  four 3D 0.5 m  52.7 % (plane  60.8 %) 1 m  77.6 % | 3D err   0.76   0.47   1.66   2.47 | height   0.28   0.17   0.66   0.94 | lodging  54.8  restroom  56.2  locker  47.5
+  mix4 3D 0.5 m  58.4 % (plane  64.8 %) 1 m  83.0 % | 3D err   0.73   0.41   1.55   2.62 | height   0.22   0.14   0.49   0.76 | lodging  66.2  restroom  60.8  locker  46.4
+  all  3D 0.5 m  73.1 % (plane  78.7 %) 1 m  91.7 % | 3D err   0.44   0.29   0.93   1.22 | height   0.18   0.11   0.40   0.57 | lodging  80.6  restroom  70.0  locker  65.3
+  worst room (four, 3D 0.5 m): fitting_a  35.8 %;  per seed: s0  52.2 s1  54.4 s2  51.4
+  ceiling cams 282: four 3D 0.5 m  60.3 % | others  50.0 %
+  one spot azimuth err (deg) mean median p90 p95  16.90   5.81  52.86  76.92 | elevation err   8.87   4.24  22.63  34.57
+  looks per spot 1.00 (motor moves per spot 0.00, nodded spots 0.0 %)
+
+### X8   n=1080 cameras   [simulation]
+  four 3D 0.5 m  46.5 % (plane  56.3 %) 1 m  73.4 % | 3D err   0.82   0.54   1.82   2.54 | height   0.30   0.20   0.69   0.94 | lodging  44.0  restroom  52.1  locker  46.1
+  mix4 3D 0.5 m  53.2 % (plane  61.1 %) 1 m  79.0 % | 3D err   0.81   0.46   2.07   2.89 | height   0.26   0.15   0.64   0.83 | lodging  62.3  restroom  53.3  locker  41.1
+  all  3D 0.5 m  70.8 % (plane  77.8 %) 1 m  90.3 % | 3D err   0.48   0.32   0.99   1.40 | height   0.19   0.12   0.47   0.66 | lodging  78.5  restroom  71.2  locker  60.3
+  worst room (four, 3D 0.5 m): hotel_c  33.3 %;  per seed: s0  46.7 s1  49.4 s2  43.3
+  ceiling cams 282: four 3D 0.5 m  52.5 % | others  44.4 %
+  one spot azimuth err (deg) mean median p90 p95  19.69   7.59  56.04  87.80 | elevation err   9.75   5.19  24.92  34.60
+  looks per spot 1.00 (motor moves per spot 0.00, nodded spots 0.0 %)
+
+## judgement 1 (vs P0, group four): 3D 0.5 m paired diff, room bootstrap 95 %; azimuth mean ratio
+  P0A    diff  -0.4 %p [ -0.7,  +0.0] n=1080 | azimuth mean 13.66 vs 13.66 ( -0.0 %) -> replaces the nod
+  D3     diff  -5.5 %p [ -9.0,  -2.0] n=1080 | azimuth mean 16.90 vs 13.66 (+23.7 %) -> no
+  X8     diff -11.7 %p [-13.9,  -9.6] n=1080 | azimuth mean 19.69 vs 13.66 (+44.2 %) -> no
+
+## judgement 2 (same head): mix4 - four, 3D 0.5 m paired diff, room bootstrap 95 %
+  P0      +5.6 %p [ -0.6, +11.3] -> not shown
+  P0A     +6.3 %p [ +0.1, +12.1] -> helps
+  D3      +5.7 %p [ -0.1, +11.7] -> not shown
+  X8      +6.8 %p [ -0.9, +14.6] -> not shown

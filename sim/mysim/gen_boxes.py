@@ -1,0 +1,25 @@
+"""Object boxes of the realistic rooms (no ray tracing), for the "stand where the estimated point can be seen" rule of
+mysim/home3d.py.  Output: data_real/boxes_<variant>.npy = {(scene, seed): (lo (n, 3), hi (n, 3))}; room shell and
+people are left out.  Run: python3 mysim/gen_boxes.py [nop]"""
+import os
+import sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
+import real_scenes as R  # noqa: E402
+import real_meta as M  # noqa: E402
+
+SHELL = ("floor", "ceil", "wx0", "wxl", "wy0", "wyw")
+var = sys.argv[1] if len(sys.argv) > 1 else "nop"
+out = {}
+for sc in R.SET_A + R.SET_B + R.SET_C + R.SET_D:
+    if sc in R.EXAM:
+        continue
+    for s in (0, 1, 2):
+        m = M.meta_for(sc, s, var)
+        bx = [(lo, hi) for lo, hi, mat, tag in m["boxes"] if tag not in SHELL and mat != "body"]
+        out[(sc, s)] = (np.array([b[0] for b in bx], dtype=np.float64), np.array([b[1] for b in bx], dtype=np.float64))
+    print(sc, len(bx), flush=True)
+np.save(os.path.join(os.path.dirname(HERE), "data_real", f"boxes_{var}.npy"), out, allow_pickle=True)

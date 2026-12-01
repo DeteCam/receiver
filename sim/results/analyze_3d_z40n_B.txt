@@ -1,0 +1,47 @@
+
+### P0   n=480 cameras   [simulation]
+  four 3D 0.5 m  56.9 % (plane  68.5 %) 1 m  81.0 % | 3D err   0.65   0.43   1.47   1.85 | height   0.34   0.19   0.79   1.00 | lodging  70.4  restroom  39.2  locker  47.5
+  mix4 3D 0.5 m  57.5 % (plane  66.0 %) 1 m  76.0 % | 3D err   0.74   0.39   1.68   2.49 | height   0.34   0.18   0.85   1.02 | lodging  77.9  restroom  34.2  locker  40.0
+  all  3D 0.5 m  72.1 % (plane  79.8 %) 1 m  86.0 % | 3D err   0.49   0.28   1.22   1.56 | height   0.25   0.14   0.65   0.87 | lodging  90.4  restroom  41.7  locker  65.8
+  worst room (four, 3D 0.5 m): restroom_e  39.2 %;  per seed: s0  61.9 s1  56.9 s2  51.9
+  ceiling cams 115: four 3D 0.5 m  71.3 % | others  52.3 %
+  one spot azimuth err (deg) mean median p90 p95  15.95   4.66  47.04  81.84 | elevation err  11.11   6.65  27.47  35.47
+  looks per spot 3.00 (motor moves per spot 2.00, nodded spots 100.0 %)
+
+### P0A   n=480 cameras   [simulation]
+  four 3D 0.5 m  56.7 % (plane  68.5 %) 1 m  81.0 % | 3D err   0.65   0.43   1.47   1.85 | height   0.34   0.19   0.79   1.00 | lodging  70.0  restroom  39.2  locker  47.5
+  mix4 3D 0.5 m  57.5 % (plane  65.8 %) 1 m  75.8 % | 3D err   0.74   0.39   1.68   2.49 | height   0.34   0.18   0.85   1.02 | lodging  77.9  restroom  34.2  locker  40.0
+  all  3D 0.5 m  71.9 % (plane  79.6 %) 1 m  85.8 % | 3D err   0.49   0.28   1.24   1.56 | height   0.25   0.14   0.65   0.87 | lodging  90.4  restroom  41.7  locker  65.0
+  worst room (four, 3D 0.5 m): restroom_e  39.2 %;  per seed: s0  61.9 s1  56.2 s2  51.9
+  ceiling cams 115: four 3D 0.5 m  70.4 % | others  52.3 %
+  one spot azimuth err (deg) mean median p90 p95  15.95   4.66  47.04  81.84 | elevation err  11.11   6.65  27.47  35.47
+  looks per spot 2.99 (motor moves per spot 1.99, nodded spots 99.3 %)
+
+### Z40N   n=480 cameras   [simulation]
+  four 3D 0.5 m  57.3 % (plane  68.3 %) 1 m  80.2 % | 3D err   0.63   0.40   1.43   1.75 | height   0.29   0.17   0.70   0.97 | lodging  71.7  restroom  38.3  locker  47.5
+  mix4 3D 0.5 m  57.5 % (plane  65.4 %) 1 m  74.6 % | 3D err   0.74   0.36   1.71   2.42 | height   0.30   0.13   0.83   1.01 | lodging  77.5  restroom  35.0  locker  40.0
+  all  3D 0.5 m  73.5 % (plane  79.6 %) 1 m  85.8 % | 3D err   0.48   0.26   1.26   1.66 | height   0.23   0.11   0.61   0.85 | lodging  93.3  restroom  42.5  locker  65.0
+  worst room (four, 3D 0.5 m): restroom_e  38.3 %;  per seed: s0  63.1 s1  55.0 s2  53.8
+  ceiling cams 115: four 3D 0.5 m  67.8 % | others  54.0 %
+  one spot azimuth err (deg) mean median p90 p95  15.28   4.83  42.93  76.73 | elevation err   9.67   4.51  25.59  37.41
+  looks per spot 3.00 (motor moves per spot 2.00, nodded spots 100.0 %)
+
+### Z40NA   n=480 cameras   [simulation]
+  four 3D 0.5 m  57.3 % (plane  68.3 %) 1 m  80.2 % | 3D err   0.63   0.40   1.43   1.75 | height   0.29   0.17   0.70   0.97 | lodging  71.7  restroom  38.3  locker  47.5
+  mix4 3D 0.5 m  57.3 % (plane  65.2 %) 1 m  74.4 % | 3D err   0.74   0.36   1.72   2.43 | height   0.30   0.13   0.83   1.01 | lodging  77.5  restroom  35.0  locker  39.2
+  all  3D 0.5 m  73.5 % (plane  79.6 %) 1 m  85.8 % | 3D err   0.48   0.26   1.26   1.66 | height   0.23   0.11   0.61   0.85 | lodging  93.3  restroom  42.5  locker  65.0
+  worst room (four, 3D 0.5 m): restroom_e  38.3 %;  per seed: s0  63.1 s1  55.0 s2  53.8
+  ceiling cams 115: four 3D 0.5 m  67.8 % | others  54.0 %
+  one spot azimuth err (deg) mean median p90 p95  15.28   4.83  42.93  76.73 | elevation err   9.67   4.51  25.59  37.41
+  looks per spot 3.00 (motor moves per spot 2.00, nodded spots 99.8 %)
+
+## judgement 1 (vs P0, group four): 3D 0.5 m paired diff, room bootstrap 95 %; azimuth mean ratio
+  P0A    diff  -0.2 %p [ -0.6,  +0.0] n=480 | azimuth mean 15.95 vs 15.95 ( +0.0 %) -> replaces the nod
+  Z40N   diff  +0.4 %p [ -0.6,  +1.9] n=480 | azimuth mean 15.28 vs 15.95 ( -4.2 %) -> replaces the nod
+  Z40NA  diff  +0.4 %p [ -0.6,  +1.9] n=480 | azimuth mean 15.28 vs 15.95 ( -4.2 %) -> replaces the nod
+
+## judgement 2 (same head): mix4 - four, 3D 0.5 m paired diff, room bootstrap 95 %
+  P0      +0.6 %p [ -6.2, +10.6] -> not shown
+  P0A     +0.8 %p [ -6.2, +11.2] -> not shown
+  Z40N    +0.2 %p [ -5.4,  +6.7] -> not shown
+  Z40NA   +0.0 %p [ -5.8,  +6.7] -> not shown

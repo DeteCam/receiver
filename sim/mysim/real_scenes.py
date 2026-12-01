@@ -26,19 +26,25 @@ import gen_scenes as G  # noqa: E402
 SET_A = ["motel_a", "restroom_d", "fitting_a", "pension_a", "exam_s"]
 SET_B = ["goshiwon_a", "studio_b", "restroom_e", "sauna_locker", "lecture_c", "seminar_g"]
 SET_C = ["hotel_c", "guesthouse_d", "restroom_f", "pool_locker", "fitting_b"]     # second held-out set (plan section 9)
+# third held-out set (plan sim/plan_20261201_3d_best.md, written on 2026-12-01 before any result on these rooms):
+# a public bath (a kind of room no earlier set has) and one more room of each earlier kind
+SET_D = ["bathhouse_h", "motel_e", "restroom_g", "locker_h"]
 REAL_SCENES = SET_A + SET_B + SET_C
 EXAM = ("exam_s", "lecture_c", "seminar_g")
 KIND = {"motel_a": "lodging", "pension_a": "lodging", "goshiwon_a": "lodging", "studio_b": "lodging",
         "restroom_d": "restroom", "restroom_e": "restroom", "fitting_a": "locker", "sauna_locker": "locker",
         "exam_s": "exam", "lecture_c": "exam", "seminar_g": "exam",
         "hotel_c": "lodging", "guesthouse_d": "lodging", "restroom_f": "restroom", "pool_locker": "locker",
-        "fitting_b": "locker"}
+        "fitting_b": "locker",
+        "bathhouse_h": "bath", "motel_e": "lodging", "restroom_g": "restroom", "locker_h": "locker"}
 DIMS = {"motel_a": (4.2, 6.6, 2.4), "restroom_d": (5.6, 7.2, 2.6), "fitting_a": (7.0, 5.5, 2.6),
         "pension_a": (6.5, 5.5, 2.4), "exam_s": (9.0, 7.5, 2.7), "goshiwon_a": (2.3, 3.6, 2.3),
         "studio_b": (5.4, 4.6, 2.4), "restroom_e": (2.6, 4.4, 2.5), "sauna_locker": (11.0, 8.0, 2.8),
         "lecture_c": (12.0, 9.0, 3.2), "seminar_g": (7.2, 6.0, 2.7),
         "hotel_c": (3.4, 7.4, 2.5), "guesthouse_d": (4.4, 5.2, 2.5), "restroom_f": (4.6, 6.4, 2.6),
-        "pool_locker": (8.4, 6.2, 2.7), "fitting_b": (5.0, 4.0, 2.6)}
+        "pool_locker": (8.4, 6.2, 2.7), "fitting_b": (5.0, 4.0, 2.6),
+        "bathhouse_h": (9.0, 7.0, 3.0), "motel_e": (5.2, 5.8, 2.5), "restroom_g": (6.4, 4.6, 2.7),
+        "locker_h": (9.0, 6.0, 2.8)}
 
 # receiver spots: (label, x, y, z, yaw_deg of the head's +x, type).  z = centre of the ring.
 # furniture tops: top + 0.12 m; wall hooks: 0.10 m off the wall.
@@ -103,6 +109,24 @@ SPOTS = {
                   ("F_header", 2.6, 2.71, 2.22, -90, "F"), ("W_xl", 4.90, 2.3, 2.1, 180, "W"),
                   ("T_bench", 2.5, 1.1, 0.58, 90, "T"), ("T_counter", 0.65, 0.28, 1.07, 90, "T"),
                   ("S_booth1", 1.4, 2.85, 1.8, 90, "S"), ("S_booth3", 3.8, 2.85, 1.8, 90, "S")],
+    # third held-out set (2026-12-01)
+    "bathhouse_h": [("W_entr", 5.2, 0.10, 2.0, 90, "W"), ("W_x0", 0.10, 6.6, 2.1, 0, "W"),
+                    ("W_xl", 8.90, 1.2, 2.1, 180, "W"), ("W_yw", 5.0, 6.90, 2.2, -90, "W"),
+                    ("F_sauna", 8.0, 3.3, 2.37, 180, "F"), ("T_island", 2.675, 3.2, 1.42, 0, "T"),
+                    ("T_shelf", 0.14, 3.5, 0.62, 0, "T"), ("T_tubrim", 5.38, 5.4, 0.72, 0, "T")],
+    "motel_e": [("W_entr", 2.2, 0.10, 2.0, 90, "W"), ("W_win", 2.4, 5.70, 2.0, -90, "W"),
+                ("W_x0", 0.10, 3.55, 2.05, 0, "W"), ("W_xl", 5.10, 2.55, 2.0, 180, "W"),
+                ("F_wardrobe", 0.31, 2.0, 2.22, 0, "F"), ("T_tvcab", 0.25, 4.3, 0.67, 0, "T"),
+                ("T_desk", 2.0, 5.55, 0.88, -90, "T"), ("T_bedside", 4.87, 2.72, 0.62, 180, "T"),
+                ("B_bath", 4.3, 1.85, 2.0, -90, "B")],
+    "restroom_g": [("W_entr", 4.6, 0.10, 2.0, 90, "W"), ("W_mirror", 0.10, 1.9, 2.2, 0, "W"),
+                   ("W_xl", 6.30, 2.0, 2.0, 180, "W"), ("F_stalltop", 3.1, 3.085, 2.14, -90, "F"),
+                   ("T_sink", 0.3, 1.4, 0.97, 0, "T"), ("W_y0", 3.6, 0.10, 2.0, 90, "W"),
+                   ("S_stall2", 2.75, 3.8, 1.7, 0, "S")],
+    "locker_h": [("F_island", 3.7, 2.75, 1.97, 0, "F"), ("W_x0", 0.10, 4.2, 2.0, 0, "W"),
+                 ("W_xl", 8.90, 3.0, 2.1, 180, "W"), ("F_lock_y0", 4.3, 0.26, 1.97, 90, "F"),
+                 ("F_lock_yw", 2.8, 5.74, 1.97, -90, "F"), ("F_island2", 6.85, 3.0, 1.97, 0, "F"),
+                 ("T_vanity", 7.0, 5.72, 0.92, -90, "T"), ("T_bench", 3.7, 1.4, 0.57, 0, "T")],
 }
 # pre-registered combinations (indices into SPOTS[scene]); "low" = table-height only (what happens if nobody
 # bothers to put the unit high)
@@ -123,6 +147,10 @@ COMBO = {
     "restroom_f": dict(single=0, pair=(0, 1), four=(0, 1, 2, 3), low=(4,)),
     "pool_locker": dict(single=0, pair=(0, 2), four=(0, 1, 2, 3), low=(5, 6)),
     "fitting_b": dict(single=0, pair=(0, 1), four=(0, 1, 2, 3), low=(4, 5)),
+    "bathhouse_h": dict(single=0, pair=(0, 3), four=(0, 1, 2, 3), low=(5, 6, 7)),
+    "motel_e": dict(single=0, pair=(0, 1), four=(0, 1, 2, 3), low=(5, 6, 7)),
+    "restroom_g": dict(single=0, pair=(0, 1), four=(0, 1, 2, 3), low=(4,)),
+    "locker_h": dict(single=0, pair=(1, 2), four=(0, 1, 2, 3), low=(6, 7)),
 }
 
 
@@ -799,6 +827,200 @@ def build_real(scene_id, fc, rng, mesh_dir, variant="base"):
             (10, "outlet", lambda r: _wallpt(r, L, W, 0.25, 0.45, walls=(0, 1), yr=(0.3, 2.5))),
             (10, "header", lambda r: [r.uniform(0.9, 4.3), 2.66, r.uniform(1.95, 2.1)]),
         ]
+    elif scene_id == "bathhouse_h":
+        # public bath: tiled everywhere, two tubs of water, a low island wall with mirrors and taps on both sides,
+        # a wooden sauna box with a glass door, standing showers along the far wall
+        shell_mixed(b, L, W, H, x0="tile", xl="tile", y0="tile", yw="tile", floor="tile", ceil="plasterboard")
+        b.box((3.6, 0.0, 0.0), (4.5, 0.04, 2.05), "metal", "door")
+        b.box((5.5, 4.4, 0.0), (8.6, 6.6, 0.50), "water", "hot_tub")
+        b.box((5.4, 4.3, 0.0), (5.5, 6.7, 0.60), "tile", "tub_rim")
+        b.box((5.5, 4.3, 0.0), (8.7, 4.4, 0.60), "tile", "tub_rim")
+        b.box((8.6, 4.4, 0.0), (8.7, 6.7, 0.60), "tile", "tub_rim")
+        b.box((5.5, 0.4, 0.0), (7.4, 2.0, 0.50), "water", "cold_tub")
+        b.box((5.4, 0.3, 0.0), (7.5, 0.4, 0.60), "tile", "tub_rim")
+        b.box((5.4, 2.0, 0.0), (7.5, 2.1, 0.60), "tile", "tub_rim")
+        b.box((5.4, 0.4, 0.0), (5.5, 2.0, 0.60), "tile", "tub_rim")
+        b.box((7.4, 0.4, 0.0), (7.5, 2.0, 0.60), "tile", "tub_rim")
+        # seated shower stations along the x0 wall: shelf, mirror strip, taps
+        b.box((0.02, 0.8, 0.45), (0.25, 6.2, 0.50), "tile", "shower_shelf")
+        b.box((0.0, 0.8, 0.55), (0.02, 6.2, 1.50), "metal", "mirror")
+        refl.append((0, 0.02, [0.0, 0.8, 0.55], [0.02, 6.2, 1.50], 0.92))
+        for k in range(6):
+            b.box((0.03, 1.2 + 0.9 * k, 0.55), (0.12, 1.26 + 0.9 * k, 1.05), "metal", "tap")
+        # island wall with stations on both sides
+        b.box((2.6, 1.2, 0.0), (2.75, 5.2, 1.30), "tile", "island")
+        b.box((2.58, 1.3, 0.55), (2.60, 5.1, 1.25), "metal", "island_mirror")
+        b.box((2.75, 1.3, 0.55), (2.77, 5.1, 1.25), "metal", "island_mirror")
+        for k in range(4):
+            b.box((2.50, 1.7 + 0.9 * k, 0.55), (2.58, 1.76 + 0.9 * k, 1.0), "metal", "tap")
+            b.box((2.77, 1.7 + 0.9 * k, 0.55), (2.85, 1.76 + 0.9 * k, 1.0), "metal", "tap")
+        # sauna box (hollow): three wooden walls + glass front with a wooden frame, roof, bench
+        b.box((7.0, 2.6, 0.0), (9.0, 2.65, 2.2), "wood", "sauna_wall")
+        b.box((7.0, 3.95, 0.0), (9.0, 4.0, 2.2), "wood", "sauna_wall")
+        b.box((7.0, 2.65, 0.0), (7.05, 3.0, 2.2), "wood", "sauna_wall")
+        b.box((7.0, 3.6, 0.0), (7.05, 3.95, 2.2), "wood", "sauna_wall")
+        b.box((7.01, 3.0, 0.0), (7.02, 3.6, 2.0), "glass", "sauna_door")
+        b.box((7.0, 3.0, 2.0), (7.05, 3.6, 2.2), "wood", "sauna_wall")
+        b.box((7.0, 2.6, 2.2), (9.0, 4.0, 2.25), "wood", "sauna_roof")
+        b.box((8.3, 2.7, 0.0), (8.95, 3.9, 0.45), "wood", "sauna_bench")
+        b.box((7.2, 2.7, 0.0), (7.5, 2.95, 0.5), "metal", "sauna_heater")
+        # standing showers along the far wall
+        for k in range(5):
+            xs_ = 0.8 + 0.9 * k
+            b.box((xs_ - 0.03, W - 0.12, 1.0), (xs_ + 0.03, W - 0.02, 2.15), "metal", "shower")
+        b.box((4.8, 0.3, 0.0), (5.2, 0.9, 0.9), "chipboard", "basins")
+        b.box((1.2, 0.05, 1.5), (2.6, 0.3, 1.55), "metal", "towel_rail")
+        b.box((2.0, 3.0, H - 0.05), (2.4, 3.4, H - 0.01), "metal", "vent")
+        b.box((6.0, 3.2, H - 0.05), (6.4, 3.6, H - 0.01), "metal", "vent")
+        lights(b, L, W, H, 3, 2)
+        for _ in range(6):
+            ppl.standing(U(0.9, 5.0), U(0.6, 6.4))
+        gens = [
+            (15, "ceiling_vent", lambda r: [r.uniform(0.3, L - 0.3), r.uniform(0.3, W - 0.3), H - 0.09]),
+            (14, "shower_shelf", lambda r: [r.uniform(0.05, 0.22), r.uniform(0.9, 6.1), r.uniform(0.52, 0.60)]),
+            (8, "mirror_frame", lambda r: [0.05, r.choice([0.75, 6.25]) + r.uniform(-0.03, 0.03), r.uniform(0.6, 1.5)]),
+            (12, "island_top", lambda r: [r.uniform(2.62, 2.73), r.uniform(1.3, 5.1), r.uniform(1.32, 1.40)]),
+            (10, "sauna_in", lambda r: [r.uniform(7.15, 8.9), r.choice([2.70, 3.90]), r.uniform(1.6, 2.1)]),
+            (6, "sauna_bench", lambda r: [r.uniform(8.35, 8.9), r.uniform(2.75, 3.85), r.uniform(0.47, 0.55)]),
+            (10, "wall_clock", lambda r: _wallpt(r, L, W, 2.0, 2.6)),
+            (8, "shower_head", lambda r: [0.8 + 0.9 * int(r.integers(5)) + r.uniform(-0.03, 0.03), W - 0.16, r.uniform(1.9, 2.2)]),
+            (7, "tub_rim", lambda r: [r.uniform(5.42, 5.48), r.uniform(4.4, 6.6), r.uniform(0.62, 0.70)]),
+            (5, "basins", lambda r: [r.uniform(4.85, 5.15), r.uniform(0.35, 0.85), r.uniform(0.92, 1.0)]),
+            (5, "towel_rail", lambda r: [r.uniform(1.3, 2.5), r.uniform(0.08, 0.27), r.uniform(1.57, 1.65)]),
+        ]
+
+    elif scene_id == "motel_e":
+        shell_mixed(b, L, W, H, y0="plasterboard")
+        b.box((0.3, 0.0, 0.0), (1.2, 0.04, 2.05), "metal", "door")
+        # tiled bathroom box in the corner x in [3.4, 5.2], y in [0, 2.0], wooden door
+        b.box((3.35, 0.0, 0.0), (3.45, 0.6, H), "tile", "bath_wall")
+        b.box((3.37, 0.6, 0.0), (3.41, 1.4, 2.05), "wood", "bath_door")
+        b.box((3.35, 0.6, 2.05), (3.45, 1.4, H), "tile", "bath_wall")
+        b.box((3.35, 1.4, 0.0), (3.45, 2.05, H), "tile", "bath_wall")
+        b.box((3.45, 1.95, 0.0), (L, 2.05, H), "tile", "bath_wall")
+        b.box((L - 0.02, 0.5, 1.0), (L, 1.3, 1.8), "metal", "bath_mirror")
+        b.box((L - 0.5, 0.5, 0.0), (L - 0.02, 1.3, 0.85), "tile", "sinks")
+        b.box((3.6, 0.15, 0.0), (4.1, 0.65, 0.45), "tile", "toilet")
+        b.box((4.9, 1.7, 1.0), (5.0, 1.8, 2.1), "metal", "shower")
+        b.box((0.02, 1.4, 0.0), (0.6, 2.6, 2.1), "wood", "wardrobe")
+        b.box((0.0, 2.8, 0.3), (0.02, 3.4, 1.9), "metal", "mirror")
+        refl.append((0, 0.02, [0.0, 2.8, 0.3], [0.02, 3.4, 1.9], 0.92))
+        b.box((2.9, 3.0, 0.0), (5.0, 4.9, 0.55), "wood", "bed")
+        b.box((4.6, 2.5, 0.0), (5.15, 2.95, 0.5), "wood", "bedside")
+        b.box((4.6, 4.95, 0.0), (5.15, 5.4, 0.5), "wood", "bedside")
+        b.box((0.03, 3.7, 1.0), (0.09, 4.9, 1.7), "metal", "tv")
+        b.box((0.02, 3.6, 0.0), (0.45, 5.0, 0.55), "wood", "tvcab")
+        b.box((0.05, 5.1, 0.0), (0.55, 5.6, 0.85), "metal", "fridge")
+        b.box((1.4, W - 0.5, 0.72), (2.6, W - 0.02, 0.76), "wood", "desk_top")
+        b.box((1.42, W - 0.48, 0.0), (1.46, W - 0.44, 0.72), "metal", "deskleg")
+        b.box((2.54, W - 0.48, 0.0), (2.58, W - 0.44, 0.72), "metal", "deskleg")
+        b.box((1.5, W - 0.25, 0.77), (1.62, W - 0.13, 0.95), "metal", "kettle")
+        b.box((3.0, W - 0.03, 0.9), (4.8, W, 2.1), "glass", "window")
+        b.box((2.95, W - 0.05, 0.85), (4.85, W - 0.02, 0.92), "metal", "winframe")
+        b.box((L - 0.25, 3.4, 2.05), (L - 0.02, 4.3, 2.33), "metal", "aircon")
+        b.box((1.6, 2.6, H - 0.07), (2.2, 3.2, H - 0.01), "metal", "light")
+        ppl.standing(U(1.2, 2.8), U(0.8, 2.4))
+        ppl.standing(U(1.0, 2.5), U(3.2, 4.8))
+        gens = [
+            (15, "smoke_alarm", lambda r: [r.uniform(0.3, 3.2), r.uniform(0.3, W - 0.3), H - 0.05]),
+            (12, "tv_box", lambda r: [r.uniform(0.10, 0.42), r.uniform(3.65, 4.95), r.uniform(0.57, 0.95)]),
+            (14, "charger", lambda r: [L - r.uniform(0.07, 0.5), r.choice([2.72, 5.18]) + r.uniform(-0.2, 0.2), r.uniform(0.52, 0.75)]),
+            (12, "wall_clock", lambda r: _wallpt(r, L, W, 1.7, 2.1, yr=(2.3, W - 0.3))),
+            (7, "aircon", lambda r: [L - r.uniform(0.27, 0.34), r.uniform(3.35, 4.35), r.uniform(1.95, 2.3)]),
+            (10, "desk", lambda r: [r.uniform(1.7, 2.5), W - r.uniform(0.1, 0.45), r.uniform(0.78, 0.95)]),
+            (8, "mirror_edge", lambda r: [0.05, r.choice([2.75, 3.45]) + r.uniform(-0.03, 0.03), r.uniform(0.4, 1.9)]),
+            (10, "bath_vent", lambda r: [r.uniform(3.6, 5.0), r.uniform(0.2, 1.8), r.uniform(2.1, 2.42)]),
+            (5, "bath_shelf", lambda r: [r.uniform(3.5, 3.6), r.uniform(1.45, 1.9), r.uniform(1.2, 1.6)]),
+            (5, "wardrobe_top", lambda r: [r.uniform(0.08, 0.55), r.uniform(1.5, 2.5), r.uniform(2.12, 2.2)]),
+            (5, "plant_floor", lambda r: [r.uniform(0.8, 2.6), r.uniform(0.6, 5.0), r.uniform(0.25, 0.5)]),
+        ]
+
+    elif scene_id == "restroom_g":
+        shell_mixed(b, L, W, H, x0="tile", xl="tile", y0="tile", yw="tile", floor="tile")
+        b.box((5.2, 0.0, 0.0), (6.1, 0.04, 2.05), "metal", "door")
+        xs = [0.6 + 1.0 * k for k in range(6)]          # five metal stalls along the yw wall
+        for xk in xs:
+            b.box((xk - 0.012, W - 1.5, 0.15), (xk + 0.012, W, 2.0), "metal", "stall")
+            b.box((xk - 0.03, W - 1.56, 0.0), (xk + 0.03, W - 1.50, 2.05), "metal", "stallpost")
+        for k in (0, 1, 3):                              # doors of stalls 0, 1 and 3 closed; 2 and 4 open
+            b.box((xs[k] + 0.03, W - 1.53, 0.15), (xs[k + 1] - 0.03, W - 1.50, 2.0), "metal", "stall_door")
+        for k in range(5):
+            b.box((xs[k] + 0.25, W - 0.7, 0.0), (xs[k] + 0.75, W - 0.15, 0.42), "tile", "toilet")
+        b.box((0.6, W - 0.10, 0.0), (5.6, W - 0.02, 0.9), "metal", "pipes")
+        for k in range(3):
+            b.box((0.8 + 0.8 * k, 0.0, 0.4), (1.2 + 0.8 * k, 0.35, 1.1), "tile", "urinal")
+        for k in range(4):
+            b.box((0.7 + 0.8 * k, 0.0, 0.5), (0.72 + 0.8 * k, 0.45, 1.4), "metal", "urinal_div")
+        b.box((0.0, 1.0, 0.0), (0.5, 2.8, 0.85), "tile", "sinks")
+        b.box((0.0, 1.0, 1.0), (0.02, 2.8, 1.9), "metal", "mirror")
+        refl.append((0, 0.02, [0.0, 1.0, 1.0], [0.02, 2.8, 1.9], 0.92))
+        b.box((0.02, 0.4, 1.0), (0.2, 0.7, 1.3), "metal", "hand_dryer")
+        b.box((0.05, 2.9, 0.0), (0.4, 3.0, 0.6), "metal", "bin")
+        b.box((L - 0.5, 1.2, 0.0), (L - 0.02, 1.8, 1.8), "metal", "cabinet")
+        b.box((L - 0.02, 2.2, 1.7), (L, 3.0, 2.2), "glass", "window")
+        b.box((2.0, 1.4, H - 0.05), (2.4, 1.8, H - 0.01), "metal", "vent")
+        b.box((4.2, 1.4, H - 0.05), (4.6, 1.8, H - 0.01), "metal", "vent")
+        for _ in range(2):
+            ppl.standing(U(1.0, 5.4), U(0.9, 2.6))
+        st = lambda r: xs[int(r.integers(5))]  # noqa: E731
+        gens = [
+            (20, "stall_tp", lambda r: [st(r) + r.choice([0.05, 0.95]), W - r.uniform(0.3, 1.2), r.uniform(0.6, 0.8)]),
+            (10, "stall_hook", lambda r: [st(r) + r.uniform(0.3, 0.7), W - 0.14, r.uniform(1.6, 1.8)]),
+            (12, "stall_vent", lambda r: [r.uniform(0.8, 5.4), W - r.uniform(0.2, 1.3), H - 0.06]),
+            (8, "stall_floor", lambda r: [st(r) + r.uniform(0.75, 0.9), W - r.uniform(0.14, 0.2), r.uniform(0.15, 0.35)]),
+            (14, "ceiling_vent", lambda r: [r.uniform(0.3, L - 0.3), r.uniform(0.3, W - 1.7), H - 0.06]),
+            (10, "mirror_frame", lambda r: [0.05, r.choice([0.92, 2.88]) + r.uniform(-0.03, 0.03), r.uniform(1.0, 1.95)]),
+            (5, "dryer", lambda r: [0.24, r.uniform(0.4, 0.7), r.uniform(1.0, 1.35)]),
+            (8, "urinal_top", lambda r: [r.uniform(0.8, 2.8), 0.06, r.uniform(1.45, 1.8)]),
+            (4, "sink_top", lambda r: [r.uniform(0.1, 0.45), r.uniform(1.1, 2.7), r.uniform(0.87, 0.95)]),
+            (5, "cabinet_top", lambda r: [L - r.uniform(0.08, 0.45), r.uniform(1.25, 1.75), r.uniform(1.82, 1.9)]),
+            (4, "window_sill", lambda r: [L - 0.06, r.uniform(2.25, 2.95), r.uniform(1.6, 1.68)]),
+        ]
+
+    elif scene_id == "locker_h":
+        shell_mixed(b, L, W, H)
+        b.box((1.2, 0.02, 0.0), (7.5, 0.5, 1.85), "metal", "lockers_s")
+        refl.append((1, 0.5, [1.2, 0.02, 0.0], [7.5, 0.5, 1.85], 0.85))
+        b.box((0.6, W - 0.5, 0.0), (5.0, W - 0.02, 1.85), "metal", "lockers_n")
+        b.box((2.2, 2.3, 0.0), (5.2, 3.2, 1.85), "metal", "island_lockers")
+        b.box((6.4, 2.0, 0.0), (7.3, 4.0, 1.85), "metal", "island_lockers")
+        b.box((2.4, 1.2, 0.0), (5.0, 1.6, 0.45), "wood", "bench")
+        b.box((2.4, 3.9, 0.0), (5.0, 4.3, 0.45), "wood", "bench")
+        b.box((5.6, W - 0.5, 0.0), (8.4, W, 0.8), "wood", "vanity")
+        b.box((5.6, W - 0.02, 0.9), (8.4, W, 1.9), "metal", "mirror")
+        refl.append((1, W - 0.02, [5.6, W - 0.02, 0.9], [8.4, W, 1.9], 0.92))
+        b.box((5.9, W - 0.4, 0.82), (6.05, W - 0.25, 1.0), "metal", "dryer")
+        b.box((8.0, W - 0.4, 0.82), (8.15, W - 0.25, 1.0), "metal", "dryer")
+        b.box((0.0, 2.0, 0.2), (0.02, 3.2, 2.0), "metal", "full_mirror")
+        refl.append((0, 0.02, [0.0, 2.0, 0.2], [0.02, 3.2, 2.0], 0.92))
+        b.box((L - 0.04, 0.6, 0.0), (L, 1.5, 2.05), "metal", "door")
+        b.box((8.0, 0.05, 0.0), (8.9, 0.4, 1.1), "wood", "shoe_rack")
+        b.box((8.5, 4.6, 0.0), (8.95, 5.1, 1.5), "metal", "dispenser")
+        b.box((0.3, 0.3, 0.0), (0.7, 0.7, 1.3), "metal", "fan_dryer")
+        b.box((7.8, 2.6, 0.0), (8.2, 3.0, 0.1), "metal", "scale")
+        b.box((4.0, 4.6, H - 0.25), (4.9, 5.4, H - 0.02), "metal", "ac_cassette")
+        lights(b, L, W, H, 3, 2)
+        for _ in range(6):
+            ppl.standing(U(0.8, 8.4), U(0.8, 5.2))
+        rows = [((1.3, 7.4), (0.08, 0.44)), ((0.7, 4.9), (W - 0.44, W - 0.08)), ((2.3, 5.1), (2.36, 3.14)),
+                ((6.46, 7.24), (2.1, 3.9))]
+
+        def lock_top(r):
+            (xa, xb), (ya, yb) = rows[int(r.integers(4))]
+            return [r.uniform(xa, xb), r.uniform(ya, yb), r.uniform(1.87, 1.95)]
+        gens = [
+            (25, "locker_top", lock_top),
+            (14, "ceiling_vent", lambda r: [r.uniform(0.3, L - 0.3), r.uniform(0.3, W - 0.3), H - 0.09]),
+            (10, "wall_clock", lambda r: _wallpt(r, L, W, 1.95, 2.4)),
+            (10, "vanity", lambda r: [r.uniform(5.7, 8.3), W - r.uniform(0.1, 0.45), r.uniform(0.82, 1.0)]),
+            (8, "bench_side", lambda r: [r.uniform(2.3, 5.1), r.choice([1.15, 1.65, 3.85, 4.35]), r.uniform(0.1, 0.4)]),
+            (8, "mirror_frame", lambda r: [0.05, r.choice([1.95, 3.25]) + r.uniform(-0.03, 0.03), r.uniform(0.3, 2.0)]),
+            (5, "fan", lambda r: [r.uniform(0.32, 0.68), r.uniform(0.32, 0.68), r.uniform(1.32, 1.4)]),
+            (10, "locker_gap", lambda r: [r.choice([2.16, 5.24]), r.choice([2.36, 3.14]), r.uniform(0.5, 1.7)]),
+            (5, "shoe_rack", lambda r: [r.uniform(8.05, 8.85), r.uniform(0.08, 0.37), r.uniform(1.12, 1.2)]),
+            (5, "dispenser_top", lambda r: [r.uniform(8.55, 8.9), r.uniform(4.65, 5.05), r.uniform(1.52, 1.6)]),
+        ]
+
     else:
         raise ValueError(scene_id)
 
@@ -813,7 +1035,7 @@ def build_real(scene_id, fc, rng, mesh_dir, variant="base"):
         sp = np.array([s[1:3] for s in SPOTS[scene_id]])
         # body test heights: the second held-out set checks every 10 cm so that nobody stands through a bunk deck or a
         # bench; the earlier rooms keep the three heights they were traced with
-        zs = tuple(np.round(np.arange(0.1, 1.75, 0.1), 2)) if scene_id in SET_C else (0.3, 1.0, 1.6)
+        zs = tuple(np.round(np.arange(0.1, 1.75, 0.1), 2)) if scene_id in SET_C + SET_D else (0.3, 1.0, 1.6)
         for _ in range(400):
             p = np.array([r2.uniform(0.5, L - 0.5), r2.uniform(0.5, W - 0.5)])
             if np.min(np.linalg.norm(sp - p, axis=1)) < 1.2:
@@ -826,7 +1048,7 @@ def build_real(scene_id, fc, rng, mesh_dir, variant="base"):
             b.add_person_standing(p[0], p[1])
             break
         else:
-            if scene_id in SET_C:
+            if scene_id in SET_C + SET_D:
                 # small rooms with eight spots: no place 1.2 m from every spot -> allow 0.8 m (second held-out set only,
                 # so the earlier rooms stay exactly as they were traced)
                 for _ in range(2000):

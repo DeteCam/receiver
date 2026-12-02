@@ -1,0 +1,45 @@
+{
+  "dictionary": "DICT_4X4_50",
+  "marker_length_mm": 18.0,
+  "card_mm": 28.0,
+  "frame": "receiver base frame: origin = ring centre, +x = room side (front), +y = from ID 10 to ID 11, +z up; the head nods about the y axis through (0, 0, -117.025) and does not move the markers",
+  "markers": [
+    {
+      "id": 10,
+      "centre_mm": [
+        65.5,
+        -55.0,
+        -218.0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": 11,
+      "centre_mm": [
+        65.5,
+        80.0,
+        -218.0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "source": "hw/cad/parts.py (MARK_Y, MARK_Z, PL_X); design values, not measured"
+}

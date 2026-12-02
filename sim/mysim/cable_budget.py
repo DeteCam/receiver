@@ -11,6 +11,9 @@ faces the back, its plug points 5 to 7.5 mm behind the bundle.
   xt   XT40W40 (2026-12-01, rod_heads.py "xrk2j"): elements alternately 40 mm above (even k) / below (odd k) the centre
        plane, slanted ribs in each tier plane (no centre clearance step, as kind "back2"), the bundle runs from the upper
        tier past the centre plane and the lower tier to the box top
+  xt2  as xt, SP16T as placed on 2026-12-03 (hw/cad/parts.py SP_*): back edge 37 mm behind the axis, port positions
+       from the seller photos (8 at y -39.2..39.2, 4 per short edge 13..45.5 mm from the back edge), U.FL plug points
+       18 mm out from the board edge (jack 9.5 + adapter + plug, seller photos of parts 1 and 2)
 Run: python3 mysim/cable_budget.py [layout, default k2i] [box top in mm below the ring (centre) plane, default 88.9]"""
 import sys
 import numpy as np
@@ -20,7 +23,7 @@ SQUARE = {0: 50.0, 1: 45.0, 15: 45.0, 2: 33.75, 14: 33.75, 3: 22.5, 13: 22.5, 4:
           5: -11.25, 11: -11.25, 6: -33.75, 10: -33.75, 7: -45.0, 8: -45.0, 9: -45.0}
 # layout: (slanted ribs, bundle x, plug line of the 8-port edge behind the bundle [mm])
 LAYOUTS = {"k1": (False, -45.0, 7.5), "k2i": (True, -45.0, 7.5), "k2": (True, -78.75, 7.5), "k2n": (True, -67.5, 5.0),
-           "xt": ("back2", -45.0, 7.5)}
+           "xt": ("back2", -45.0, 7.5), "xt2": ("back2", -45.0, 10.0)}
 TIER = {"xt": 40.0}       # tier height of the zig-zag layouts (even k up, odd k down)
 
 
@@ -56,9 +59,15 @@ def in_plane(k, node, gx):
     return 6.0 + float(np.hypot(x - node[k], y - YS)) + abs(node[k] - gx)     # 6 mm from the film to the rib
 
 
-def ports(gx, back=7.5, slack=30.0):
+def ports(gx, back=7.5, slack=30.0, name=""):
     """U.FL plug points (board edge + 9.5 mm jack + 13 mm adapter) and the run from the bundle entry (gx, YS)."""
     xp = gx - back                     # plug line of the 8-port edge
+    if name == "xt2":                  # 2026-12-03 placement and photo estimates (plug points 18 mm out from the edge)
+        xb = xp + 18.0
+        pts = [(xp, -39.2 + 11.2 * k) for k in range(8)]
+        for x in (13.0, 24.5, 35.0, 45.5):
+            pts += [(xb + x, -68.0), (xb + x, 68.0)]
+        return [float(np.hypot(px - gx, py - YS)) + slack for px, py in pts]
     xb = xp + 22.5                     # back edge of the board
     pts = [(xp, y) for y in (-42, -30, -18, -6, 6, 18, 30, 42)]
     for x in (8, 21, 34, 47):
@@ -71,9 +80,9 @@ def main():
     z_top = float(sys.argv[2]) if len(sys.argv) > 2 else 88.9
     slanted, gx, back = LAYOUTS[name]
     node = nodes(slanted)
-    dz = TIER.get(name, 0.0)
+    dz = TIER.get(name, TIER["xt"] if name == "xt2" else 0.0)
     elem = np.array([in_plane(k, node, gx) + z_top + (dz if k % 2 == 0 else -dz) for k in range(16)])
-    port = np.array(ports(gx, back))
+    port = np.array(ports(gx, back, name=name))
     eo = np.argsort(-elem)             # longest cables to the nearest ports minimises the longest total
     po = np.argsort(port)
     tot = elem[eo] + port[po]

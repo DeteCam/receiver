@@ -195,7 +195,7 @@ PICTURES = [
     ("motor", motor, "웜기어 스텝 모터 (NEMA17)", (-50, 25), 1.3),
     ("tmc2209", tmc2209, "TMC2209 드라이버", (-60, 35), 1.35),
     ("adxl345", adxl345, "ADXL345 가속도 센서", (-60, 40), 1.35),
-    ("pdtrigger", pdtrigger, "USB-C PD 트리거 (9 V)", (-60, 35), 1.35),
+    ("pdtrigger", pdtrigger, "USB-C PD 트리거 (15 V)", (-60, 35), 1.35),
     ("buck", buck, "5 V 5 A 벅 변환기", (-60, 35), 1.35),
     ("powerbank", powerbank, "PD 보조배터리 (가진 것)", (-55, 28), 1.25),
 ]

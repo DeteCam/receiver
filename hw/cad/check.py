@@ -10,8 +10,16 @@ B  the head swept from -40 to +40 deg (part pairs every 2 deg, wall and deck eve
    part of the base, except the designed
    bearing / hub interfaces (no overlap, 0.1 mm); on the wall bracket the head keeps 10 mm from the wall plane;
    the power bank top is more than 200 mm under the ring plane.
+C  assembly fit at nod 0 (12-02 night, no glue): no two head parts overlap; the films (0.25 mm sheets on the face of
+   the fin that looks up) touch no printed part; each fin slides in from above along its axis with its film on, past
+   the opened twist ring; the twist rings turn from open to locked without touching a fin; every new plastic screw
+   finds a continuous hole and its nut a slot; bought parts in the box and the base find their room (CM4-IO-BASE-A
+   per the Waveshare drawing with its plugs, Pico H with its micro-USB plug, TMC2209, ADXL345, WAGO, buck, splitters,
+   power bank 70 x 109 x 28 mm, PD trigger, AR marker cards); the SP16T shelf goes in (lowered 4 mm toward +x, slid
+   under the lips).
 E  every STL is closed (watertight) and fits the 256 mm build volume.
-Run: python3 hw/cad/check.py   (prints a table; exits 1 if a check fails; WARN lines wait for a decision and do not fail)"""
+Run: python3 hw/cad/check.py [A] [B] [C] [E]   (no argument = all; prints a table; exits 1 if a check fails; WARN lines
+wait for a decision and do not fail). B (the nod sweep) takes most of the time (about 25 min on 2 cloud cores)."""
 import math
 import os
 import sys
@@ -70,10 +78,304 @@ def seg_pts(poly, n=60):
     return np.concatenate([poly[i] + (poly[i + 1] - poly[i]) * np.linspace(0, 1, n)[:, None] for i in range(len(poly) - 1)])
 
 
+
+def film_sheet(k, th=0.25, grow=0.0):
+    """Film k with its tape as a thin sheet on the face of the fin that looks up (upper fins -t, lower fins +t, centre +x)."""
+    if k == 16:
+        return P.B(P.FIN_T / 2, P.FIN_T / 2 + th, -4.5 - grow, 4.5 + grow, -17.5 - grow, 17.5 + grow)
+    t0, t1 = (-P.FIN_T / 2 - th, -P.FIN_T / 2) if k % 2 == 0 else (P.FIN_T / 2, P.FIN_T / 2 + th)
+    return P.place_ring(P.B(55.5 - grow, 64.5 + grow, t0, t1, -17.5 - grow, 17.5 + grow), k)
+
+
+def fin_axis(k):
+    """Unit vector along the element axis (local +w) of ring fin k."""
+    a = np.array(P.place_ring(cq.Vertex.makeVertex(60.0, 0, 1.0), k).toTuple()) - np.array(P.place_ring(cq.Vertex.makeVertex(60.0, 0, 0), k).toTuple())
+    return a / np.linalg.norm(a)
+
+
+def screw(p0, d, length, head="pan", nut_at=None, slide=None):
+    """A plastic M3 screw: shank r 1.45 from p0 along d (unit) over its length, the head on the other side of p0
+    (pan: r 2.75 x 2.1, flat: the 90 deg cone that fills a countersink), a nut (5.5 AF x 2.4) centred at nut_at (mm along d).
+    slide: direction (deg, in the plane of the nut) along which the nut was slid into its slot, i.e. its flats lie on
+    the slot walls; None: a pressed-in nut in a hex pocket (corners at 30 + 60 k deg, as parts.hexnut)."""
+    p0, d = np.asarray(p0, float), np.asarray(d, float)
+    shank = P.C(1.45, tuple(p0 + d * (1.4 if head == "flat" else 0.0)), tuple(p0 + d * length))
+    if head == "flat":
+        hd = P.K(2.85, 1.5, tuple(p0 - d * 0.0), tuple(p0 + d * 1.35))
+    else:
+        hd = P.C(2.75, tuple(p0 - d * 2.1), tuple(p0 - d * 0.0))
+    nut = None
+    if nut_at is not None:
+        c = p0 + d * nut_at
+        ax = int(np.argmax(np.abs(d)))
+        r = 5.5 / math.sqrt(3.0)
+        a0 = 30.0 if slide is None else slide
+        pts_ = [(r * math.cos(math.radians(a0 + 60 * k)), r * math.sin(math.radians(a0 + 60 * k))) for k in range(6)]
+        plane = {0: "YZ", 1: "XZ", 2: "XY"}[ax]
+        nut = cq.Workplane(plane).polyline(pts_).close().extrude(2.4).val()
+        off = np.zeros(3)
+        off[ax] = -1.2 * (1 if plane != "XZ" else -1)
+        nut = nut.translate(cq.Vector(*(c + off)))
+    return shank, hd, nut
+
+
+def head_screws():
+    """The plastic screws added on 12-02 night (posts, twist rings, centre-fin pin, shelf, TMC finger, ADXL345)."""
+    out = []
+    for i in range(len(P.POST_PTS)):
+        (fx, fy), (sx, sy), (tx, ty) = P.post_screws(i)
+        out.append((f"post {i + 1} foot", screw((fx, fy, P.Z_RIM), (0, 0, 1), 10.0, "flat", 3.0 + 3.9, 0.0)))
+        out.append((f"post {i + 1} shoulder", screw((sx, sy, P.LO_Z1), (0, 0, -1), 10.0, "flat", 3.0 + 3.9, 0.0)))
+        out.append((f"post {i + 1} head", screw((tx, ty, P.UP_Z1), (0, 0, -1), 10.0, "flat", 3.0 + 3.9, 0.0)))
+    for tier in (1, -1):
+        zr = P.RING_TOP[tier]
+        for a in P.BOSS_A[tier]:
+            x, y = P.BOSS_RAD * math.cos(math.radians(a)), P.BOSS_RAD * math.sin(math.radians(a))
+            out.append((f"ring {'upper' if tier > 0 else 'lower'} {a:.1f}", screw((x, y, zr - P.RING_T), (0, 0, 1), 10.0, "pan", P.RING_T + 3.8, a)))
+    out.append(("centre-fin pin", screw((-8.5, 0, P.CPIN_Z), (1, 0, 0), 20.0, "pan", 17.0 + 1.2)))
+    for a in (90, 210, 330):                    # trunnion flange (steel M3 x 12 flat head from outside, nuts inside)
+        x, z = 15.0 * math.cos(math.radians(a)), P.ZP + 15.0 * math.sin(math.radians(a))
+        sh, _, nut = screw((x, -P.BY + P.WALL_T + 0.05, z), (0, 1, 0), 6.0, "pan", 1.25, 0.0)
+        out.append((f"trunnion flange nut {a}", (sh, None, nut)))
+    for (x, y) in P.SHELF_SCREWS:
+        out.append((f"shelf {y:+.0f}", screw((x, y, P.SH_Z1), (0, 0, -1), 10.0, "pan", 2.0 + 0.9 + 1.4, 0.0)))
+    lx0, ly = P.TMC_LUG
+    out.append(("TMC finger", screw((lx0 + 3.5, ly, P.FLOOR + 14.6), (0, 0, -1), 10.0, "pan", 14.6 - 6.4, 90.0)))
+    for (hx, hy) in P.ADXL_HOLES:
+        out.append((f"ADXL {hx:.1f}", screw((hx, hy, P.FLOOR + P.ADXL_SO + 1.6), (0, 0, -1), 6.0, "pan", P.ADXL_SO + 1.6 + 2.5 - 1.2)))
+    return out
+
+
+def fit_checks(W):
+    print("C. assembly fit at nod 0 (no glue: twist rings, screws, seats)")
+    headn = [n for n in W if n.startswith("H")]
+    solids = {n: W[n] for n in headn}
+    # 1. no two head parts overlap
+    bad = []
+    bb = {n: bbox(s) for n, s in solids.items()}
+    for i, a in enumerate(headn):
+        for b in headn[i + 1:]:
+            A, Bb = bb[a], bb[b]
+            if A[1] < Bb[0] or Bb[1] < A[0] or A[3] < Bb[2] or Bb[3] < A[2] or A[5] < Bb[4] or Bb[5] < A[4]:
+                continue
+            v = solids[a].intersect(solids[b]).Volume()
+            if v > 0.01:
+                bad.append(f"{a} x {b} {v:.2f} mm3")
+    ok(not bad, "head parts do not overlap (nod 0)", "none of " + str(len(headn)) + " parts" if not bad else "; ".join(bad[:8]))
+    # 2. films touch no printed part, and how close the plates come
+    films = {k: film_sheet(k) for k in range(17)}
+    bad, dpl = [], 1e9
+    for k, f in films.items():
+        for n, sld in solids.items():
+            v = f.intersect(sld).Volume()
+            if v > 1e-4:
+                bad.append(f"film {k} x {n} {v:.3f}")
+        pl = W["H9_plate_upper"] if k % 2 == 0 else W["H16_plate_lower"]
+        if k < 16:
+            dpl = min(dpl, f.distance(pl))
+    ok(not bad, "films (with tape, 0.25 mm) touch no printed part", f"nearest plate {dpl:.2f} mm (film-side pocket 1.5 mm)"
+       if not bad else "; ".join(bad[:8]))
+    # 3. fins slide in from above along their axis, film on, past the opened twist ring (upper fins: lower level done)
+    ringU, ringL = P.lock_ring(1, opened=True), P.lock_ring(-1, opened=True)
+    low_stage = [W[n] for n in ("H16_plate_lower", "H7_column", "H8_rail_1", "H8_rail_2", "H2_box_lid", "H11_column_sleeve",
+                                "H12_rail_buttress", "H13_post_1", "H13_post_2", "H13_post_3")] + [ringL]
+    up_stage = [W[n] for n in ("H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2",
+                               "H13_post_1", "H13_post_2", "H13_post_3", "H18_lock_ring_lower", "H10_fin_16")] + [ringU] + \
+        [W[f"H10_fin_{k:02d}"] for k in range(1, 16, 2)]
+    worst = []
+    for k in range(16):
+        body = W[f"H10_fin_{k:02d}"].fuse(films[k])
+        ax = fin_axis(k)
+        stage = up_stage if k % 2 == 0 else low_stage
+        hit = 0.0
+        for dmm in np.arange(2.0, 42.0, 4.0):
+            mv = body.translate(cq.Vector(*(ax * dmm)))
+            hit += sum(mv.intersect(o).Volume() for o in stage)
+        worst.append(hit)
+    ok(max(worst) < 0.01, "fins slide in from above along their axis (film on, ring open)",
+       f"swept 2..38 mm, overlap {max(worst):.3f} mm3 (upper fins after the lower level and the centre strip)")
+    # 4. twist rings turn from open to locked without touching a fin (pegs slide into the tangential holes)
+    hit = 0.0
+    for tier in (1, -1):
+        rr = P.lock_ring(tier)
+        fins = [W[f"H10_fin_{k:02d}"].fuse(films[k]) for k in (range(0, 16, 2) if tier > 0 else range(1, 16, 2))]
+        for i in range(0, 9):
+            ang = (1.0 if tier > 0 else -1.0) * P.TWIST * i / 8.0
+            r = P.rotz(rr, ang)
+            hit += sum(r.intersect(f).Volume() for f in fins)
+    ok(hit < 0.01, "twist rings turn from open to locked clear of the fins", f"{P.TWIST:.2f} deg ({P.TWIST_MM:.1f} mm at r {P.LOCK_U}), "
+       f"9 steps, overlap {hit:.3f} mm3")
+    # 5. screws: shank through continuous holes, head and nut clear of the other parts
+    bad = []
+    allh = list(solids.values())
+    for name, (shank, hd, nut) in head_screws():
+        for piece, what in ((shank, "shank"), (hd, "head"), (nut, "nut")):
+            if piece is None:
+                continue
+            v = sum(piece.intersect(o).Volume() for o in allh)
+            if v > 0.05:
+                bad.append(f"{name} {what} {v:.2f} mm3")
+    ok(not bad, "plastic screws: holes continuous, heads and nuts seated", f"{len(head_screws())} screws (posts 9, rings 6, pin 1, "
+       f"trunnion nuts 3, shelf 2, finger 1, ADXL 2); slid-in nuts with their flats on the slot walls" if not bad else "; ".join(bad[:12]))
+    # 6. bought parts in the head box (design values; CM4-IO-BASE-A from the Waveshare drawing, 2026-12-02)
+    F = P.FLOOR
+    cx0, cx1, cy0, cy1 = P.CARRIER
+    top = F + 9.0 + 1.6
+    rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
+             ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
+             ("CM4 + heatsink", (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + 10.0)),
+             ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
+             ("USB-C power plug (straight) + its bend to the wall", (-P.BX + P.WALL_T + 0.05, cx0 - 2.0, cy1 - 17.0, cy1 - 4.5, top - 2.0, top + 8.0)),
+             ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
+             ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
+             ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
+             ("USB-A (to the Pico)", (cx0 + 70.0, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
+             ("USB-A angled plug", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
+             ("RJ45", (cx0 + 67.8, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
+             ("Pico H board (upside down)", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO, F + P.PICO_SO + 1.0)),
+             ("Pico pins + dupont plugs", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO + 1.0, F + P.PICO_SO + 1.0 + 2.5 + 14.0)),
+             ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
+             ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
+             ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
+             ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
+             ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
+             ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
+             ("ADXL345 pins up + plugs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[2] + 3.4, F + P.ADXL_SO + 1.6, F + P.ADXL_SO + 1.6 + 2.5 + 14.0))]
+    for (ya, yb) in P.SPLIT_Y:
+        rooms.append((f"splitter board y {ya:.1f}..{yb:.1f}", (P.SPLIT_X[0], P.SPLIT_X[1], ya, yb, P.SPLIT_Z - P.SPLIT_T / 2, P.SPLIT_Z + P.SPLIT_T / 2)))
+    hs = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H20_tmc_finger", "H7_column", "H4_hub_right", "H5_trunnion_left")]
+    shelf = W["H3_sp16t_bridge"]
+    bad = []
+    for name, b in rooms:
+        r = P.B(*b)
+        v = sum(r.intersect(o).Volume() for o in hs)
+        if v > 0.01:
+            bad.append(f"{name} {v:.2f} mm3")
+    # the carrier underside (M.2 adapter + AX210) keeps 9 mm free except the four standoffs
+    under = P.B(cx0 + 0.5, cx1 - 0.5, cy0 + 0.5, cy1 - 0.5, F + 0.01, F + 8.99)
+    so = P.U(*[P.C(3.0, (x, y, F - 0.1), (x, y, F + 9.0)) for (x, y) in P.CARRIER_HOLES])
+    v = under.intersect(W["H1_box_tray"]).Volume() - under.intersect(so).Volume()
+    if v > 0.01:
+        bad.append(f"carrier underside {v:.2f} mm3")
+    ok(not bad, "bought parts in the head box find their room", f"{len(rooms) + 1} rooms (CM4-IO-BASE-A per the Waveshare drawing, "
+       f"angled USB-C and USB-A plugs, Pico H, TMC2209, ADXL345, splitters)" if not bad else "; ".join(bad))
+    gap_plug = (P.BX - P.WALL_T) - (cx1 + 5.0)
+    ok(gap_plug >= 13.0 and (cx0 - 2.0) - (-P.BX + P.WALL_T) >= 22.0, "room for the plugs at both carrier ends",
+       f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall "
+       f"{(cx0 - 2.0) - (-P.BX + P.WALL_T):.1f} mm (straight power plug about 16 mm + bend)")
+    # 7. the SP16T shelf goes in: lowered 3.5 mm toward +x (clear of the lips, the RJ45 and the USB-A ports), then slid
+    # under the lips. The lips sit 0.3 mm over the plate; lifted 0.4 mm the plate must meet at least 10 mm2 of lip.
+    tray = W["H1_box_tray"]
+    cm4 = [P.B(*b) for (n, b) in rooms if n.startswith(("RJ45", "USB-A", "HDMI", "slide switch"))]
+    hit = 0.0
+    for dz in (20.0, 10.0, 4.0, 1.0, 0.0):
+        mv = shelf.translate(cq.Vector(3.5, 0, dz))
+        hit += mv.intersect(tray).Volume() + sum(mv.intersect(r).Volume() for r in cm4)
+    for dx in (3.0, 2.0, 1.0, 0.0):
+        mv = shelf.translate(cq.Vector(dx, 0, 0))
+        hit += mv.intersect(tray).Volume() + sum(mv.intersect(r).Volume() for r in cm4)
+    lipu = tray.intersect(P.B(P.SH_X[0], P.SH_X[0] + 3.5, -80, 80, P.SH_Z1 + 0.05, P.SH_Z1 + 3.0))
+    over = shelf.translate(cq.Vector(0, 0, 0.4)).intersect(lipu).Volume()
+    ok(hit < 0.01 and over >= 1.0, "SP16T shelf goes in under the lips, then two screws", f"path overlap {hit:.3f} mm3 (tray and "
+       f"CM4 ports); lifted 0.4 mm it meets {over / 0.1:.0f} mm2 of lip (gap 0.3 mm)")
+    rf_checks(W, rooms)
+
+def _chain(p0, u, pieces):
+    """Cylinders (u0, u1, r) along the unit vector u from p0 (the jack's root at the board edge)."""
+    p0, u = np.asarray(p0, float), np.asarray(u, float)
+    return [P.C(r, tuple(p0 + u * u0), tuple(p0 + u * u1)) for (u0, u1, r) in pieces]
+
+
+def _ra_housing(p0, u, h, at=7.5, length=10.0, half=3.5):
+    """Body of a right-angle SMA plug: from the plug axis at u = at, 'length' along the unit vector h, 2 x half wide."""
+    p0, u, h = np.asarray(p0, float), np.asarray(u, float), np.asarray(h, float)
+    c0 = p0 + u * at
+    c1 = c0 + h * length
+    lo = np.minimum(c0, c1) - half * (1 - np.abs(h))
+    hi = np.maximum(c0, c1) + half * (1 - np.abs(h))
+    return P.B(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2])
+
+
+def rf_parts():
+    """12-03: the RF parts in the head box as solids (bought parts, design values from the seller photos):
+    SP16T board + 17 SMA jacks, 16 SMA-U.FL adapters with their U.FL plugs, the 6 dB attenuator + right-angle jumper plug
+    on the common port, the dupont plugs on the control header, the jacks of the two splitters with the reference
+    adapter (W1 sum) and the right-angle jumper plugs (W1 and W2 splits, W2 sum)."""
+    out = []
+    jack, hx, back, ufl = P.SMA_JACK, P.SMA_ADP_HEX, P.SMA_ADP_BACK, P.SMA_UFL
+    cable = (ufl[1], ufl[1] + 2.0, 1.2)
+    out.append(("SP16T board", P.B(P.SP_X[0], P.SP_X[1], -P.SP_Y, P.SP_Y, P.SP_Z0, P.SP_Z0 + 1.6)))
+    ports = [((P.SP_X[0], y, P.SP_ZM), (-1, 0, 0)) for y in P.SP_PORTS_B]
+    ports += [((x, sg * P.SP_Y, P.SP_ZM), (0, sg, 0)) for x in P.SP_PORTS_S for sg in (-1, 1)]
+    for p0, u in ports:
+        out.append((f"SP16T port at {p0[0]:.0f},{p0[1]:.0f} + adapter + U.FL plug", P.U(*_chain(p0, u, [jack, hx, back, ufl, cable]))))
+    pc, uc = (P.SP_X[1], 0.0, P.SP_ZM), (1, 0, 0)
+    out.append(("SP16T common + 6 dB attenuator + right-angle plug", P.U(*_chain(pc, uc, [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
+                                                                       _ra_housing(pc, uc, (0, 0, 1), at=25.5, length=11.0))))
+    top = P.SP_Z0 + 1.6
+    out.append(("dupont plugs on the SP16T header + 3 mm to bend the wires", P.B(P.SP_HDR_X - 2.6, P.SP_HDR_X + 2.6, -10.3, 10.3, top, top + 16.5 + 3.0)))
+    (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
+    z = P.SPLIT_Z
+    xs0, xs1 = P.SPLIT_X
+    ra = (3.5, 11.5, 4.6)
+    out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((xs1, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
+    for (y, h) in ((w1a + 9.0, (0, 1, 0)), (w1b - 9.0, (0, 1, 0)), (w2b - 9.0, (0, -1, 0)), (w2a + 9.0, (0, -1, 0))):
+        p0 = (xs0, y, z)
+        out.append((f"splitter port x {xs0 - 9.5:.0f} y {y:.1f} + right-angle plug", P.U(*_chain(p0, (-1, 0, 0), [jack, ra]),
+                                                                                      _ra_housing(p0, (-1, 0, 0), h))))
+    p0 = (xs1, (w2a + w2b) / 2, z)
+    out.append(("W2 sum + right-angle plug", P.U(*_chain(p0, (1, 0, 0), [jack, ra]), _ra_housing(p0, (1, 0, 0), (0, -1, 0)))))
+    return out
+
+
+def rf_checks(W, rooms):
+    """12-03: the RF parts must not touch the printed head parts (box walls and lid included) or another bought part."""
+    printed = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H7_column", "H20_tmc_finger", "H4_hub_right",
+                              "H5_trunnion_left")]
+    rp = rf_parts()
+    others = [(n, P.B(*b)) for (n, b) in rooms]
+    bad, near = [], 1e9
+    for name, sol in rp:
+        v = sum(sol.intersect(o).Volume() for o in printed)
+        if v > 0.01:
+            bad.append(f"{name} x printed {v:.2f} mm3")
+        for (n2, o) in others:
+            if name.startswith("splitter") or name.startswith("W"):
+                if n2.startswith("splitter board"):
+                    continue                                    # its own board
+            v = sol.intersect(o).Volume()
+            if v > 0.01:
+                bad.append(f"{name} x {n2} {v:.2f} mm3")
+    for i, (n1, s1) in enumerate(rp):
+        for n2, s2 in rp[i + 1:]:
+            v = s1.intersect(s2).Volume()
+            if v > 0.01 and not (n1 == "SP16T board" and n2.startswith("SP16T")) and not (n1 == "SP16T board" and n2.startswith("dupont")):
+                bad.append(f"{n1} x {n2} {v:.2f} mm3")
+    wall = min(W["H1_box_tray"].distance(sol) for (n, sol) in rp if "attenuator" in n or "port at" in n)
+    ok(not bad, "RF parts in the head box (SP16T with 16 adapters, attenuator + right-angle plug, splitter plugs, header plugs)",
+       f"{len(rp)} pieces clear of the printed parts and of each other; nearest SP16T connector to the box {wall:.1f} mm"
+       if not bad else "; ".join(bad[:10]))
+
+
 def main():
+    secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "E"}
     W = P.all_world()
     films = film_grids()
     allfilm = np.concatenate(films)
+    if "A" in secs:
+        section_a(W, films, allfilm)
+    if "B" in secs:
+        section_b(W)
+    if "C" in secs:
+        fit_checks(W)
+    if "E" in secs:
+        section_e()
+    print("WARN:", WARNS if WARNS else "none")
+    print("FAILED:", FAILS if FAILS else "none")
+    return 1 if FAILS else 0
+
+
+def section_a(W, films, allfilm):
     print("A. antenna geometry (sim layout xrk2j via model.py), clearances, metal")
     err_c, err_a = 0.0, 0.0
     for k in range(16):
@@ -91,23 +393,31 @@ def main():
     ok(err_c < 0.01 and err_a < 1e-3, "16 elements", f"film centres r 60 at z +-40 (max error {err_c:.3f} mm), "
        f"long axis +-45 deg in the tangential plane (max error {err_a:.4f})")
     fb = np.array([bbox(W[f"H10_fin_{k:02d}"]) for k in range(16)])
-    g = P.gauge_height() + 0.01
-    ok(np.all(fb[0::2, 4] < P.UP_Z0) and np.all(fb[0::2, 5] > P.UP_Z1) and np.all(fb[0::2, 4] > P.UP_Z0 - g)
-       and np.all(fb[0::2, 5] < P.UP_Z1 + g) and np.all(fb[1::2, 4] < P.LO_Z0) and np.all(fb[1::2, 5] > P.LO_Z1)
-       and np.all(fb[1::2, 4] > P.LO_Z0 - g) and np.all(fb[1::2, 5] < P.LO_Z1 + g), "fins through their own plates",
-       f"upper fins z {fb[0::2, 4].min():.1f}..{fb[0::2, 5].max():.1f}, lower fins z {fb[1::2, 4].min():.1f}..{fb[1::2, 5].max():.1f}, "
-       f"gauge {g - 0.01:.1f} mm")
+    up, lo = fb[0::2], fb[1::2]
+    ok(np.all(up[:, 4] < P.UP_Z0) and np.all(up[:, 5] > P.UP_Z1) and np.all(lo[:, 4] < P.LO_Z0) and np.all(lo[:, 5] > P.LO_Z1)
+       and np.all(up[:, 4] > P.RING_TOP[1] + 1.0) and np.all(lo[:, 4] > P.RING_TOP[-1] + 1.0), "fins through their own plates",
+       f"upper fins z {up[:, 4].min():.2f}..{up[:, 5].max():.2f}, lower fins z {lo[:, 4].min():.2f}..{lo[:, 5].max():.2f}; "
+       f"tails {up[:, 4].min() - P.RING_TOP[1]:.2f} / {lo[:, 4].min() - P.RING_TOP[-1]:.2f} mm over the twist rings")
+    ear = []
+    for k in range(16):
+        e = P.place_ring(P.B(P.EAR_U[0], P.EAR_U[1], -P.FIN_T / 2, P.FIN_T / 2, P.EAR_W0, P.EAR_W1), k)
+        ear.append(bbox(e)[4] - (P.UP_Z1 if k % 2 == 0 else P.LO_Z1))
+    ok(max(abs(v) for v in ear) < 0.01, "fin ears rest on the plate tops (height stop)", f"lowest ear point - plate top: "
+       f"{min(ear):+.3f}..{max(ear):+.3f} mm")
     cf = bbox(W["H10_fin_16"])
-    ok(np.allclose(cf, [-0.9, 0.9, -7, 7, -20, 20], atol=0.05), "centre fin (reference, upright at the centre)", f"{np.round(cf, 2).tolist()}")
-    for n, z0, z1 in (("H9_plate_upper", P.UP_Z0, P.UP_Z1), ("H16_plate_lower", P.LO_Z0, P.LO_Z1)):
+    ok(np.allclose(cf, [-0.9, 0.9, -7, 9.5, P.CFIN_TAIL, 20], atol=0.05), "centre fin (reference, upright at the centre)",
+       f"{np.round(cf, 2).tolist()} (12-02 night: 8 mm longer tail for the pin, ear on +y)")
+    for n, z0, z1, tier in (("H9_plate_upper", P.UP_Z0, P.UP_Z1, 1), ("H16_plate_lower", P.LO_Z0, P.LO_Z1, -1)):
         b = bbox(W[n])
-        ok(abs(b[1] - M.PLATE_R) < 0.05 and abs(b[4] - z0) < 0.05 and abs(b[5] - z1) < 0.05, n, f"r {b[1]:.2f}, z {b[4]:.2f}..{b[5]:.2f}")
+        disc = bbox(W[n].intersect(P.B(-80, 80, -80, 80, z0 - 0.001, z1 + 1.0)))
+        ok(abs(b[1] - M.PLATE_R) < 0.05 and abs(disc[4] - z0) < 0.05 and abs(b[5] - z1) < 0.05 and abs(b[4] - P.RING_TOP[tier]) < 0.05, n,
+           f"r {b[1]:.2f}, disc z {disc[4]:.2f}..{b[5]:.2f}, 3 bosses down to the twist ring at z {b[4]:.2f}")
     col = W["H7_column"]
     cb = bbox(col)
     ok(cb[4] <= M.Z_TOP and abs(cb[5] + 1) < 0.05, "column", f"z {cb[4]:.1f}..{cb[5]:.1f} (lid to the centre strip)")
     for i, (y0, y1) in enumerate(P.RAILS):
         rb = bbox(W[f"H8_rail_{i + 1}"])
-        ok(np.allclose(rb[:4], [-50, -40, y0, y1], atol=0.05) and rb[4] <= M.Z_TOP and abs(rb[5] - P.UP_Z1) < 0.05,
+        ok(np.allclose(rb[:4], [P.RAIL_X[0], P.RAIL_X[1], y0, y1], atol=0.05) and rb[4] <= M.Z_TOP and abs(rb[5] - P.UP_Z1) < 0.05,
            f"rail {i + 1}", f"x {rb[0]:.1f}..{rb[1]:.1f}, y {rb[2]:.2f}..{rb[3]:.2f}, z {rb[4]:.1f}..{rb[5]:.1f}")
     tray, lid = bbox(W["H1_box_tray"]), bbox(W["H2_box_lid"])
     env = [min(tray[0], lid[0]), max(tray[1], lid[1]), min(tray[2], lid[2]), max(tray[3], lid[3]), min(tray[4], lid[4]), max(tray[5], lid[5])]
@@ -117,7 +427,8 @@ def main():
     hb, tb = bbox(W["H4_hub_right"]), bbox(W["H5_trunnion_left"])
     ok(abs((hb[4] + hb[5]) / 2 - P.ZP) < 0.05 and abs((hb[0] + hb[1]) / 2) < 0.05 and abs((tb[4] + tb[5]) / 2 - P.ZP) < 0.05,
        "hub and trunnion on the pivot axis", f"hub z {(hb[4] + hb[5]) / 2:.2f}, trunnion z {(tb[4] + tb[5]) / 2:.2f}")
-    frame = {"H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2"} | \
+    frame = {"H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2",
+             "H17_lock_ring_upper", "H18_lock_ring_lower"} | \
         {f"H10_fin_{k:02d}" for k in range(17)} | {f"H13_post_{i + 1}" for i in range(len(P.POST_PTS))}
     worst = []
     for n, s in W.items():
@@ -142,9 +453,9 @@ def main():
     gearbox = (-20.0, 20.0, P.GB_PLANE, P.GB_PLANE + 35.8, P.GB_BOT, P.GB_TOP)
     motor = (-21.0, 21.0, 97.65, 139.65, P.MOTOR_BOT, P.GB_BOT)
     zf = P.PL_Z0 + P.PL_FLOOR
-    # power bank (parts list 21): the seller page gives no size; this is the largest box we allow for (12-02):
-    # 76 x 155 x 34 mm (common 20 Ah / 45 W banks are 69-76 x 147-155 x 25-29 mm, compact ones up to about 33 mm thick)
-    bank = (-38.0, 38.0, -90.5, 64.5, zf, zf + 34.0)
+    # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, ordered 12-02): 70 x 109 x 28 mm (seller picture),
+    # on the bay floor at the door end, ports toward the door
+    bank = (-P.BANK[0] / 2, P.BANK[0] / 2, P.BANK_Y0, P.BANK_Y0 + P.BANK[1], zf, zf + P.BANK[2])
     for name, b in (("gearbox", gearbox), ("motor", motor), ("power bank", bank)):
         corners = np.array([[x, y, z] for x in np.linspace(b[0], b[1], 5) for y in np.linspace(b[2], b[3], 5)
                             for z in np.linspace(b[4], b[5], 7)])
@@ -158,9 +469,15 @@ def main():
         ok(dmin > 80.0, f"metal: {name} to the films (11-27 rule 80 mm)", f"nearest film {dmin:.0f} mm at {at:+d} deg", warn=True)
     ok(bank[5] <= -200.0, "power bank 200 mm or more under the ring plane", f"top z {bank[5]:.1f}")
     bay = (-P.BAY_X, P.BAY_X, P.PL_Y0 + P.PL_WALL, P.BAY_Y1, zf, P.DECK_Z0)
-    ok(bank[0] - bay[0] >= 0.5 and bay[1] - bank[1] >= 0.5 and bank[2] >= bay[2] and bank[3] <= bay[3] and bank[5] <= bay[5] - 0.5,
-       "power bank fits the bay", f"bay inside {bay[1] - bay[0]:.1f} x {bay[3] - bay[2]:.1f} x {bay[5] - bay[4]:.1f} mm, "
-       f"largest bank allowed {bank[1] - bank[0]:.0f} x {bank[3] - bank[2]:.0f} x {bank[5] - bank[4]:.0f} mm (measure the real one)")
+    bk = P.B(*bank)
+    hit = sum(bk.intersect(W[n]).Volume() for n in ("B1_plinth_tray", "B6_bank_sleeve", "B4_battery_door", "B2_deck_towers"))
+    sl = bbox(W["B6_bank_sleeve"])
+    pegs = P.PL_Y0 + P.PL_WALL + (P.BANK_Y0 - 0.4 - (P.PL_Y0 + P.PL_WALL))
+    ok(hit < 0.01 and bank[0] - bay[0] >= 0.5 and bay[1] - bank[1] >= 0.5 and bank[2] >= bay[2] + 10.0 and bank[5] <= bay[5] - 3.0,
+       "power bank fits the bay with its sleeve (B6) and the door pegs",
+       f"bank {P.BANK[0]:.0f} x {P.BANK[1]:.0f} x {P.BANK[2]:.0f} mm, bay inside {bay[1] - bay[0]:.1f} x {bay[3] - bay[2]:.1f} x "
+       f"{bay[5] - bay[4]:.1f}; {bank[2] - bay[2]:.1f} mm for the USB-C plug at the door end, {bay[5] - bank[5]:.1f} mm over the top; "
+       f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); overlap {hit:.3f} mm3")
     # motor connector (NEMA17 side plug, about 16 x 8 x 10 mm): the worm axis position on the 5840 box is not on the
     # seller drawing we saw, so the motor centre may sit anywhere from y 109.9 (centred on the box) to 118.65
     room = []
@@ -177,33 +494,50 @@ def main():
     ok(hit < 1.0 and inside < 1.0, "power switch room behind the front wall",
        f"{P.SW_BODY[0]:.0f} x {P.SW_BODY[1]:.0f} x {P.SW_BODY[2]:.0f} mm free inside the tray at y {P.SW_Y:.0f} "
        f"(overlap {hit:.2f} mm3, outside the cavity {inside:.2f} mm3); cut-out {P.SW_CUT_Y} x {P.SW_CUT_Z} mm in a {P.PL_WALL} mm wall")
-    # 12-02: loose parts taped on the floors (no printed seats) must find their room free of printed features.
+    # 12-02 night: every loose part has a printed seat (no tape); here the room it needs must be free of other features.
     # WAGO 221-412 13.1 x 18.6 x 8.4 mm and 221-415 30 x 18.6 x 8.4 mm (WAGO datasheets). The PD trigger and the buck
-    # are not measured (seller pages could not be read), so the room kept for them is what is checked.
+    # are not measured (seller pages give no size), so the room kept for them is what is checked.
     zf = P.PL_Z0 + P.PL_FLOOR
-    base_parts = ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover")
-    loose = (
-        ("WAGO E (221-412) on the front-strip floor", [(43.0, 56.1, 70.0, 88.6, zf + 0.05, zf + 8.4)], base_parts, True),
-        ("PD trigger room on the front-strip floor", [(42.0, 58.0, -76.0, -36.0, zf + 0.05, zf + 8.0)], base_parts, True),
-        ("head floor under the SP16T shelf: WAGO A..D (221-415) 2 x 2",
-         [(-28.0, 2.0, -15.5, 3.1, P.FLOOR + 0.05, P.FLOOR + 8.4), (4.0, 34.0, -15.5, 3.1, P.FLOOR + 0.05, P.FLOOR + 8.4),
-          (-28.0, 2.0, 5.0, 23.6, P.FLOOR + 0.05, P.FLOOR + 8.4), (4.0, 34.0, 5.0, 23.6, P.FLOOR + 0.05, P.FLOOR + 8.4)],
+    base_parts = ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover", "B6_bank_sleeve")
+    loose = [
+        ("WAGO E (221-412) in its pocket (crush ribs excluded)", [(P.WAGO_E[0] + 0.25, P.WAGO_E[1] - 0.25, P.WAGO_E[2], P.WAGO_E[3], zf + 0.01, zf + 8.4)], base_parts, True),
+        ("PD trigger room on its ribs (board up to 13 x 36 mm)", [(P.PD_ROOM[0], P.PD_ROOM[1], P.PD_ROOM[2], P.PD_ROOM[3], zf + 1.01, zf + 12.0)], base_parts, True),
+        ("head floor: WAGO A..D (221-415, 30 x 18.6 x 8.4 mm) in their pockets (crush ribs excluded)",
+         [(x0 + 0.25, x0 + P.WAGO_W - 0.25, y0, y0 + P.WAGO_D, P.FLOOR + 0.01, P.FLOOR + P.WAGO_H) for (x0, y0, sg) in P.WAGO_POS.values()],
          ("H1_box_tray",), False),
-        ("head floor: buck converter", [(-28.0, -6.0, 29.0, 46.0, P.FLOOR + 0.05, P.FLOOR + 8.5)], ("H1_box_tray",), False),
-        ("head floor: room for a potted buck up to 32 x 46 x 22 mm (lengthwise)",
-         [(-28.0, 4.0, 25.0, 71.0, P.FLOOR + 0.05, P.FLOOR + 22.0)], ("H1_box_tray",), False))
+        ("head floor: wire band in front of the WAGO entries (15 mm)",
+         [(x0, x0 + P.WAGO_W, y0 + P.WAGO_D + 0.6, y0 + P.WAGO_D + 15.0, P.FLOOR + 1.01, P.FLOOR + 10.0) if sg > 0 else
+          (x0, x0 + P.WAGO_W, y0 - 9.0, y0 - 0.6, P.FLOOR + 1.01, P.FLOOR + 10.0) for (x0, y0, sg) in P.WAGO_POS.values()],
+         ("H1_box_tray",), False),
+        ("head floor: buck room on its ribs (64 x 32 x 20 mm)",
+         [(P.BUCK_BOX[0], P.BUCK_BOX[1], P.BUCK_BOX[2], P.BUCK_BOX[3], P.FLOOR + 1.01, P.FLOOR + 1.0 + P.BUCK_BOX[4])], ("H1_box_tray", "H3_sp16t_bridge"), False),
+    ]
     for label, boxes, solids, in_base in loose:
         hit, out = 0.0, 0.0
         for b in boxes:
-            s = P.B(*b)
-            hit += sum(s.intersect(W[n]).Volume() for n in solids)
-            out += s.cut(P._tray_cavity()).Volume() if in_base else 0.0
+            sb = P.B(*b)
+            hit += sum(sb.intersect(W[n]).Volume() for n in solids)
+            out += sb.cut(P._tray_cavity()).Volume() if in_base else 0.0
         b = np.array(boxes)
-        ok(hit < 1.0 and out < 1.0, label, f"x {b[:, 0].min():.1f}..{b[:, 1].max():.1f}, y {b[:, 2].min():.1f}..{b[:, 3].max():.1f}, "
-           f"h {b[0, 5] - b[0, 4]:.1f} mm (overlap {hit:.2f} mm3)")
-    feet = [abs(x) + P.FOOT_R for (x, y) in P.FEET]
-    ok(P.FOOT_R * 2 >= 8.4 and max(feet) < P.PL_X - P.GRIP_C, "pad seats", f"{2 * P.FOOT_R:.1f} mm seats for the 8 mm pads, "
-       f"outer edge x {max(feet):.1f} inside the flat bottom (x {P.PL_X - P.GRIP_C:.0f})")
+        ok(hit < 0.01 and out < 0.01, label, f"x {b[:, 0].min():.1f}..{b[:, 1].max():.1f}, y {b[:, 2].min():.1f}..{b[:, 3].max():.1f}, "
+           f"h {b[0, 5] - b[0, 4]:.1f} mm (overlap {hit:.3f} mm3)")
+    fl = [(abs(x) + P.FOOT_SEAT_R, abs(y)) for (x, y) in P.FEET]
+    seat_in = all(P.base_envelope().intersect(P.C(P.FOOT_SEAT_R, (x, y, P.PL_Z0 - 0.5), (x, y, P.PL_Z0 + 0.3))).Volume()
+                  > 0.999 * math.pi * P.FOOT_SEAT_R ** 2 * 0.3 for (x, y) in P.FEET)
+    ok(max(f[0] for f in fl) <= P.PL_X - P.GRIP_C and seat_in, "rubber feet (screw-on, 18 x 10 mm)",
+       f"feet {2 * P.FOOT_SEAT_R - 0.6:.0f} mm (room {2 * P.FOOT_SEAT_R:.1f} mm, on the flat bottom, no recess) at x +-{abs(P.FEET[0][0]):.0f}, "
+       f"y {P.FEET[0][1]:.0f} / {P.FEET[2][1]:.0f}: outer edge x "
+       f"{max(f[0] for f in fl):.1f} inside the flat bottom (x {P.PL_X - P.GRIP_C:.0f}), all inside the plan")
+    # AR markers (12-02 night): two cards in holders on the front face, seen from the room side
+    win = []
+    for y in P.MARK_Y:
+        h = P.MARK_CARD / 2.0
+        ray = P.B(P.PL_X + 2.1, 400.0, y - h + 1.0, y + h - 1.0, P.MARK_Z - h + 1.0, P.MARK_Z + h - 1.0)
+        win.append(sum(ray.intersect(W[n]).Volume() for n in ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover", "W1_wall_bracket")))
+    hb = bbox(P.marker_holder(P.MARK_Y[0]))
+    ok(max(win) < 0.01 and hb[4] >= P.PL_Z0 + P.GRIP_C and hb[5] <= P.DECK_Z0, "AR marker holders on the front face",
+       f"2 cards {P.MARK_CARD:.0f} x {P.MARK_CARD:.0f} mm, {P.MARK_Y[1] - P.MARK_Y[0]:.0f} mm apart, z {hb[4]:.1f}..{hb[5]:.1f} "
+       f"inside the flat band; nothing in front of the windows (also on the wall bracket)")
     ok(gearbox[0] >= -20.25 and gearbox[1] <= 20.25 and gearbox[4] >= P.GB_BOT - 0.3 and gearbox[5] <= P.GB_TOP + 0.3,
        "gearbox fits the tower pocket", "58 x 40 profile + 0.3 mm")
     ok(motor[4] >= P.PL_Z0 + P.PL_FLOOR and motor[0] >= P.MOTOR_CAV[0] and motor[1] <= P.MOTOR_CAV[1]
@@ -238,11 +572,15 @@ def main():
             dmin, at = d, deg
     ok(dmin >= 40.0, "printed base parts to the films (plastic, 12-02 exterior)", f"nearest {dmin:.0f} mm at {at:+d} deg (need 40)")
 
+
+
+def section_b(W):
     print(f"B. nod sweep -{P.NOD_MAX:.0f}..+{P.NOD_MAX:.0f} deg against the base (pairs every 2 deg) and the wall (every 1 deg)")
     head = {"box": P.B(-P.BX, P.BX, -P.BY, P.BY, P.Z_BOT, P.Z_TOP, rz=6.0, rbot=4.5),
             "hub": W["H4_hub_right"], "trunnion": W["H5_trunnion_left"], "clip": W["H6_trunnion_clip"],
             "plate_up": W["H9_plate_upper"], "plate_lo": W["H16_plate_lower"], "strip": W["H15_centre_strip"],
-            "sleeve": W["H11_column_sleeve"], "buttress": W["H12_rail_buttress"], "column": W["H7_column"]}
+            "sleeve": W["H11_column_sleeve"], "buttress": W["H12_rail_buttress"], "column": W["H7_column"],
+            "ring_up": W["H17_lock_ring_upper"], "ring_lo": W["H18_lock_ring_lower"]}
     for k in range(17):
         head[f"fin{k}"] = W[f"H10_fin_{k:02d}"]
     head["bundle"] = P.C(3.0, (P.G[0], P.G[1], P.TIER_DZ), (P.G[0], P.G[1], P.Z_TOP))
@@ -253,7 +591,8 @@ def main():
             ("trunnion", "cap"), ("clip", "cap"), ("box", "cap"), ("box", "tray"), ("box", "cover"), ("hub", "cover"),
             ("box", "bracket"), ("plate_up", "bracket"), ("plate_lo", "bracket"), ("bundle", "bracket"),
             ("plate_up", "deck_towers"), ("plate_lo", "deck_towers"), ("plate_up", "cap"), ("plate_lo", "cap"),
-            ("plate_up", "cover"), ("plate_lo", "cover")}
+            ("plate_up", "cover"), ("plate_lo", "cover"), ("ring_up", "bracket"), ("ring_lo", "bracket"),
+            ("ring_lo", "deck_towers"), ("ring_lo", "cap"), ("ring_lo", "cover")}
     for k in range(16):
         near |= {(f"fin{k}", "bracket"), (f"fin{k}", "deck_towers"), (f"fin{k}", "cap"), (f"fin{k}", "cover")}
     res = {}
@@ -283,8 +622,12 @@ def main():
         zlow = min(zlow, a[:, 2].min())
     ok(zlow - P.DECK_Z1 >= 3.0, "box over the deck", f"lowest box point {zlow:.1f}, deck top {P.DECK_Z1} -> {zlow - P.DECK_Z1:.1f} mm")
     ztop = max(bbox(s)[5] for n, s in W.items() if not n.startswith(("W1",)))
-    print(f"         overall: x {-P.PL_X:.0f}..{P.PL_X:.0f}, y {P.PL_Y0:.1f}..{P.PL_Y1:.1f}, z {P.PL_Z0 - 1.0:.1f}..{ztop:.1f} mm (nod 0, feet 1 mm)")
+    print(f"         overall: x {-P.PL_X:.0f}..{P.PL_X:.0f}, y {P.PL_Y0:.1f}..{P.PL_Y1:.1f}, z {P.PL_Z0 - 10.0:.1f}..{ztop:.1f} mm "
+          f"= {ztop - P.PL_Z0 + 10.0:.1f} mm high (nod 0, rubber feet 10 mm)")
 
+
+
+def section_e():
     print("E. STL files")
     import trimesh
     sd = os.path.join(HERE, "stl")
@@ -295,9 +638,6 @@ def main():
         ext = m.bounds[1] - m.bounds[0]
         ok(m.is_watertight and max(ext) <= 256.0, f, f"watertight {m.is_watertight}, {ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm, "
            f"{len(m.faces)} triangles")
-    print("WARN:", WARNS if WARNS else "none")
-    print("FAILED:", FAILS if FAILS else "none")
-    return 1 if FAILS else 0
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@
 | `make_stills.py` | 조립된 모습 그림(`hw/img/수신기_외형_*.png`, 투명 배경판 포함) |
 | `make_wiring.py` | 배선 그림(`hw/img/배선도.png`, 전원 스위치 · 와고 E 포함) |
 | `model.py` | 머리(고리 · 날개 · 기둥 · 레일 · 상자 · 축 자리)의 기준 치수. `hw/cad/check.py`가 출력 부품을 이 값과 견준다 |
-| `r3d.py`, `make_parts.py` | 작은 3D 그리기 도구와 부품 그림 19장(예전 구매 목록용. 12-03부터 목록은 판매 사진을 쓴다) |
+| `r3d.py` | 작은 3D 그리기 도구(`model.py`가 쓴다) |
 
 ```bash
 pip install vtk pillow cadquery==2.8 trimesh matplotlib    # ffmpeg, xvfb, Noto Sans CJK 글꼴이 필요하다
@@ -17,7 +17,6 @@ xvfb-run -a -s "-screen 0 1280x720x24" python3 make_video.py all    # out/assemb
 xvfb-run -a -s "-screen 0 1280x720x24" python3 make_video.py C13    # 한 단계만
 xvfb-run -a -s "-screen 0 1600x1200x24" python3 make_stills.py
 python3 make_wiring.py
-python3 make_parts.py out/parts
 ```
 
 이미 만든 단계 파일(`out/sNN_*.mp4`)이 있으면 `all`은 그 단계를 건너뛰고 잇기만 한다. 다시 그리려면 그 파일을 지운다.

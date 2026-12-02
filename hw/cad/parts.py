@@ -74,6 +74,12 @@ SPLIT_L, SPLIT_W, SPLIT_T, SPLIT_G = 65.0, 36.0, 1.6, 1.1   # SPLIT_G: half heig
 SPLIT_Z = -101.5            # board mid plane (SMA bodies about +-4.3)
 SPLIT_Y = ((14.5, 50.5), (-52.5, -16.5))     # W1 (reference splitter), W2 (combiner)
 SPLIT_X = (-32.5, 32.5)
+# 12-03 fit re-check: the second 6 dB attenuator goes back onto the W2 sum port (with the right-angle plug of J4), and W2
+# moves 5 mm toward -x so that it keeps 6 mm from the front wall; at the pigtail end it made a 51 mm stack that did not
+# fit under the lid. The guide grooves are 0.9 mm wider than the board on each side and the stop / bump leave 1 mm of
+# play along x, so a board up to 37.8 x 66 mm slides in.
+SPLIT_XS = (SPLIT_X, (SPLIT_X[0] - 5.0, SPLIT_X[1] - 5.0))
+SPLIT_SIDE, SPLIT_STOP = 0.9, 0.6
 # SP16T Core Board (parts list 2; seller photos checked 2026-12-03 with Chrome): 60 x 100 mm board, edge-mount SMA jacks
 # that hang 2.4 mm under the board, 8 on the back long edge, 4 on each short edge (13..46 mm from the back edge), the
 # common port in the middle of the front edge, the 2 x 8 control header about 16 mm from the back edge (photo estimates,
@@ -94,7 +100,9 @@ SH_X = (-40.0, 27.0)                            # shelf plate x range (lips at t
 # 15..17.5 (r 2.5); the 6 dB attenuator (parts list 5, photo about 24.5 x 9 mm) hex 3.5..11.5, body 11.5..28 (r 3.6);
 # a right-angle SMA plug on its far end 21..30 with the cable leaving upward
 SMA_JACK, SMA_ADP_HEX, SMA_ADP_BACK, SMA_UFL = (0.0, 9.5, 3.2), (3.5, 11.5, 4.6), (11.5, 15.0, 3.5), (15.0, 17.5, 2.5)
-ATT_HEX, ATT_BODY, RA_PLUG = (3.5, 11.5, 4.6), (11.5, 28.0, 3.6), (21.0, 30.0, 4.6)
+# 12-03: attenuator 25.6 mm long, 9.1 mm over the hex (seller drawing, Chrome 12-03; was 24.5 from a photo)
+ATT_HEX, ATT_BODY, RA_PLUG = (3.5, 11.5, 4.6), (11.5, 29.1, 3.6), (22.1, 31.1, 4.6)
+RA_AT = 26.6                                    # centre of the right-angle plug body on an attenuator
 
 # ---------------------------------------------------------------- new exterior (plan sim/plan_20261127_exterior.md)
 WALL_T, LID_T = 2.5, 3.0
@@ -155,9 +163,15 @@ PEG_PTS = ((-50.0, 60.0), (50.0, 60.0))
 # band with its entries toward -y (four in one row do not fit the 130 mm box)
 WAGO_W, WAGO_D, WAGO_H = 30.0, 18.6, 8.4
 WAGO_POS = {"A": (-62.5, -15.0, 1), "B": (-29.7, -15.0, 1), "C": (3.1, -15.0, 1), "D": (4.0, 28.0, -1)}   # x0, y0, entries +y / -y
-# potted 5 V buck (parts list 15: the seller gives no size): it sits on two ribs and one nylon cable tie goes round it
-# through a floor channel (under a bridge), so any buck that fits the room is held without glue
-BUCK_BOX = (-63.0, 0.0, 28.0, 60.0, 20.0)   # room x0, x1, y0, y1, height above the ribs
+# potted 5 V buck (parts list 15). 12-03 fit re-check: the seller's drawing (RCNUN WG-1224S05xx, description images,
+# Chrome 12-03) gives 63 x 32 x 18 mm over the ears, a 46 mm body and two ears at the bottom with 4 mm slots 54 mm apart;
+# the four wires leave one long side at the bottom. The 12-02 room (63 x 32) had no clearance and its cable tie needed
+# about 160 mm, so the buck now stands on two 3 mm pads and two plastic M3 x 10 (N10) go through the ear slots into nuts
+# pressed into the pads from under the floor. Wires toward -y (the WAGO row).
+BUCK = (63.0, 32.0, 18.0, 46.0, 54.0)       # length over the ears, width, height, body length, slot spacing
+BUCK_C = (-31.5, 44.0)                      # centre (ears along x)
+BUCK_EAR_T, BUCK_PAD = 4.5, 3.0             # ear thickness (drawing estimate, measure on arrival), pad height
+BUCK_ROOM = (-64.5, 1.5, 26.5, 61.5)        # x0, x1, y0, y1 kept free round the buck (0.75 mm or more on every side)
 TIE_W, TIE_D = 3.6, 1.4                     # tie channel width and depth (ties up to 3.6 x 1.3 mm)
 ADXL_BOARD = (5.0, 25.4, 49.1, 64.9)        # GY-291 20.4 x 15.8 mm, holes 3 mm, 15 mm apart (seller text)
 ADXL_HOLES = ((7.7, 62.4), (22.7, 62.4))
@@ -169,9 +183,33 @@ CARRIER = (-39.0, 46.0, -74.0, -18.0)
 CARRIER_HOLES = ((-35.5, -70.5), (22.5, -70.5), (-35.5, -21.5), (22.5, -21.5))
 SHELF_BLK = (20.0, 28.0)                    # x of the shelf screw blocks (between CAM1 and the slide switch)
 PICO_SO = 6.0                               # Pico H standoffs (board upside down, micro-USB plug under it)
-# base front strip: PD trigger on two ribs, one cable tie round it through a floor channel; WAGO E in a pocket
-PD_ROOM = (45.5, 58.5, -76.0, -40.0)        # board up to 13 x 36 mm (seller pictures, size not given)
-PD_TIE_Y = -58.0
+# 12-03 fit re-check: under the carrier. Waveshare M.2 M-key -> A-key adapter (parts list 19, Waveshare size drawing,
+# Chrome 12-03): 22.5 mm wide, 80 mm long, break lines at 51 mm (through the "2242" ring) and 60 mm, A-key socket
+# 11.5 mm and the AX210 stud 42 mm from the gold fingers; made for 2260/2280 M-key slots. The CM4-IO-BASE-A slot is on
+# the underside (Waveshare photo: socket about 61.5 mm from the USB-C edge, 2230/2242 nuts toward the USB-C edge, card
+# axis about 26 mm from the 40-pin edge). The adapter is broken at the 51 mm line; its tail then rests on a floor post
+# (the socket spring presses it down onto the post; the card may tilt up to about 2 deg if the socket is lower than
+# 4.2 mm), and the AX210 + its MHF4 plugs hang under it over a 1.6 mm pocket in the floor (the stack height is an
+# estimate: socket 2.25..4.2 + adapter 0.8 + stud 2 + card 0.8 + shield / plugs 1.5 mm).
+M2_U0, M2_V, M2_LEN, M2_W = 61.0, 26.0, 51.0, 22.5   # gold-finger edge u, axis v (u from the USB-C edge, v from the 40-pin edge)
+M2_POST = (-28.0, -24.0, -47.0, -41.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
+AX_POCKET = (-23.0, 14.0, -57.0, -31.0, 1.6)         # x0, x1, y0, y1, depth (0.9 mm floor left, the vents stay open)
+# 12-03: holder for the two MHF4 - SMA pigtail ends (parts list 6, SMA-K bulkheads) in the back-left corner of the box,
+# printed with the tray: each bulkhead slides in from +x (hex body in an 8.6 mm slot, thread in a 6.6 mm slot of the
+# 3 mm top) and its own nut clamps the top. The pigtails run from the AX210 under the carrier into the slots.
+PIG_X = -53.5
+PIG_Y = (-61.5, -71.5)                      # chain A, chain B
+PIG_BLOCK = (-65.5, -44.0, -76.5, -55.8, 16.0)       # x0, x1, y0, y1, top above the floor
+# 12-03: the lid holds the shelf down at its two screw points (pillars 0.2 mm over the plate), so the shelf needs no
+# screw and can be put in after the antenna cables are on the SP16T (N7 is no longer used)
+LID_PIN_R, LID_PIN_GAP = 3.5, 0.2
+# base front strip: PD trigger (parts list 14; seller text 12-03: board 11 x 28 mm, USB-C at one end, a 2-pole screw
+# terminal at the other) between two low walls, one cable tie over its middle through a floor channel; USB-C toward
+# the battery door, so that the straight plug of P1 and its bend fit before the deck boss; WAGO E in a pocket
+PD_BOARD = (11.0, 29.0)                     # board width, length with the USB-C overhang
+PD_C = (49.5, -35.0)                        # centre of the board
+PD_ROOM = (PD_C[0] - 6.0, PD_C[0] + 6.0, PD_C[1] - 15.0, PD_C[1] + 15.0)
+PD_TIE_Y = PD_C[1]
 WAGO_E = (43.0, 56.1, 70.0, 88.6)
 
 
@@ -368,14 +406,25 @@ def box_tray():
         for yy in (y0 + 5.0, y1 - 5.0):                                    # ribs 0.2 mm into the pocket on both ends
             post_add.append(C(0.6, (x0 - 0.4, yy, FLOOR), (x0 - 0.4, yy, FLOOR + 4.5)))
             post_add.append(C(0.6, (x1 + 0.4, yy, FLOOR), (x1 + 0.4, yy, FLOOR + 4.5)))
-    # 12-02 night: buck on two 1 mm ribs; a cable tie goes under it through a channel in the floor and under a bridge
-    bx0, bx1, by0, by1, bh = BUCK_BOX
-    ym = (by0 + by1) / 2.0
-    for ry in (by0 + 2.5, by1 - 2.5):
-        add.append(B(bx0 + 2.0, bx1 - 2.0, ry - 1.5, ry + 1.5, FLOOR - 0.1, FLOOR + 1.0))
-    cut.append(B(bx0 - 1.5, bx1 + 1.5, ym - TIE_W / 2, ym + TIE_W / 2, FLOOR - TIE_D, FLOOR + 0.1))
-    post_add.append(B((bx0 + bx1) / 2 - 4.0, (bx0 + bx1) / 2 + 4.0, ym - TIE_W / 2 - 1.5, ym + TIE_W / 2 + 1.5,
-                      FLOOR - 0.01, FLOOR + 1.0))                                  # bridge over the channel
+    # 12-03: buck on two 3 mm pads under its ear slots; plastic M3 x 10 (N10) through the slots into nuts pressed into the
+    # pads from under the floor (the pocket stops 0.6 mm under the pad top)
+    for sx in (-1, 1):
+        x = BUCK_C[0] + sx * BUCK[4] / 2.0
+        add.append(C(4.2, (x, BUCK_C[1], FLOOR - 0.1), (x, BUCK_C[1], FLOOR + BUCK_PAD)))
+        cut.append(C(1.7, (x, BUCK_C[1], Z_BOT - 0.1), (x, BUCK_C[1], FLOOR + BUCK_PAD + 0.1)))
+        cut.append(hexnut(x, BUCK_C[1], Z_BOT - 0.01, "z", WALL_T + BUCK_PAD - 0.6))
+    # 12-03: under the carrier, a 1.6 mm pocket for the AX210 + MHF4 plugs and a post under the tail of the M.2 adapter
+    ax0, ax1, ay0, ay1, adp = AX_POCKET
+    cut.append(B(ax0, ax1, ay0, ay1, FLOOR - adp, FLOOR + 0.1))
+    mx0, mx1, my0, my1, mtop = M2_POST
+    post_add.append(B(mx0, mx1, my0, my1, FLOOR - 0.01, FLOOR + mtop))
+    # 12-03: pigtail holder in the back-left corner (two SMA bulkheads, slid in from +x, nuts on the 3 mm top)
+    gx0, gx1, gy0, gy1, gtop = PIG_BLOCK
+    add.append(B(gx0, gx1, gy0, gy1, FLOOR - 0.1, FLOOR + gtop))
+    for yb in PIG_Y:
+        cut.append(B(PIG_X - 4.3 * 1.15, gx1 + 1.0, yb - 4.3, yb + 4.3, FLOOR, FLOOR + gtop - 3.0))   # hex body + cable
+        cut.append(B(PIG_X, gx1 + 1.0, yb - 3.3, yb + 3.3, FLOOR + gtop - 3.1, FLOOR + gtop + 1.0))  # thread slot
+        cut.append(C(3.3, (PIG_X, yb, FLOOR + gtop - 3.1), (PIG_X, yb, FLOOR + gtop + 1.0)))
     # vents: bottom under the CM4, back wall low
     for k in range(6):
         y = -62.0 + 6.0 * k
@@ -439,14 +488,19 @@ def box_lid():
     for i in range(len(POST_PTS)):                                               # post feet (flat head from below)
         fx, fy = post_screws(i)[0]
         cut.append(csink(fx, fy, Z_RIM, down=False, depth=LID_T + 0.2))
-    # splitter guides: 3 mm walls along x hanging under the lid, a 2.2 mm groove at the board plane
-    for (ya, yb) in SPLIT_Y:
-        for (r0, r1, g0, g1) in ((ya - 2.0, ya + 1.0, ya - 0.4, ya + 1.1), (yb - 1.0, yb + 2.0, yb - 1.1, yb + 0.4)):
-            rail = B(SPLIT_X[0] - 1.0, SPLIT_X[1] + 1.0, r0, r1, SPLIT_Z - SPLIT_G - 1.6, Z_RIM + 0.01)
-            rail = D(rail, B(SPLIT_X[0] - 0.1, SPLIT_X[1] + 1.1, g0, g1, SPLIT_Z - SPLIT_G, SPLIT_Z + SPLIT_G))
-            rail = U(rail, B(SPLIT_X[1] + 0.15, SPLIT_X[1] + 1.0, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,
+    # splitter guides: walls along x hanging under the lid, a 2.2 mm groove at the board plane. 12-03: W2 5 mm toward -x,
+    # grooves 0.9 mm deeper than the board edge, the stop 0.6 mm and the bump 1.05 mm past the nominal board ends
+    for (ya, yb), (sx0, sx1) in zip(SPLIT_Y, SPLIT_XS):
+        e, st = SPLIT_SIDE, SPLIT_STOP
+        for (r0, r1, g0, g1) in ((ya - e - 1.6, ya + 1.0, ya - e, ya + 1.1), (yb - 1.0, yb + e + 1.6, yb - 1.1, yb + e)):
+            rail = B(sx0 - st - 1.0, sx1 + 1.5, r0, r1, SPLIT_Z - SPLIT_G - 1.6, Z_RIM + 0.01)
+            rail = D(rail, B(sx0 - st, sx1 + 1.6, g0, g1, SPLIT_Z - SPLIT_G, SPLIT_Z + SPLIT_G))
+            rail = U(rail, B(sx1 + 0.45, sx1 + 1.5, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,
                              SPLIT_Z - SPLIT_G + 0.45))
             add.append(rail)
+    # 12-03: two pillars hold the SP16T shelf down at its screw points (0.2 mm over the plate)
+    for (x, y) in SHELF_SCREWS:
+        add.append(C(LID_PIN_R, (x, y, SH_Z1 + LID_PIN_GAP), (x, y, Z_RIM + 0.01)))
     s = U(s, *add)
     return D(s, *cut)
 
@@ -876,12 +930,12 @@ def plinth_tray():
         if FOOT_SEAT_D > 0:
             cut.append(C(FOOT_SEAT_R, (x, y, PL_Z0 - 0.1), (x, y, PL_Z0 + FOOT_SEAT_D)))
         cut.append(hexnut(x, y, zf + 0.6, "z", 2.5))
-    # PD trigger: two 1 mm ribs under the board, a cable-tie channel across the strip under it, bridged in the middle
+    # PD trigger (12-03: 11 x 28 mm board): it lies on the floor between two 4 mm walls (0.5 mm each side, it rests on
+    # its pin tips, so no rib meets a pin), one cable tie over its middle through slots in the walls and a floor channel
     px0, px1, py0, py1 = PD_ROOM
-    for ry in (py0 + 3.0, py1 - 3.0):
-        add.append(B(px0 + 1.0, px1 - 1.0, ry - 1.0, ry + 1.0, zf - 0.1, zf + 1.0))
-    cut.append(B(BAY_X + 1.7, PL_X - GRIP_C - 1.5, PD_TIE_Y - TIE_W / 2, PD_TIE_Y + TIE_W / 2, zf - TIE_D, zf + 0.1))
-    post_add.append(B(49.0, 54.0, PD_TIE_Y - TIE_W / 2 - 1.5, PD_TIE_Y + TIE_W / 2 + 1.5, zf - 0.01, zf + 1.0))
+    for (wx0, wx1) in ((px0 - 2.0, px0), (px1, px1 + 2.0)):
+        add.append(B(wx0, wx1, py0 + 2.0, py1 - 2.0, zf - 0.1, zf + 4.0))
+    cut.append(B(px0 - 2.5, px1 + 2.5, PD_TIE_Y - TIE_W / 2, PD_TIE_Y + TIE_W / 2, zf - TIE_D, zf + 4.1))
     # WAGO E (221-412) pocket, press fit, entries toward -y
     wx0, wx1, wy0, wy1 = WAGO_E
     add.append(B(wx0 - 1.4, wx1 + 1.4, wy0 - 0.5, wy1 + 1.2, zf - 0.1, zf + 4.5))
@@ -912,8 +966,9 @@ def bank_sleeve():
     toward the door. Loose in the bay (the door end of the side walls stays clear of the cable notches)."""
     zf = PL_Z0 + PL_FLOOR
     w, l, h = BANK
-    xb, xw = w / 2.0 + 0.3, BAY_X - 0.3                  # bank side + gap, bay wall - gap
-    y0, yb = BANK_Y0 - 0.3, BANK_Y0 + l + 0.3            # bank port end, far end
+    g = 0.8                                              # 12-03: 0.8 mm (was 0.3) so that a bank 1 mm over its drawing fits
+    xb, xw = w / 2.0 + g, BAY_X - 0.3                    # bank side + gap, bay wall - gap
+    y0, yb = BANK_Y0 - g, BANK_Y0 + l + g                # bank port end, far end
     yend = BAY_Y1 - 0.3
     parts_ = [B(sx * xb if sx > 0 else -xw, xw if sx > 0 else -xb, y0, 70.0, zf, zf + 20.0) for sx in (-1, 1)]
     parts_.append(B(-xw, xw, yb, yb + 2.0, zf, zf + 20.0))                                 # stop bar

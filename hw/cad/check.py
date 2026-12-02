@@ -137,13 +137,59 @@ def head_screws():
         x, z = 15.0 * math.cos(math.radians(a)), P.ZP + 15.0 * math.sin(math.radians(a))
         sh, _, nut = screw((x, -P.BY + P.WALL_T + 0.05, z), (0, 1, 0), 6.0, "pan", 1.25, 0.0)
         out.append((f"trunnion flange nut {a}", (sh, None, nut)))
-    for (x, y) in P.SHELF_SCREWS:
-        out.append((f"shelf {y:+.0f}", screw((x, y, P.SH_Z1), (0, 0, -1), 10.0, "pan", 2.0 + 0.9 + 1.4, 0.0)))
+    for sx in (-1, 1):                          # 12-03: buck ears (N10); the shelf screws N7 are no longer used
+        x = P.BUCK_C[0] + sx * P.BUCK[4] / 2.0
+        ztop = P.FLOOR + P.BUCK_PAD + P.BUCK_EAR_T
+        out.append((f"buck ear {sx:+d}", screw((x, P.BUCK_C[1], ztop), (0, 0, -1), 10.0, "pan", ztop - (P.FLOOR + 1.19))))
     lx0, ly = P.TMC_LUG
     out.append(("TMC finger", screw((lx0 + 3.5, ly, P.FLOOR + 14.6), (0, 0, -1), 10.0, "pan", 14.6 - 6.4, 90.0)))
     for (hx, hy) in P.ADXL_HOLES:
         out.append((f"ADXL {hx:.1f}", screw((hx, hy, P.FLOOR + P.ADXL_SO + 1.6), (0, 0, -1), 6.0, "pan", P.ADXL_SO + 1.6 + 2.5 - 1.2)))
     return out
+
+
+def head_rooms():
+    """Bought parts in the head box as boxes (design values; CM4-IO-BASE-A from the Waveshare drawing, 2026-12-02)."""
+    F = P.FLOOR
+    cx0, cx1, cy0, cy1 = P.CARRIER
+    top = F + 9.0 + 1.6
+    rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
+             ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
+             ("CM4 + heatsink", (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + 10.0)),
+             ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
+             ("USB-C power plug (right-angle, 12-03) + its cable", (-P.BX + P.WALL_T + 0.05, cx0 - 2.0, cy1 - 17.0, cy1 - 4.5, top - 2.0, top + 8.0)),
+             ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
+             ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
+             ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
+             ("USB-A (to the Pico)", (cx0 + 70.0, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
+             ("USB-A angled plug", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
+             ("RJ45", (cx0 + 67.8, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
+             ("Pico H board (upside down)", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO, F + P.PICO_SO + 1.0)),
+             ("Pico pins + dupont plugs", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO + 1.0, F + P.PICO_SO + 1.0 + 2.5 + 14.0)),
+             ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
+             ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
+             ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
+             ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
+             ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
+             ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
+             ("ADXL345 pins up + plugs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[2] + 3.4, F + P.ADXL_SO + 1.6, F + P.ADXL_SO + 1.6 + 2.5 + 14.0))]
+    for (ya, yb), (sx0, sx1) in zip(P.SPLIT_Y, P.SPLIT_XS):
+        rooms.append((f"splitter board y {ya:.1f}..{yb:.1f}", (sx0, sx1, ya, yb, P.SPLIT_Z - P.SPLIT_T / 2, P.SPLIT_Z + P.SPLIT_T / 2)))
+    # 12-03 fit re-check: M.2 adapter (broken at 51 mm) and AX210 under the carrier; the adapter tail rests on its post,
+    # the AX210 box covers a 2.25..4.2 mm socket and 1 mm more stack than estimated
+    u0, v, ln, w = P.M2_U0, P.M2_V, P.M2_LEN, P.M2_W
+    ya, yb = cy1 - v - w / 2.0, cy1 - v + w / 2.0
+    zt = F + P.M2_POST[4]
+    rooms.append(("M.2 adapter (broken at 51 mm), tail on its post", (cx0 + u0 - ln, cx0 + u0, ya, yb, zt, F + 9.0 - 2.25)))
+    rooms.append(("AX210 + MHF4 plugs under the adapter", (cx0 + u0 - 42.0, cx0 + u0 - 11.5, ya + 0.25, yb - 0.25, F - 1.3, zt - 2.0 + 1.95)))
+    # buck on its pads (seller drawing): body, ears, screw heads, the wires out of the -y side
+    bxc, byc = P.BUCK_C
+    L, Wb, Hb, Lb, sp = P.BUCK
+    zb = F + P.BUCK_PAD
+    rooms += [("buck body (46 x 32 x 18)", (bxc - Lb / 2, bxc + Lb / 2, byc - Wb / 2, byc + Wb / 2, zb, zb + Hb)),
+              ("buck ears + N10 heads", (bxc - L / 2, bxc + L / 2, byc - 7.0, byc + 7.0, zb, zb + P.BUCK_EAR_T + 2.1)),
+              ("buck wires (out of the -y side)", (bxc - 12.0, bxc + 12.0, byc - Wb / 2 - 8.0, byc - Wb / 2, zb, zb + 6.0))]
+    return rooms
 
 
 def fit_checks(W):
@@ -216,33 +262,11 @@ def fit_checks(W):
             if v > 0.05:
                 bad.append(f"{name} {what} {v:.2f} mm3")
     ok(not bad, "plastic screws: holes continuous, heads and nuts seated", f"{len(head_screws())} screws (posts 9, rings 6, pin 1, "
-       f"trunnion nuts 3, shelf 2, finger 1, ADXL 2); slid-in nuts with their flats on the slot walls" if not bad else "; ".join(bad[:12]))
+       f"trunnion nuts 3, buck 2, finger 1, ADXL 2); slid-in nuts with their flats on the slot walls" if not bad else "; ".join(bad[:12]))
     # 6. bought parts in the head box (design values; CM4-IO-BASE-A from the Waveshare drawing, 2026-12-02)
     F = P.FLOOR
     cx0, cx1, cy0, cy1 = P.CARRIER
-    top = F + 9.0 + 1.6
-    rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
-             ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
-             ("CM4 + heatsink", (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + 10.0)),
-             ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
-             ("USB-C power plug (straight) + its bend to the wall", (-P.BX + P.WALL_T + 0.05, cx0 - 2.0, cy1 - 17.0, cy1 - 4.5, top - 2.0, top + 8.0)),
-             ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
-             ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
-             ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
-             ("USB-A (to the Pico)", (cx0 + 70.0, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
-             ("USB-A angled plug", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
-             ("RJ45", (cx0 + 67.8, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
-             ("Pico H board (upside down)", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO, F + P.PICO_SO + 1.0)),
-             ("Pico pins + dupont plugs", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO + 1.0, F + P.PICO_SO + 1.0 + 2.5 + 14.0)),
-             ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
-             ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
-             ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
-             ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
-             ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
-             ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
-             ("ADXL345 pins up + plugs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[2] + 3.4, F + P.ADXL_SO + 1.6, F + P.ADXL_SO + 1.6 + 2.5 + 14.0))]
-    for (ya, yb) in P.SPLIT_Y:
-        rooms.append((f"splitter board y {ya:.1f}..{yb:.1f}", (P.SPLIT_X[0], P.SPLIT_X[1], ya, yb, P.SPLIT_Z - P.SPLIT_T / 2, P.SPLIT_Z + P.SPLIT_T / 2)))
+    rooms = head_rooms()
     hs = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H20_tmc_finger", "H7_column", "H4_hub_right", "H5_trunnion_left")]
     shelf = W["H3_sp16t_bridge"]
     bad = []
@@ -253,7 +277,8 @@ def fit_checks(W):
             bad.append(f"{name} {v:.2f} mm3")
     # the carrier underside (M.2 adapter + AX210) keeps 9 mm free except the four standoffs
     under = P.B(cx0 + 0.5, cx1 - 0.5, cy0 + 0.5, cy1 - 0.5, F + 0.01, F + 8.99)
-    so = P.U(*[P.C(3.0, (x, y, F - 0.1), (x, y, F + 9.0)) for (x, y) in P.CARRIER_HOLES])
+    so = P.U(*[P.C(3.0, (x, y, F - 0.1), (x, y, F + 9.0)) for (x, y) in P.CARRIER_HOLES],
+             P.B(*P.M2_POST[:4], F - 0.1, F + P.M2_POST[4]))                # 12-03: the adapter tail post is meant to be there
     v = under.intersect(W["H1_box_tray"]).Volume() - under.intersect(so).Volume()
     if v > 0.01:
         bad.append(f"carrier underside {v:.2f} mm3")
@@ -262,7 +287,7 @@ def fit_checks(W):
     gap_plug = (P.BX - P.WALL_T) - (cx1 + 5.0)
     ok(gap_plug >= 13.0 and (cx0 - 2.0) - (-P.BX + P.WALL_T) >= 22.0, "room for the plugs at both carrier ends",
        f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall "
-       f"{(cx0 - 2.0) - (-P.BX + P.WALL_T):.1f} mm (straight power plug about 16 mm + bend)")
+       f"{(cx0 - 2.0) - (-P.BX + P.WALL_T):.1f} mm (right-angle power plug about 13 mm, cable to the side)")
     # 7. the SP16T shelf goes in: lowered 3.5 mm toward +x (clear of the lips, the RJ45 and the USB-A ports), then slid
     # under the lips. The lips sit 0.3 mm over the plate; lifted 0.4 mm the plate must meet at least 10 mm2 of lip.
     tray = W["H1_box_tray"]
@@ -276,9 +301,20 @@ def fit_checks(W):
         hit += mv.intersect(tray).Volume() + sum(mv.intersect(r).Volume() for r in cm4)
     lipu = tray.intersect(P.B(P.SH_X[0], P.SH_X[0] + 3.5, -80, 80, P.SH_Z1 + 0.05, P.SH_Z1 + 3.0))
     over = shelf.translate(cq.Vector(0, 0, 0.4)).intersect(lipu).Volume()
-    ok(hit < 0.01 and over >= 1.0, "SP16T shelf goes in under the lips, then two screws", f"path overlap {hit:.3f} mm3 (tray and "
+    ok(hit < 0.01 and over >= 1.0, "SP16T shelf goes in under the lips (the lid then holds its +x end)", f"path overlap {hit:.3f} mm3 (tray and "
        f"CM4 ports); lifted 0.4 mm it meets {over / 0.1:.0f} mm2 of lip (gap 0.3 mm)")
     rf_checks(W, rooms)
+    rf_lengths()
+    # 12-03: the lid holds the shelf (two pillars 0.2 mm over the plate) and the plate is there under each pillar
+    lid = W["H2_box_lid"]
+    gaps, under_ = [], []
+    for (x, y) in P.SHELF_SCREWS:
+        pin = lid.intersect(P.C(P.LID_PIN_R + 0.5, (x, y, P.SH_Z1 - 1.0), (x, y, P.SH_Z1 + 3.0)))
+        gaps.append(bbox(pin)[4] - P.SH_Z1)
+        ring = P.D(P.C(P.LID_PIN_R, (x, y, P.SH_Z1 - 0.5), (x, y, P.SH_Z1)), P.C(1.7, (x, y, P.SH_Z1 - 1), (x, y, P.SH_Z1 + 1)))
+        under_.append(shelf.intersect(ring).Volume() / ring.Volume())
+    ok(all(0.1 <= g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
+       f"pillar ends {', '.join(f'{g:.2f}' for g in gaps)} mm over the plate; plate under the pillars {min(under_) * 100:.0f} %")
 
 def _chain(p0, u, pieces):
     """Cylinders (u0, u1, r) along the unit vector u from p0 (the jack's root at the board edge)."""
@@ -310,22 +346,70 @@ def rf_parts():
     for p0, u in ports:
         out.append((f"SP16T port at {p0[0]:.0f},{p0[1]:.0f} + adapter + U.FL plug", P.U(*_chain(p0, u, [jack, hx, back, ufl, cable]))))
     pc, uc = (P.SP_X[1], 0.0, P.SP_ZM), (1, 0, 0)
-    out.append(("SP16T common + 6 dB attenuator + right-angle plug", P.U(*_chain(pc, uc, [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
-                                                                       _ra_housing(pc, uc, (0, 0, 1), at=25.5, length=11.0))))
+    out.append(("SP16T common + 6 dB attenuator 1 + right-angle plug (J3)", P.U(*_chain(pc, uc, [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
+                                                                       _ra_housing(pc, uc, (0, 0, 1), at=P.RA_AT, length=11.0))))
     top = P.SP_Z0 + 1.6
     out.append(("dupont plugs on the SP16T header + 3 mm to bend the wires", P.B(P.SP_HDR_X - 2.6, P.SP_HDR_X + 2.6, -10.3, 10.3, top, top + 16.5 + 3.0)))
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
+    (x10, x11), (x20, x21) = P.SPLIT_XS
     z = P.SPLIT_Z
-    xs0, xs1 = P.SPLIT_X
     ra = (3.5, 11.5, 4.6)
-    out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((xs1, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
-    for (y, h) in ((w1a + 9.0, (0, 1, 0)), (w1b - 9.0, (0, 1, 0)), (w2b - 9.0, (0, -1, 0)), (w2a + 9.0, (0, -1, 0))):
-        p0 = (xs0, y, z)
-        out.append((f"splitter port x {xs0 - 9.5:.0f} y {y:.1f} + right-angle plug", P.U(*_chain(p0, (-1, 0, 0), [jack, ra]),
-                                                                                      _ra_housing(p0, (-1, 0, 0), h))))
-    p0 = (xs1, (w2a + w2b) / 2, z)
-    out.append(("W2 sum + right-angle plug", P.U(*_chain(p0, (1, 0, 0), [jack, ra]), _ra_housing(p0, (1, 0, 0), (0, -1, 0)))))
+    out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((x11, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
+    # 12-03: the W1 split plugs turn toward -y (J1 and J2 run toward W2 and the pigtail holder)
+    for (x0, y, h) in ((x10, w1a + 9.0, (0, -1, 0)), (x10, w1b - 9.0, (0, -1, 0)), (x20, w2b - 9.0, (0, -1, 0)), (x20, w2a + 9.0, (0, -1, 0))):
+        p0 = (x0, y, z)
+        out.append((f"splitter port x {x0 - 9.5:.0f} y {y:.1f} + right-angle plug", P.U(*_chain(p0, (-1, 0, 0), [jack, ra]),
+                                                                                     _ra_housing(p0, (-1, 0, 0), h))))
+    p0 = (x21, (w2a + w2b) / 2, z)
+    out.append(("W2 sum + 6 dB attenuator 2 + right-angle plug (J4)", P.U(*_chain(p0, (1, 0, 0), [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
+                                                                       _ra_housing(p0, (1, 0, 0), (0, -1, 0), at=P.RA_AT, length=11.0))))
+    # 12-03: the two pigtail ends in their holder (SMA-K bulkhead: hex body 8 mm, crimp, 10 mm thread, nut on the 3 mm top)
+    F = P.FLOOR
+    gt = P.PIG_BLOCK[4]
+    for name, yb in zip(("A", "B"), P.PIG_Y):
+        x = P.PIG_X
+        body = P.U(P.B(x - 4.62, x + 4.62, yb - 4.0, yb + 4.0, F + gt - 6.0, F + gt - 3.0),
+                   P.C(2.0, (x, yb, F + 3.0), (x, yb, F + gt - 6.0)),
+                   P.C(0.6, (x, yb, F + 2.4), (x + 10.0, yb, F + 2.4)),
+                   P.C(3.15, (x, yb, F + gt - 3.0), (x, yb, F + gt + 7.0)))
+        nut = P.C(4.6, (x, yb, F + gt + 0.01), (x, yb, F + gt + 2.5))
+        plug = P.U(P.C(4.6, (x, yb, F + gt + 2.6), (x, yb, F + gt + 9.0)),
+                   _ra_housing((x, yb, F + gt - 2.5), (0, 0, 1), (1, 0, 0), at=8.5 + 2.5, length=10.0))
+        out.append((f"pigtail {name} end in the holder + nut + right-angle plug ({'J1' if name == 'A' else 'J4'})", P.U(body, nut, plug)))
     return out
+
+
+def rf_lengths():
+    """12-03: cable lengths (calculated, routes as polylines round the parts; mm). Pigtails 10 cm: about 77 mm of cable
+    between the MHF4 plug and the SMA body. RG316 jumpers: cable = nominal length - 2 x 12 mm of right-angle plug."""
+    F = P.FLOOR
+    (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
+    (x10, x11), (x20, x21) = P.SPLIT_XS
+    z = P.SPLIT_Z
+    ex = lambda x0, y: (x0 - 7.5, y - 10.0, z)                   # exit of a right-angle plug turned to -y
+    w1p = [ex(x10, w1a + 9.0), ex(x10, w1b - 9.0)]
+    w2p = [ex(x20, w2b - 9.0), ex(x20, w2a + 9.0)]
+    att1 = (P.SP_X[1] + P.RA_AT, 0.0, P.SP_ZM + 11.0)
+    att2 = (x21 + P.RA_AT, (w2a + w2b) / 2 - 11.0, z)
+    hold = [(P.PIG_X + 10.0, yb, F + P.PIG_BLOCK[4] + 8.5) for yb in P.PIG_Y]
+    cx0, cy1 = P.CARRIER[0], P.CARRIER[3]
+    mhf = [(cx0 + P.M2_U0 - 41.0, cy1 - P.M2_V + s * 4.5, F + 1.5) for s in (1, -1)]
+    routes = {
+        "J1 W1 split -> pigtail A (RA-RA 15 cm)": (150.0, [w1p[0], (-40.0, -12.0, z - 2.0), (-40.5, -40.0, z - 6.0), (-41.0, P.PIG_Y[0], hold[0][2]), hold[0]]),
+        "J2 W1 split -> W2 split (RA-RA 15 cm)": (150.0, [w1p[1], (-39.0, 5.0, z - 3.0), (-40.0, -20.0, z - 6.0), (-52.0, -40.0, z - 4.0), (-50.0, -30.0, z), w2p[0]]),
+        "J3 attenuator 1 -> W2 split (RA-RA 20 cm)": (200.0, [att1, (40.0, -12.0, z - 2.0), (0.0, -30.0, z - 6.0), (-38.0, -60.0, z - 6.0), (-50.0, -60.0, z - 2.0), w2p[1]]),
+        "J4 attenuator 2 -> pigtail B (RA-RA 20 cm)": (200.0, [att2, (52.0, -62.0, z - 4.0), (0.0, -66.0, z - 8.0), (-40.0, -70.0, hold[1][2] + 6.0), hold[1]]),
+        "pigtail A, AX210 -> holder (10 cm)": (77.0 + 24.0, [mhf[0], (-30.0, -50.0, F + 1.5), (-44.0, P.PIG_Y[0], F + 2.4), (P.PIG_X, P.PIG_Y[0], F + 4.0)]),
+        "pigtail B, AX210 -> holder (10 cm)": (77.0 + 24.0, [mhf[1], (-30.0, -52.0, F + 1.5), (-44.0, P.PIG_Y[1], F + 2.4), (P.PIG_X, P.PIG_Y[1], F + 4.0)]),
+    }
+    res = []
+    for k, (nominal, pts_) in routes.items():
+        p = np.asarray(pts_, float)
+        L = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) * 1.1     # +10 % for the bends
+        res.append((k, nominal - 24.0, L))
+    worst = min(c - L for (k, c, L) in res)
+    ok(worst >= 10.0, "RF cable lengths reach (routes x 1.1)", "; ".join(f"{k}: need {L:.0f} of {c:.0f}" for (k, c, L) in res))
+    return res
 
 
 def rf_checks(W, rooms):
@@ -495,13 +579,17 @@ def section_a(W, films, allfilm):
        f"{P.SW_BODY[0]:.0f} x {P.SW_BODY[1]:.0f} x {P.SW_BODY[2]:.0f} mm free inside the tray at y {P.SW_Y:.0f} "
        f"(overlap {hit:.2f} mm3, outside the cavity {inside:.2f} mm3); cut-out {P.SW_CUT_Y} x {P.SW_CUT_Z} mm in a {P.PL_WALL} mm wall")
     # 12-02 night: every loose part has a printed seat (no tape); here the room it needs must be free of other features.
-    # WAGO 221-412 13.1 x 18.6 x 8.4 mm and 221-415 30 x 18.6 x 8.4 mm (WAGO datasheets). The PD trigger and the buck
-    # are not measured (seller pages give no size), so the room kept for them is what is checked.
+    # WAGO 221-412 13.1 x 18.6 x 8.4 mm and 221-415 30 x 18.6 x 8.4 mm (WAGO datasheets). 12-03: the PD trigger (seller
+    # text 11 x 28 mm) and the buck (seller drawing 63 x 32 x 18 mm) with the room round them.
     zf = P.PL_Z0 + P.PL_FLOOR
     base_parts = ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover", "B6_bank_sleeve")
     loose = [
         ("WAGO E (221-412) in its pocket (crush ribs excluded)", [(P.WAGO_E[0] + 0.25, P.WAGO_E[1] - 0.25, P.WAGO_E[2], P.WAGO_E[3], zf + 0.01, zf + 8.4)], base_parts, True),
-        ("PD trigger room on its ribs (board up to 13 x 36 mm)", [(P.PD_ROOM[0], P.PD_ROOM[1], P.PD_ROOM[2], P.PD_ROOM[3], zf + 1.01, zf + 12.0)], base_parts, True),
+        ("PD trigger (11 x 28 mm + USB-C, seller text 12-03) between its walls, on its pin tips, terminal 10 mm high",
+         [(P.PD_ROOM[0], P.PD_ROOM[1], P.PD_ROOM[2], P.PD_ROOM[3], zf + 0.01, zf + 14.0)], base_parts, True),
+        ("P1 straight USB-C plug (25 mm) + its bend to the door-end notch",
+         [(P.PD_C[0] - 6.0, P.PD_C[0] + 6.0, P.PD_ROOM[2] - 25.0, P.PD_ROOM[2], zf + 0.5, zf + 11.0),
+          (P.BAY_X + 1.7, 50.0, -91.0, P.PD_ROOM[2] - 25.0, zf + 6.0, zf + 11.0)], base_parts, True),
         ("head floor: WAGO A..D (221-415, 30 x 18.6 x 8.4 mm) in their pockets (crush ribs excluded)",
          [(x0 + 0.25, x0 + P.WAGO_W - 0.25, y0, y0 + P.WAGO_D, P.FLOOR + 0.01, P.FLOOR + P.WAGO_H) for (x0, y0, sg) in P.WAGO_POS.values()],
          ("H1_box_tray",), False),
@@ -509,8 +597,9 @@ def section_a(W, films, allfilm):
          [(x0, x0 + P.WAGO_W, y0 + P.WAGO_D + 0.6, y0 + P.WAGO_D + 15.0, P.FLOOR + 1.01, P.FLOOR + 10.0) if sg > 0 else
           (x0, x0 + P.WAGO_W, y0 - 9.0, y0 - 0.6, P.FLOOR + 1.01, P.FLOOR + 10.0) for (x0, y0, sg) in P.WAGO_POS.values()],
          ("H1_box_tray",), False),
-        ("head floor: buck room on its ribs (64 x 32 x 20 mm)",
-         [(P.BUCK_BOX[0], P.BUCK_BOX[1], P.BUCK_BOX[2], P.BUCK_BOX[3], P.FLOOR + 1.01, P.FLOOR + 1.0 + P.BUCK_BOX[4])], ("H1_box_tray", "H3_sp16t_bridge"), False),
+        ("head floor: room round the buck on its pads (seller drawing 63 x 32 x 18 mm, 0.75 mm or more each side)",
+         [(P.BUCK_ROOM[0], P.BUCK_ROOM[1], P.BUCK_ROOM[2], P.BUCK_ROOM[3], P.FLOOR + P.BUCK_PAD + 0.01, P.FLOOR + P.BUCK_PAD + P.BUCK[2] + 1.0)],
+         ("H1_box_tray", "H3_sp16t_bridge"), False),
     ]
     for label, boxes, solids, in_base in loose:
         hit, out = 0.0, 0.0

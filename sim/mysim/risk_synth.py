@@ -1,7 +1,9 @@
-"""Switched-ring CSI synthesis with hardware / driver risk models (software-only risk study).
+"""Switched-ring CSI synthesis: Intel AX210 two-chain CSI of the switched ring and the reference element (people,
+calibration residual, noise, per-packet sign flips and the sign anchor), with hardware / driver risk models.
 
-Same physics and the same random-draw order as channel_sim.synthesize_ring_csi, so with every risk switched off the
-output is bit-identical to the repository synthesiser (checked in exp_risk.py).  Every risk-specific random draw comes
+Same physics and the same random-draw order as the first synthesiser (synthesize_ring_csi of
+sim/v1_ring/channel_sim.py, removed on 2026-12-13): with every risk switched off the output was bit-identical to it
+(checked on 2026-11-26 with exp_risk.py; commit f446f4a has both).  Every risk-specific random draw comes
 from a separate generator derived from the call's generator state, so switching one risk on does not change the noise,
 people or calibration draws of the baseline (paired comparison).
 
@@ -113,7 +115,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
     K = len(df_hz)
     T = n_sweep
 
-    # ---- identical draw order to channel_sim.synthesize_ring_csi ----
+    # ---- draw order of the first synthesiser (see the module docstring) ----
     dyn_mask = (~is_los) & (rng.random(len(tau)) < dyn_frac) if (dyn_frac > 0 and dyn_std_deg > 0) else np.zeros(len(tau), dtype=bool)
     n_dyn = int(dyn_mask.sum())
     if cal_phase_deg > 0 or cal_amp_db > 0:

@@ -1,6 +1,7 @@
-"""Ray-traced data for the realistic rooms (plan sim/plan_20261126_real.md).
+"""Ray-traced data for the realistic rooms of mysim/real_scenes.py.
 Receiver nodes = the hand-placed spots of mysim/real_scenes.py (wall hook / furniture top / table height / bathroom).
-Same solver settings as mysim/gen_wall.py.  Variants: base (people as designed) | nop (nobody) | op1 (one operator).
+Solver: Sionna RT PathSolver, up to 4 bounces, refraction, diffraction, diffuse reflection, 100000 samples per
+source.  Variants: base (people as designed) | nop (nobody) | op1 (one operator).
 Run: python3 mysim/gen_real.py --variants nop --scenes motel_a,... --bands 2g4,5g --seeds 0,1,2"""
 import argparse
 import os
@@ -12,7 +13,6 @@ import mitsuba as mi
 import sionna.rt as rt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
 sys.path.insert(0, HERE)
 import gen_scenes as G  # noqa: E402
 import real_scenes as R  # noqa: E402
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     ap.add_argument("--scenes", default="A")
     ap.add_argument("--bands", default="2g4,5g")
     ap.add_argument("--seeds", default="0,1,2")
-    ap.add_argument("--root", default="/opt/detecam/sim/data_real")
+    ap.add_argument("--root", default=os.path.join(os.path.dirname(HERE), "data_real"))
     args = ap.parse_args()
     scenes = {"A": R.SET_A, "B": R.SET_B, "all": R.REAL_SCENES}.get(args.scenes) or args.scenes.split(",")
     for var in args.variants.split(","):

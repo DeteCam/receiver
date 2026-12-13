@@ -1,15 +1,12 @@
 """Scene metadata and a geometry check for the realistic rooms (no ray tracing).
-  python3 mysim/real_meta.py check     -> prints a geometry report (objects, cameras, spots)
-  python3 mysim/real_meta.py           -> adds the realistic rooms to results/scene_meta.pkl
+  python3 mysim/real_meta.py     -> prints a geometry report (objects, cameras, spots)
 Seeds use zlib.crc32 (not hash()), so the rooms do not depend on PYTHONHASHSEED."""
 import os
 import sys
-import pickle
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
 import gen_scenes as G  # noqa: E402
 import real_scenes as R  # noqa: E402
 
@@ -73,16 +70,4 @@ def check():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "check":
-        check()
-        sys.exit(0)
-    fp = "/opt/detecam/sim/results/scene_meta.pkl"
-    out = pickle.load(open(fp, "rb")) if os.path.exists(fp) else {}
-    for sc in R.REAL_SCENES:
-        for s in (0, 1, 2):
-            m = meta_for(sc, s, "base")
-            out[(sc, s)] = dict(dims=m["dims"], desks=m["desks"], boxes=m["boxes"], cams=m["cams"], cam_types=m["cam_types"])
-    with open(fp + ".tmp", "wb") as f:
-        pickle.dump(out, f)
-    os.replace(fp + ".tmp", fp)      # atomic: running evaluations never read a half-written file
-    print("real scenes added:", len(R.REAL_SCENES) * 3)
+    check()

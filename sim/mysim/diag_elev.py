@@ -1,14 +1,16 @@
-"""Diagnostic (plan 추가 10): where does the cable + box model lose?  Splits cameras by height / elevation.
-usage: diag_elev.py <tag/cfgA> <tag/cfgB> [scenes,] [band]   (A = with cables, B = reference)"""
+"""Diagnostic (plan 추가 10): where does one run lose against another?  Splits cameras by height / elevation.
+usage: diag_elev.py <tag/cfgA> <tag/cfgB> [scenes,] [band]   (two home3d.py runs of the same rooms; first used for
+the model with cables (A) against the one without (B)).  Results are read from OUT_ROOT (default sim/results3d)."""
 import sys, os, glob, numpy as np
+ROOT = os.environ.get("OUT_ROOT") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results3d")
 a, b = sys.argv[1], sys.argv[2]
 scenes = sys.argv[3].split(",") if len(sys.argv) > 3 else None
 band = sys.argv[4] if len(sys.argv) > 4 else "2g4"
 rows = {}
 def add(key, cfg, ok):
     rows.setdefault(key, {}).setdefault(cfg, []).append(ok)
-for fa in sorted(glob.glob(f"results3d/{a}/*_{band}_s*.npz")):
-    fb = fa.replace(f"results3d/{a}/", f"results3d/{b}/")
+for fa in sorted(glob.glob(os.path.join(ROOT, a, f"*_{band}_s*.npz"))):
+    fb = os.path.join(ROOT, b, os.path.basename(fa))
     if not os.path.exists(fb): continue
     sc = os.path.basename(fa).split(f"_{band}_")[0]
     if scenes and sc not in scenes: continue

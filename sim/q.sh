@@ -1,8 +1,9 @@
 #!/bin/bash
 # runs the lines of logs/queue.txt one at a time (one GPU job at a time); stop with: touch logs/queue.stop
 cd "$(dirname "$0")"
-export NEC_FILES=mysim/nec_h3d_2g4_1.npy,mysim/nec_h3d_2g4_2.npy,mysim/nec_h3d_2g4_3.npy,mysim/nec_h3d_2g4_4.npy,mysim/nec_h3d_2g4_5.npy
+export NEC_FILES="${NEC_FILES:-mysim/nec_cab8_2g4_H4.npy}"   # antenna tables (default: the built head XT40W40r); other heads: set NEC_FILES
 export ENG_RNG=v2 PYTHONHASHSEED=0 PY="${PY:-python3}"   # PY: the Python that has Sionna RT, PyNEC and CuPy
+mkdir -p logs
 touch logs/queue.txt
 while [ ! -f logs/queue.stop ]; do
   line=$(flock logs/queue.lock -c 'head -n 1 logs/queue.txt; sed -i 1d logs/queue.txt')

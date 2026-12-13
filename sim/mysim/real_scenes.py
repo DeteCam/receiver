@@ -1,6 +1,7 @@
-"""More realistic rooms (plan sim/plan_20261126_real.md).  Written on 2026-11-26 BEFORE any result on these rooms.
+"""The realistic rooms.  Written on 2026-11-26 BEFORE any result on these rooms (plan_20261126_real.md of that date;
+the plan and the plain rooms it compares with are in commit f446f4a).
 
-What is new compared with gen_scenes.py / fresh_scenes.py (same SceneBuilder, materials and people model):
+What these rooms have that the first plain rooms did not (same SceneBuilder, materials and people model):
   * rooms that are not plain boxes: bathroom boxes with glass / tile partitions inside lodging rooms, an L-shaped
     pension room, a glass-walled seminar room with a corridor behind the glass, stalls with metal posts
   * unmapped metal the estimator is not told about: ceiling light fixtures, air-conditioner cassettes, radiators,
@@ -20,7 +21,7 @@ import zlib
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
+sys.path.insert(0, HERE)
 import gen_scenes as G  # noqa: E402
 
 SET_A = ["motel_a", "restroom_d", "fitting_a", "pension_a", "exam_s"]

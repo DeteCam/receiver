@@ -1,4 +1,4 @@
-"""AR markers of the receiver (12-02 night, user request): two ArUco markers (DICT_4X4_50, IDs 10 and 11) on paper
+"""AR markers of the receiver: two ArUco markers (DICT_4X4_50, IDs 10 and 11) on paper
 cards 28 x 28 mm that drop into the two holders on the front face of the base (hw/cad/parts.py marker_holder).
 The phone app finds both markers in the ARCore camera image (OpenCV aruco) and gets from them the receiver's position,
 heading and tilt (app spec FR-4). Positions in the receiver frame: hw/cad/parts.py (MARK_Y, MARK_Z, PL_X).
@@ -31,7 +31,7 @@ def main():
         import parts as P                   # receiver frame values (CadQuery needed); fall back to the numbers below
         mark_y, mark_z, face_x = list(P.MARK_Y), P.MARK_Z, P.PL_X + 0.5
     except Exception:
-        mark_y, mark_z, face_x = [-55.0, 80.0], -218.0, 65.5
+        mark_y, mark_z, face_x = [-55.0, 80.0], -218.0, 80.5
     for fam in ("Noto Sans CJK KR", "Noto Sans CJK JP", "NanumGothic"):
         if any(fam in f.name for f in font_manager.fontManager.ttflist):
             plt.rcParams["font.family"] = fam

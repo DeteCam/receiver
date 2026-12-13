@@ -1,6 +1,7 @@
 """Bambu Studio(명령줄)로 출력판을 만들고 슬라이스한다. 프린터: Bambu Lab X1 Carbon, 노즐 0.4, PLA.
 
-    BAMBU_STUDIO=<bambu-studio 실행 파일> python3 slice_bambu.py <STL 폴더> <결과 폴더> [--only 판이름조각]
+    BAMBU_STUDIO=<bambu-studio 실행 명령> python3 slice_bambu.py <STL 폴더> <결과 폴더> [--only 판이름조각]
+    (실행 명령 예: <AppImage를 푼 폴더>/AppRun, 또는 "flatpak run --command=bambu-studio com.bambulab.BambuStudio")
 
 판마다 Bambu Studio를 두 번 돌린다. 둘 다 같은 STL, 같은 자리, 같은 설정을 쓴다.
   1) 프로젝트 파일(.3mf): 부품 + 놓는 자리 + 설정. Bambu Studio에서 열어 고칠 수 있다.   -> 결과/project/
@@ -9,12 +10,14 @@
 
 한 판에는 한 가지 출력 설정만 쓴다(판마다 벽 수 · 채움을 정함). 놓는 자리는 자동 배치에 맡기지 않고 PLATES에 적었다.
 슬라이스한 뒤 G-code를 읽어 '적은 자리에 실제로 찍히는지', 설정이 맞는지, 서포트가 없는지까지 확인한다.
-설정 파일(settings/)은 Bambu Studio 02.05.01.52의 시스템 설정(X1C 0.4, 0.20mm Standard, Generic PLA)을 상속 없이 편 것이다.
+설정 파일(settings/)은 Bambu Studio 02.09.02.65(설정 묶음 02.09.00.89)의 시스템 설정(X1C 0.4, 0.20mm Standard, Generic PLA)을
+상속 없이 편 것이다(flatten_presets.py). 다른 판의 Bambu Studio로 슬라이스할 때는 그 판의 설정으로 다시 편다.
 """
 import csv
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,7 +29,7 @@ import trimesh
 from shapely.geometry import MultiPoint, box as sbox
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BS = os.environ.get("BAMBU_STUDIO", "bambu-studio")
+BS = shlex.split(os.environ.get("BAMBU_STUDIO", "bambu-studio"))
 SET = os.path.join(HERE, "settings")
 MACHINE = os.path.join(SET, "machine_X1C_0.4.json")
 PROC_BASE = os.path.join(SET, "process_0.20_Standard_X1C.json")
@@ -54,18 +57,21 @@ VARIANTS = {
                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
     "매끈한판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                  sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="High Temp Plate"),
+    # 머리 덮개: 벽 1.2 mm에 잔줄이 있어 보통 벽 생성(classic)으로는 틈 메움 선이 수십만 개 생긴다. 선 굵기를 바꿔 가며 채우는 Arachne로 뽑는다
+    "덮개": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
+               sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", wall_generator="arachne"),
     "텍스처판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                  sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
 }
 
 # 판 이름: (설명, 설정 묶음, 미리보기 색, [(STL 이름, 가운데 x, 가운데 y, 돌리는 각도)])
 PLATES = {
-    "1판_받침통": ("B1 받침 통, B3 탑 덮개, B4 배터리 문", "기본", NAVY,
-               [("B1_plinth_tray", 128.0, 185.0, 90), ("B3_tower_cover", 80.0, 68.0, 90), ("B4_battery_door", 200.0, 50.0, 0)]),
+    "1판_받침통": ("B1 받침 통, B4 배터리 문", "기본", NAVY,
+               [("B1_plinth_tray", 128.0, 172.0, 90), ("B4_battery_door", 128.0, 55.0, 0)]),
     "2판_덮개판과탑": ("B2 덮개판 + 두 탑(감속기 · 축 힘을 받아 벽 4겹 · 채움 40%), B5 축받이 뚜껑, H4 오른쪽 허브, H5 왼쪽 속 빈 축, H6 축 고리",
                   "튼튼", NAVY,
-                  [("B2_deck_towers", 128.0, 185.0, 90), ("B5_tower_cap", 40.0, 60.0, 0), ("H4_hub_right", 100.0, 60.0, 0),
-                   ("H5_trunnion_left", 155.0, 60.0, 0), ("H6_trunnion_clip", 205.0, 60.0, 0)]),
+                  [("B2_deck_towers", 128.0, 172.0, 90), ("B5_tower_cap", 45.0, 55.0, 0), ("H4_hub_right", 105.0, 55.0, 0),
+                   ("H5_trunnion_left", 160.0, 55.0, 0), ("H6_trunnion_clip", 210.0, 55.0, 0)]),
     "3판_상자통": ("H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠", "기본", WHITE,
                [("H1_box_tray", 85.0, 140.0, 0), ("H3_sp16t_bridge", 200.0, 140.0, 0), ("H20_tmc_finger", 200.0, 45.0, 0)]),
     "4판_상자뚜껑": ("H2 상자 뚜껑, H8 레일 2개, H15 가운데 띠, H12 레일 받침", "기본", WHITE,
@@ -85,8 +91,10 @@ PLATES = {
     "9판_벽거치대": ("W1 벽 거치대(벽에 걸 때만, 세워서 244 mm)", "거치대", NAVY, [("W1_wall_bracket", 128.0, 140.0, 0)]),
     "10판_잠금고리": ("H17 위 잠금 고리, H18 아래 잠금 고리(날개 꼬리를 거는 돌기 16개, 벽 4겹 · 채움 40%)", "튼튼", WHITE,
                  [("H17_lock_ring_upper", 73.0, 90.0, 0), ("H18_lock_ring_lower", 183.0, 183.0, 0)]),
-    "11판_배터리틀": ("B6 보조배터리 틀, B8 선 홈 덮개", "기본", NAVY,
-                 [("B6_bank_sleeve", 128.0, 170.0, 90), ("B8_groove_cover", 128.0, 65.0, 0)]),
+    "11판_배터리틀_탑덮개": ("B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개", "기본", NAVY,
+                     [("B6_bank_sleeve", 128.0, 195.0, 90), ("B3_tower_cover", 95.0, 90.0, 90), ("B8_groove_cover", 212.0, 90.0, 0)]),
+    "12판_머리덮개": ("H21 머리 덮개(지붕을 판에 대고 뒤집어서, 키 150 mm, 얇은 벽은 Arachne), H22 처마 밑 판 2장", "덮개", WHITE,
+                 [("H21_head_cover", 90.0, 140.0, 0), ("H22_cover_soffits_x2", 215.0, 140.0, 0)]),
 }
 ORDER = list(PLATES)
 GAP_EXCEPT = {}
@@ -94,7 +102,7 @@ GAP_EXCEPT = {}
 
 def run(args, cwd, log):
     with open(log, "w") as f:
-        r = subprocess.run([BS, "--debug", "2"] + args, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, timeout=3600)
+        r = subprocess.run(BS + ["--debug", "2"] + args, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, timeout=3600)
     return r.returncode
 
 
@@ -197,7 +205,7 @@ def gcode_facts(text):
     def t(key):
         m = re.search(r"^; %s = (.+)$" % re.escape(key), text, re.M)
         return m.group(1).strip() if m else None
-    d["settings"] = {k: t(k) for k in ("layer_height", "wall_loops", "sparse_infill_density", "sparse_infill_pattern",
+    d["settings"] = {k: t(k) for k in ("layer_height", "wall_loops", "wall_generator", "sparse_infill_density", "sparse_infill_pattern",
                                        "top_shell_layers", "bottom_shell_layers", "enable_support", "curr_bed_type",
                                        "nozzle_temperature", "printer_model", "filament_type", "brim_type", "brim_width")}
     return d
@@ -298,6 +306,7 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     want = dict(layer_height="0.2", printer_model="Bambu Lab X1 Carbon", filament_type="PLA")
     for k in ("wall_loops", "sparse_infill_density", "enable_support", "curr_bed_type", "top_shell_layers", "bottom_shell_layers"):
         want[k] = VARIANTS[variant][k]
+    want["wall_generator"] = VARIANTS[variant].get("wall_generator", "classic")
     for k, v in want.items():
         if st.get(k) != v:
             probs.append("설정 %s = %s (바란 값 %s)" % (k, st.get(k), v))

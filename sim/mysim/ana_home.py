@@ -9,7 +9,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(SIM, "v1_ring"))
 import real_scenes as R  # noqa: E402
 
 ROWS = [("pair", "est_pair", 2), ("pair+1", "est_pair_1", 3), ("pair+2", "est_pair_2", 4), ("four", "est_four", 4),

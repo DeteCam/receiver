@@ -12,6 +12,10 @@ metal of the parts.
 each ring plate, posts and plates with plastic countersunk M3 screws, the rails are caught between the lid and the
 upper plate, the centre fin is pinned to the column, the loose parts sit in printed seats, pockets, straps and guides
 (plastic screws in the head, plastic or steel in the base). The antenna, cable and metal positions do not move.
+12-12 review (user request: looks, physics, real part sizes): the base is 160 mm deep (was 130; tip-over, physics.py),
+the SP16T shelf stands 1.5 mm higher and is open over the CM4 heat sink, the box has exhaust slots high on its back wall,
+the TMC2209 pocket is open through the floor, and the head cover H21 gets a skirt that ends in the outline of the box
+(held by the four lid screws; two soffit strips H22 close the gaps in front of and behind the lid).
 Run:  python3 hw/cad/parts.py   (writes hw/cad/stl/*.stl)"""
 import math
 import os
@@ -88,12 +92,16 @@ SPLIT_SIDE, SPLIT_STOP = 0.9, 0.6
 # and the through-hole pins clear the plate; the plate is open under the adapter nuts of the short edges.
 SP_X = (-37.0, 23.0)
 SP_Y = 50.0
-SP_Z0 = -114.9                                  # board underside (unchanged: the dupont plugs keep 4.9 mm to the lid)
+# 12-12: board and shelf 1.5 mm higher. The CM4 heat sink (55 x 40 x 5 mm plate, parts list 9) may reach 12.6 mm over
+# the carrier (CM4 on 3.0 mm stacking connectors + 1 mm pad; 10.1 mm on 1.5 mm connectors without a pad): its top then
+# stood 0.05 mm under the old shelf plate; now 1.45 mm under the plate and 2.25 mm under the adapter nuts. The dupont
+# plugs on the header keep 3.4 mm to the lid (was 4.9; 3 mm are needed to bend the wires).
+SP_Z0 = -113.4                                  # board underside
 SP_ZM = SP_Z0 + 0.8                             # board mid plane = axis of the SMA jacks
 SP_PORTS_B = tuple(-39.2 + 11.2 * k for k in range(8))          # y of the 8 back-edge ports
 SP_PORTS_S = tuple(SP_X[0] + d for d in (13.0, 24.5, 35.0, 45.5))   # x of the 4 ports on each short edge
 SP_HDR_X = SP_X[0] + 16.0                       # x of the control header centre
-SH_Z0, SH_Z1 = -119.5, -117.5                   # shelf plate (2.6 mm under the board)
+SH_Z0, SH_Z1 = -118.0, -116.0                   # shelf plate (2.6 mm under the board)
 SH_X = (-40.0, 27.0)                            # shelf plate x range (lips at the -x end, screws near the +x end)
 # SMA chain lengths along the port axis from the board edge (u, mm): jack 0..9.5 (r 3.2), on it the SMA-U.FL adapter
 # (parts list 1, seller photos: 8 mm hex, about 12 mm long) hex 3.5..11.5 (r 4.6), back 11.5..15 (r 3.5), U.FL plug
@@ -123,7 +131,10 @@ WIRE_SLOT_TOP = 40.0                        # ... narrowing to this at the outer
 WIRE_SLOT_Y = (-84.2, -88.4, -90.5)         # y: full width from the box side to the 2nd value, then narrowing to the 3rd
 TOWER_GROOVE_X = 4.5                        # half-width of the wire groove under the left bearing (fixed, x -4.5..4.5)
 # base
-PL_X = 65.0
+# 12-12: half depth 80 (was 65). With the cover on, the head leans up to 171 mm in front of the nod axis at +40 deg and
+# the 130 mm base tipped forward at a 22 deg slope or a 3 N push at the top (physics.py); the towers, the bay and the
+# metal stay where they were, only the tray and the deck grow to the front and to the back.
+PL_X = 80.0
 PL_Y0, PL_Y1 = -94.0, COVER_Y1
 BASE_DROP = 30.0                            # 12-02: base 30 mm lower than the 11-27 exterior, so that the box clears the
                                             # deck at +-40 deg and the power bank top is more than 200 mm under the ring plane
@@ -134,7 +145,7 @@ PLAN_R = 18.0                               # 12-02 exterior: plan corner radius
 GRIP_C = 6.0                                # 12-02 exterior: 45 deg chamfer along the front and back bottom edges (finger grip)
 # 12-02 night: screw-on rubber feet (parts list: radio feet 18 x 10 mm) instead of adhesive pads
 FOOT_HOLE, FOOT_SEAT_R, FOOT_SEAT_D = 1.7, 9.3, 0.0   # 12-03: no recess (its ring ceiling printed as a 7.6 mm cantilever)
-FEET = ((-45.0, -84.0), (45.0, -84.0), (-45.0, 128.0), (45.0, 128.0))   # clear of the deck bosses and the grip chamfer
+FEET = ((-64.0, -84.0), (64.0, -84.0), (-64.0, 133.0), (64.0, 133.0))   # 12-12: as far out as the flat bottom allows
 FLARE_R = 14.0                              # 12-02 exterior: concave flare where the towers meet the deck
 # 12-02 power switch (user request): KCD1-type 2-pin rocker (bezel 21 x 15 mm) on the front face of the tray at the right
 # end. Cut-out for a 2.0-3.0 mm panel: 19.6 x 13.0 mm (Wuerth WS-RSTV 21 x 15 drawing: 19.4-19.8 for 2-3 mm panels).
@@ -156,7 +167,7 @@ MARK_Z = -218.0                             # holder z -233.5..-203.5 inside the
 MARK_CARD = 28.0                            # card 28 x 28 mm, ArUco 4x4 marker 18 mm (hw/ar_marker)
 # wall bracket: wall plane 175 mm behind the pivot (the upper fins clear the wall by 10 mm at -40 deg; 120 mm at +-20 deg)
 WALL_X = -175.0
-BOSS_PTS = ((-55.0, -82.0), (55.0, -82.0), (-55.0, 30.0), (55.0, 30.0), (-55.0, 132.0), (55.0, 132.0))
+BOSS_PTS = ((-68.0, -70.0), (68.0, -70.0), (-68.0, 30.0), (68.0, 30.0), (-68.0, 121.0), (68.0, 121.0))   # 12-12: near the long edges
 PEG_PTS = ((-50.0, 60.0), (50.0, 60.0))
 # head floor (12-02 night layout, every loose part has a seat): WAGO 221-415 (WAGO datasheet: 30 mm along the 5 poles,
 # 18.6 mm deep along the wires, 8.4 mm high). A, B, C in a row with the wire entries toward +y, D across the wiring
@@ -182,6 +193,7 @@ ADXL_SO = 2.0                               # standoffs; plastic M3 x 6 into nut
 CARRIER = (-39.0, 46.0, -74.0, -18.0)
 CARRIER_HOLES = ((-35.5, -70.5), (22.5, -70.5), (-35.5, -21.5), (22.5, -21.5))
 SHELF_BLK = (20.0, 28.0)                    # x of the shelf screw blocks (between CAM1 and the slide switch)
+CM4_SINK = 12.6                             # 12-12: highest top of the CM4 heat sink over the carrier top (see SP_Z0)
 PICO_SO = 6.0                               # Pico H standoffs (board upside down, micro-USB plug under it)
 # 12-03 fit re-check: under the carrier. Waveshare M.2 M-key -> A-key adapter (parts list 19, Waveshare size drawing,
 # Chrome 12-03): 22.5 mm wide, 80 mm long, break lines at 51 mm (through the "2242" ring) and 60 mm, A-key socket
@@ -210,10 +222,42 @@ PD_BOARD = (11.0, 29.0)                     # board width, length with the USB-C
 PD_C = (49.5, -35.0)                        # centre of the board
 PD_ROOM = (PD_C[0] - 6.0, PD_C[0] + 6.0, PD_C[1] - 15.0, PD_C[1] + 15.0)
 PD_TIE_Y = PD_C[1]
-WAGO_E = (43.0, 56.1, 70.0, 88.6)
+WAGO_E = (43.0, 56.3, 70.0, 88.6)             # 12-12: 13.3 mm pocket for the 13.2 mm 221-412 (WAGO data sheet; was 13.1)
 
 
-# ---------------------------------------------------------------- helpers (all shapes in world coordinates)
+# ---------------------------------------------------------------- head cover (2026-12-08 exterior, user request)
+# A thin PLA shell over the unchanged antenna head. Nothing the simulations use moves (antennas, cables, metal, box
+# outside). Its effect on the antenna responses is computed in sim (cover study 2026-12-08, not the 15 mm rule).
+COV_R_IN = 72.5                     # inside radius: the fin tails reach r 70.46, the ring plates r 70
+COV_WALL = 1.2                      # three 0.4 mm lines (style "rib": 0.925..1.475, mean 1.2)
+COV_ROOF_IN, COV_ROOF = 60.0, 1.2   # roof underside (upper film tips reach z 53.2, upper fins 54.78), roof thickness
+COV_BEVEL_T = 0.8                   # thickness of the top bevel, normal to it (two lines; keeps 1 mm to the fin corners)
+COV_WALL_GAP = 10.2                 # wall-bracket rule 10 mm to the wall plane at nod -40: the bevel follows the 10.2 mm line
+COV_RIBS, COV_RIB_H = 120, 0.55     # style "rib": number of fine vertical ribs, their depth
+COV_STYLE = "rib"                   # "rib" (user choice 12-08) | "round" (plain, used by the checks)
+# 12-12 (user request: best possible look): the shell flares out below the belt line into a skirt that joins the drum
+# to the box. Its foot is a rounded rectangle that covers the whole lid (0.5 mm proud of the box sides, 7 mm over its
+# front and back, where the drum is wider than the box), cut by a 45 deg cone that ends at the rib tips. The skirt is
+# the same 1.2 mm shell as the drum (not a solid block): under the belt line the plastic only moves away from the
+# films, so there is no more of it near the antennas than in the cover the 12-08 study computed. Printed upside down
+# the cone is a 45 deg overhang. The four lid screws N1 (M3 x 15, already in the parts list) go through bosses in its
+# corners and hold cover + lid, so the cover needs no screws or nuts of its own and the lid stays as it was. All of
+# the skirt is outside r 72.5 and below z -56.9 (the lowest film tips are at z -52.4, r 61).
+COV_SK_X, COV_SK_Y, COV_SK_R = 74.5, 79.25, 15.5    # foot outline: half sizes, corner radius
+COV_SK_H = 32.0                     # skirt height (the cone leaves a 4 mm upright band at the corners)
+COV_LIP_X = 66.5                    # under the front and back eaves a 45 deg lip closes the foot in to here (1 mm onto the lid)
+COV_BOSS_R = 6.0                    # corner bosses round the wells (= the plan corner radius of the lid)
+COV_WELL_R = 3.6                    # wells over the lid screws (pan heads up to 6 mm)
+COV_SEAT = 0.6                      # material under the 45 deg head seat
+COV_EMB = ((21.0, 24.0), (10.5, 12.75), 4.5, 0.4)   # roof emblem: two rings, dot radius, depth (as the box front, x 1.5)
+# two soffit strips (H22) close the crescents between the lid edge (x +-67.5) and the inside of the cover (r 72.5) at
+# the front and the back; they lie on the lid (two pins each in blind holes of the lid top) and their arc is caught
+# under the foot of the cover. Nothing of them shows below the foot plane.
+SOF_T, SOF_R, SOF_X = 1.0, 73.6, 57.0              # thickness, outer arc radius (1.1 mm under the foot), inner straight edge (the rail buttress ends at x -56)
+SOF_Y = 43.0                                       # blunt ends
+SOF_PIN = (61.5, 18.0, 1.2, 1.7)                   # pins under the strip: x, +-y, radius, length (lid holes r 1.4 x 2.0 deep)
+
+
 def B(x0, x1, y0, y1, z0, z1, rz=0.0, rbot=0.0, rtop=0.0):
     w = cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0)
     if rz:
@@ -322,8 +366,9 @@ def box_tray():
                 B(cx - 12.0 if sx > 0 else cx - LID_BOSS_R, cx + LID_BOSS_R if sx > 0 else cx + 12.0,
                   cy - 12.0 if sy > 0 else cy - LID_BOSS_R, cy + LID_BOSS_R if sy > 0 else cy + 12.0, FLOOR, Z_RIM)))
             cut.append(C(1.7, (cx, cy, Z_RIM - 13.0), (cx, cy, Z_RIM + 0.1)))
-            cut.append(B(cx - 6.5 if sx > 0 else cx - 2.85, cx + 2.85 if sx > 0 else cx + 6.5,
-                         cy - 2.85, cy + 2.85, Z_RIM - 9.2, Z_RIM - 6.4))     # nut slot opens toward the inside
+            cut.append(B(cx - 6.5 if sx > 0 else cx - 3.3, cx + 3.3 if sx > 0 else cx + 6.5,
+                         cy - 2.85, cy + 2.85, Z_RIM - 9.2, Z_RIM - 6.4))     # nut slot opens toward the inside (12-12: the
+            # closed end 3.3 mm past the axis, was 2.85: a nut is 3.18 mm from its centre to a corner)
     # right wall: pad around the pivot, 4 x M3 for the D-shaft hub (nuts inside), on a 34 mm circle
     add.append(C(21.0, (0, BY - WALL_T - 3.0, ZP), (0, BY - WALL_T + 0.1, ZP)))
     for a in (45, 135, 225, 315):
@@ -377,7 +422,9 @@ def box_tray():
     cx0, cx1, cy0, cy1 = TMC_SEAT
     add.append(B(cx0 - 1.6, cx1 + 1.6, cy0 - 1.6, cy1 + 1.6, FLOOR - 0.1, FLOOR + 11.0))
     cut.append(B(cx0, cx1, cy0, cy1, FLOOR + 10.0, FLOOR + 11.1))                 # PCB seat
-    cut.append(B(cx0 + 3.0, cx1 - 3.0, cy0 + 1.5, cy1 - 1.5, FLOOR + 0.8, FLOOR + 10.1))   # heatsink pocket
+    # 12-12: the pocket is open through the floor (was 9.2 mm deep): the driver comes with a loose finned heat sink of
+    # unknown height (seller photo, about 9 x 9 x 12 mm); 12.5 mm to the outside of the floor, and air from below
+    cut.append(B(cx0 + 3.0, cx1 - 3.0, cy0 + 1.5, cy1 - 1.5, Z_BOT - 0.1, FLOOR + 10.1))   # heatsink pocket
     cut.append(B(cx0 + 5.0, cx1 - 5.0, cy0 - 2.0, cy1 + 2.0, FLOOR + 2.0, FLOOR + 7.0))    # air slots
     # 12-02 night: lug at the -x end for the hold-down finger (H20): a channel keeps the finger straight, plastic
     # M3 x 10 into a nut slid in from -y
@@ -432,6 +479,9 @@ def box_tray():
     for k in range(8):
         y = -52.5 + 15.0 * k
         cut.append(B(-BX - 1, -BX + WALL_T + 0.1, y - 1.5, y + 1.5, -140.0, -126.0))
+        # 12-12: exhaust slots high on the same wall. With the cover on, the holes of the lid no longer lead outside, and
+        # every other vent was low; warm air now leaves under the lid (heat of the CM4, AX210 and buck: about 5-8 W)
+        cut.append(B(-BX - 1, -BX + WALL_T + 0.1, y - 1.5, y + 1.5, VENT_HI[0], VENT_HI[1]))
     s = U(s, *add)
     s = D(s, *cut)
     s = U(s, *post_add)
@@ -448,6 +498,7 @@ def box_tray():
     return s
 
 
+VENT_HI = (-106.0, -96.0)                   # 12-12: z range of the exhaust slots (4.1 mm of wall left under the rim)
 TMC_SEAT = (39.45, 60.55, 57.95, 74.05)     # PCB seat of the TMC2209 cradle
 TMC_LUG = (30.5, 66.0)                      # x0 of the lug, y of the hold-down finger
 SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # plastic M3 x 10 (N7)
@@ -488,6 +539,8 @@ def box_lid():
     for i in range(len(POST_PTS)):                                               # post feet (flat head from below)
         fx, fy = post_screws(i)[0]
         cut.append(csink(fx, fy, Z_RIM, down=False, depth=LID_T + 0.2))
+    for (x, y) in soffit_pins():                                                 # 12-12: pins of the soffit strips (H22), blind
+        cut.append(C(SOF_PIN[2] + 0.2, (x, y, Z_TOP - 2.0), (x, y, Z_TOP + 1)))
     # splitter guides: walls along x hanging under the lid, a 2.2 mm groove at the board plane. 12-03: W2 5 mm toward -x,
     # grooves 0.9 mm deeper than the board edge, the stop 0.6 mm and the bump 1.05 mm past the nominal board ends
     for (ya, yb), (sx0, sx1) in zip(SPLIT_Y, SPLIT_XS):
@@ -506,7 +559,8 @@ def box_lid():
 
 
 def sp16t_bridge():
-    """H3: shelf for the SP16T Core Board (60 x 100). 12-03: plate z -119.5..-117.5 on four short ledges, the board 2.6 mm
+    """H3: shelf for the SP16T Core Board (60 x 100). 12-12: plate z -118.0..-116.0 (1.5 mm higher, open over the CM4
+    heat sink between the ribs). 12-03: plate on four short ledges, the board 2.6 mm
     above it on 4 corner posts and 2 ribs (the SMA jacks hang 2.4 mm under the board, their legs and the through-hole
     pins less), held by 4 corner clips with a 0.3 mm snap edge. The plate is open under the adapter nuts of the short
     edges, under the common jack and behind the back edge; a big window under the middle lets the CM4 breathe. Lowered
@@ -516,6 +570,7 @@ def sp16t_bridge():
     xb0, xb1 = SP_X
     s = B(SH_X[0], SH_X[1], yl + 0.3, yr - 3.3, z0, z1, rz=2.0)
     cut = [B(xb0 + 8.0, xb1 - 15.0, -40.0, 40.0, z0 - 1, z1 + 1, rz=3.0),        # air window between the ribs
+           B(xb0 + 8.0, xb1 - 15.0, -52.0, -38.0, z0 - 1, z1 + 1),               # 12-12: joined to the nut opening over the CM4 heat sink
            B(SH_X[0] - 1, xb0 + 0.5, -45.0, 45.0, z0 - 1, z1 + 1),               # behind the back edge (8 jacks)
            B(xb1 - 0.5, SH_X[1] + 1, -5.0, 5.0, z0 - 1, z1 + 1),                  # under the common jack
            B(-9.5, 9.5, yl - 1.0, yl + 5.0, z0 - 1, z1 + 1),                      # wires at the trunnion
@@ -828,7 +883,7 @@ def column_sleeve():
     for a in (90, 210, 330):
         x, y = 19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, y, Z_TOP - 1), (x, y, Z_TOP + 3.5)))
-        cut.append(C(3.2, (x, y, Z_TOP + 2.5), (x, y, Z_TOP + 12)))               # room for the screw heads
+        cut.append(C(3.6, (x, y, Z_TOP + 2.5), (x, y, Z_TOP + 12)))               # room for the screw heads (12-12: 7.2 mm, pan heads up to 6 mm)
     return D(s, *cut)
 
 
@@ -843,6 +898,99 @@ def rail_buttress():
     for y in (-24.0, 1.5):
         cut.append(C(1.7, (-45.0, y, Z_TOP - 1), (-45.0, y, Z_TOP + 3.5)))
     return D(s, *cut)
+
+
+def _cov_limit(z_roof, lim, z0, r_big):
+    """Body of revolution under the wall-rule line (a point at radius r and height z reaches r cos40 + (z - ZP) sin40
+    toward the wall at nod -40; that must stay below lim) and under z_roof."""
+    sn, cs = math.sin(math.radians(NOD_MAX)), math.cos(math.radians(NOD_MAX))
+    zb = (lim - r_big * cs) / sn + ZP
+    rb = (lim - (z_roof - ZP) * sn) / cs
+    return cq.Workplane("XZ").polyline([(0, z0), (r_big, z0), (r_big, zb), (rb, z_roof), (0, z_roof)]).close() \
+        .revolve(360.0, (0, 0, 0), (0, 1, 0)).val()
+
+
+def _cov_skin(style, z0, z1):
+    """Outer skin of the drum between z0 and z1 (before the bevel and the roof cut it), and its largest radius."""
+    r_out = COV_R_IN + COV_WALL
+    if style == "round":
+        return C(r_out, (0, 0, z0), (0, 0, z1)), r_out
+    if style == "rib":
+        r0, n, m, pts = COV_R_IN + COV_WALL - COV_RIB_H / 2.0, COV_RIBS, 10, []
+        for i in range(n * m):
+            a = 2.0 * math.pi * i / (n * m)
+            r = r0 + COV_RIB_H * 0.5 * (1.0 + math.cos(n * a))
+            pts.append((r * math.cos(a), r * math.sin(a)))
+        return XY(pts, z0, z1), r0 + COV_RIB_H
+    raise ValueError(style)
+
+
+def cover_wells():
+    """Axes (x, y) of the four wells of the cover = the four lid screws N1."""
+    return [(sx * LID_SX, sy * LID_SY) for sx in (-1, 1) for sy in (-1, 1)]
+
+
+def head_cover(style=None):
+    """H21: head cover. One thin shell, printed upside down (roof on the bed, no supports): roof with the ring emblem,
+    top bevel that follows the wall-bracket line, ribbed drum, and below the belt line a skirt that flares out to the
+    outline of the box (12-12). It slides on from above (no part of it is inside r 72.5), stands on the lid only (never
+    on the antenna frame) and is held by the four lid screws N1 through the bosses in its corners. The two soffit strips
+    (H22) sit in the 1.2 mm reliefs of its foot."""
+    style = style or COV_STYLE
+    lim = abs(WALL_X) - COV_WALL_GAP
+    z_roof, z0, t = COV_ROOF_IN + COV_ROOF, Z_TOP, COV_WALL
+    zs = z0 + COV_SK_H                                     # top of the skirt = belt line where the ribs start
+    r_top = COV_R_IN + COV_WALL + COV_RIB_H / 2.0          # cone radius there = the rib tips
+    skin, r_max = _cov_skin(style, zs - 1.0, z_roof + 5.0)
+    drum = skin.intersect(_cov_limit(z_roof, lim, zs - 1.0, r_max + 10.0))
+    skirt = B(-COV_SK_X, COV_SK_X, -COV_SK_Y, COV_SK_Y, z0, zs, rz=COV_SK_R).intersect(
+        K(r_top + COV_SK_H, r_top, (0, 0, z0), (0, 0, zs)))
+    # inside of the skirt: the outline moved in by the wall, except the corner bosses and the lip under the eaves
+    ri = r_top - t * math.sqrt(2.0)
+    xi = COV_SK_X - t
+    lip = XZ([(-(COV_LIP_X - 1.0), z0 - 1.0), (COV_LIP_X - 1.0, z0 - 1.0), (xi, z0 + xi - COV_LIP_X), (xi, zs + 2.0),
+              (-xi, zs + 2.0), (-xi, z0 + xi - COV_LIP_X)], -COV_SK_Y, COV_SK_Y)
+    room = B(-xi, xi, -(COV_SK_Y - t), COV_SK_Y - t, z0 - 1.0, zs + 1.0, rz=COV_SK_R - t).intersect(
+        K(ri + COV_SK_H + 1.0, ri - 1.0, (0, 0, z0 - 1.0), (0, 0, zs + 1.0))).intersect(lip)
+    room = D(room, *[C(COV_BOSS_R, (x, y, z0 - 2.0), (x, y, zs + 2.0)) for (x, y) in cover_wells()])
+    hole = C(COV_R_IN, (0, 0, z0 - 2.0), (0, 0, z_roof + 5.0))
+    cut = [hole.intersect(_cov_limit(COV_ROOF_IN, lim - COV_BEVEL_T, z0 - 3.0, r_max + 10.0)), room]
+    for (x, y) in cover_wells():
+        cut += [C(1.7, (x, y, z0 - 1.0), (x, y, z0 + COV_SEAT + 0.01)),
+                K(1.7, 3.2, (x, y, z0 + COV_SEAT), (x, y, z0 + COV_SEAT + 1.5)),       # 45 deg seat, prints without support
+                C(COV_WELL_R, (x, y, z0 + COV_SEAT + 1.5), (x, y, zs + 1.0))]          # well, open to the top
+    for sgn in (1.0, -1.0):                                # reliefs for the soffit strips (front, back)
+        rel = C(SOF_R + 0.2, (0, 0, z0 - 0.1), (0, 0, z0 + SOF_T + 0.2)).intersect(
+            B(SOF_X - 0.3, SOF_R + 1.0, -SOF_R, SOF_R, z0 - 1.0, z0 + SOF_T + 1.0))
+        cut.append(rel if sgn > 0 else rotz(rel, 180.0))
+    (ra0, ra1), (rb0, rb1), rd, dep = COV_EMB              # emblem engraved in the roof (first layers of the print)
+    zt = z_roof
+    cut += [D(C(ra1, (0, 0, zt - dep), (0, 0, zt + 1.0)), C(ra0, (0, 0, zt - dep - 1.0), (0, 0, zt + 2.0))),
+            D(C(rb1, (0, 0, zt - dep), (0, 0, zt + 1.0)), C(rb0, (0, 0, zt - dep - 1.0), (0, 0, zt + 2.0))),
+            C(rd, (0, 0, zt - dep), (0, 0, zt + 1.0))]
+    return D(U(drum, skirt), *cut)
+
+
+def soffit_pins():
+    """Axes (x, y) of the four blind holes in the lid top that take the pins of the two soffit strips."""
+    px, py = SOF_PIN[0], SOF_PIN[1]
+    return [(sx * px, sy * py) for sx in (1, -1) for sy in (1, -1)]
+
+
+def cover_soffit(side=1):
+    """H22 (x 2: front side = 1, back side = -1, the same part turned round): soffit strip. A 1 mm circular segment that
+    lies on the lid and closes the crescent between the lid edge (x 67.5) and the inside of the cover (r 72.5). Two pins
+    underneath sit in blind holes of the lid top, the arc lies in the relief under the foot of the cover. No screw, no
+    glue. Laid on the lid just before the cover goes on (its centre of gravity is on the lid, so it stays there)."""
+    z0 = Z_TOP
+    seg = C(SOF_R, (0, 0, z0), (0, 0, z0 + SOF_T)).intersect(B(SOF_X, SOF_R + 1.0, -SOF_Y, SOF_Y, z0 - 1.0, z0 + SOF_T + 1.0))
+    px, py, pr, pl = SOF_PIN
+    pins = []
+    for sy in (1, -1):
+        pins += [C(pr, (px, sy * py, z0 - pl + 0.4), (px, sy * py, z0 + 0.01)),
+                 K(pr - 0.4, pr, (px, sy * py, z0 - pl), (px, sy * py, z0 - pl + 0.4))]
+    s = U(seg, *pins)
+    return s if side > 0 else rotz(s, 180.0)
 
 
 def gauge_height():
@@ -919,7 +1067,7 @@ def plinth_tray():
     for (x, y) in BOSS_PTS:                                                      # deck screw bosses, nut 6 mm below
         add.append(C(4.5, (x, y, zf - 0.1), (x, y, DECK_Z0)))
         cut.append(C(1.7, (x, y, DECK_Z0 - 12.0), (x, y, DECK_Z0 + 0.1)))
-        cut.append(B(x - 2.85 if x < 0 else x - 6.0, x + 6.0 if x < 0 else x + 2.85, y - 2.85, y + 2.85,
+        cut.append(B(x - 3.3 if x < 0 else x - 6.0, x + 6.0 if x < 0 else x + 3.3, y - 2.85, y + 2.85,
                      DECK_Z0 - 9.0, DECK_Z0 - 6.3))
     for (x, y) in PEG_PTS:                                                       # wall-bracket peg holes
         add.append(C(7.0, (x, y, zf - 0.1), (x, y, zf + 7.0)))
@@ -1042,7 +1190,7 @@ def deck_towers():
     cut.append(C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)))
     for x in (-16.0, 16.0):
         cut.append(C(1.7, (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP - 14.0), (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP + 0.1)))
-        cut.append(B(x - 2.85, x + 2.85, (TOWER_L_Y0 + TOWER_L_Y1) / 2 - 2.85, TOWER_L_Y1 + 0.1, ZP - 9.5, ZP - 6.8))
+        cut.append(B(x - 2.85, x + 2.85, (TOWER_L_Y0 + TOWER_L_Y1) / 2 - 3.2, TOWER_L_Y1 + 0.1, ZP - 9.5, ZP - 6.8))   # 12-12: 3.2 (was 2.85)
     # the wire groove is open on the outer face (y = -91): wires and the motor plug are laid in, not threaded; the
     # press-fit cover B8 closes it afterwards (12-02 night, instead of tape)
     cut.append(B(-TOWER_GROOVE_X, TOWER_GROOVE_X, TOWER_L_Y0 - 0.1, -84.0, -162.0, ZP - 5.0))
@@ -1085,7 +1233,7 @@ def tower_cap():
     for x in (-16.0, 16.0):
         yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
         cut.append(C(1.7, (x, yc, ZP - 0.1), (x, yc, ZP + 22.0)))
-        cut.append(C(3.0, (x, yc, ZP + 6.0), (x, yc, ZP + 22.0)))                  # screw head counterbore
+        cut.append(C(3.4, (x, yc, ZP + 6.0), (x, yc, ZP + 22.0)))                  # screw head counterbore (12-12: 6.8 mm, pan heads up to 6 mm)
     return D(s, *cut)
 
 
@@ -1103,9 +1251,14 @@ def tower_cover():
     cut = []
     for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):
         cut.append(C(1.7, (x, TOWER_R_Y1 - 0.1, z), (x, COVER_Y1 + 0.1, z)))
-    for k in range(5):                                                           # vents
-        z = -112.0 - 9.0 * k
-        cut.append(B(-12.0, 12.0, TOWER_R_Y1 - 0.1, COVER_Y1 + 0.1, z - 1.5, z + 1.5))
+    # 12-12: vents as two rings of arcs round the nod axis (the motif of the box front and the cover roof)
+    for (r0, r1) in ((13.8, 16.2), (6.8, 9.2)):
+        for k in range(4):
+            a0, a1 = math.radians(90.0 * k + 12.0), math.radians(90.0 * k + 78.0)
+            n = 12
+            arc = [(r1 * math.cos(a0 + (a1 - a0) * i / n), ZP + r1 * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)] + \
+                  [(r0 * math.cos(a1 - (a1 - a0) * i / n), ZP + r0 * math.sin(a1 - (a1 - a0) * i / n)) for i in range(n + 1)]
+            cut.append(XZ(arc, TOWER_R_Y1 - 0.1, COVER_Y1 + 0.1))
     return D(s, *cut)
 
 
@@ -1130,8 +1283,9 @@ def battery_door():
 def wall_bracket():
     """W1: wall bracket. Back on the wall (x = WALL_X), shelf under the base, pegs into the base, holes for two lever
     suction cups (M6 stud), two keyholes for screws / a hook, flat back (removable strips only if the wall needs them).
-    12-02 exterior: rounded plate and shelf; the front lip follows the base's grip chamfer (1 mm gap).
-    12-02 night: the base stands on the shelf with its own bottom (the rubber feet are outside the shelf)."""
+    12-02 exterior: rounded plate and shelf. 12-02 night: the base stands on the shelf with its own bottom (the rubber
+    feet are outside the shelf). 12-12: the base is 160 mm deep and ends 11 mm in front of the shelf; the front lip is
+    gone (the part would be 259 mm tall on the bed), the two pegs keep the base from sliding."""
     yc = (PL_Y0 + PL_Y1) / 2.0
     y0, y1 = yc - 55.0, yc + 55.0
     z_shelf = PL_Z0                                         # base bottom on the shelf; feet hang beyond its ends
@@ -1142,13 +1296,10 @@ def wall_bracket():
     except Exception:
         pass
     shelf = U(B(WALL_X, 69.0, y0, y1, z_shelf - 6.0, z_shelf, rz=8.0), B(WALL_X, WALL_X + 14.0, y0, y1, z_shelf - 6.0, z_shelf))
-    xl = PL_X - GRIP_C + 1.4                                # lip: parallel to the base chamfer, 1 mm away
-    lip = XZ([(xl, z_shelf - 0.01), (69.0, z_shelf - 0.01), (69.0, PL_Z0 + GRIP_C), (xl + GRIP_C + 1.0, PL_Z0 + GRIP_C)],
-             y0 + 8.0, y1 - 8.0)
     gus = [XZ([(WALL_X + 5.0, -262.0 + dz), (WALL_X + 5.0, z_shelf - 5.0), (10.0, z_shelf - 5.0)], y, y + 5.0)
            for y in (y0 + 6.0, y1 - 11.0)]
     pegs = [C(3.9, (x, y, z_shelf - 0.1), (x, y, z_shelf + 5.0)) for (x, y) in PEG_PTS]
-    s = U(plate, shelf, lip, *gus, *pegs)
+    s = U(plate, shelf, *gus, *pegs)
     cut = []
     for y in (yc - 30.0, yc + 30.0):                                             # keyholes
         cut.append(C(4.5, (WALL_X - 1, y, -128.0 + dz), (WALL_X + 7, y, -128.0 + dz)))
@@ -1179,6 +1330,8 @@ PARTS = {
     "H17_lock_ring_upper": (lambda: lock_ring(1), "head", None, 1),
     "H18_lock_ring_lower": (lambda: lock_ring(-1), "head", None, 1),
     "H20_tmc_finger": (tmc_finger, "head", ("x", 180), 1),     # printed on its flat top
+    "H21_head_cover": (head_cover, "head", ("x", 180), 1),     # 12-08: printed on its roof
+    "H22_cover_soffit": (cover_soffit, "head", ("x", 180), 2),  # 12-12: front strip; the back one is the same part
     "B1_plinth_tray": (plinth_tray, "base", None, 1),
     "B2_deck_towers": (deck_towers, "base", None, 1),
     "B3_tower_cover": (tower_cover, "base", ("x", -90), 1),
@@ -1201,6 +1354,7 @@ def flat_for_print(shape, turn):
 def all_world():
     """Every printed part in the world frame at nod 0: {name: shape} (fins, rails, posts, spacers expanded)."""
     out = {n: f() for n, (f, g, t, c) in PARTS.items()}
+    out["H22_cover_soffit_back"] = cover_soffit(-1)
     for i, r in enumerate(rails()):
         out[f"H8_rail_{i + 1}"] = r
     for k in range(17):
@@ -1233,7 +1387,10 @@ def export(out_dir=os.path.join(HERE, "stl")):
         bb = s.BoundingBox()
         info[name] = (round(bb.xlen, 1), round(bb.ylen, 1), round(bb.zlen, 1), round(s.Volume() / 1000.0, 1))
     for name, (f, g, turn, cnt) in PARTS.items():
-        save(name, flat_for_print(f(), turn))
+        if cnt == 1:
+            save(name, flat_for_print(f(), turn))
+    sof = flat_for_print(cover_soffit(1), PARTS["H22_cover_soffit"][2])        # two soffit strips side by side
+    save("H22_cover_soffits_x2", _sheet([sof, sof], 2, 20.0, 0.0))
     r1, r2 = rails()
     rr = [flat_for_print(r, ("x", 90)) for r in (r1, r2)]
     save("H8_rails_x2", cq.Compound.makeCompound([rr[0].translate(cq.Vector(0, -8, 0)), rr[1].translate(cq.Vector(0, 8, 0))]))

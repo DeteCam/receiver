@@ -7,7 +7,6 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
 import real_scenes as R  # noqa: E402
 import real_meta as M  # noqa: E402
 
@@ -22,4 +21,5 @@ for sc in R.SET_A + R.SET_B + R.SET_C + R.SET_D:
         bx = [(lo, hi) for lo, hi, mat, tag in m["boxes"] if tag not in SHELL and mat != "body"]
         out[(sc, s)] = (np.array([b[0] for b in bx], dtype=np.float64), np.array([b[1] for b in bx], dtype=np.float64))
     print(sc, len(bx), flush=True)
+os.makedirs(os.path.join(os.path.dirname(HERE), "data_real"), exist_ok=True)
 np.save(os.path.join(os.path.dirname(HERE), "data_real", f"boxes_{var}.npy"), out, allow_pickle=True)

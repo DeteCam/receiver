@@ -1,13 +1,11 @@
 """NEC2 active-element patterns for the DeteCam switch ring, computed with PyNEC (nec2++ engine).
 
-Same geometry, loads and output format as receiver/sim/em/ring_nec2.py (which shells out to the
-`nec2c` binary).  Used for an independent re-computation, and extended with extra geometries
-(ground-plane monopole ring) that the original script does not have.
+The wire model (elements, reference element, switched-off loads, the box under the ring) and the solver call.
+mysim/rod_heads.py builds the built head on top of it (kind "custom": element positions and slants, cables, the metal
+of the parts).
 
-Output: dict keyed by (pattern_key, band) with eth/eph (N,72,37), ref_eth/ref_eph (72,37), zin, s11.
+Output of simulate_ring: eth / eph (N, 72, 37), ref_eth / ref_eph (72, 37), zin, s11 (see mysim/rod_heads.py build).
 """
-import os
-import sys
 import numpy as np
 from PyNEC import nec_context
 
@@ -265,70 +263,6 @@ def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="abso
     )
 
 
-BASE_SPECS = {
-    "spec002_dz65_abs":       dict(n_elem=8, diam_mm=100.0, ref_dz_mm=65.0, box_gap_mm=70.0, term_mode="absorptive"),
-    "spec002plus_8_dz0_abs":  dict(n_elem=8, diam_mm=100.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive"),
-    "spec002plus_8_dz0_open": dict(n_elem=8, diam_mm=100.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="open"),
-    "spec002plus_d85_dz0":    dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive"),
-    "spec002plus_d75_dz0":    dict(n_elem=8, diam_mm=75.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive"),
-    "spec002pp_12_dz0_abs":   dict(n_elem=12, diam_mm=100.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive"),
-    # same rings with the coarse (original-style, but connected) box cage: sensitivity to the box model
-    "d100_cbox":              dict(n_elem=8, diam_mm=100.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive", box_model="coarse"),
-    "d85_cbox":               dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=60.0, term_mode="absorptive", box_model="coarse"),
-}
-
-
-def build(specs, out_path, bands=(("2g4", 2437.0), ("5g", 5220.0))):
-    out = {}
-    if os.path.exists(out_path):
-        out = np.load(out_path, allow_pickle=True).item()
-    for band, f in bands:
-        for key, cfg in specs.items():
-            if (key, band) in out:
-                continue
-            res = simulate_ring(f_mhz=f, **cfg)
-            out[(key, band)] = res
-            print(f"[NEC2/PyNEC] {key:26s} {band:3s} | S11 ring mean={res['s11_db'].mean():6.1f} dB  ref={res['ref_s11_db']:6.1f} dB"
-                  f" | Zin ring={res['zin'].mean():.1f}", flush=True)
-            np.save(out_path, out, allow_pickle=True)
-    return out
-
-
-SIZE_SPECS = {
-    "d85_gap40": dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=40.0),
-    "d85_gap20": dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=20.0),
-    "d85_gap10": dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=10.0),
-    "gp88_up":   dict(n_elem=8, diam_mm=88.0, ref_dz_mm=0.0, box_gap_mm=None, kind="gp_monopole", invert=False),
-    "gp88_inv":  dict(n_elem=8, diam_mm=88.0, ref_dz_mm=0.0, box_gap_mm=None, kind="gp_monopole", invert=True),
-}
-
-# antenna-to-box gap 60 -> 80 / 100 mm (review finding: 80 mm fits the same height with the 83.1 mm LCD antenna)
-GAP_SPECS = {
-    "d85_gap80":  dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=80.0),
-    "d85_gap100": dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=100.0),
-}
-
-# bigger rings (head up to ~20 x 20 cm), 16-element rings, and pan-rotated copies (22.5 deg = half the 8-element
-# spacing) for a virtual 16-element ring made by turning the head between two sweeps
 RING_SPECS = {
-    "d85_r225":    dict(n_elem=8, diam_mm=85.0, ref_dz_mm=0.0, box_gap_mm=60.0, rot_deg=22.5),
-    "d120_8":      dict(n_elem=8, diam_mm=120.0, ref_dz_mm=0.0, box_gap_mm=60.0),
-    "d120_8_r225": dict(n_elem=8, diam_mm=120.0, ref_dz_mm=0.0, box_gap_mm=60.0, rot_deg=22.5),
-    "d160_8":      dict(n_elem=8, diam_mm=160.0, ref_dz_mm=0.0, box_gap_mm=60.0),
-    "d160_8_r225": dict(n_elem=8, diam_mm=160.0, ref_dz_mm=0.0, box_gap_mm=60.0, rot_deg=22.5),
-    "d160_16":     dict(n_elem=16, diam_mm=160.0, ref_dz_mm=0.0, box_gap_mm=60.0),
-    "d120_16":     dict(n_elem=16, diam_mm=120.0, ref_dz_mm=0.0, box_gap_mm=60.0),
+    "d120_16": dict(n_elem=16, diam_mm=120.0, ref_dz_mm=0.0, box_gap_mm=60.0),      # the D120 16-element ring (base of rod_heads.py)
 }
-
-if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[2] == "ring":
-        build(RING_SPECS, sys.argv[1])
-        sys.exit(0)
-    if len(sys.argv) > 2 and sys.argv[2] == "size":
-        build(SIZE_SPECS, sys.argv[1])
-        sys.exit(0)
-    if len(sys.argv) > 2 and sys.argv[2] == "gap":
-        build(GAP_SPECS, sys.argv[1])
-        sys.exit(0)
-    out_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "nec_patterns.npy")
-    build(BASE_SPECS, out_path)

@@ -1,17 +1,20 @@
 """Diagnostic (plan 추가 12): for the first close spot, was there a spot in the 0.5-1.3 m band that sees the estimate?
-usage: diag_see.py <tag/cfg> <scene,scene> [band]"""
+usage: diag_see.py <tag/cfg> <scene,scene> [band]
+Results are read from OUT_ROOT (default sim/results3d), the object boxes from DATA_ROOT (default sim/data_real)."""
 import sys, os, numpy as np
 os.environ.setdefault("ENG_GPU", "0"); os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["HOME_SEE"] = "1"
 import home3d as H
+ROOT = os.environ.get("OUT_ROOT") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results3d")
+DATA = os.environ.get("DATA_ROOT") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_real")
 tag, scenes = sys.argv[1], sys.argv[2].split(",")
 band = sys.argv[3] if len(sys.argv) > 3 else "2g4"
-bx = np.load("data_real/boxes_nop.npy", allow_pickle=True).item()
+bx = np.load(os.path.join(DATA, "boxes_nop.npy"), allow_pickle=True).item()
 rows = {}
 for sc in scenes:
     for s in (0, 1, 2):
-        f = f"results3d/{tag}/{sc}_{band}_s{s}.npz"
+        f = os.path.join(ROOT, tag, f"{sc}_{band}_s{s}.npz")
         if not os.path.exists(f): continue
         z = np.load(f, allow_pickle=True); cams, dn = z["cams"], z["dense_nodes"]; lo, hi = bx[(sc, s)]
         p0 = z["est_pair"].astype(float); e2 = np.linalg.norm(z["est_pair_2"] - cams, axis=1) <= 0.5

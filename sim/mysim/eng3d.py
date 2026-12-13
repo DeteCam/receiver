@@ -16,6 +16,10 @@ and adds things the old harness could not do:
 
 The estimator still only sees the synthesised observation and what a user can know (room box, receiver pose with
 errors, the antenna table); it never reads the ray paths (AGENTS.md 5.1 #1).
+
+The modules named above and in the comments below (exp_real.py, analyze_3d.py, my_eval.py, estimators.py,
+exp_final.py, channel_sim.py) are the 2026-11 harness this engine was checked against.  They were removed on
+2026-12-13; commit f446f4a has them.
 """
 import os
 import sys
@@ -24,8 +28,6 @@ import zlib
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIM = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(SIM, "v1_ring"))
 sys.path.insert(0, HERE)
 from pattern3d import make_pattern  # noqa: E402
 from risk_synth import synth_risk  # noqa: E402

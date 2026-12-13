@@ -1,12 +1,14 @@
 """Scores the stall procedure of home3d.py (policy "stall:K", plan 추가 12).
-usage: ana_stall.py <tag/cfg> <scene,scene> [band]   -> % of cameras within 0.2 / 0.3 / 0.5 / 1.0 m (3-D), per room and all"""
+usage: ana_stall.py <tag/cfg> <scene,scene> [band]   -> % of cameras within 0.2 / 0.3 / 0.5 / 1.0 m (3-D), per room and all
+Results are read from OUT_ROOT (default sim/results3d)."""
 import sys, os, numpy as np
+ROOT = os.environ.get("OUT_ROOT") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results3d")
 tag, scenes = sys.argv[1], sys.argv[2].split(",")
 band = sys.argv[3] if len(sys.argv) > 3 else "2g4"
 rows, per, nsp = {}, {}, {}
 for sc in scenes:
     for s in (0, 1, 2):
-        f = f"results3d/{tag}/{sc}_{band}_s{s}.npz"
+        f = os.path.join(ROOT, tag, f"{sc}_{band}_s{s}.npz")
         if not os.path.exists(f):
             continue
         z = np.load(f, allow_pickle=True); cams = z["cams"]

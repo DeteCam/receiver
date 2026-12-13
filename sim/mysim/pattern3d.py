@@ -1,16 +1,17 @@
-"""NEC2 active-element patterns for heads whose elements are not all in one horizontal plane (stacked rings,
-nodded heads).  Same interpolation as channel_sim.NEC2ArrayPattern (geometric phase stripped before bilinear
-interpolation), but the stripped phase uses the full 3-D element position."""
-import os
-import sys
+"""NEC2 active-element patterns of a head whose elements are not all in one horizontal plane (the two-tier head and
+its nodded poses).  The table's fields are divided by every element's geometric phase (full 3-D element position)
+before the bilinear interpolation over direction and multiplied back afterwards, so the phase interpolates smoothly.
+The signal synthesiser (risk_synth.py) reads the patterns through this class; the estimator has its own copy on the
+array backend (eng3d.PatX).
+The flat-ring class this one was derived from (NEC2ArrayPattern of the first synthesiser, channel_sim.py) was removed
+on 2026-12-13; commit f446f4a has it (sim/v1_ring/channel_sim.py)."""
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
-from channel_sim import NEC2ArrayPattern, C0  # noqa: E402
+C0 = 299792458.0
 
 
-class NEC3DArrayPattern(NEC2ArrayPattern):
+class NEC3DArrayPattern:
+    """Interpolator for the switched ring elements (N) and the centre reference of one NEC2 table entry."""
     def __init__(self, pat_dict, fc_hz):
         self.fc = float(fc_hz)
         self.k0 = 2.0 * np.pi * self.fc / C0
@@ -33,7 +34,25 @@ class NEC3DArrayPattern(NEC2ArrayPattern):
         self.ref_eth_env = (pat_dict["ref_eth"] / nom_ref).astype(np.complex64)
         self.ref_eph_env = (pat_dict["ref_eph"] / nom_ref).astype(np.complex64)
 
+    @staticmethod
+    def _bil(F, th, ph):
+        """Bilinear interpolation on (..., 72, 37) grid for arbitrary shaped th, ph (radians)."""
+        a = (np.degrees(ph) % 360.0) / 5.0
+        i0 = np.floor(a).astype(np.int32) % 72
+        fa = a - np.floor(a)
+        i1 = (i0 + 1) % 72
+        b = np.clip(np.degrees(th) / 5.0, 0.0, 36.0 - 1e-6)
+        j0 = np.floor(b).astype(np.int32)
+        fb = b - j0
+        j1 = j0 + 1
+        return (
+            (F[..., i0, j0] * (1.0 - fa) + F[..., i1, j0] * fa) * (1.0 - fb)
+            + (F[..., i0, j1] * (1.0 - fa) + F[..., i1, j1] * fa) * fb
+        )
+
     def element_responses(self, th, ph, aV=None, aH=None):
+        """Ring (N, ...) and reference (...) complex responses at the angles (th, ph).  Without aV, aH: the
+        theta-polarised responses; with them: the responses to a wave of polarisation (aV, aH)."""
         th = np.asarray(th, dtype=np.float64)
         ph = np.asarray(ph, dtype=np.float64)
         ux = np.sin(th) * np.cos(ph)
@@ -53,8 +72,5 @@ class NEC3DArrayPattern(NEC2ArrayPattern):
 
 
 def make_pattern(pat_dict, fc_hz):
-    """3-D class only when some element sits off the z = 0 plane (keeps old results bit-identical)."""
-    xyz = pat_dict.get("elem_xyz_m")
-    if xyz is not None and np.max(np.abs(np.asarray(xyz)[:, 2])) > 1e-6:
-        return NEC3DArrayPattern(pat_dict, fc_hz)
-    return NEC2ArrayPattern(pat_dict, fc_hz)
+    """Pattern object of one table entry (the tables of mysim/rod_heads.py carry the 3-D element positions)."""
+    return NEC3DArrayPattern(pat_dict, fc_hz)

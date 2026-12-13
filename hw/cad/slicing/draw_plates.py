@@ -75,16 +75,20 @@ def draw(name, stl_dir, out_dir):
     rw.SetMultiSamples(8)
     ren.AddActor(actor(box_pd(0, BED, 0, BED, -3.0, 0.0), (0.14, 0.15, 0.17), 0.05))           # bed
     ren.AddActor(actor(box_pd(18.0, 240.0, 0.0, 14.0, 0.0, 0.05), (0.32, 0.33, 0.36), 0.0))   # start line strip (kept free)
+    zmax = 0.0
     for (stl, cx, cy, rot) in items:
         m = trimesh.load(os.path.join(stl_dir, stl + ".stl"))
         if rot:
             m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(rot), [0, 0, 1]))
         b = m.bounds
         m.apply_translation((cx - (b[0][0] + b[1][0]) / 2, cy - (b[0][1] + b[1][1]) / 2, -b[0][2]))
+        zmax = max(zmax, float(m.bounds[1][2]))
         ren.AddActor(actor(poly(m), (0.80, 0.81, 0.80) if colour != "#1B2A57" else (0.36, 0.44, 0.68)))
+    tall = max(0.0, zmax - 60.0)                        # 키 큰 부품(탑, 덮개, 벽 거치대)이 그림 밖으로 나가지 않게 물러난다
+    back = 1.0 + tall / 220.0
     cam = ren.GetActiveCamera()
-    cam.SetFocalPoint(BED / 2, BED / 2 - 6, 0)
-    cam.SetPosition(BED / 2, -235.0, 400.0)
+    cam.SetFocalPoint(BED / 2, BED / 2 - 6, 0.4 * tall)
+    cam.SetPosition(BED / 2, BED / 2 - 6 - (BED / 2 - 6 + 235.0) * back, 0.4 * tall + 400.0 * back)
     cam.SetViewUp(0, 0, 1)
     cam.SetViewAngle(30)
     ren.ResetCameraClippingRange()

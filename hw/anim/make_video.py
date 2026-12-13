@@ -1,9 +1,9 @@
-"""Step-by-step assembly video of the DeteCam receiver (12-02 night: no glue, 15 V, AR markers).  Design values, not measured.
+"""Step-by-step assembly video of the DeteCam receiver (no glue, 15 V, AR markers, head cover).  Design values, not measured.
 Printed parts come from hw/cad/parts.py (CadQuery); electronics, screws and wires are simple shapes drawn here.
 VTK renders off screen, PIL writes the Korean captions, ffmpeg encodes one file per step and joins them.
   xvfb-run -a -s "-screen 0 1280x720x24" python3 hw/anim/make_video.py test   # last frame of every step -> out/test_*.png
   xvfb-run -a -s "-screen 0 1280x720x24" python3 hw/anim/make_video.py all    # out/assembly.mp4 (1280 x 720, 30 fps)
-  xvfb-run -a -s "-screen 0 1280x720x24" python3 hw/anim/make_video.py C3     # one step
+  xvfb-run -a -s "-screen 0 1280x720x24" python3 hw/anim/make_video.py C3,C4  # only these steps
 """
 import math
 import os
@@ -226,7 +226,7 @@ CX0, CX1, CY0, CY1 = P.CARRIER                             # CM4-IO-BASE-A outli
 Z_CARRIER = FLOOR + 9.0               # top of the carrier standoffs
 Z_CTOP = Z_CARRIER + 1.6              # top face of the carrier board
 Z_PICO = FLOOR + P.PICO_SO            # 12-02 night: 6 mm standoffs
-Z_SHELF = -114.9                      # top of the SP16T shelf
+Z_SHELF = P.SP_Z0                     # top of the SP16T shelf (12-12: 2 mm higher)
 YC_L = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
 TW = P.TWIST                          # twist of the lock rings (deg)
 
@@ -329,6 +329,8 @@ def build():
                   "H8_rail_1", "H8_rail_2", "H13_post_1", "H13_post_2", "H13_post_3", "H20_tmc_finger"]
     for n in head_print:
         add(n, cad_poly(W_[n]), WHITE_PLA, group="head")
+    for n in COVER_SET:                                                    # 12-12: head cover and its two soffit strips
+        add(n, cad_poly(W_[n], tol=0.12), WHITE_PLA, group="head")
     for n in ("H17_lock_ring_upper", "H18_lock_ring_lower"):              # twist rings turn about the z axis
         it = add(n, cad_poly(W_[n]), (0.86, 0.90, 0.97), group="head")
         it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.zeros(3), 0.0
@@ -469,11 +471,37 @@ def build():
         c = p0 + d * at
         return sma_parts(p0, d, [ra], 6) + [cyl(c, c + h * length, 3.2, 10)], c + h * length
     plugs, plugs_box, ends = [], [], {}
+
+    def omega(e1, e2, length, side=(1.0, 0.0, 0.0), dip=7.0, n=10):
+        """A cable of the given length between two plugs that face each other: four equal arcs (the shape hw/cad/check.py
+        uses for its bend-radius estimate), bulging toward `side` and lying `dip` mm lower than the plugs."""
+        e1, e2 = np.asarray(e1, float), np.asarray(e2, float)
+        span = float(np.linalg.norm(e2 - e1))
+        lo, hi = 1e-3, math.pi - 1e-3
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            lo, hi = (mid, hi) if math.sin(mid) / mid > span / length else (lo, mid)
+        a, r = lo, length / (4.0 * lo)
+        u = (e2 - e1) / span
+        v = np.asarray(side, float) - np.dot(side, u) * u
+        v = v / np.linalg.norm(v)
+        pts, pos, hd = [], np.zeros(2), 0.0                 # (along u, along v), heading from u toward v
+        for sign in (1, -1, -1, 1):
+            for _ in range(n):
+                h2 = hd + sign * a / n
+                pos = pos + r * sign * np.array([math.sin(h2) - math.sin(hd), -(math.cos(h2) - math.cos(hd))])
+                hd = h2
+                pts.append(pos.copy())
+        out = [e1]
+        for q in pts[:-1]:
+            w = min(1.0, min(q[0], span - q[0]) / 6.0 + abs(q[1]) / 6.0)      # leave the plugs level, then dip
+            out.append(e1 + u * q[0] + v * q[1] + np.array([0.0, 0.0, -dip * w]))
+        return out + [e2]
     gt = P.PIG_BLOCK[4]
     for key, p0, d, h in (("w1a", (x10, w1y[1] - 9, zs_), (-1, 0, 0), (0, -1, 0)), ("w1b", (x10, w1y[0] + 9, zs_), (-1, 0, 0), (0, -1, 0)),
-                          ("w2a", (x20, w2y[1] - 9, zs_), (-1, 0, 0), (0, -1, 0)), ("w2b", (x20, w2y[0] + 9, zs_), (-1, 0, 0), (0, -1, 0)),
+                          ("w2a", (x20, w2y[1] - 9, zs_), (-1, 0, 0), (0, 1, 0)), ("w2b", (x20, w2y[0] + 9, zs_), (-1, 0, 0), (0, -1, 0)),   # 12-12: the J2 plug on W2 faces W1
                           ("att2", (x21 + P.ATT_BODY[1] - 6.5, (w2y[0] + w2y[1]) / 2, zs_), (1, 0, 0), (0, -1, 0)),
-                          ("att1", (xb1 + P.ATT_BODY[1] - 6.5, 0.0, zm), (1, 0, 0), (0, 0, 1)),
+                          ("att1", (xb1 + P.ATT_BODY[1] - 6.5, 0.0, zm), (1, 0, 0), (0, -1, 0)),     # 12-12: the J3 plug lies toward -y (it pointed up)
                           ("pigA", (P.PIG_X, P.PIG_Y[0], FLOOR + gt - 1.0), (0, 0, 1), (1, 0, 0)),
                           ("pigB", (P.PIG_X, P.PIG_Y[1], FLOOR + gt - 1.0), (0, 0, 1), (1, 0, 0))):
         parts_, e = ra_plug(p0, d, h)
@@ -482,8 +510,9 @@ def build():
     add("jplugs", merge(*plugs), GOLD, group="head", spec=0.6)            # on the splitters and attenuator 2 (lid)
     add("jplugs_box", merge(*plugs_box), GOLD, group="head", spec=0.6)    # on attenuator 1 and the two pigtail ends
     J = [[ends["w1b"], ends["w1b"] + [0, -6, -1], (-40, -12, -103), (-41, -40, -107), (-42, P.PIG_Y[0] + 6, -112), ends["pigA"] + [4, 0, 6], ends["pigA"]],
-         [ends["w1a"], ends["w1a"] + [0, -6, -1], (-39, 5, -104), (-40, -20, -107), (-52, -40, -105), ends["w2a"] + [-3, 4, 0], ends["w2a"]],
-         [ends["att1"], ends["att1"] + [-4, -2, 3], (30, -13, -96.5), (0, -30, -96.5), (-38, -60, -97), (-50, -60, -100), ends["w2b"] + [0, -3, 0], ends["w2b"]],
+         omega(ends["w1a"], ends["w2a"], 150.0 - 24.0),          # J2: plugs face each other, the spare length lies in one loop
+         [ends["att1"], ends["att1"] + [0, -6, 0.5], (50, -24, -110.5), (40, -40, -109), (20, -56, -108.5), (-10, -62, -108), (-38, -64, -106),
+          (-46, -62, -103), ends["w2b"] + [0, -5, 0], ends["w2b"]],
          [ends["att2"], ends["att2"] + [0, -6, -2], (50, -64, -100), (0, -67, -104), (-38, -70, -112), ends["pigB"] + [4, 0, 6], ends["pigB"]]]
     for i, pts in enumerate(J):
         add_wire(f"jumper{i + 1}", pts, WIRE["cable"], r=1.3, group="head")
@@ -680,6 +709,7 @@ def build():
 
     for i, (x, y) in enumerate(CORNERS):
         scr(f"N1_{i}", (x, y, Z_TOP), (0, 0, -1), 15.0, "pan", NYLON)
+        scr(f"N1c_{i}", (x, y, Z_TOP + P.COV_SEAT), (0, 0, -1), 15.0, "pan", NYLON)      # the same screw through the cover (G2)
         nut(f"N1n_{i}", (x, y, Z_RIM - 7.8), (0, 0, 1), NYLON)
     for i, (x, y) in enumerate(SLEEVE_PTS + BUTTRESS_PTS):
         scr(f"N2_{i}", (x, y, Z_TOP + 2.5), (0, 0, -1), 10.0, "pan", NYLON)
@@ -830,6 +860,7 @@ BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico
 XWIRES = ["x9v", "xgnd", "xmot0", "xmot1", "xmot2", "xmot3"]
 BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]            # through the tower groove (F2)
 SWIRES = ["bsw_a", "b9v_sw"]                                            # the switch's own two leads (F3)
+COVER_SET = ["H21_head_cover", "H22_cover_soffit", "H22_cover_soffit_back"]
 LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail_1", "H8_rail_2", "H12_rail_buttress"] + POSTS \
     + [f"N2_{i}" for i in range(5)] + [f"N2n_{i}" for i in range(5)] + [f"N4f_{i}" for i in range(3)] + [f"N4fn_{i}" for i in range(3)] \
     + ["wilk1", "wilk2", "wilk1_adp", "att2", "jplugs"]
@@ -847,7 +878,7 @@ def fin_fly(names_fins, t0, dt, dist=60.0):
 
 
 STEPS = [
-    S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 12-02 밤판: 접착제 없이 나사 · 끼움으로 고정합니다.", 4.5, V_FRONT,
+    S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 접착제 없이 나사 · 끼움으로 고정합니다.", 4.5, V_FRONT,
       ops=[("show_final", None)]),
     S("A1", "A. 출력 부품 (PLA)", "Bambu Studio에서 판별로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hw/cad/stl). 날개는 매끈한 판에서 뽑습니다.", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
@@ -935,7 +966,7 @@ STEPS = [
       ops=[("fly", "H8_rail_1", (0, 0, 120), 0.2, 1.2), ("fly", "H8_rail_2", (0, 0, 120), 0.6, 1.6),
            ("fly", "H12_rail_buttress", (0, 0, 80), 1.9, 2.9), ("fly", "N2n_3", (0, 0, -20), 3.0, 3.4), ("fly", "N2n_4", (0, 0, -20), 3.2, 3.6),
            ("screw", "N2_3", 3.7, 4.7), ("screw", "N2_4", 4.8, 5.8)]),
-    S("D5", "D5. 분배기 2개 · 감쇠기 2 · 점퍼 4개의 뚜껑 쪽 끝", "뚜껑을 뒤집어 들고 홈 레일 두 쌍에 윌킨슨 분배기를 방 쪽에서 밀어 넣습니다(딸깍). 1번(기준용)은 오른쪽 벽 쪽, 2번(합치기)은 왼쪽. 2번의 합친 단자에 6 dB 감쇠기 2를 돌려 끼우고, 점퍼 넷의 ㄱ자 끝을 분배기 · 감쇠기 2에 미리 꽂아 둡니다.", 7.5, V_LIDLOW,
+    S("D5", "D5. 분배기 2개 · 감쇠기 2 · 점퍼 4개의 뚜껑 쪽 끝", "뚜껑을 뒤집어 들고 홈 레일 두 쌍에 윌킨슨 분배기를 방 쪽에서 밀어 넣습니다(딸깍). 1번(기준용)은 오른쪽 벽 쪽, 2번(합치기)은 왼쪽. 2번의 합친 단자에 6 dB 감쇠기 2를 돌려 끼우고, 점퍼 넷의 ㄱ자 끝을 분배기 · 감쇠기 2에 미리 꽂아 둡니다. 분배기 1과 2를 잇는 J2는 두 플러그가 서로 마주 보게 돌립니다.", 7.5, V_LIDLOW,
       ops=[("fly", "wilk1", (90, 0, 0), 0.4, 2.4), ("fly", "wilk2", (90, 0, 0), 2.2, 4.2), ("fly", "wilk1_adp", (40, 0, 0), 4.4, 5.2),
            ("fly", "att2", (40, 0, 0), 5.2, 6.2), ("fly", "jplugs", (0, 0, -25), 6.2, 7.2)],
       labels=[("윌킨슨 1", (0, 32.5, P.SPLIT_Z + 70.0)), ("윌킨슨 2", (0, -34.5, P.SPLIT_Z + 70.0))]),
@@ -953,7 +984,7 @@ STEPS = [
            ("show_fly", UP_SET, (0, 0, 120), 0.3, 2.8)] + nuts("N4hn", 3, 3.0, 3.8, (12, 0, 0)) + screws("N4h", 3, 4.0, 6.8)),
     S("D10", "D10. 위 단 케이블 8가닥", "위 판 위에서 같은 방식으로 등뼈에 모아 판 뒤 묶음 구멍 → 두 레일 사이 → 들어 올린 선반의 어댑터. 가장 긴 가닥은 281 mm(셈, 300 mm판 여유 19 mm)라 선반이 제자리에 있을 때 닿습니다. 4절 표의 포트 짝을 지킵니다.", 8.5, V_TOPC2,
       ops=[("lift", UFL_UP, 70.0)] + grow(UFL_UP, 0.3, 8.0)),
-    S("D11", "D11. 점퍼의 상자 쪽 끝 · 선반 내려놓기", "J1(분배기 1) → 피그테일 A, J4(감쇠기 2) → 피그테일 B는 구석 받침에서, J3은 감쇠기 1(공통 포트) → 분배기 2. 모두 ㄱ자 플러그라 벽에 닿지 않습니다. 선반을 3.5 mm 앞에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 케이블 묶음은 타이 하나로 느슨히.", 8.5, V_BOX,
+    S("D11", "D11. 점퍼의 상자 쪽 끝 · 선반 내려놓기", "J1(분배기 1) → 피그테일 A, J4(감쇠기 2) → 피그테일 B는 구석 받침에서, J3은 감쇠기 1(공통 포트) → 분배기 2. 감쇠기 1의 ㄱ자 플러그는 위가 아니라 옆(왼쪽 축 쪽)으로 눕혀 꽂습니다. 점퍼는 접지 말고 둥글게 둡니다(굽힘 반지름 15 mm 이상). 선반을 3.5 mm 앞에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다.", 8.5, V_BOX,
       ops=[("lift", ["jumper1", "jumper2", "jumper3", "jumper4", "tie_bundle", "jplugs"], 70.0)]
       + [("fly", "jplugs_box", (0, 0, 30), 0.2, 1.2)]
       + grow(["jumper1", "jumper2", "jumper3", "jumper4"], 1.0, 6.5)
@@ -1003,12 +1034,17 @@ STEPS = [
            ("opacity_at", "B2_deck_towers", 1.0, 6.2), ("opacity_at", "B1_plinth_tray", 1.0, 6.2)]),
     S("G1", "G1. 켜고 끄덕여 보기  −40° · 0° · +40°", "앞면 스위치를 켜고(I) 앱으로 끄덕여 봅니다. 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다. 재는 동안은 모터를 끕니다.", 9.0, V_FRONT,
       ops=[("nod", None)]),
-    S("G2", "완성  가로 23.8 × 세로 14 × 높이 30.5 cm, 약 2.2 kg(추정)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
+    S("G2", "G2. 머리 덮개 씌우기 · 처마 밑 판 2장 · N1 다시 조이기", "뚜껑의 N1 4개를 풀고, 처마 밑 판(H22) 2장의 핀을 뚜껑 앞뒤 구멍에 꽂습니다. 덮개(H21)를 위에서 씌워 네 모서리를 맞추고, 같은 N1 4개를 덮개 모서리 구멍으로 넣어 조입니다. 한 번 더 끄덕여 보고, 보정표는 덮개를 씌운 채로 만듭니다.", 11.0, V_LID,
+      ops=[("screw", f"N1_{i}", 0.3 + 0.25 * i, 1.2 + 0.25 * i, 0.0, 1.0) for i in range(4)] + [("hide_at", [f"N1_{i}" for i in range(4)], 2.1),
+           ("fly", "H22_cover_soffit", (45, 0, 30), 2.3, 3.4), ("fly", "H22_cover_soffit_back", (-45, 0, 30), 2.7, 3.8),
+           ("fly", "H21_head_cover", (0, 0, 210), 4.2, 6.8)] + screws("N1c", 4, 7.2, 10.4),
+      labels=[("처마 밑 판(핀 2개)", (66.0, 0.0, Z_TOP + 1.0)), ("N1 (덮개 모서리 구멍으로)", (P.LID_SX, P.LID_SY, Z_TOP + 6.0))]),
+    S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
       ops=[("orbit", 70.0)]),
-    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 축은 벽에서 175 mm(−40°에서 날개가 벽과 13 mm).", 8.0, V_WALL,
+    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 축은 벽에서 175 mm(−40°에서 덮개가 벽과 10 mm).", 8.0, V_WALL,
       ops=[("show", ["wall"]), ("fly", "W1_wall_bracket", (0, 0, 80), 0.3, 1.8), ("fly", "cup_0", (-40, 0, 0), 2.0, 3.0),
            ("fly", "cup_1", (-40, 0, 0), 2.3, 3.3), ("whole_fly", (0, 0, 120), 3.6, 6.0), ("grow", "lanyard", 6.0, 7.6)]),
-    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.2 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽이 떨어지려는 힘을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
+    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.5 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽 흡착판이 벽에서 떨어지려는 힘(계산 약 35 N)을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
       ops=[]),
 ]
 
@@ -1127,6 +1163,10 @@ def apply(st, t, step, frames_t):
         elif k == "hide":
             for n in op[1]:
                 st.visible.discard(n)
+        elif k == "hide_at":
+            if t >= op[2]:
+                for n in op[1]:
+                    st.visible.discard(n)
         elif k == "swap":
             _, a, b, t0 = op
             if t >= t0:
@@ -1168,7 +1208,7 @@ def apply(st, t, step, frames_t):
         elif k == "show_final":
             for n, it in SCENE.items():
                 if not n.endswith("_park") and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
-                        and not n.startswith(("tie_bundle",)):
+                        and not n.startswith(("tie_bundle", "N1_")):          # N1_*: the lid screws before the cover goes on
                     st.visible.add(n)
         elif k == "print_bed":
             pass
@@ -1294,11 +1334,11 @@ PRINT_ACTORS = []
 def print_bed(on):
     """A1: the STL files laid out on two print beds."""
     if not PRINT_ACTORS and on:
-        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H9_plate_upper", "H16_plate_lower",
+        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge", "H9_plate_upper", "H16_plate_lower",
                  "H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
                  "W1_wall_bracket", "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve",
                  "H12_rail_buttress", "B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left",
-                 "B5_tower_cap", "H6_trunnion_clip", "H8_rails_x2", "H20_tmc_finger"]
+                 "B5_tower_cap", "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger"]
         x, y, rowh, col = 0.0, 0.0, 0.0, 0
         for f in files:
             r = vtk.vtkSTLReader()
@@ -1350,7 +1390,7 @@ def render(which):
     n = len(STEPS)
     for idx, step in enumerate(STEPS):
         last_view = prev
-        run = which == "all" or which == "test" or which == step["code"]
+        run = which == "all" or which == "test" or step["code"] in which.split(",")
         nf = int(round(step["dur"] * FPS))
         frames = [nf - 1] if which == "test" else range(nf)
         # steps not rendered still have to change the state
@@ -1371,7 +1411,7 @@ def render(which):
             cs = np.array([c for _, _, c in PRINT_ACTORS])
             ctr = (cs.min(0) + cs.max(0)) / 2.0
             ext = float(np.max(cs.max(0) - cs.min(0)))
-            step["view"] = cam((ctr[0], ctr[1] - 0.10 * ext, 0.0), -90, 62, 1.45 * ext + 300)
+            step["view"] = cam((ctr[0], ctr[1] - 0.06 * ext, 0.0), -90, 62, 1.62 * ext + 320)
         out = os.path.join(OUT, f"s{idx:02d}_{step['code']}.mp4")
         proc = None
         if which != "test":

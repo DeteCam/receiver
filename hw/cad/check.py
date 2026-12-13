@@ -17,9 +17,17 @@ C  assembly fit at nod 0 (12-02 night, no glue): no two head parts overlap; the 
    per the Waveshare drawing with its plugs, Pico H with its micro-USB plug, TMC2209, ADXL345, WAGO, buck, splitters,
    power bank 70 x 109 x 28 mm, PD trigger, AR marker cards); the SP16T shelf goes in (lowered 4 mm toward +x, slid
    under the lips).
+D  head cover H21 (12-08 exterior, 12-12 skirt): it touches the lid only and keeps 1 mm from every part of the antenna
+   frame; its distance to the films is reported (it is a thin shell closer than the 15 mm rule; its effect on the
+   antenna responses is computed in sim/plan_20261208_cover.md); it slides on from above past the finished head and
+   the two soffit strips (H22); the four lid screws N1 (M3 x 15) hold it through its corner bosses and still pass
+   their nuts; the lid outline is unchanged; every overhang prints at 45 deg or steeper. (Nod sweep and wall: B.)
 E  every STL is closed (watertight) and fits the 256 mm build volume.
-Run: python3 hw/cad/check.py [A] [B] [C] [E]   (no argument = all; prints a table; exits 1 if a check fails; WARN lines
-wait for a decision and do not fail). B (the nod sweep) takes most of the time (about 25 min on 2 cloud cores)."""
+F  weight, centre of mass, nod torque against the motor, tip-over on the table, load on the wall bracket
+   (hw/cad/physics.py; calculated from design values and seller data, nothing measured).
+Run: python3 hw/cad/check.py [A] [B] [C] [D] [E] [F]   (no argument = all; prints a table; exits 1 if a check fails; WARN
+lines wait for a decision or a measurement and do not fail). B (the nod sweep) takes most of the time (about 25 min
+on 2 cloud cores)."""
 import math
 import os
 import sys
@@ -93,9 +101,13 @@ def fin_axis(k):
     return a / np.linalg.norm(a)
 
 
+PAN_HEAD = (2.75, 2.1)       # pan head radius x height. fit_checks also tries PAN_BIG: the bought nylon screws may have that head
+PAN_BIG = (3.0, 2.4)
+
+
 def screw(p0, d, length, head="pan", nut_at=None, slide=None):
     """A plastic M3 screw: shank r 1.45 from p0 along d (unit) over its length, the head on the other side of p0
-    (pan: r 2.75 x 2.1, flat: the 90 deg cone that fills a countersink), a nut (5.5 AF x 2.4) centred at nut_at (mm along d).
+    (pan: PAN_HEAD, flat: the 90 deg cone that fills a countersink), a nut (5.5 AF x 2.4) centred at nut_at (mm along d).
     slide: direction (deg, in the plane of the nut) along which the nut was slid into its slot, i.e. its flats lie on
     the slot walls; None: a pressed-in nut in a hex pocket (corners at 30 + 60 k deg, as parts.hexnut)."""
     p0, d = np.asarray(p0, float), np.asarray(d, float)
@@ -103,7 +115,7 @@ def screw(p0, d, length, head="pan", nut_at=None, slide=None):
     if head == "flat":
         hd = P.K(2.85, 1.5, tuple(p0 - d * 0.0), tuple(p0 + d * 1.35))
     else:
-        hd = P.C(2.75, tuple(p0 - d * 2.1), tuple(p0 - d * 0.0))
+        hd = P.C(PAN_HEAD[0], tuple(p0 - d * PAN_HEAD[1]), tuple(p0 - d * 0.0))
     nut = None
     if nut_at is not None:
         c = p0 + d * nut_at
@@ -145,6 +157,9 @@ def head_screws():
     out.append(("TMC finger", screw((lx0 + 3.5, ly, P.FLOOR + 14.6), (0, 0, -1), 10.0, "pan", 14.6 - 6.4, 90.0)))
     for (hx, hy) in P.ADXL_HOLES:
         out.append((f"ADXL {hx:.1f}", screw((hx, hy, P.FLOOR + P.ADXL_SO + 1.6), (0, 0, -1), 6.0, "pan", P.ADXL_SO + 1.6 + 2.5 - 1.2)))
+    for (x, y) in P.cover_wells():              # 12-12: the four lid screws N1 (M3 x 15) through the cover bosses, the lid
+        zh = P.Z_TOP + P.COV_SEAT + (PAN_HEAD[0] - 1.7)                          # and the box bosses; head on the 45 deg seat
+        out.append((f"N1 lid + cover {x:+.1f},{y:+.1f}", screw((x, y, zh), (0, 0, -1), 15.0, "pan", zh - (P.Z_RIM - 7.8), 0.0)))
     return out
 
 
@@ -155,7 +170,8 @@ def head_rooms():
     top = F + 9.0 + 1.6
     rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
              ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
-             ("CM4 + heatsink", (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + 10.0)),
+             ("CM4 + heat sink (worst case 12.6 mm over the carrier: 3.0 mm stacking, 4 mm parts, pad, 5 mm sink)",
+              (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + P.CM4_SINK)),
              ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
              ("USB-C power plug (right-angle, 12-03) + its cable", (-P.BX + P.WALL_T + 0.05, cx0 - 2.0, cy1 - 17.0, cy1 - 4.5, top - 2.0, top + 8.0)),
              ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
@@ -169,6 +185,9 @@ def head_rooms():
              ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
              ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
              ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
+             ("TMC2209 heat sink under the board (seller photo, about 9 x 9 x 12 mm, not confirmed)",
+              ((P.TMC_SEAT[0] + P.TMC_SEAT[1]) / 2 - 4.75, (P.TMC_SEAT[0] + P.TMC_SEAT[1]) / 2 + 4.75,
+               (P.TMC_SEAT[2] + P.TMC_SEAT[3]) / 2 - 4.75, (P.TMC_SEAT[2] + P.TMC_SEAT[3]) / 2 + 4.75, F + 10.0 - 12.0, F + 10.0)),
              ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
              ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
              ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
@@ -252,17 +271,22 @@ def fit_checks(W):
     ok(hit < 0.01, "twist rings turn from open to locked clear of the fins", f"{P.TWIST:.2f} deg ({P.TWIST_MM:.1f} mm at r {P.LOCK_U}), "
        f"9 steps, overlap {hit:.3f} mm3")
     # 5. screws: shank through continuous holes, head and nut clear of the other parts
+    # (12-13: once with the 5.5 x 2.1 mm pan head and once with 6.0 x 2.4 mm; the size of the bought nylon heads is not known)
+    global PAN_HEAD
     bad = []
     allh = list(solids.values())
-    for name, (shank, hd, nut) in head_screws():
-        for piece, what in ((shank, "shank"), (hd, "head"), (nut, "nut")):
-            if piece is None:
-                continue
-            v = sum(piece.intersect(o).Volume() for o in allh)
-            if v > 0.05:
-                bad.append(f"{name} {what} {v:.2f} mm3")
+    for PAN_HEAD in ((2.75, 2.1), PAN_BIG):
+        for name, (shank, hd, nut) in head_screws():
+            for piece, what in ((shank, "shank"), (hd, "head"), (nut, "nut")):
+                if piece is None:
+                    continue
+                v = sum(piece.intersect(o).Volume() for o in allh)
+                if v > 0.05:
+                    bad.append(f"{name} {what} {v:.2f} mm3 (pan head {2 * PAN_HEAD[0]:.1f} x {PAN_HEAD[1]:.1f})")
+    PAN_HEAD = (2.75, 2.1)
     ok(not bad, "plastic screws: holes continuous, heads and nuts seated", f"{len(head_screws())} screws (posts 9, rings 6, pin 1, "
-       f"trunnion nuts 3, buck 2, finger 1, ADXL 2); slid-in nuts with their flats on the slot walls" if not bad else "; ".join(bad[:12]))
+       f"trunnion nuts 3, buck 2, finger 1, ADXL 2, lid + cover 4); slid-in nuts with their flats on the slot walls; pan heads tried "
+       f"as 5.5 x 2.1 mm and as {2 * PAN_BIG[0]:.1f} x {PAN_BIG[1]:.1f} mm" if not bad else "; ".join(bad[:12]))
     # 6. bought parts in the head box (design values; CM4-IO-BASE-A from the Waveshare drawing, 2026-12-02)
     F = P.FLOOR
     cx0, cx1, cy0, cy1 = P.CARRIER
@@ -346,8 +370,9 @@ def rf_parts():
     for p0, u in ports:
         out.append((f"SP16T port at {p0[0]:.0f},{p0[1]:.0f} + adapter + U.FL plug", P.U(*_chain(p0, u, [jack, hx, back, ufl, cable]))))
     pc, uc = (P.SP_X[1], 0.0, P.SP_ZM), (1, 0, 0)
+    # 12-12: the J3 plug lies toward -y (it pointed up: its cable then left 8 mm under the lid, a 7 mm bend for RG316)
     out.append(("SP16T common + 6 dB attenuator 1 + right-angle plug (J3)", P.U(*_chain(pc, uc, [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
-                                                                       _ra_housing(pc, uc, (0, 0, 1), at=P.RA_AT, length=11.0))))
+                                                                       _ra_housing(pc, uc, (0, -1, 0), at=P.RA_AT, length=11.0))))
     top = P.SP_Z0 + 1.6
     out.append(("dupont plugs on the SP16T header + 3 mm to bend the wires", P.B(P.SP_HDR_X - 2.6, P.SP_HDR_X + 2.6, -10.3, 10.3, top, top + 16.5 + 3.0)))
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
@@ -355,8 +380,9 @@ def rf_parts():
     z = P.SPLIT_Z
     ra = (3.5, 11.5, 4.6)
     out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((x11, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
-    # 12-03: the W1 split plugs turn toward -y (J1 and J2 run toward W2 and the pigtail holder)
-    for (x0, y, h) in ((x10, w1a + 9.0, (0, -1, 0)), (x10, w1b - 9.0, (0, -1, 0)), (x20, w2b - 9.0, (0, -1, 0)), (x20, w2a + 9.0, (0, -1, 0))):
+    # 12-03: the W1 split plugs turn toward -y (J1 and J2 run toward W2 and the pigtail holder). 12-12: the W2 plug of J2
+    # (the port nearer to W1) turns toward +y, so that J2 runs straight in and needs no U-turn
+    for (x0, y, h) in ((x10, w1a + 9.0, (0, -1, 0)), (x10, w1b - 9.0, (0, -1, 0)), (x20, w2b - 9.0, (0, 1, 0)), (x20, w2a + 9.0, (0, -1, 0))):
         p0 = (x0, y, z)
         out.append((f"splitter port x {x0 - 9.5:.0f} y {y:.1f} + right-angle plug", P.U(*_chain(p0, (-1, 0, 0), [jack, ra]),
                                                                                      _ra_housing(p0, (-1, 0, 0), h))))
@@ -388,15 +414,15 @@ def rf_lengths():
     z = P.SPLIT_Z
     ex = lambda x0, y: (x0 - 7.5, y - 10.0, z)                   # exit of a right-angle plug turned to -y
     w1p = [ex(x10, w1a + 9.0), ex(x10, w1b - 9.0)]
-    w2p = [ex(x20, w2b - 9.0), ex(x20, w2a + 9.0)]
-    att1 = (P.SP_X[1] + P.RA_AT, 0.0, P.SP_ZM + 11.0)
+    w2p = [(x20 - 7.5, w2b - 9.0 + 10.0, z), ex(x20, w2a + 9.0)]   # 12-12: the J2 plug on W2 points to +y
+    att1 = (P.SP_X[1] + P.RA_AT, -11.0, P.SP_ZM)
     att2 = (x21 + P.RA_AT, (w2a + w2b) / 2 - 11.0, z)
     hold = [(P.PIG_X + 10.0, yb, F + P.PIG_BLOCK[4] + 8.5) for yb in P.PIG_Y]
     cx0, cy1 = P.CARRIER[0], P.CARRIER[3]
     mhf = [(cx0 + P.M2_U0 - 41.0, cy1 - P.M2_V + s * 4.5, F + 1.5) for s in (1, -1)]
     routes = {
         "J1 W1 split -> pigtail A (RA-RA 15 cm)": (150.0, [w1p[0], (-40.0, -12.0, z - 2.0), (-40.5, -40.0, z - 6.0), (-41.0, P.PIG_Y[0], hold[0][2]), hold[0]]),
-        "J2 W1 split -> W2 split (RA-RA 15 cm)": (150.0, [w1p[1], (-39.0, 5.0, z - 3.0), (-40.0, -20.0, z - 6.0), (-52.0, -40.0, z - 4.0), (-50.0, -30.0, z), w2p[0]]),
+        "J2 W1 split -> W2 split (RA-RA 15 cm)": (150.0, [w1p[1], (-41.0, 10.0, z), w2p[0]]),
         "J3 attenuator 1 -> W2 split (RA-RA 20 cm)": (200.0, [att1, (40.0, -12.0, z - 2.0), (0.0, -30.0, z - 6.0), (-38.0, -60.0, z - 6.0), (-50.0, -60.0, z - 2.0), w2p[1]]),
         "J4 attenuator 2 -> pigtail B (RA-RA 20 cm)": (200.0, [att2, (52.0, -62.0, z - 4.0), (0.0, -66.0, z - 8.0), (-40.0, -70.0, hold[1][2] + 6.0), hold[1]]),
         "pigtail A, AX210 -> holder (10 cm)": (77.0 + 24.0, [mhf[0], (-30.0, -50.0, F + 1.5), (-44.0, P.PIG_Y[0], F + 2.4), (P.PIG_X, P.PIG_Y[0], F + 4.0)]),
@@ -409,6 +435,25 @@ def rf_lengths():
         res.append((k, nominal - 24.0, L))
     worst = min(c - L for (k, c, L) in res)
     ok(worst >= 10.0, "RF cable lengths reach (routes x 1.1)", "; ".join(f"{k}: need {L:.0f} of {c:.0f}" for (k, c, L) in res))
+    # 12-12: RG316 bend radius (data sheets: 15 mm fixed, 25 mm if flexed often). The cables themselves are not drawn in
+    # CAD. What can be said from the plug places: (1) no plug may send its cable straight at a wall closer than the
+    # bend radius; (2) a jumper between two plugs that face each other has to store its spare length in one bulge
+    # (four arcs of radius R: span = 4 R sin a, length = 4 R a).
+    def bulge(span, length):
+        lo, hi = 1e-3, math.pi - 1e-3
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            lo, hi = (mid, hi) if math.sin(mid) / mid > span / length else (lo, mid)
+        return length / (4.0 * lo)
+    j2 = bulge(abs(w1p[1][1] - w2p[0][1]), 150.0 - 24.0)                 # W1 plug toward -y, W2 plug toward +y
+    walls = {"J3 at attenuator 1 (toward -y)": abs(att1[1] - (-P.BY + P.WALL_T)),
+             "J4 at attenuator 2 (toward -y)": abs(att2[1] - (-P.BY + P.WALL_T)),
+             "J1 at W1 (toward -y)": abs(w1p[0][1] - (-P.BY + P.WALL_T))}
+    near = min(walls, key=walls.get)
+    ok(j2 >= 15.0 and walls[near] >= 15.0 + 1.3, "RG316 jumpers: room for the 15 mm bend radius (the cables are not drawn in CAD)",
+       f"cable exits to the wall they point at: " + ", ".join(f"{k} {v:.0f} mm" for k, v in walls.items()) +
+       f"; J2 (15 cm) between plugs that face each other stores its spare length in a bulge of about R {j2:.0f} mm. "
+       f"Turn the W2 plug of J2 toward W1, never fold a jumper", warn=True)
     return res
 
 
@@ -442,7 +487,7 @@ def rf_checks(W, rooms):
 
 
 def main():
-    secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "E"}
+    secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "D", "E", "F"}
     W = P.all_world()
     films = film_grids()
     allfilm = np.concatenate(films)
@@ -452,8 +497,12 @@ def main():
         section_b(W)
     if "C" in secs:
         fit_checks(W)
+    if "D" in secs:
+        section_d(W, films, allfilm)
     if "E" in secs:
         section_e()
+    if "F" in secs:
+        section_f()
     print("WARN:", WARNS if WARNS else "none")
     print("FAILED:", FAILS if FAILS else "none")
     return 1 if FAILS else 0
@@ -516,14 +565,14 @@ def section_a(W, films, allfilm):
         {f"H10_fin_{k:02d}" for k in range(17)} | {f"H13_post_{i + 1}" for i in range(len(P.POST_PTS))}
     worst = []
     for n, s in W.items():
-        if n in frame or P.PARTS.get(n, (None, ""))[1] in ("tool", "base", "wall"):
-            continue
+        if n in frame or n == "H21_head_cover" or P.PARTS.get(n, (None, ""))[1] in ("tool", "base", "wall"):
+            continue                                   # the cover: section D and sim/plan_20261208_cover.md
         a = pts(s)
         d = np.min(np.linalg.norm(a[:, None, :] - allfilm[None, ::3, :], axis=2))
         worst.append((n, d))
     bad = [w for w in worst if w[1] < 15.0]
     near = min(worst, key=lambda w: w[1])
-    ok(not bad, "head parts that are not the antenna frame keep 15 mm from the films",
+    ok(not bad, "head parts that are not the antenna frame keep 15 mm from the films (the cover H21: see D)",
        f"nearest {near[0]} {near[1]:.1f} mm" if not bad else ", ".join(f"{n} {d:.1f} mm" for n, d in bad))
     # cables in the tier planes (on the plate tops) against the posts
     cab = [seg_pts(M.rib(k)) for k in range(16)] + [seg_pts(M.spine(1)), seg_pts(M.spine(-1)), seg_pts(M.ref_cable())]
@@ -533,6 +582,28 @@ def section_a(W, films, allfilm):
         for c in cab:
             dmin = min(dmin, float(np.min(np.linalg.norm(pp[:, None, :] - c[None, :, :], axis=2))))
     ok(dmin >= 0.55 + 2.0, "posts clear of the cable paths", f"min {dmin:.1f} mm from a cable centre line (cable r 0.55)")
+    # Molex application specification AS-1461530100: route the cable 5 mm or more from the film edge. A cable must start
+    # at its own film, so its first 5 mm are left out; every other film counts along the whole cable
+    grid = np.linspace(0.0, 1.0, 30)
+
+    def film_pts(k):
+        c = np.array(M.film_corners(k, 0.0), float)
+        return np.array([c[0] + a * (c[1] - c[0]) + b * (c[3] - c[0]) for a in grid for b in grid])
+
+    fp = {k: film_pts(k) for k in range(17)}
+    d_own, d_other = 1e9, 1e9
+    fine = [seg_pts(M.rib(k), 400) for k in range(16)] + [seg_pts(M.spine(1), 400), seg_pts(M.spine(-1), 400), seg_pts(M.ref_cable(), 400)]
+    for k, c in enumerate(fine):
+        own = k if k < 16 else (16 if k == 18 else None)
+        run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+        for j in range(17):
+            dj = np.min(np.linalg.norm(c[:, None, :] - fp[j][None, :, :], axis=2), axis=1)
+            if j == own:
+                d_own = min(d_own, float(dj[run >= 5.0].min()))
+            else:
+                d_other = min(d_other, float(dj.min()))
+    ok(d_own >= 5.0 and d_other >= 5.0, "cables 5 mm or more from the film edges (Molex application specification)",
+       f"own film after the first 5 mm of cable: {d_own:.1f} mm; films of other elements: {d_other:.1f} mm")
     # metal: gearbox, motor, power bank
     gearbox = (-20.0, 20.0, P.GB_PLANE, P.GB_PLANE + 35.8, P.GB_BOT, P.GB_TOP)
     motor = (-21.0, 21.0, 97.65, 139.65, P.MOTOR_BOT, P.GB_BOT)
@@ -579,12 +650,12 @@ def section_a(W, films, allfilm):
        f"{P.SW_BODY[0]:.0f} x {P.SW_BODY[1]:.0f} x {P.SW_BODY[2]:.0f} mm free inside the tray at y {P.SW_Y:.0f} "
        f"(overlap {hit:.2f} mm3, outside the cavity {inside:.2f} mm3); cut-out {P.SW_CUT_Y} x {P.SW_CUT_Z} mm in a {P.PL_WALL} mm wall")
     # 12-02 night: every loose part has a printed seat (no tape); here the room it needs must be free of other features.
-    # WAGO 221-412 13.1 x 18.6 x 8.4 mm and 221-415 30 x 18.6 x 8.4 mm (WAGO datasheets). 12-03: the PD trigger (seller
+    # WAGO 221-412 13.2 x 18.6 x 8.4 mm (12-12: data sheet width, the pocket is 13.3) and 221-415 30 x 18.6 x 8.4 mm. 12-03: the PD trigger (seller
     # text 11 x 28 mm) and the buck (seller drawing 63 x 32 x 18 mm) with the room round them.
     zf = P.PL_Z0 + P.PL_FLOOR
     base_parts = ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover", "B6_bank_sleeve")
     loose = [
-        ("WAGO E (221-412) in its pocket (crush ribs excluded)", [(P.WAGO_E[0] + 0.25, P.WAGO_E[1] - 0.25, P.WAGO_E[2], P.WAGO_E[3], zf + 0.01, zf + 8.4)], base_parts, True),
+        ("WAGO E (221-412, 13.2 mm wide) in its pocket (crush ribs excluded)", [(P.WAGO_E[0] + 0.25, P.WAGO_E[1] - 0.25, P.WAGO_E[2], P.WAGO_E[3], zf + 0.01, zf + 8.4)], base_parts, True),
         ("PD trigger (11 x 28 mm + USB-C, seller text 12-03) between its walls, on its pin tips, terminal 10 mm high",
          [(P.PD_ROOM[0], P.PD_ROOM[1], P.PD_ROOM[2], P.PD_ROOM[3], zf + 0.01, zf + 14.0)], base_parts, True),
         ("P1 straight USB-C plug (25 mm) + its bend to the door-end notch",
@@ -673,6 +744,7 @@ def section_b(W):
     for k in range(17):
         head[f"fin{k}"] = W[f"H10_fin_{k:02d}"]
     head["bundle"] = P.C(3.0, (P.G[0], P.G[1], P.TIER_DZ), (P.G[0], P.G[1], P.Z_TOP))
+    head["dome"] = W["H21_head_cover"]              # 12-08: head cover
     base = {"deck_towers": W["B2_deck_towers"], "tray": W["B1_plinth_tray"], "cover": W["B3_tower_cover"],
             "door": W["B4_battery_door"], "bracket": W["W1_wall_bracket"], "cap": W["B5_tower_cap"]}
     iface = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("trunnion", "cap"), ("clip", "cap")}
@@ -684,6 +756,7 @@ def section_b(W):
             ("ring_lo", "deck_towers"), ("ring_lo", "cap"), ("ring_lo", "cover")}
     for k in range(16):
         near |= {(f"fin{k}", "bracket"), (f"fin{k}", "deck_towers"), (f"fin{k}", "cap"), (f"fin{k}", "cover")}
+    near |= {("dome", "bracket"), ("dome", "deck_towers"), ("dome", "cap"), ("dome", "cover"), ("dome", "tray"), ("dome", "door")}
     res = {}
     for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 2):
         moved = {n: nod(s, deg) for n, s in head.items()}
@@ -716,6 +789,96 @@ def section_b(W):
 
 
 
+def section_d(W, films, allfilm):
+    print("D. head cover H21 with its soffit strips H22 (12-08 exterior, 12-12 skirt)")
+    cov, lid = W["H21_head_cover"], W["H2_box_lid"]
+    strips = [W["H22_cover_soffit"], W["H22_cover_soffit_back"]]
+    plain = P.head_cover("round")          # same skirt, bosses and inside (r 72.5) as the ribbed style (faster to test)
+    cb = bbox(cov)
+    zs = P.Z_TOP + P.COV_SK_H
+    ok(abs(cb[4] - P.Z_TOP) < 0.01 and abs(cb[5] - (P.COV_ROOF_IN + P.COV_ROOF)) < 0.01, "cover size",
+       f"stands on the lid top z {cb[4]:.1f}, roof z {cb[5]:.1f} ({cb[5] - cb[4]:.1f} mm high), drum wall to r "
+       f"{P.COV_R_IN + P.COV_WALL:.1f} (ribs to {P.COV_R_IN + P.COV_WALL + P.COV_RIB_H / 2.0:.2f}), skirt {P.COV_SK_H:.0f} mm high, foot "
+       f"{cb[1] - cb[0]:.1f} x {cb[3] - cb[2]:.1f} mm; {cov.Volume() / 1000.0 * 1.24:.0f} g of PLA at 1.24 g/cm3 (all of it wall)")
+    lb = bbox(lid)
+    ok(np.allclose(lb[:4], [-P.BX, P.BX, -P.BY, P.BY], atol=0.05) and abs(lb[5] - P.Z_TOP) < 0.05,
+       "lid outline unchanged (box outside as in the simulations)",
+       f"x {lb[0]:.2f}..{lb[1]:.2f}, y {lb[2]:.2f}..{lb[3]:.2f}, top z {lb[5]:.2f}; only four blind holes for the strip pins were added")
+    # the foot covers the whole lid and nothing of the cover is inside the drum bore
+    over = lid.intersect(P.B(-90, 90, -90, 90, P.Z_TOP - 0.5, P.Z_TOP + 0.01)).cut(
+        P.B(-P.COV_SK_X, P.COV_SK_X, -P.COV_SK_Y, P.COV_SK_Y, P.Z_TOP - 1.0, P.Z_TOP + 1.0, rz=P.COV_SK_R)).Volume()
+    inside = plain.intersect(P.C(P.COV_R_IN - 0.01, (0, 0, P.Z_TOP - 1.0), (0, 0, 50.0))).Volume()    # the top bevel starts at z 51.7
+    ok(over < 0.01 and inside < 0.01, "foot outline covers the lid; nothing of the cover inside r 72.5",
+       f"lid outside the foot outline {over:.3f} mm3 (foot {2 * P.COV_SK_X:.0f} x {2 * P.COV_SK_Y:.1f} mm, R {P.COV_SK_R}: "
+       f"{P.COV_SK_X - P.BX:.1f} mm over the front and back of the box, {P.COV_SK_Y - P.BY:.1f} mm over its sides); "
+       f"cover inside the bore {inside:.3f} mm3")
+    # touches the lid only; where it stands
+    v = cov.intersect(lid).Volume()
+    foot = plain.intersect(P.B(-90, 90, -90, 90, P.Z_TOP - 0.01, P.Z_TOP + 0.05))
+    flat = P.B(-P.BX + 2.0, P.BX - 2.0, -P.BY + 2.0, P.BY - 2.0, P.Z_TOP - 1, P.Z_TOP + 1, rz=4.0)   # the flat top inside the R2 edge
+    on = foot.intersect(flat).Volume() / 0.05
+    boss = sum(foot.intersect(P.C(P.COV_BOSS_R, (x, y, P.Z_TOP - 1), (x, y, P.Z_TOP + 1))).intersect(flat).Volume() for (x, y) in P.cover_wells()) / 0.05
+    ok(v < 0.01 and cov.distance(lid) < 0.01 and boss > 4 * 25.0, "cover stands on the lid (contact, no overlap)",
+       f"overlap {v:.3f} mm3; {on:.0f} mm2 of its foot lie on the flat lid top, {boss:.0f} mm2 of that under the four screw bosses")
+    frame = ["H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2", "H17_lock_ring_upper",
+             "H18_lock_ring_lower", "H11_column_sleeve", "H12_rail_buttress"] + [f"H10_fin_{k:02d}" for k in range(17)] + \
+        [f"H13_post_{i + 1}" for i in range(len(P.POST_PTS))]
+    d = {n: plain.distance(W[n]) for n in frame}
+    n0 = min(d, key=d.get)
+    ok(d[n0] >= 1.0, "cover keeps 1 mm from every part of the antenna frame", f"nearest {n0} {d[n0]:.2f} mm; fins "
+       f"{min(v for n, v in d.items() if 'fin' in n):.2f}, ring plates {min(d['H9_plate_upper'], d['H16_plate_lower']):.2f} mm")
+    sheets = [film_sheet(k) for k in range(17)]
+    df = [plain.distance(f) for f in sheets]
+    skirt = plain.intersect(P.B(-90, 90, -90, 90, P.Z_TOP - 1.0, zs))
+    ds = min(skirt.distance(f) for f in sheets[1:16:2])
+    ok(min(df) >= 4.0, "cover to the films (reported; closer than the 15 mm rule, see sim/plan_20261208_cover.md)",
+       f"upper films {min(df[0:16:2]):.1f} mm, lower films {min(df[1:16:2]):.1f} mm, centre film {df[16]:.1f} mm; the skirt "
+       f"(below z {zs:.1f}) keeps {ds:.1f} mm from the lower films, farther than the straight drum of 12-08 did there")
+    cab = [seg_pts(M.rib(k)) for k in range(16)] + [seg_pts(M.spine(1)), seg_pts(M.spine(-1)), seg_pts(M.ref_cable())]
+    cp = pts(plain, 0.4)
+    dc = min(float(np.min(np.linalg.norm(cp[:, None, :] - c[None, :, :], axis=2))) for c in cab)
+    ok(dc >= 2.0, "cover clear of the cable paths", f"min {dc:.1f} mm from a cable centre line")
+    # soffit strips: on the lid, pins in the blind holes, under the relief of the foot, clear of everything else
+    bad, hold = [], []
+    others = {n: W[n] for n in frame}
+    for i, s in enumerate(strips):
+        for n, o in list(others.items()) + [("lid", lid), ("cover", cov)]:
+            vv = s.intersect(o).Volume()
+            if vv > 0.01:
+                bad.append(f"strip {i} x {n} {vv:.2f} mm3")
+        sb = bbox(s)
+        # centre of gravity over the flat lid top, and how much of the arc the foot of the cover holds down
+        c = s.Center()
+        up = s.translate(cq.Vector(0, 0, 0.4)).intersect(plain).Volume() / 0.2          # 0.2 mm play, so 0.2 mm of overlap
+        hold.append((abs(c.x), up, sb))
+    dl = min(s.distance(W["H12_rail_buttress"]) for s in strips)
+    ok(not bad and all(h[0] < P.BX - 2.0 for h in hold) and all(h[1] > 40.0 for h in hold) and dl >= 0.5,
+       "soffit strips H22 (front and back crescents)",
+       f"no overlap with the lid, the cover or the frame; centre of gravity at x +-{hold[0][0]:.1f} (flat lid top to {P.BX - 2.0:.1f}); "
+       f"lifted 0.4 mm they meet {hold[0][1]:.0f} / {hold[1][1]:.0f} mm2 of the cover foot; {dl:.1f} mm from the rail buttress"
+       if not bad else "; ".join(bad))
+    # slides on from above past the finished head (films on) and the two strips
+    others = [W[n] for n in frame] + sheets + [lid] + strips
+    hit, steps = 0.0, [1.3] + list(np.arange(8.0, 157.0, 7.0))
+    for dz in steps:
+        mv = plain.translate(cq.Vector(0, 0, float(dz)))
+        hit += sum(mv.intersect(o).Volume() for o in others)
+    ok(hit < 0.01, "cover slides on from above (finished head, films on, strips on the lid)",
+       f"lifted {steps[0]}..{steps[-1]:.0f} mm in {len(steps)} steps, overlap {hit:.3f} mm3; nothing of the cover is inside r {P.COV_R_IN}")
+    # the lid screws N1 (M3 x 15) with the cover under their heads
+    seat = P.COV_SEAT + (2.75 - 1.7)                       # head underside above the lid top (5.5 mm head; a 6 mm head sits 0.25 higher)
+    past = [15.0 - s_ - (P.LID_T + 6.4 + 2.4 + 0.4) for s_ in (seat, seat + 0.25)]   # thread past a nut that still lies on the slot floor
+    rim = (P.COV_R_IN + P.COV_WALL + P.COV_RIB_H / 2.0 + P.COV_SK_H) - (math.hypot(P.LID_SX, P.LID_SY) + P.COV_WELL_R) - (P.COV_SEAT + 1.5)
+    ok(min(past) >= 0.5 and rim >= 2.4 + 0.5, "lid screws N1 (M3 x 15) hold cover + lid",
+       f"head seat {seat:.2f} mm over the lid top: the thread ends {past[0]:.2f} mm past the nut ({past[1]:.2f} mm with a 6 mm head); "
+       f"the well is {rim:.1f} mm deep at its lowest edge (head 2.1..2.4 mm high stays below the surface); screwdriver straight from "
+       f"above, {math.hypot(P.LID_SX, P.LID_SY) - P.COV_R_IN - P.COV_WALL - P.COV_RIB_H / 2.0:.1f} mm outside the drum")
+    # printing: upside down on the roof; steepest overhangs
+    ok(P.NOD_MAX <= 45.0, "cover prints on its roof without supports", f"top bevel leans {P.NOD_MAX:.0f} deg from the vertical; the skirt, "
+       f"the foot lip under the eaves, the bosses that grow out of the skirt and the screw seats are 45 deg; the strip reliefs are open "
+       f"to the top of the print (limit 45)")
+
+
 def section_e():
     print("E. STL files")
     import trimesh
@@ -727,6 +890,30 @@ def section_e():
         ext = m.bounds[1] - m.bounds[0]
         ok(m.is_watertight and max(ext) <= 256.0, f, f"watertight {m.is_watertight}, {ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm, "
            f"{len(m.faces)} triangles")
+
+
+def section_f():
+    import physics as PH
+    r = PH.report(out=lambda s: print(s if s.startswith("F.") else "      " + s.strip()))
+    mv, jam = r["motor"][0.35]
+    ok(mv >= 3.0 * r["torque_max"], "nod motor against the weight of the head (driver at 0.35 A rms)",
+       f"about {mv:.2f} N m moving against {r['torque_max']:.3f} N m of gravity torque at the end stops ({mv / r['torque_max']:.1f} x; need 3 x); "
+       f"head {r['head_kg'] * 1000:.0f} g, its centre of mass {r['head_com'][2] - P.ZP:+.1f} mm above the axis. Whether the worm holds "
+       f"with the power off is a seller statement: bench test")
+    worst = min(min(v[1] for v in r[f"tip_{d}"].values()) for d in (0, 40, -40))
+    wv = min(v[2] for v in r["variants"].values())
+    ok(worst >= 25.0 and wv >= 25.0, "stands without tipping (table, any nod)",
+       f"tips first at {worst:.1f} deg of table slope ({wv:.1f} deg in the least favourable variant; need 25; a 10 deg tilt is the usual "
+       f"product test); a push of {min(min(v[2] for v in r[f'tip_{d}'].values()) for d in (0, 40, -40)):.1f} N at the very top starts to tip it")
+    jam40 = r["motor"][0.4][1]
+    ok(jam40 <= 2.45, "driver current limit keeps a jam below the gearbox rating", f"at 0.40 A rms a jam gives at most {jam40:.2f} N m "
+       f"(seller: 2.45 N m instantaneous); set the driver to 0.3..0.4 A rms", warn=True)
+    w, mom, pull = r["wall"]
+    ok(pull <= 60.0, "wall bracket: pull on the upper suction cup", f"about {pull:.0f} N with {w / 2:.1f} N along the wall on each cup "
+       f"(total {w / PH.G0:.2f} kg, moment {mom:.2f} N m); the cups' rating is not on the seller page, so the safety line stays", warn=True)
+    tot = r["printed_g"] * PH.RHO_MATTE / PH.RHO_PROFILE
+    ok(tot <= 950.0, "filament for the receiver without the wall bracket", f"{r['printed_g']:.0f} g at 1.24 g/cm3, about {tot:.0f} g if the "
+       f"matte PLA is 1.31 g/cm3 (bracket {r['bracket_g']:.0f} g more): one 1 kg roll is not enough", warn=True)
 
 
 if __name__ == "__main__":

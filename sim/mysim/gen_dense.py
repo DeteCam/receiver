@@ -15,7 +15,6 @@ import mitsuba as mi
 import sionna.rt as rt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "v1_ring"))
 sys.path.insert(0, HERE)
 import gen_scenes as G  # noqa: E402
 import real_scenes as R  # noqa: E402

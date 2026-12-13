@@ -1,7 +1,8 @@
-"""3-D head / estimator comparison on the realistic rooms with the fast engine (plan sim/plan_20261201_3d_best.md).
-[simulation]
+"""3-D localisation on the realistic rooms with the fast engine: the unit measures at the hand-placed spots of every
+room (walls, furniture tops) and the spot maps are added (plan sim/plan_20261201_3d_best.md).   [simulation]
 
-Usage: python3 mysim/exp3d.py <scenes: A|B|C|D|name,name> <cond design|real2> <band> <seeds> <cfg,cfg> <tag>
+Usage: python3 mysim/exp3d.py <scenes: A|B|C|name,name> <cond design|real2> <band> <seeds> <cfg,cfg> <tag>
+  cfg: XT40W40r_p2 (the built head, mysim/cfg3d.py)
 Environment: NEC_FILES=a.npy,b.npy (tables, later files win)  ENG_RNG=v2|legacy  ENG_MAPS=1 (keep float16 spot maps)
              DATA_ROOT (default sim/data_real)  OUT_ROOT (default sim/results3d)
 Output: <OUT_ROOT>/<tag>/<cfg>/<scene>_<band>_s<seed>.npz  (estimates per spot group, per-spot peaks, optional maps)
@@ -37,12 +38,7 @@ def nod(base, angles=(20,), h=PIVOT_H):
 
 
 # name -> dict(looks=[(table key, yaw offset deg)], est=dict(estimator keywords), est_looks=..., refine=dict(...))
-CFG = {
-    "P0": dict(looks=nod("d120_16_H4")),                       # current design: flat D120 ring, nod -20 / 0 / +20
-    "Z40N": dict(looks=nod("d120_16zz40_H4")),                 # zig-zag +-40 mm, nod (2026-11-30 candidate)
-    "N0": dict(looks=[("d120_16_H4", 0.0, None)]),
-    "Z40": dict(looks=[("d120_16zz40_H4", 0.0, None)]),
-}
+CFG = {}                                                       # filled by mysim/cfg3d.py
 
 
 def register(name, **kw):
@@ -73,7 +69,7 @@ def groups_of(sc):
 
 
 def load_nec():
-    files = os.environ.get("NEC_FILES") or os.path.join(HERE, "nec_slim_3d5.npy")
+    files = os.environ.get("NEC_FILES") or os.path.join(HERE, "nec_cab8_2g4_H4.npy")   # the built head XT40W40r
     db = {}
     for f in files.split(","):
         f = f if os.path.isabs(f) else os.path.join(SIM, f)

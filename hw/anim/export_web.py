@@ -291,7 +291,7 @@ def actions(step, info, of):
                              text="감속기 · 모터를 열린 쪽에서 밀어 넣으며 머리를 천천히 앞뒤로 돌려 D축 평면을 허브 구멍에 맞추기"))
         elif k == "unlift":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="받쳐 둔 물건을 치우고 뚜껑을 상자 위로 내리기"))
-        elif k == "lift_to":
+        elif k in ("lift_to", "lift_to_at"):
             acts.append(dict(k="move", items=[], t0=op[4], t1=op[5], text=lift_text(op, info, of)))
         elif k == "whole_fly":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="수신기를 거치대 선반에 얹기(받침 바닥 구멍 2개가 선반 돌기에 끼워짐)"))

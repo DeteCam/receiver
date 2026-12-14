@@ -7,6 +7,7 @@ VTK renders off screen, PIL writes the Korean captions, ffmpeg encodes one file 
 """
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -973,7 +974,7 @@ def wire_steps(k0):
     if lower:
         ops_b += [("lift_to", SPG, 0.0, LIFT, 4.2, 6.6)]
         labs_b.append(("SP16T 선반을 뚜껑 바로 밑까지 올림", lifted((-37.0, -30.0, Z_SHELF + 8.0)), dict(t0=4.4)))
-        text_b += ("그다음 SP16T 선반을 걸림 턱에서 빼서 뚜껑 바로 밑(닫았을 때 자리)까지 들어 올려 받쳐 둡니다. 케이블 여유가 2 cm 남짓이라(계산값) "
+        text_b += ("그다음 SP16T 선반을 걸림 턱에서 빼서 뚜껑 바로 밑(닫았을 때 자리)까지 들어 올려 받쳐 둡니다. 케이블 여유가 2 cm가 안 되어(약 19 mm, 계산값) "
                    "선반이 뚜껑에서 멀면 닿지 않습니다. 꽂아 둔 제어선 · 전원선은 그대로 둡니다.")
     else:
         text_b += "선반은 D7에서 들어 올려 둔 자리 그대로입니다."
@@ -1134,8 +1135,17 @@ STEPS = [
               ("J1: 분배기 1 → 피그테일 A", ("pt", "jumper1", -1, 0.0), dict(t0=7.0, side="left")),
               ("J4: 감쇠기 2 → 피그테일 B", ("pt", "jumper4", -1, 0.0), dict(t0=8.5)),
               ("케이블 타이(느슨히)", ("pt", "tie_bundle", 1, 30.0), dict(t0=10.0))]),
-    S("D12", "D12. 마저 내리며 선반 끼우기 · 뚜껑 닫기 · N1 (M3 × 15 나일론) 4개", "받침 물건을 치우고 뚜껑과 선반을 함께 천천히 내립니다. 뚜껑이 1.5 cm쯤 위일 때 선반을 방 쪽으로 3.5 mm 밀어 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 선이 끼지 않았는지 보며 덮고 네 모서리를 조입니다. 뚜껑 아래 기둥 2개가 선반 앞 끝을 누릅니다(선반 나사 없음).", 9.0, V_ALL,
-      ops=[("opacity", "H1_box_tray", 1.0), ("lift_to", None, 30.0, 0.0, 0.3, 3.3)] + screws("N1", 4, 3.6, 8.4)),
+    S("D12", "D12. 마저 내리며 선반 끼우기 · 뚜껑 닫기 · N1 (M3 × 15 나일론) 4개", "받침 물건을 치우고 뚜껑과 선반을 함께 천천히 내립니다. 뚜껑이 1.5 cm쯤 위일 때 선반을 방 쪽으로 3.5 mm 밀어 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 선이 끼지 않았는지 보며 덮고 네 모서리를 조입니다. 뚜껑 아래 기둥 2개가 선반 앞 끝을 누릅니다(선반 나사 없음).", 10.5,
+      cam((-28.0, -30.0, -96.0), 222, 30, 430),
+      ops=[("opacity", "H1_box_tray", 0.3),
+           ("lift_to", None, 30.0, 15.0, 0.3, 2.0),            # lid + shelf together down to 1.5 cm
+           ("lift_to_at", SPG, 15.0, 0.0, 2.4, 3.8),           # then the shelf alone onto its corner ledges
+           ("lift_to_at", None, 15.0, 0.0, 4.2, 5.4),          # then the lid closes
+           ("opacity_at", "H1_box_tray", 1.0, 5.6)] + screws("N1", 4, 5.8, 10.2),
+      labels=[("뚜껑 + 선반을 함께 1.5 cm까지 내림", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=0.3, t1=2.3)),
+              ("선반을 방 쪽으로 3.5 mm 밀어 턱에 놓고 뒤로 밀어 걸기", ("on", "H3_sp16t_bridge", (-37.0, -30.0, Z_SHELF + 8.0)), dict(t0=2.4, t1=4.1)),
+              ("선이 끼지 않았는지 보며 뚜껑 닫기", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=4.2, t1=5.7)),
+              ("N1 4개 (M3 × 15 나일론)", (-P.LID_SX, -P.LID_SY, Z_TOP + 2.0), dict(t0=5.8))]),
     S("E1", "E1. 받침 통 · 고무발 4개(S9) · 너트 6개", "안쪽 고무발 자리 육각 홈에 M3 너트를 넣고, 바닥에서 고무발을 S9(M3 × 12)로 조입니다. 안쪽 기둥 6개의 옆 홈에 M3 너트(S6용).", 8.0, V_BASE,
       ops=[("away_head", 260.0), ("fly", "B1_plinth_tray", (0, 0, -60), 0.2, 1.2)] + nuts("S9n", 4, 1.3, 2.3, (0, 0, 25))
       + [("fly", "feet", (0, 0, -25), 2.4, 3.2)] + screws("S9", 4, 3.3, 5.3) + nuts("S6n", 6, 5.4, 7.8, (0, 0, 25))),
@@ -1195,6 +1205,8 @@ STEPS = [
 
 INTRO_TEXT = ("조립에 쓰는 부품을 하나씩 봅니다. 왼쪽 3D 모양은 설계값으로 그린 그림이고, 사진은 판매 페이지 사진입니다(우리 부품 사진이 아님). "
               "수량은 수신기 1대 기준입니다.")
+INTRO_TEXT_PRINT = ("직접 출력하는 부품을 하나씩 봅니다. 왼쪽 3D 모양은 설계값으로 그린 그림입니다. 출력 부품은 사진 대신 출력 판과 크기를 적었습니다. "
+                    "수량은 수신기 1대 기준입니다.")
 
 
 def intro_steps():
@@ -1202,7 +1214,7 @@ def intro_steps():
     import intro_parts as IP
     out = []
     for code, title, kind, entries, dur in IP.steps():
-        st_ = S(code, title, INTRO_TEXT, dur, V_FRONT)
+        st_ = S(code, title, INTRO_TEXT_PRINT if kind == IP.PRINT else INTRO_TEXT, dur, V_FRONT)
         st_["intro"] = True
         out.append(st_)
     return out
@@ -1361,6 +1373,14 @@ def apply(st, t, step, frames_t):
                 st.lift[n] = h0 + (h1 - h0) * f
                 if f >= 1.0 and h1 == 0.0:
                     st.lift.pop(n, None)
+        elif k == "lift_to_at":               # 12-15: lift_to that waits for t0 (D12: shelf first, then the lid)
+            _, ns, h0, h1, t0, t1 = op
+            if t >= t0:
+                f = ease((t - t0) / max(1e-6, t1 - t0))
+                for n in (list(st.lift) if ns is None else ns):
+                    st.lift[n] = h0 + (h1 - h0) * f
+                    if f >= 1.0 and h1 == 0.0:
+                        st.lift.pop(n, None)
         elif k == "away_head":
             st.head_dz = op[1]
         elif k == "head_down":
@@ -1426,6 +1446,7 @@ def project(p):
 
 
 def wrap(text, fnt, width, draw):
+    text = re.sub(r"(\d) (?=(mm|cm|kg|m|g|V|A|N)(?![A-Za-z]))", "\\1\u00a0", text)   # 12-15: "3 cm" stays on one line
     words, lines, cur = text.split(" "), [], ""
     for w_ in words:
         trial = (cur + " " + w_).strip()
@@ -1770,7 +1791,9 @@ def render(which):
                 set_cam(intro_pose(c, u), None, 1.0, step)
                 camo.SetWindowCenter(*WIN_C)
                 img = intro_card(overlay(grab(), step, t, idx, n), c, ci, len(INTRO[step["code"]]["cards"]))
-                if which in ("test", "intro"):
+                if snaps:
+                    img.save(os.path.join(OUT, f"snap_{idx:02d}_{step['code']}_{t:05.2f}.png"))
+                elif which in ("test", "intro"):
                     img.save(os.path.join(OUT, f"test_{idx:02d}_{step['code']}_{ci:02d}.png"))
                 else:
                     proc.stdin.write(img.tobytes())

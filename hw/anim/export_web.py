@@ -27,140 +27,10 @@ HW = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import make_video as M  # noqa: E402  (puts hw/cad on the path too)
 import web_info as I  # noqa: E402
+from asm_info import SCREW_RE, base_name, build_info, docs  # noqa: E402
 
 RATE = 24                                   # samples per second of step time
 OUT = os.path.join(HERE, "web", "scene.js")
-SCREW_RE = re.compile(r"([NS]\d+)([cfshul]?)(n?)(?:_(\d+))?$")
-
-
-# ---------------------------------------------------------------- tables in the documents
-def plain(s):
-    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
-    return s.replace("**", "").replace("`", "").strip()
-
-
-def md_table(path, first):
-    """Rows (dicts) of the first table in a markdown file whose first header cell is `first`."""
-    rows, head = [], None
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line.startswith("|"):
-                if head:
-                    break
-                continue
-            cells = [c.strip() for c in line.strip("|").split("|")]
-            if head is None:
-                if cells[0] == first:
-                    head = cells
-                continue
-            if set(cells[0]) <= set("-: "):
-                continue
-            rows.append(dict(zip(head, [plain(c) for c in cells])))
-    if not rows:
-        raise SystemExit(f"table '{first}' not found in {path}")
-    return rows
-
-
-def docs():
-    asm = os.path.join(HW, "조립_순서.md")
-    parts = {r["번호"]: r for r in md_table(asm, "번호")}
-    screws = {r["기호"]: r for r in md_table(asm, "기호")}
-    ports = {int(r["소자"]): r for r in md_table(asm, "소자")}
-    plates = []
-    for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
-        if "텍스처판" in r["판"]:                       # the same plate for a textured sheet
-            continue
-        codes = re.findall(r"\b([HBW]\d+[a-c]?)\b", r["올리는 부품"])
-        plates.append(dict(key=r["판"].split("_")[0], name=r["판"], parts=codes, sheet=r["판 종류"], time=r["시간"],
-                           grams=r["필라멘트"], what=r["올리는 부품"]))
-    return parts, screws, ports, plates
-
-
-# ---------------------------------------------------------------- what every item is
-def part_code(n):
-    m = re.match(r"H10_fin_(\d+)$", n)
-    if m:
-        k = int(m.group(1))
-        return "H10c" if k == 16 else ("H10a" if k % 2 == 0 else "H10b")
-    m = re.match(r"([HBW]\d+)_", n)
-    return m.group(1) if m else None
-
-
-def build_info(parts, screws, ports, plates):
-    """info: key -> notes shown in the viewer;  of: item name -> key."""
-    info, of = {}, {}
-    plate_of = {}
-    sd = {p: (i + 1, f) for i, (f, p) in enumerate(I.SD_ORDER)}
-    for p in plates:
-        for c in p["parts"]:
-            plate_of[c] = p
-    for code, r in parts.items():
-        p = plate_of.get(code)
-        d = dict(name=f"{r['이름']} ({code})", kind="출력", count=r["수량"], note=r["하는 일"])
-        if p:
-            d["plate"] = p["name"]
-            if p["key"] in sd:
-                d["sd"] = f"{sd[p['key']][0]:02d}번 판 · SD 카드 {sd[p['key']][1]}"
-            else:
-                d["sd"] = dict(I.LATER).get(p["key"], "")
-        info[code] = d
-    for sym, r in screws.items():
-        if not re.match(r"[NS]\d+$", sym):
-            continue
-        spec = r["나사"]
-        screw, _, nut = spec.partition(" + ")
-        tight = I.TIGHTEN.get(sym) or I.TIGHTEN["N" if sym.startswith("N") else "S"]
-        info[sym] = dict(name=f"{sym} 나사", kind="나사", spec=screw, count=r["수량"], note=r["쓰는 곳"], tight=tight)
-        if nut:
-            info[sym + "n"] = dict(name=f"{sym} 너트", kind="너트", spec=("M3 " + nut) if "M3" not in nut else nut,
-                                   note=f"{sym} 나사를 받는 너트. " + I.NUT_NOTE)
-    for n, it in M.SCENE.items():
-        code = part_code(n)
-        m = SCREW_RE.match(n)
-        if code in info:
-            of[n] = code
-        elif m and m.group(1) in info:
-            of[n] = m.group(1) + ("n" if m.group(3) and m.group(1) + "n" in info else "")
-        elif n.startswith("film_"):
-            k = int(n[5:])
-            if k == 16:
-                info[n] = dict(name="기준 안테나 필름", kind="안테나", note="가운데 날개(H10c)의 방 쪽 면에 붙인다. 두 단 사이 가운데 높이(고리 중심)에 세워진다. "
-                               "Molex 146153 300 mm판, 35 × 9 mm, 제 접착면(3M 9077)으로 붙인다.")
-            else:
-                tier = "위" if k % 2 == 0 else "아래"
-                info[n] = dict(name=f"필름 안테나 · 소자 {k}", kind="안테나",
-                               note=f"{tier} 단 날개의 매끈한 면(출력할 때 판에 닿은 면, 설치하면 위를 봄)에 붙인다. 필름 모서리를 날개의 작은 홈 네 곳에 맞추고, "
-                                    "케이블이 고리 안쪽을 보게 한 뒤 30초 눌러 준다. Molex 146153 300 mm판, 35 × 9 mm.")
-            of[n] = n
-        elif n.startswith("ufl_"):
-            k = int(n[4:])
-            if k == 16:
-                info[n] = dict(name="기준 안테나 케이블", kind="선", label="기준", a="가운데 날개의 필름", b="윌킨슨 1 어댑터(U.FL)",
-                               cable="필름에 달린 1.13 mm 케이블, 약 21 cm(셈)",
-                               note="가운데 띠 위 등뼈를 따라 묶음 구멍으로 내려 윌킨슨 1로 보낸다.")
-            else:
-                r = ports[k]
-                info[n] = dict(name=f"안테나 케이블 · 소자 {k}", kind="선", label=f"소자 {k}", a=f"소자 {k} 필름({r['단']} 단)",
-                               b=f"SP16T 포트 {r['포트']} 어댑터", cable=f"필름에 달린 1.13 mm 케이블 300 mm판, 셈 길이 {r['합']}",
-                               note="자기 단의 판 위에서 뒤쪽으로 비스듬히(약 45°) 등뼈에 모아, 판 뒤 묶음 구멍 → 두 레일 사이 → 뚜껑 아래로 "
-                                    "내린다. U.FL은 눈으로 보며 수직으로 눌러 딸깍 꽂는다(테이프 없음).")
-            of[n] = n
-        else:
-            base = n[:-5] if n.endswith("_park") else n
-            if base in I.WIRES:
-                lab, a, b, cable = I.WIRES[base]
-                if base not in info:
-                    info[base] = dict(name=f"{lab} 선", kind="선", label=lab, a=a, b=b, cable=cable,
-                                      note=f"{a} → {b}. {cable}.")
-                of[n] = base
-            elif n in I.ITEMS:
-                nm, kind, note = I.ITEMS[n]
-                info[n] = dict(name=nm, kind=kind, note=note)
-                of[n] = n
-            else:
-                raise SystemExit(f"no notes for item {n}: add it to web_info.py")
-    return info, of
 
 
 # ---------------------------------------------------------------- geometry
@@ -413,7 +283,7 @@ def main():
     M.REN = vtk.vtkRenderer()
     M.build()
     parts, screws, ports, plates = docs()
-    info, of = build_info(parts, screws, ports, plates)
+    info, of = build_info(M.SCENE, parts, screws, ports, plates)
     items, blob = geometry()
     for d in items:
         d["k"] = of[d["n"]]

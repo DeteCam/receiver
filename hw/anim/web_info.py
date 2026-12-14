@@ -191,3 +191,14 @@ LATER = [("12판", "머리 덮개는 필라멘트 둘째 롤에서"), ("9판", "
 # "준비물" list, still in the parts dictionary
 SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "adxl_arrow", "sp_pins", "sp16t_sma", "marker_10_ink",
        "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps"}
+
+# D7, D10: an antenna cable is laid in three parts (make_video.wire_steps, op grow_seg): (first point, last point) ->
+# what the action does.  {a} {b} {label}: the cable's own words (asm_info.build_info).  The step's own labels name the ends.
+SEG_TEXT = {
+    (0, 2): "필름에서 판 위로 끌어 등뼈를 따라 판 뒤 묶음 구멍까지",
+    (2, 5): "판 뒤 묶음 구멍에서 두 레일 사이를 지나 뚜껑 묶음 구멍까지 내리기",
+    (5, -1): "{b}에 꽂기",
+}
+# lift_to without a list of parts: everything that was held above the box (the lid with all on it, and the shelf)
+LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
+LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기"}   # lift_to of a group: named by its first part

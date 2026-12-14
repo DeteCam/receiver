@@ -7,7 +7,7 @@ Each section is one step (P1..P6).  Each entry:
   use    what it is for, one short line (the words are ours; the facts come from the documents)
   name, count   override the document's words where the bought part needs its own name
   ctx    scene items shown faint around it (where it goes)
-  photo  photo file names in web/img/parts/ (copied from the docs repository's img/parts, seller photos)
+  photo  photo ids (the docs repository's photo numbers); PHOTO below gives the file in web/img/parts/ (seller photos)
   pull   screw items pulled out along their axis (mm) so that the screw and its nut stand apart
 Design values; the photos are the seller's, not of our parts.
 """
@@ -18,6 +18,21 @@ RF = "산 부품 · 무선"
 WIRE = "산 부품 · 선"
 SCREW = "나사 · 너트"
 OTHER = "산 부품 · 기타"
+
+# photo id (its number among the docs repository's part photos) -> file in web/img/parts/ (seller photos)
+PHOTO = {
+    "p01": "01_SMA_UFL_어댑터.jpg", "p02": "02_SP16T_스위치_보드.jpg", "p03": "03_윌킨슨_2분배기.jpg", "p05": "05_SMA_6dB_감쇠기.jpg",
+    "p06": "06_MHF4_SMA_피그테일.jpg", "p07": "07_RG316_SMA_점퍼.jpg", "p08": "08_인텔_AX210_무선랜카드.jpg",
+    "p09": "09_CM4_방열판.jpg", "p10": "10_라즈베리파이_Pico_H.jpg", "p11": "11_NEMA17_웜기어_스텝모터.jpg",
+    "p12": "12_TMC2209_모터드라이버.jpg", "p13": "13_ADXL345_기울기센서.jpg", "p14": "14_USB-C_PD_트리거.jpg",
+    "p15": "15_5V_벅변환기.jpg", "p16": "16_Molex_146153_필름안테나.jpg", "p17": "17_라즈베리파이_CM4.jpg",
+    "p18": "18_CM4_IO_보드.jpg", "p19": "19_M.2_M키_A키_어댑터.jpg", "p20": "20_microSD_32GB.jpg",
+    "p21": "21_보조배터리_20000mAh.jpg", "p23": "23_와고_221-415_5구.jpg", "p24": "24_나일론_볼트_너트.jpg",
+    "p25": "25_강철_볼트_너트.jpg", "p26": "26_듀폰_점퍼선.jpg", "p27": "27_듀폰_Y_갈래.jpg", "p28": "28_XH2.54_2핀_하네스.jpg",
+    "p29": "29_전해_콘덴서_100uF.jpg", "p30": "30_실리콘선_22AWG.jpg", "p31": "31_USB-C_ㄱ자_케이블.jpg",
+    "p32": "32_USB-A_마이크로USB_ㄱ자_케이블.jpg", "p33": "33_고무발.jpg", "p37": "37_케이블_타이.jpg", "p39": "39_레버식_흡착판.jpg",
+    "p41": "41_전원_스위치_하네스.jpg", "p42": "42_와고_221-412_2구.jpg", "p43": "43_USB-C_2핀_전원선.jpg",
+}
 
 
 def E(key, items, use, **kw):

@@ -25,17 +25,21 @@ else if (!D) fail('장면 자료(scene.js)를 읽지 못했습니다. index.html
 else start();
 
 function start() {
-const KIND_TAG = { screw: '나사', nut: '너트', wire: '선', plug: '꽂기', part: '부품', turn: '돌리기', move: '움직임' };
+const KIND_TAG = { screw: '나사', nut: '너트', wire: '선', plug: '꽂기', part: '부품', turn: '돌리기', move: '움직임', card: '카드' };
 const PACE = {                          // detailed mode: seconds to move the camera, least time to show, time to read
   screw: { a: 0.6, min: 2.4, r: 0.35 }, nut: { a: 0.45, min: 1.4, r: 0.25 }, wire: { a: 0.6, min: 2.8, r: 0.4 },
   plug: { a: 0.45, min: 1.4, r: 0.3 }, part: { a: 0.55, min: 1.8, r: 0.3 }, turn: { a: 0.6, min: 2.8, r: 0.4 }, move: { a: 0, min: 0, r: 0.3 },
 };
+const CARD_MIN = 4;                     // detailed mode: least seconds a parts card stays (the video gives 1.6 to 2.4 s)
 const NEAR = { screw: 150, nut: 140, plug: 150, wire: 180, part: 210, turn: 280 };
-const SECTIONS = { 0: '시작', A: 'A. 출력', B: 'B. 고리(안테나 틀)', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침', F: 'F. 머리 얹기', G: 'G. 확인과 덮개', H: 'H. 벽에 걸기' };
+const SECTIONS = { 0: '시작', P: 'P. 부품 소개', A: 'A. 출력', B: 'B. 고리(안테나 틀)', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침',
+  F: 'F. 머리 얹기', G: 'G. 확인과 덮개', H: 'H. 벽에 걸기' };
 const KIND_ORDER = ['출력', '전자', '안테나', '받침', '나사', '너트', '선', '시험', '벽'];
 const A1_TEXT = '출력 부품을 판별로 뽑습니다(Bambu Lab X1 Carbon, PLA, 서포트 없음). 오른쪽 목록에서 판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. '
   + '날개 판은 매끈한 판(Smooth PEI)에서 뽑습니다. 시간 · 무게는 Bambu Studio 계산값입니다.';
+const NF = 8;                           // an item's state: shown, opacity, grown part, offset x y z, turn, lift of its plugged end
 const ZP = D.zp;
+const VID = D.video;                    // the video frame: size, where the part sits beside the card, chip colours
 const info = D.info;
 const steps = D.steps;
 
@@ -51,7 +55,8 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x8f97a8, 0.22);   // close to 
 hemi.position.set(0, 0, 1);
 scene.add(hemi);
 scene.add(new THREE.AmbientLight(0xffffff, 0.2));
-const headLight = new THREE.DirectionalLight(0xffffff, 0.58);
+const HEAD = 0.58, HEAD_CARD = 0.68;    // the video lights the parts cards a little brighter (one part, seen from the side)
+const headLight = new THREE.DirectionalLight(0xffffff, HEAD);
 headLight.position.set(-0.35, 0.45, 1);
 camera.add(headLight);
 camera.add(headLight.target);
@@ -62,7 +67,7 @@ scene.add(fill);
 const controls = new THREE.OrbitControls(camera, cv);
 controls.enableDamping = false;
 controls.screenSpacePanning = true;
-controls.minDistance = 30;
+controls.minDistance = 20;
 controls.maxDistance = 3000;
 
 const HL = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--hl').trim() || '#0f9bf0');
@@ -127,6 +132,11 @@ function tubeGeom(P, r, sides) {
   g.setIndex(idx);
   return g;
 }
+function cumLen(P) {
+  const c = [0];
+  for (let j = 1; j < P.length; j++) c.push(c[j - 1] + P[j].distanceTo(P[j - 1]));
+  return c;
+}
 
 const items = D.items.map((d, i) => {
   const it = { d, i, k: d.k, group: d.g };
@@ -136,11 +146,12 @@ const items = D.items.map((d, i) => {
   let geom;
   if (d.w) {
     it.pts = d.w.map((q) => new THREE.Vector3(q[0], q[1], q[2]));
-    it.cum = [0];
-    for (let j = 1; j < it.pts.length; j++) it.cum.push(it.cum[j - 1] + it.pts[j].distanceTo(it.pts[j - 1]));
+    it.cum = cumLen(it.pts);
+    it.sw = d.sw || null;                 // how much each point follows a lifted plugged end (make_video.stretch_w)
     geom = tubeGeom(it.pts, d.r);
     it.full = geom;
     it.grown = 1;
+    it.bent = 0;
   } else {
     const q = new Uint16Array(raw, d.po, d.nv * 3), pos = new Float32Array(d.nv * 3);
     const lo = d.lo, sp = [d.hi[0] - lo[0], d.hi[1] - lo[1], d.hi[2] - lo[2]];
@@ -167,70 +178,89 @@ const items = D.items.map((d, i) => {
 const NI = items.length;
 const byKey = {};
 items.forEach((it) => { (byKey[it.k] = byKey[it.k] || []).push(it.i); });
+const nameIndex = {};
+items.forEach((it) => { nameIndex[it.d.n] = it.i; });
 
-function partial(it, f) {
-  const L = it.cum, total = L[L.length - 1], s = Math.max(1e-3, f) * total;
+// the wire's points with its plugged end lifted by h (the far end stays), as make_video.stretch_pts()
+function bentPts(it, h) {
+  if (!h || !it.sw) return it.pts;
+  return it.pts.map((p, j) => new THREE.Vector3(p.x, p.y, p.z + it.sw[j] * h));
+}
+function partialPts(P, L, f) {
+  const total = L[L.length - 1], s = Math.max(1e-3, f) * total;
   let k = 1;
   while (k < L.length && L[k] < s) k++;
-  if (k >= L.length) return it.pts;
+  if (k >= L.length) return P;
   const t = (s - L[k - 1]) / Math.max(1e-9, L[k] - L[k - 1]);
-  return it.pts.slice(0, k).concat([it.pts[k - 1].clone().lerp(it.pts[k], t)]);
+  return P.slice(0, k).concat([P[k - 1].clone().lerp(P[k], t)]);
 }
-function setGrow(it, g) {
+// grown part g (0..1 of its length) and lifted end h (mm): the shape make_video.apply() gives the tube
+function setShape(it, g, h) {
   if (!it.pts) return;
-  g = Math.round(g * 200) / 200;
-  if (g === it.grown) return;
+  g = Math.round(g * 400) / 400;
+  h = it.sw ? Math.round(h * 4) / 4 : 0;
+  if (g === it.grown && h === it.bent) return;
   if (it.mesh.geometry !== it.full) it.mesh.geometry.dispose();
-  it.mesh.geometry = g >= 1 ? it.full : tubeGeom(partial(it, g), it.d.r);
+  if (g >= 1 && !h) it.mesh.geometry = it.full;
+  else {
+    const P = bentPts(it, h);
+    it.mesh.geometry = tubeGeom(partialPts(P, h ? cumLen(P) : it.cum, g), it.d.r);
+  }
   if (it.ghost) it.ghost.geometry = it.mesh.geometry;
   it.grown = g;
+  it.bent = h;
 }
 
 // ------------------------------------------------------------------ step states (snapshot at the start of every step)
+// a track: { b: values at the start, f: the fields that change, k: [[t, value of each changing field], ...] }
+function trackEnd(tr) {
+  const o = tr.b.slice(), K = tr.k[tr.k.length - 1];
+  for (let j = 0; j < tr.f.length; j++) o[tr.f[j]] = K[j + 1];
+  return o;
+}
+// values at time t: straight lines between keys; the first `disc` fields (shown, opacity) hold until the next key
+function interp(tr, t, out, disc) {
+  const b = tr.b, f = tr.f, kf = tr.k, n = kf.length;
+  for (let a = 0; a < b.length; a++) out[a] = b[a];
+  if (!f.length) return out;
+  let A, Bk, u = 0;
+  if (t <= kf[0][0]) A = Bk = kf[0];
+  else if (t >= kf[n - 1][0]) A = Bk = kf[n - 1];
+  else {
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (kf[m][0] <= t) lo = m; else hi = m; }
+    A = kf[lo]; Bk = kf[hi]; u = (t - A[0]) / (Bk[0] - A[0]);
+  }
+  for (let j = 0; j < f.length; j++) {
+    const c = f[j];
+    out[c] = c < disc ? A[j + 1] : A[j + 1] + (Bk[j + 1] - A[j + 1]) * u;
+  }
+  return out;
+}
 {
-  let cur = items.map((it) => [0, it.d.o, 1, 0, 0, 0, 0]);
+  let cur = items.map((it) => [0, it.d.o, 1, 0, 0, 0, 0, 0]);
   let rig = [0, 0, 0, 0, 0];
   for (const s of steps) {
     s.snap = cur.map((a) => a.slice());
     s.rig0 = rig.slice();
-    s.trk = Object.keys(s.tracks).map((k) => ({ i: +k, kf: s.tracks[k] }));
-    for (const tr of s.trk) cur[tr.i] = tr.kf[tr.kf.length - 1].slice(1);
-    if (s.rig) rig = s.rig[s.rig.length - 1].slice(1);
-    s.short = s.title.replace(/^[A-H]\d*\.\s*/, '');
+    s.trk = Object.keys(s.tracks).map((k) => Object.assign({ i: +k }, s.tracks[k]));
+    for (const tr of s.trk) cur[tr.i] = trackEnd(tr);
+    if (s.rig) rig = trackEnd(s.rig);
+    s.short = s.title.replace(/^[A-H]\d+[a-z]?\.\s*|^[A-H]\d+[a-z]?\s+(?=\S)|^[A-H]\.\s*/, '');
     s.sec = s.code === '0' ? '0' : s.code[0];
+    if (s.intro) for (const c of s.cards) { c.showSet = new Set(c.show); c.ctxSet = new Set(c.ctx); }
   }
 }
 const A1 = steps.findIndex((s) => s.code === 'A1');
 const FINAL = steps[A1 >= 0 ? A1 : 1].snap;          // everything in place (after step 0)
 const VIEW_ALL = (steps.find((s) => s.code === 'G3') || steps[0]).view;
 
-function interp(kf, t, out) {
-  const n = kf.length;
-  if (t <= kf[0][0]) { for (let a = 0; a < 7; a++) out[a] = kf[0][a + 1]; return out; }
-  if (t >= kf[n - 1][0]) { for (let a = 0; a < 7; a++) out[a] = kf[n - 1][a + 1]; return out; }
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (kf[m][0] <= t) lo = m; else hi = m; }
-  const A = kf[lo], Bk = kf[hi], u = (t - A[0]) / (Bk[0] - A[0]);
-  out[0] = A[1]; out[1] = A[2];
-  for (let a = 2; a < 7; a++) out[a] = A[a + 1] + (Bk[a + 1] - A[a + 1]) * u;
-  return out;
-}
-function interpRig(rk, t, out) {
-  const n = rk.length;
-  if (t <= rk[0][0]) { for (let a = 0; a < 5; a++) out[a] = rk[0][a + 1]; return out; }
-  if (t >= rk[n - 1][0]) { for (let a = 0; a < 5; a++) out[a] = rk[n - 1][a + 1]; return out; }
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rk[m][0] <= t) lo = m; else hi = m; }
-  const A = rk[lo], Bk = rk[hi], u = (t - A[0]) / (Bk[0] - A[0]);
-  for (let a = 0; a < 5; a++) out[a] = A[a + 1] + (Bk[a + 1] - A[a + 1]) * u;
-  return out;
-}
-function makeState() { return { S: items.map(() => [0, 1, 1, 0, 0, 0, 0]), R: [0, 0, 0, 0, 0] }; }
+function makeState() { return { S: items.map(() => [0, 1, 1, 0, 0, 0, 0, 0]), R: [0, 0, 0, 0, 0] }; }
 function evalState(si, t, st) {
   const s = steps[si];
-  for (let i = 0; i < NI; i++) { const a = s.snap[i], o = st.S[i]; for (let j = 0; j < 7; j++) o[j] = a[j]; }
-  for (const tr of s.trk) interp(tr.kf, t, st.S[tr.i]);
-  if (s.rig) interpRig(s.rig, t, st.R); else for (let j = 0; j < 5; j++) st.R[j] = s.rig0[j];
+  for (let i = 0; i < NI; i++) { const a = s.snap[i], o = st.S[i]; for (let j = 0; j < NF; j++) o[j] = a[j]; }
+  for (const tr of s.trk) interp(tr, t, st.S[tr.i], 2);
+  if (s.rig) interp(s.rig, t, st.R, 0); else for (let j = 0; j < 5; j++) st.R[j] = s.rig0[j];
   return st;
 }
 
@@ -255,12 +285,142 @@ function worldMatrix(it, s, R, out) {
   }
   return out;
 }
+// the points of a wire's laid part [first, last vertex] in the world (bent like the tube)
+function wirePts(it, v, m, seg) {
+  const P = bentPts(it, v[7]);
+  const j0 = seg ? seg[0] : 0, j1 = seg ? (seg[1] < 0 ? P.length - 1 : seg[1]) : P.length - 1;
+  const out = [];
+  for (let j = j0; j <= j1; j++) out.push(P[j].clone().applyMatrix4(m));
+  return out;
+}
+
+// ------------------------------------------------------------------ parts introduction (P1..P6): one card per part
+function cardAt(s, t) {
+  let ci = 0;
+  for (let j = 0; j < s.cards.length; j++) if (s.cards[j].t0 <= t + 1e-9) ci = j;
+  return ci;
+}
+// make_video.intro_pose(): the camera turns about the part while the card is shown (start, end and focal point exported)
+function introCam(c, u, k) {
+  const foc = V(c.cam[2]);
+  const o0 = V(c.cam[0]).sub(foc), o1 = V(c.cam[1]).sub(foc);
+  const a0 = Math.atan2(o0.y, o0.x);
+  let da = Math.atan2(o1.y, o1.x) - a0;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  const a = a0 + da * u, rh = Math.hypot(o0.x, o0.y);
+  return { pos: new THREE.Vector3(foc.x + rh * Math.cos(a) * k, foc.y + rh * Math.sin(a) * k, foc.z + o0.z * k), foc };
+}
+// where the part goes: left of the card (as in the video) or, on a narrow screen, above it
+function introLayout() {
+  const W = stage.clientWidth, H = stage.clientHeight, base = stage.getBoundingClientRect();
+  const r = $('#icard').getBoundingClientRect();
+  const narrow = stage.classList.contains('narrow');
+  const reg = narrow ? { x: 0, y: 0, w: W, h: clamp(r.top - base.top - 4, H * 0.3, H) }
+    : { x: 0, y: 0, w: clamp(r.left - base.left - 4, W * 0.35, W), h: H };
+  return { W, H, reg, narrow, key: [W, H, Math.round(reg.w), Math.round(reg.h)].join(':') };
+}
+const UP = new THREE.Vector3(0, 0, 1);
+// the video's distance, made longer when the part would not fit in the free part of this stage
+function introFit(c, L) {
+  c.fit = c.fit || {};
+  if (c.fit[L.key]) return c.fit[L.key];
+  const box = new THREE.Box3();
+  for (const i of (c.show.length ? c.show : c.ctx)) {
+    const p = c.pull[i] || [0, 0, 0];
+    box.union(_b.copy(items[i].box).applyMatrix4(_m.makeTranslation(p[0], p[1], p[2])));
+  }
+  const tanH = Math.tan(D.fov / 2 * DEG), asp = L.W / L.H, hx = L.reg.w / L.W, hy = L.reg.h / L.H;
+  const corners = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+  let k = 1;
+  for (let pass = 0; pass < 3; pass++) {
+    let need = 0;
+    for (const u of [0, 0.5, 1]) {
+      const pose = introCam(c, u, k);
+      const fwd = pose.foc.clone().sub(pose.pos).normalize(), right = fwd.clone().cross(UP).normalize(), up = right.clone().cross(fwd);
+      for (const q of corners) {
+        const v = q.clone().sub(pose.pos), z = Math.max(1, v.dot(fwd));
+        need = Math.max(need, Math.abs(v.dot(right) / z / (tanH * asp)) / hx, Math.abs(v.dot(up) / z / tanH) / hy);
+      }
+    }
+    if (need <= 0.9) break;
+    k *= need / 0.9;
+  }
+  c.fit[L.key] = k;
+  return k;
+}
+let viewOff = '';
+function setViewOffset(L) {
+  if (!L) { if (viewOff) { camera.clearViewOffset(); viewOff = ''; } return; }
+  // the middle of the free part of the stage; beside the card a little above the middle, as in the video (make_video.WIN_C)
+  const nx = (L.reg.x + L.reg.w / 2) / L.W * 2 - 1, ny = 1 - (L.reg.y + L.reg.h / 2) / L.H * 2 - (L.narrow ? 0 : VID.win[1]);
+  const ox = -nx * L.W / 2, oy = ny * L.H / 2, key = [L.W, L.H, ox.toFixed(1), oy.toFixed(1)].join(':');
+  if (key === viewOff) return;
+  camera.setViewOffset(L.W, L.H, ox, oy, L.W, L.H);
+  viewOff = key;
+}
+const preloaded = new Set();
+function preloadPhotos(s) {
+  for (const c of s.cards) for (const p of c.photo) if (!preloaded.has(p)) { preloaded.add(p); const im = new Image(); im.src = p; }
+}
+function renderCard(s, ci) {
+  const c = s.cards[ci], box = $('#icard');
+  box.hidden = false;
+  box.style.setProperty('--kc', VID.kinds[c.kind] || '');
+  $('#ickind').textContent = c.kind;
+  $('#icn').textContent = `${ci + 1} / ${s.cards.length}`;
+  $('#icname').textContent = c.name;
+  $('#iccount').textContent = c.count ? `수량  ${c.count}` : '';
+  $('#icuse').textContent = c.use;
+  const meta = $('#icmeta');
+  meta.textContent = '';
+  if (c.plate) meta.append(el('span', '', `출력  ${c.plate}`));
+  if (c.size) meta.append(el('span', '', `크기  ${c.size} (설계값)`));
+  meta.hidden = !meta.childElementCount;
+  const ph = $('#icph');
+  ph.textContent = '';
+  if (c.photo.length) {
+    const row = el('div', 'ic-imgs');
+    c.photo.slice(0, 2).forEach((p, j) => {
+      const im = el('img');
+      im.src = p;
+      im.alt = `${c.name} 판매 페이지 사진${c.photo.length > 1 ? ' ' + (j + 1) : ''}`;
+      im.decoding = 'async';
+      row.append(im);
+    });
+    ph.append(row, el('span', 'ic-cap', '판매 페이지 사진'));
+  }
+  ph.hidden = !c.photo.length;
+  box.classList.toggle('nophoto', !c.photo.length);
+  box.setAttribute('aria-label', `부품 카드 ${ci + 1} / ${s.cards.length}: ${c.name}`);
+  fitCard();
+}
+// a long card on a low stage: smaller letters and photos before it has to scroll
+function fitCard() {
+  const box = $('#icard');
+  if (box.hidden) return;
+  box.classList.remove('tight', 'tighter');
+  for (const k of ['tight', 'tighter']) {
+    if (box.scrollHeight <= box.clientHeight + 1) break;
+    box.classList.add(k);
+  }
+}
 
 // ------------------------------------------------------------------ timeline of a step (detailed mode slows down every action)
 function timeline(si, detail) {
   const s = steps[si], segs = [];
   let d = 0;
   const push = (dur, t0, t1, cam, act) => { if (dur <= 1e-6) return; segs.push({ d0: d, d1: d + dur, t0, t1, cam, act }); d += dur; };
+  if (s.intro) {                         // the cards one after another; detailed mode gives each one time to read
+    const acts = s.cards.map((c, i) => ({ k: 'card', items: [], t0: c.t0, t1: c.t1, s: c.t0, e: c.t1, text: c.name, card: i }));
+    if (!detail) {
+      push(s.dur, 0, s.dur, { type: 'card' }, -1);
+      return { si, segs, total: d, acts, starts: acts.map((a) => a.t0), plain: true, intro: true };
+    }
+    const starts = [];
+    acts.forEach((a, i) => { starts.push(d); push(Math.max(CARD_MIN, a.t1 - a.t0), a.t0, a.t1, { type: 'card' }, i); });
+    return { si, segs, total: d, acts, starts, intro: true };
+  }
   const acts = s.acts.map((a) => Object.assign({}, a));
   if (s.code === 'A1') {
     push(Math.max(s.dur, 9), 0, s.dur, { type: 'view' }, -1);
@@ -304,6 +464,7 @@ function stepTime(seg, x) {
   return seg.t0 + (seg.t1 - seg.t0) * clamp((x - seg.d0) / (seg.d1 - seg.d0), 0, 1);
 }
 function actAt(tl, x, t) {
+  if (tl.intro) return cardAt(steps[tl.si], t);
   if (!tl.plain) return segAt(tl, x).act;
   let cur = -1;
   tl.acts.forEach((a, i) => { if (t >= a.t0 - 0.02 && t <= a.t1 + 0.25) cur = i; });
@@ -324,16 +485,19 @@ function viewPose(si, t) {
 }
 const scratch = makeState();
 const _m = new THREE.Matrix4(), _b = new THREE.Box3();
-function focusBox(si, names, t, st) {
+// the box around what an action handles at time t; for a cable laid part by part only the part laid now
+function focusBox(si, a, t, st) {
   evalState(si, t, st);
   const box = new THREE.Box3();
-  for (const n of names) {
+  for (const n of a.items) {
     const i = nameIndex[n];
     if (i == null) continue;
-    const it = items[i];
-    worldMatrix(it, st.S[i], st.R, _m);
-    _b.copy(it.box).applyMatrix4(_m);
-    box.union(_b);
+    const it = items[i], v = st.S[i];
+    worldMatrix(it, v, st.R, _m);
+    if (it.pts) {
+      const pb = new THREE.Box3().setFromPoints(wirePts(it, v, _m, a.seg));
+      box.union(pb.expandByScalar(it.d.r));
+    } else box.union(_b.copy(it.box).applyMatrix4(_m));
   }
   return box;
 }
@@ -341,7 +505,7 @@ function closePose(tl, ai) {
   const a = tl.acts[ai];
   const key = 'c' + ai + ':' + camera.aspect.toFixed(3);
   if (tl.cache && tl.cache[key]) return tl.cache[key];
-  const box = focusBox(tl.si, a.items, a.e, scratch);
+  const box = focusBox(tl.si, a, a.e, scratch);
   const s = steps[tl.si];
   const foc = box.isEmpty() ? V(s.view[1]) : box.getCenter(new THREE.Vector3());
   const rad = box.isEmpty() ? 50 : box.getSize(new THREE.Vector3()).length() / 2;
@@ -369,13 +533,11 @@ function poseAt(tl, x, depth) {
   const from = poseAt(tl, seg.d0 - 1e-4, depth + 1);
   return lerpPose(from, c.type === 'to' ? closePose(tl, c.i) : viewPose(tl.si, t), w);
 }
-const nameIndex = {};
-items.forEach((it) => { nameIndex[it.d.n] = it.i; });
 
 // ------------------------------------------------------------------ player state
 const ui = {
   si: 0, x: 0, tl: null, playing: false, speed: +store.get('speed', 1), detail: store.get('detail', true), auto: store.get('auto', true),
-  follow: true, entry: null, dirty: true, wait: 0, act: -2, hlKey: null, hlUntil: 0, plateHl: null, tab: 'act',
+  follow: true, entry: null, dirty: true, wait: 0, act: -2, hlKey: null, hlUntil: 0, plateHl: null, tab: 'act', card: -1,
 };
 const live = makeState();
 
@@ -383,6 +545,7 @@ function goStep(si, opt) {
   opt = opt || {};
   si = clamp(si, 0, steps.length - 1);
   const fromPose = { pos: camera.position.clone(), foc: controls.target.clone() };
+  const cut = !!(steps[ui.si] && steps[ui.si].intro) || !!steps[si].intro;     // the video cuts into and out of the cards
   ui.si = si;
   ui.tl = timeline(si, ui.detail);
   ui.x = opt.x || 0;
@@ -390,8 +553,13 @@ function goStep(si, opt) {
   ui.wait = 0;
   ui.plateHl = null;
   ui.follow = true;
+  ui.card = -1;
   $('#follow').hidden = true;
-  ui.entry = opt.instant || REDUCE ? null : { from: fromPose, t0: performance.now() };
+  ui.entry = opt.instant || REDUCE || cut ? null : { from: fromPose, t0: performance.now() };
+  const intro = !!steps[si].intro;
+  stage.classList.toggle('intro', intro);
+  if (!intro) { $('#icard').hidden = true; setViewOffset(null); headLight.intensity = HEAD; }
+  else { preloadPhotos(steps[si]); headLight.intensity = HEAD_CARD; }
   if (opt.play != null) setPlaying(opt.play);
   try { history.replaceState(null, '', '#' + steps[si].code); } catch (e) { /* file:// */ }
   store.set('step', steps[si].code);
@@ -437,10 +605,12 @@ function label(i, text, p, cls) {
   if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) { e.style.display = 'none'; return; }
   e.style.display = '';
   const c = 'lab' + (cls ? ' ' + cls : '');
-  if (e.className !== c) e.className = c;
+  if (e.className !== c) { e.className = c; e._w = 0; }
   const t = e.lastChild;
   if (t.textContent !== text) { t.textContent = text; e._w = 0; }
-  labQ.push({ e, x: (v.x + 1) / 2 * stage.clientWidth, y: (1 - v.y) / 2 * stage.clientHeight, pri: cls ? 1 : 0, end: !!cls && cls.indexOf('end') >= 0 });
+  const has = (k) => !!cls && cls.split(' ').includes(k);
+  labQ.push({ e, x: (v.x + 1) / 2 * stage.clientWidth, y: (1 - v.y) / 2 * stage.clientHeight, pri: has('tag') ? 2 : has('act') ? 1 : 0,
+    end: has('end'), tag: has('tag'), left: has('left') });
 }
 function hideLabels(from) { for (let i = from; i < labelPool.length; i++) labelPool[i].style.display = 'none'; }
 function boxIn(node, base) {
@@ -457,7 +627,8 @@ function overlap(a, list) {
   }
   return s;
 }
-// tags go above-right of their point unless that covers another tag or a card; then the next free place
+// tags sit just above their point; labels go above-right of their point (left of it for side 'left') unless that covers
+// another label or a card, then the next free place
 function layoutLabels() {
   const W = stage.clientWidth, H = stage.clientHeight, base = stage.getBoundingClientRect();
   const taken = [];
@@ -471,24 +642,37 @@ function layoutLabels() {
     const e = L.e, t = e.lastChild;
     if (!e._w) { e._w = t.offsetWidth; e._h = t.offsetHeight; }
     const bw = e._w, bh = e._h, g = 12, up = -14 - bh, dn = 12, left = -g - bw;
-    const c = L.end ? [[g, dn], [left, dn], [g, up], [left, up]] : [[g, up], [left, up], [g, dn], [left, dn]];
-    for (let k = 1; k <= 3; k++) {
-      const d = k * (bh + 6);
-      if (L.end) c.push([g, dn + d], [left, dn + d], [g, up - d], [left, up - d]);
-      else c.push([g, up - d], [left, up - d], [g, dn + d], [left, dn + d]);
-    }
-    let best = null, bestS = Infinity;
-    for (const [dx, dy] of c) {
-      const r = { x: clamp(L.x + dx, 4, W - bw - 4), y: clamp(L.y + dy, 4, H - bh - 4), w: bw, h: bh };
-      const sc = overlap(r, taken) + 2 * (Math.abs(r.x - L.x - dx) + Math.abs(r.y - L.y - dy));
-      if (sc < bestS) { bestS = sc; best = r; if (sc === 0) break; }
+    let best = null;
+    if (L.tag) {                          // just above the point; when ports sit close (narrow screen), one row higher or below
+      let bestS = Infinity;
+      for (const dy of [-7 - bh, -10 - 2 * bh, 7, 10 + bh]) {
+        const r = { x: clamp(L.x - bw / 2, 4, W - bw - 4), y: clamp(L.y + dy, 4, H - bh - 4), w: bw, h: bh };
+        const sc = overlap(r, taken);
+        if (sc < bestS) { bestS = sc; best = r; }
+        if (sc === 0) break;
+      }
+    } else {
+      const c = L.end ? [[g, dn], [left, dn], [g, up], [left, up]] : L.left ? [[left, up], [left, dn], [g, up], [g, dn]]
+        : [[g, up], [left, up], [g, dn], [left, dn]];
+      for (let k = 1; k <= 3; k++) {
+        const d = k * (bh + 6);
+        if (L.end) c.push([g, dn + d], [left, dn + d], [g, up - d], [left, up - d]);
+        else if (L.left) c.push([left, up - d], [left, dn + d], [g, up - d], [g, dn + d]);
+        else c.push([g, up - d], [left, up - d], [g, dn + d], [left, dn + d]);
+      }
+      let bestS = Infinity;
+      for (const [dx, dy] of c) {
+        const r = { x: clamp(L.x + dx, 4, W - bw - 4), y: clamp(L.y + dy, 4, H - bh - 4), w: bw, h: bh };
+        const sc = overlap(r, taken) + 2 * (Math.abs(r.x - L.x - dx) + Math.abs(r.y - L.y - dy));
+        if (sc < bestS) { bestS = sc; best = r; if (sc === 0) break; }
+      }
     }
     taken.push(best);
     const bx = best.x - L.x, by = best.y - L.y;
     e.style.transform = `translate(${L.x.toFixed(1)}px, ${L.y.toFixed(1)}px)`;
     t.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px)`;
     const nx = clamp(0, bx, bx + bw), ny = clamp(0, by, by + bh), len = Math.hypot(nx, ny), ln = e.children[1];
-    ln.style.display = len < 3 ? 'none' : '';
+    ln.style.display = (L.tag && by > -9 - bh && by < 0) || len < 3 ? 'none' : '';
     ln.style.width = len.toFixed(1) + 'px';
     ln.style.transform = `rotate(${Math.atan2(ny, nx).toFixed(4)}rad)`;
   }
@@ -497,7 +681,7 @@ function layoutLabels() {
 
 // parts that stand between the close-up camera and the part at hand fade while the camera is near
 function camFocus(tl, x) {
-  if (tl.plain) return null;
+  if (tl.plain || tl.intro) return null;
   const seg = segAt(tl, x), c = seg.cam;
   const w = () => ease((x - seg.d0) / Math.max(1e-6, seg.d1 - seg.d0));
   if (c.type === 'act') return { i: c.i, f: 1 };
@@ -511,7 +695,7 @@ function occluders(tl, ai) {
   if (tl.cache[key]) return tl.cache[key];
   const a = tl.acts[ai];
   const pose = closePose(tl, ai);
-  const box = focusBox(tl.si, a.items, a.e, scratch);
+  const box = focusBox(tl.si, a, a.e, scratch);
   const out = new Set();
   tl.cache[key] = out;
   if (box.isEmpty()) return out;
@@ -554,10 +738,76 @@ function ghostOf(it) {
   }
   return it.ghost;
 }
+function setLook(it, op, lit) {
+  const tr = op < 0.999;
+  if (it.mat.opacity !== op || it.mat.transparent !== tr) { it.mat.opacity = op; it.mat.transparent = tr; it.mat.depthWrite = !tr; it.mat.needsUpdate = true; }
+  it.mat.emissive.setRGB(lit ? HL.r * 0.28 : 0, lit ? HL.g * 0.28 : 0, lit ? HL.b * 0.28 : 0);
+  if (lit) {
+    const g = ghostOf(it);
+    g.geometry = it.mesh.geometry;
+    g.matrix.copy(it.mesh.matrix);
+    g.matrixWorldNeedsUpdate = true;
+    g.visible = true;
+  } else if (it.ghost) it.ghost.visible = false;
+}
+function hlSet(now) {
+  const hl = new Set();
+  if (ui.hlKey && (byKey[ui.hlKey] || []).length && now < ui.hlUntil) byKey[ui.hlKey].forEach((i) => hl.add(i));
+  if (ui.hlKey && now >= ui.hlUntil) ui.hlKey = null;
+  return hl;
+}
+function followCamera(now, pose) {
+  if (ui.entry) {
+    const w = ease((now - ui.entry.t0) / 1200);
+    pose = lerpPose(ui.entry.from, pose, w);
+    if (w >= 1) ui.entry = null;
+  }
+  camera.position.copy(pose.pos);
+  controls.target.copy(pose.foc);
+  camera.lookAt(pose.foc);
+}
+function showTime(tl) {
+  const tlEl = $('#tl');
+  if (document.activeElement !== tlEl) tlEl.value = String(Math.round(ui.x / tl.total * 1000));
+  $('#time').textContent = `${ui.x.toFixed(1)} / ${tl.total.toFixed(1)}초`;
+}
+
+// a parts card: only that part where it sits in the built receiver (screws pulled out), the parts around it faint
+function updateIntro(now, s, t) {
+  const tl = ui.tl;
+  const ci = cardAt(s, t), c = s.cards[ci];
+  if (ui.card !== ci) { ui.card = ci; renderCard(s, ci); }
+  const u = clamp((t - c.t0) / Math.max(1e-6, c.t1 - c.t0), 0, 1);
+  const hl = hlSet(now);
+  for (let i = 0; i < NI; i++) {
+    const it = items[i];
+    const vis = c.showSet.has(i) || c.ctxSet.has(i);
+    it.mesh.visible = vis;
+    if (!vis) { if (it.ghost) it.ghost.visible = false; continue; }
+    const p = c.pull[i];
+    it.mesh.matrix.makeTranslation(p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0);
+    it.mesh.matrixWorldNeedsUpdate = true;
+    if (it.pts) setShape(it, 1, 0);
+    setLook(it, c.showSet.has(i) ? it.d.o : c.co, hl.has(i));
+  }
+  ghostMat.opacity = 0.26 + 0.14 * Math.sin(now / 180);
+  const L = introLayout();
+  setViewOffset(L);
+  if (ui.follow) followCamera(now, introCam(c, u, introFit(c, L)));
+  camera.updateMatrixWorld();
+  hideLabels(0);
+  labQ = [];
+  renderNotes(t);
+  if (ci !== ui.act) { ui.act = ci; renderAct(null, ci); markAct(ci); }
+  showTime(tl);
+  renderer.render(scene, camera);
+}
+
 function update(now) {
   const tl = ui.tl, s = steps[ui.si];
   const seg = segAt(tl, ui.x);
   const t = stepTime(seg, ui.x);
+  if (s.intro) { updateIntro(now, s, t); return; }
   const isA1 = s.code === 'A1';
   evalState(ui.si, t, live);
   const S = live.S, R = live.R;
@@ -565,15 +815,12 @@ function update(now) {
   const a = act >= 0 ? tl.acts[act] : null;
   const focusSet = new Set();
   if (a && a.k !== 'move') a.items.forEach((n) => { if (nameIndex[n] != null) focusSet.add(nameIndex[n]); });
-  const hl = new Set();
-  if (ui.hlKey && (byKey[ui.hlKey] || []).length && now < ui.hlUntil) byKey[ui.hlKey].forEach((i) => hl.add(i));
-  if (ui.hlKey && now >= ui.hlUntil) ui.hlKey = null;
+  const hl = hlSet(now);
   let plateSet = null;
   if (isA1 && ui.plateHl) {
     plateSet = new Set();
     items.forEach((it) => { if (ui.plateHl.includes(codeOf(it.k))) plateSet.add(it.i); });
   }
-  const pulse = 0.26 + 0.14 * Math.sin(now / 180);
   const cf = !isA1 && ui.follow ? camFocus(tl, ui.x) : null;
   const occ = cf && cf.f > 0.01 ? occluders(tl, cf.i) : null;
   for (let i = 0; i < NI; i++) {
@@ -582,7 +829,7 @@ function update(now) {
     let vis = st[0] > 0.5, op = st[1];
     if (isA1) {
       const show = it.printed && (!['H21', 'H22', 'W1'].includes(it.k) || (plateSet && plateSet.has(i)));
-      st = it.k === 'W1' ? [1, 1, 1, 0, 0, 0, 0] : FINAL[i];
+      st = it.k === 'W1' ? [1, 1, 1, 0, 0, 0, 0, 0] : FINAL[i];
       vis = show;
       op = plateSet && !plateSet.has(i) ? 0.16 : 1;
     }
@@ -591,56 +838,41 @@ function update(now) {
     if (!vis) { if (it.ghost) it.ghost.visible = false; continue; }
     worldMatrix(it, st, R, it.mesh.matrix);
     it.mesh.matrixWorldNeedsUpdate = true;
-    if (it.pts) setGrow(it, st[2]);
-    const tr = op < 0.999;
-    if (it.mat.opacity !== op || it.mat.transparent !== tr) { it.mat.opacity = op; it.mat.transparent = tr; it.mat.depthWrite = !tr; it.mat.needsUpdate = true; }
-    const lit = focusSet.has(i) || hl.has(i) || (plateSet && plateSet.has(i));
-    it.mat.emissive.setRGB(lit ? HL.r * 0.28 : 0, lit ? HL.g * 0.28 : 0, lit ? HL.b * 0.28 : 0);
-    if (lit) {
-      const g = ghostOf(it);
-      g.geometry = it.mesh.geometry;
-      g.matrix.copy(it.mesh.matrix);
-      g.matrixWorldNeedsUpdate = true;
-      g.visible = true;
-    } else if (it.ghost) it.ghost.visible = false;
+    if (it.pts) setShape(it, st[2], st[7]);
+    setLook(it, op, focusSet.has(i) || hl.has(i) || (plateSet && plateSet.has(i)));
   }
-  ghostMat.opacity = pulse;
+  ghostMat.opacity = 0.26 + 0.14 * Math.sin(now / 180);
 
   // camera
-  if (ui.follow) {
-    let pose = poseAt(tl, ui.x);
-    if (ui.entry) {
-      const w = ease((now - ui.entry.t0) / 1200);
-      pose = lerpPose(ui.entry.from, pose, w);
-      if (w >= 1) ui.entry = null;
-    }
-    camera.position.copy(pose.pos);
-    controls.target.copy(pose.foc);
-    camera.lookAt(pose.foc);
-  }
+  if (ui.follow) followCamera(now, poseAt(tl, ui.x));
   camera.updateMatrixWorld();
 
-  // labels: the step's own (as in the video), then the action at hand
+  // labels: the step's own (as in the video: from t0 to t1, port tags only while their port faces the camera),
+  // then the action at hand
   let li = 0;
-  if (!isA1 && t >= 0.6) {
-    const hm = rigMatrix('head', R, new THREE.Matrix4());
+  const said = new Set();
+  if (!isA1) {
+    const hm = rigMatrix('head', R, new THREE.Matrix4()), cam = camera.position;
     for (const lab of s.labels) {
-      const p = V(lab.p);
+      if (t < lab.t0 || (lab.t1 != null && t >= lab.t1)) continue;
+      const p = lab.k ? V(interp(lab.k, t, [0, 0, 0], 0)) : V(lab.p);
       if (!lab.base) p.applyMatrix4(hm);
-      label(li++, lab.t, p, '');
+      if (lab.n && lab.n[0] * (cam.x - p.x) + lab.n[1] * (cam.y - p.y) + lab.n[2] * (cam.z - p.z) <= 0) continue;
+      label(li++, lab.t, p, lab.tag ? 'tag' : lab.side === 'left' ? 'left' : '');
+      said.add(lab.t);
     }
   }
-  if (a && a.k !== 'move') {
+  if (a && a.k !== 'move' && !a.seg) {   // a cable laid in parts (D7, D10): the step's own labels name its ends, as in the video
     const first = items[nameIndex[a.items[0]]];
     if (first && first.mesh.visible) {
       if (first.pts && (a.k === 'wire' || a.k === 'plug')) {
         const nf = info[first.k];
-        const m = first.mesh.matrix;
-        const p0 = first.pts[0].clone().applyMatrix4(m);
-        const p1 = first.pts[first.pts.length - 1].clone().applyMatrix4(m);
+        const P = wirePts(first, S[first.i], first.mesh.matrix);
+        const p0 = P[0], p1 = P[P.length - 1];
         const park = first.d.n.endsWith('_park');
-        label(li++, nf.a, a.k === 'plug' ? p1 : p0, 'act');
-        label(li++, park ? '끝은 위로 빼 둠' : nf.b, a.k === 'plug' ? p0 : p1, 'act end');
+        const ta = nf.a, tb = park ? '끝은 위로 빼 둠' : nf.b;      // an end the step's own label already names is not named twice
+        if (!said.has(ta)) label(li++, ta, a.k === 'plug' ? p1 : p0, 'act');
+        if (!said.has(tb)) label(li++, tb, a.k === 'plug' ? p0 : p1, 'act end');
       } else {
         const box = new THREE.Box3();
         a.items.forEach((n) => { const j = nameIndex[n]; if (j != null && items[j].mesh.visible) box.union(_b.copy(items[j].box).applyMatrix4(items[j].mesh.matrix)); });
@@ -655,12 +887,10 @@ function update(now) {
   hideLabels(li);
   layoutLabels();
 
-  // notes (C15 check list), current action card, timeline
+  // notes (check lists), current action card, timeline
   renderNotes(t);
   if (act !== ui.act) { ui.act = act; renderAct(a, act); markAct(act); }
-  const tlEl = $('#tl');
-  if (document.activeElement !== tlEl) tlEl.value = String(Math.round(ui.x / tl.total * 1000));
-  $('#time').textContent = `${ui.x.toFixed(1)} / ${tl.total.toFixed(1)}초`;
+  showTime(tl);
   renderer.render(scene, camera);
 }
 
@@ -695,15 +925,16 @@ function renderTicks() {
     box.append(e);
   });
 }
+// a check list: each line appears at its time (all of them at the end of the step)
 function renderNotes(t) {
   const s = steps[ui.si], box = $('#notes');
   if (box.dataset.si !== String(ui.si)) {
     box.textContent = '';
     box.dataset.si = String(ui.si);
-    for (const n of s.note) box.append(el('div', 'n', n));
+    for (const n of s.note) box.append(el('div', 'n', n[1]));
+    box.classList.toggle('many', s.note.length > 6);
   }
-  const k = Math.min(s.note.length, Math.max(0, Math.floor((t - 1.5) / 0.75)));
-  [...box.children].forEach((c, i) => c.classList.toggle('on', i < k || t >= s.dur - 0.01));
+  [...box.children].forEach((c, i) => c.classList.toggle('on', t >= s.note[i][0] || t >= s.dur - 0.01));
 }
 function renderAct(a, i) {
   const box = $('#actnow');
@@ -722,7 +953,13 @@ function actSub(a) {
   if (!nf) return '';
   if (a.k === 'screw') return [a.where || nf.note, nf.tight].filter(Boolean).join(' · ');
   if (a.k === 'nut') return a.where ? `${a.where} 자리` : nf.note.split('. ')[0];
-  if (a.k === 'wire' || a.k === 'plug') return nf.cable || '';
+  if (a.k === 'wire' || a.k === 'plug') {
+    const c = nf.cable || '';
+    if (a.items.length < 2) return c;
+    // a bundle of antenna cables (D7, D10): the computed lengths of all of them, not just the first
+    const mm = a.items.map((n) => +(((info[items[nameIndex[n]].k] || {}).cable || '').match(/셈 길이 (\d+) mm/) || [0, 0])[1]);
+    return mm.every((v) => v > 0) ? c.replace(/셈 길이 \d+ mm/, `셈 길이 ${Math.min(...mm)}~${Math.max(...mm)} mm`) : c;
+  }
   return '';
 }
 function markAct(i) {
@@ -738,19 +975,40 @@ function renderGuide(p) {
   p.append(el('p', 'hint', '완성된 모습입니다. 쓰는 법:'));
   const ol = el('ol', 'guide');
   [
-    ['재생', '을 누르면(스페이스 키) A1 출력부터 H2 벽에 걸기까지 조립 순서대로 움직입니다. 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
-    ['자세히', '를 켜 두면 나사 · 너트 · 선 하나마다 카메라가 가까이 가서 천천히 보여 줍니다. 끄면 조립 영상과 같은 빠르기입니다.'],
-    ['이 단계', ' 탭에는 지금 단계의 동작이 차례대로 있습니다. 줄을 누르면 그 동작부터 다시 봅니다.'],
+    ['재생', '을 누르면(스페이스 키) 조립 영상과 같은 순서로 움직입니다. P 부품 소개, A1 출력부터 H2 벽에 걸기까지 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
+    ['부품 소개(P1~P6)', '에서는 부품을 하나씩 따로 보여 주고, 옆 카드에 이름 · 수량 · 용도와 판매 페이지 사진이 나옵니다. 흐리게 보이는 것은 그 부품이 들어가는 자리 둘레입니다.'],
+    ['자세히', '를 켜 두면 나사 · 너트 · 선 하나마다 카메라가 가까이 가서 천천히 보여 주고, 부품 카드도 읽을 시간을 줍니다. 끄면 조립 영상과 같은 빠르기입니다.'],
+    ['이 단계', ' 탭에는 지금 단계의 동작(부품 소개에서는 카드)이 차례대로 있습니다. 줄을 누르면 그 동작부터 다시 봅니다.'],
     ['부품을 누르면', ' 이름, 하는 일, 나사 규격과 조이는 정도가 나옵니다. 준비물 탭은 이 단계에서 쓰는 것, 부품 사전은 전체 목록입니다.'],
     ['화면을 끌면', ' 돌려 볼 수 있고, 휠이나 두 손가락으로 크기를 바꿉니다. 카메라 다시 따라가기를 누르면 원래대로 돌아옵니다.'],
     ['← →', ' 키로 이전 · 다음 단계로 갑니다.'],
   ].forEach(([b, t]) => { const li = el('li'); li.append(el('b', '', b), document.createTextNode(t)); ol.append(li); });
   p.append(ol);
 }
+function renderCards(p, s) {
+  p.append(el('p', 'hint', `부품 ${s.cards.length}개를 하나씩 봅니다. 줄을 누르면 그 부품 카드로 갑니다.`));
+  const ol = el('ol', 'rows');
+  ui.tl.acts.forEach((a, i) => {
+    const c = s.cards[i];
+    const li = el('li');
+    const b = el('button', 'row');
+    b.type = 'button';
+    b.dataset.a = i;
+    b.append(el('span', 'no', String(i + 1)));
+    const tx = el('span', 'tx', c.name);
+    tx.append(el('small', '', c.use));
+    b.append(tx, el('span', 'end', c.count || ''));
+    b.addEventListener('click', () => jumpAct(i));
+    li.append(b);
+    ol.append(li);
+  });
+  p.append(ol);
+}
 function renderActs() {
   const p = $('#p-act'), s = steps[ui.si];
   p.textContent = '';
   if (s.code === 'A1') { renderPlates(p); return; }
+  if (s.intro) { renderCards(p, s); return; }
   if (!s.acts.length) {
     if (s.code === '0') { renderGuide(p); return; }
     p.append(el('p', 'hint', '이 단계에는 따로 움직이는 부품이 없습니다.'));
@@ -777,12 +1035,19 @@ function renderActs() {
   if (s.note.length) {
     p.append(el('h4', '', '확인할 것'));
     const ul = el('ul');
-    s.note.forEach((n) => ul.append(el('li', '', n)));
+    s.note.forEach((n) => ul.append(el('li', '', n[1])));
     p.append(ul);
   }
 }
 function jumpAct(i) {
   const tl = ui.tl;
+  if (tl.intro) {                        // a card: go there and keep playing or standing as before
+    ui.x = tl.plain ? tl.acts[i].t0 + 1e-3 : tl.starts[i];
+    ui.follow = true;
+    $('#follow').hidden = true;
+    ui.dirty = true;
+    return;
+  }
   ui.x = tl.plain ? Math.max(0, tl.acts[i].t0 - 0.2) : tl.starts[i];
   ui.follow = true;
   $('#follow').hidden = true;
@@ -877,6 +1142,7 @@ function renderUses() {
   const p = $('#p-use'), s = steps[ui.si];
   p.textContent = '';
   if (s.code === 'A1') { p.append(el('p', 'hint', '출력 판은 "이 단계" 탭에 있습니다.')); return; }
+  if (s.intro) { p.append(el('p', 'hint', '부품 소개 단계입니다. 부품 목록은 "이 단계" 탭에 있고, 줄을 누르면 그 부품 카드로 갑니다.')); return; }
   const g = useRows(s.uses);
   if (!g.length) { p.append(el('p', 'hint', s.code === '0' ? '완성품입니다. 부품 사전 탭에서 모든 부품을 볼 수 있습니다.' : '이 단계에서 새로 쓰는 부품이 없습니다.')); return; }
   p.append(el('p', 'hint', '이 단계에서 손에 드는 것들입니다. 누르면 장면에서 빛나고 설명이 나옵니다.'));
@@ -908,12 +1174,13 @@ function renderDic() {
   box.textContent = '';
   const keys = Object.keys(info).filter((k) => {
     const n = info[k];
+    if (n.kind === '안내') return false;             // marks drawn only to show where the cables run, not parts
     if (dicKind !== '전체' && n.kind !== dicKind) return false;
     if (!q) return true;
     return (n.name + ' ' + k + ' ' + (n.spec || '') + ' ' + (n.note || '') + ' ' + (n.a || '') + ' ' + (n.b || '') + ' ' + (n.label || '')).toLowerCase().includes(q);
   });
   const g = useRows(Object.fromEntries(keys.map((k) => [k, 1])));
-  if (!keys.length) { box.append(el('p', 'hint', '찾는 부품이 없습니다.')); return; }
+  if (!g.length) { box.append(el('p', 'hint', '찾는 부품이 없습니다.')); return; }
   for (const [kind, ks] of g) {
     box.append(el('div', 'sec', `${kind} (${ks.length})`));
     const ul = el('ul', 'rows');
@@ -969,7 +1236,7 @@ function renderList() {
       b.dataset.s = i;
       b.append(el('span', 'no', s.code));
       b.append(el('span', 'tx', s.short));
-      b.append(el('span', 'end', s.acts.length ? `동작 ${s.acts.length}` : ''));
+      b.append(el('span', 'end', s.intro ? `카드 ${s.cards.length}` : s.acts.length ? `동작 ${s.acts.length}` : ''));
       b.addEventListener('click', () => goStep(i, { play: true }));
       const li = el('li');
       li.append(b);
@@ -1051,10 +1318,14 @@ function resize() {
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  if (viewOff) { camera.clearViewOffset(); viewOff = ''; }
   camera.updateProjectionMatrix();
+  stage.classList.toggle('narrow', w < 640 || w / h < 1.15);     // the parts card goes under the part
+  fitCard();
   if (ui.tl) ui.tl.cache = {};
   ui.dirty = true;
 }
+stage.style.setProperty('--cardw', `${((VID.w - VID.card - 24) / VID.w * 100).toFixed(1)}%`);   // the card's share of the video frame
 new ResizeObserver(resize).observe(stage);
 resize();
 
@@ -1089,6 +1360,6 @@ const si0 = Math.max(0, steps.findIndex((s) => s.code === want));
 goStep(si0, { play: false, instant: true });
 $('#loading').hidden = true;
 requestAnimationFrame(frame);
-window.__asm = { ui, steps, items, goStep, setPlaying, info };
+window.__asm = { ui, steps, items, goStep, setPlaying, info, camera };
 }
 }

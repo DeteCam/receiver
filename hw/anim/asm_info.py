@@ -192,7 +192,7 @@ def intro_cards(scene, info):
             d = info.get(key, {})
             c = dict(key=key, kind=e["kind"], use=e["use"], items=e["items"], ctx=e.get("ctx", []), pull=e.get("pull", {}),
                      az=e.get("az", 35.0), el=e.get("el", 25.0), t0=e["t0"], t1=e["t1"],
-                     photo=[f"img/parts/{p}.jpg" for p in e.get("photo", [])])
+                     photo=[f"img/parts/{IP.PHOTO[p]}" for p in e.get("photo", [])])
             if e["kind"] == IP.SCREW:
                 spec = d["spec"]
                 nut = info.get(key + "n", {}).get("spec")

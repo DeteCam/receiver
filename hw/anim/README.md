@@ -13,8 +13,7 @@
 | `export_web.py` | 조립 영상의 부품 331개 · 단계 62개 · 움직임 · 이름표 · 카드 83장을 3D 조립 뷰어 자료(`web/scene.js`)로 뽑는다. 장면과 움직임은 `make_video.py`를 그대로 돌려서 얻고, 설명은 `asm_info.py` · `web_info.py`에서 가져온다. 설명이 없는 부품이나 모르는 움직임이 있으면 멈춘다 |
 | `web_info.py` | 뷰어에 넣는 전자 부품 · 선 설명(이름, 하는 일, 양 끝, 케이블 종류), 나사 조이는 정도, SD 카드 순서, 안테나 케이블 토막(D7 · D10)과 선반 들기 동작의 글 |
 | `web/` | 3D 조립 뷰어. `index.html`을 브라우저로 연다(three.js r128을 CDN에서 받으므로 인터넷이 필요하다) |
-| `model.py` | 머리(고리 · 날개 · 기둥 · 레일 · 상자 · 축 자리)의 기준 치수. `hw/cad/check.py`가 출력 부품을 이 값과 견준다 |
-| `r3d.py` | 작은 3D 그리기 도구(`model.py`가 쓴다) |
+| `model.py` | 머리의 기준 치수(필름 안테나 16개의 자리와 기울기, 상자, 끄덕임 축, 케이블이 지나는 길). `hw/cad/check.py`가 출력 부품을 이 값과 견준다 |
 
 ```bash
 pip install vtk pillow cadquery==2.8 trimesh matplotlib    # ffmpeg, xvfb, Noto Sans CJK 글꼴(fonts-noto-cjk)이 필요하다

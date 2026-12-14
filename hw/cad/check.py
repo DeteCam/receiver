@@ -1,5 +1,5 @@
-"""Geometry checks of the printed parts (XT40W40 head, 2026-12-02; earlier rules: plan sim/plan_20261127_exterior.md
-items A, B, E).  [CAD check, design values]
+"""Geometry checks of the printed parts (XT40W40 head, 2026-12-02; earlier rules: items A, B, E of the 11-27 exterior
+plan, kept in commit f446f4a).  [CAD check, design values]
 A  the antenna geometry the simulations use (sim/mysim/rod_heads.py layout "xrk2j"): film centres, tiers and lean of the
    16 elements, the upright centre film, the box, the pivot; parts that are not the antenna frame keep 15 mm from every
    film; the cables in the tier planes keep clear of the posts; metal (gearbox, motor, power bank) stays below the box

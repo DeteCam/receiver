@@ -112,7 +112,7 @@ SMA_JACK, SMA_ADP_HEX, SMA_ADP_BACK, SMA_UFL = (0.0, 9.5, 3.2), (3.5, 11.5, 4.6)
 ATT_HEX, ATT_BODY, RA_PLUG = (3.5, 11.5, 4.6), (11.5, 29.1, 3.6), (22.1, 31.1, 4.6)
 RA_AT = 26.6                                    # centre of the right-angle plug body on an attenuator
 
-# ---------------------------------------------------------------- new exterior (plan sim/plan_20261127_exterior.md)
+# ---------------------------------------------------------------- new exterior (11-27 exterior plan, kept in commit f446f4a)
 WALL_T, LID_T = 2.5, 3.0
 Z_RIM = Z_TOP - LID_T                       # -91.9 top of the tray walls
 FLOOR = Z_BOT + WALL_T                      # -142.65 inside floor of the box

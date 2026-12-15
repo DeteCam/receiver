@@ -3,19 +3,19 @@ __pycache__/
 *.pyc
 .DS_Store
 # 다시 만들 수 있는 큰 중간 파일
-hw/cad/_tmp/
-hw/cad/print/_tmp/
-sim/**/*.log
+hardware/cad/_tmp/
+hardware/cad/print/_tmp/
+simulation/**/*.log
 # 시뮬레이션 데이터와 결과 배열 (다시 만들 수 있음)
-sim/**/data/
-sim/data_*/
-sim/logs/
-sim/results/*.pkl
-sim/results/*.lock
-sim/results3d/
-sim/results3d_cover/
-sim/cover/out*/
-sim/**/*.npy
+simulation/**/data/
+simulation/data_*/
+simulation/logs/
+simulation/results/*.pkl
+simulation/results/*.lock
+simulation/results3d/
+simulation/results3d_cover/
+simulation/head_cover/out*/
+simulation/**/*.npy
 # 조립 그림 코드와 무게 계산이 만드는 중간 파일
-hw/anim/out/
-hw/cad/.physics_cache.json
+hardware/assembly_visuals/out/
+hardware/cad/.weight_torque_tipover_cache.json

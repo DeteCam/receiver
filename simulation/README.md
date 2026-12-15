@@ -1,0 +1,239 @@
+# 시뮬레이션 (`simulation/`)
+
+**이 폴더의 숫자는 모두 시뮬레이션(계산값)이며 실측이 아니다.** 설계를 고르는 근거로만 쓰고 "성능"이나 "목표 달성"으로 쓰지 않는다. 규칙은 [docs/AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md) 5장이다. 계획서를 결과 전에 고정하고, 시드 3개 이상, 방마다 카메라 40곳 이상으로 돌리고, 결과를 본 뒤 더한 것은 "사후 추가"로 표시한다.
+
+마지막 수정: 2026-12-13
+
+## 1. 무엇이 있나
+
+지금 만드는 수신기와 가장 가까운 3차원 계산 하나와, 그 위에서 돌린 머리 덮개 계산만 있다. 그 밖의 계산은 2026-12-13에 모두 지웠다.
+
+| 항목 | 내용 |
+|---|---|
+| 머리 | 기울인 지그재그 두 단(XT40W40). 필름 안테나 16개와 가운데 기준 안테나, 안테나 케이블, 상자 안 부품의 금속을 넣은 NEC2 모형이다(`localization_3d/head_antenna_nec2.py`의 배치 `xrk2j`, 안테나 표 이름 `d120_16xrk2j`) |
+| 설정 | `XT40W40r_p2`. 끄덕이는 자세 0° · +40° · −40°, 두 편파 추정기(`localization_3d/head_config.py`) |
+| 방 | 실제와 비슷하게 만든 방 17개(숙박 7, 화장실 4, 탈의실 5, 목욕탕 1). 사람 없음, 방마다 카메라 40곳, 시드 3개 |
+| 전파 | Sionna RT 광선 추적(반사 4회까지, 투과, 회절, 난반사), 2.437 GHz |
+| 채점 | 위치는 3차원 거리, 방향은 방위각과 고각 |
+| 재는 절차 | 벽 · 가구 위 네 자리(`localization_3d/run_room_localization.py`), 다가가 재기(`localization_3d/run_move_closer.py`) |
+| 머리 덮개 | 덮개 H21을 씌우면 안테나 응답과 위치 추정이 얼마나 바뀌는지(`head_cover/`, Meep FDTD) |
+
+결과 문서는 두 개다.
+
+- [3차원_최선_구조_결과.md](3차원_최선_구조_결과.md): 3차원 위치 오차를 줄이는 방법(다가가 재기, 멈춤 규칙, 케이블과 부품 금속 모형)과 머리 XT40W40을 고른 판정(17절). 2026-12-01~02.
+- [머리_덮개_결과.md](머리_덮개_결과.md): 머리 덮개 H21의 영향. 2026-12-08에 계산했고, 덮개를 치마 모양으로 바꾼 뒤 12-13에 다시 확인했다.
+
+지금 고른 설계와 결정 이력은 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)와 [docs/인수인계.md](https://github.com/DeteCam/docs/blob/main/인수인계.md)에 있다.
+
+### 지운 계산
+
+머리를 고르기까지 거친 계산은 코드, 계획서, 결과 문서, 결과 표를 모두 지웠다. 그 계산에서 나와 지금 설계에 남아 있는 결론과 기록이 있는 곳은 아래와 같다. 기록은 지우기 직전 커밋 [`f446f4a`](https://github.com/DeteCam/receiver/tree/f446f4a/sim)의 `sim/` 폴더에 있다.
+
+| 지운 계산 | 지금 설계에 남은 결론 | 기록(커밋 `f446f4a`) |
+|---|---|---|
+| 고리 대 레거시 돌판 (11-26) | 한 자리 방위각이 고리 8.4°, 돌판 18.3°였다. 고리(위상) 방식을 쓴다 | `plan_20261126_plate.md` |
+| 실제와 비슷한 방 16개 (11-26) | 체인 B 입력에 6 dB 감쇠기를 넣고 "센 쪽이 기준 체인" 규칙을 쓴다 | `실제-방-시뮬레이션-결과.md` |
+| 안테나 케이블 배선 (11-27) | 기준 안테나를 고리 가운데에 두고, 케이블을 소자가 있는 면 안에서 뒤쪽으로 모아 내린다(등뼈 배선) | `안테나-케이블-배선-결과.md` |
+| 남은 위험 점검 (11-27) | 스위치 17상태, 5패킷마다 넘어가기, 가드 10 ms. 끄덕일 때 고리 중심이 움직이는 것을 추정기에 넣는다 | `위험-점검-결과.md` |
+| 외형 변경 점검 (11-27) | 받침 안 보조배터리와 구동 탑 안 감속기 · 모터는 2.4 GHz에서 통과했다(평평한 고리 머리로 한 계산). 5 GHz는 받침 금속 때문에 경계에서 불합격 사이였다 | `외형-변경-점검-결과.md` |
+| 3차원 채점과 머리 후보 16가지 (11-30) | 모터 없는 머리는 방위각이 나빠 떨어졌다. 지그재그와 끄덕이기가 3차원에서 유리했다 | `3차원-구조-비교-결과.md` |
+
+그보다 앞선 v6 · 회전 수신기 계산은 커밋 [`e66aed2`](https://github.com/DeteCam/receiver/tree/e66aed2/sim)에 있다.
+
+수신기 구조를 다시 바꾸거나 확정할 때는 레거시 돌판을 같은 장면에서 같이 돌려야 한다(docs AGENTS.md 3.2절 8번, 5.1절 7번). 돌판을 돌리는 코드(`mysim/plate_eval.py`, `plate_pos.py`, `plate_real.py`)도 지웠으므로, 그때는 커밋 `f446f4a`에서 되살린다. 돌판의 표와 설계는 [receiver-legacy](https://github.com/DeteCam/receiver-legacy)에 있다.
+
+## 2. 폴더
+
+| 경로 | 내용 |
+|---|---|
+| `localization_3d/` | 방 만들기와 광선 추적(Sionna RT), 안테나 표(NEC2), 신호 합성, 추정기, 채점 |
+| `head_cover/` | 머리 덮개 계산(Meep FDTD, 덮개를 넣은 안테나 표, 위치 추정 비교) |
+| `계획_2026-12-01_3차원_최선_구조.md`, `3차원_최선_구조_결과.md` | 3차원 위치 오차를 줄이는 방법의 계획서와 결과 |
+| `계획_2026-12-08_머리_덮개.md`, `머리_덮개_결과.md` | 머리 덮개 계산의 계획서와 결과 |
+| `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
+| `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
+
+저장소에 넣지 않는 것은 아래와 같다. 모두 4절의 명령으로 다시 만들 수 있다.
+
+- 광선 추적 자료 `data_real/`: 벽 · 가구 위 자리 `nop/`(파일 51개, 약 40 MB), 다가가 재기용 촘촘한 자리 `dense_nop/`(파일 51개, 약 0.9 GB), 물체 상자 `boxes_nop.npy`
+- 안테나 표 `localization_3d/nec_*.npy`
+- 결과 `results3d/`, `results3d_cover/`, `head_cover/out*/`
+- 실행 기록 `logs/`
+
+## 3. 준비
+
+- 도구: Python 3.13, Sionna RT 2.2.0(Mitsuba 3.9.1, Dr.Jit 1.5.0), PyNEC 2.4.1, NumPy 2.5. Sionna RT는 CPU(LLVM)로도 돈다.
+- 추정기(`localization_3d/estimator_engine.py`)는 CuPy가 있으면 GPU로, 없거나 `ENG_GPU=0`이면 NumPy로 돈다. 같은 파일에서 두 쪽의 결과가 숫자까지 같은 것을 확인했다(goshiwon_a 시드 0).
+- 덮개 계산을 다시 돌릴 때만 Meep 1.36.0이 더 필요하다.
+
+```
+pip install sionna-rt==2.2.0 PyNEC==2.4.1 numpy
+pip install pymeep==1.36.0          # 덮개 계산(head_cover/)을 다시 돌릴 때만
+```
+
+- 아래 명령은 모두 `simulation/` 폴더에서 돌린다.
+- 환경 변수는 `PYTHONHASHSEED=0 ENG_RNG=v2 OMP_NUM_THREADS=1`로 둔다. `run_queue.sh`와 `run_job_pool.sh`는 스스로 맞춘다.
+- 추정기는 여러 스레드로 빨라지지 않는다. CPU에서는 코어 수만큼 프로세스를 따로 띄운다(`run_job_pool.sh`).
+
+## 4. 다시 돌리는 순서
+
+방 17개의 이름은 아래와 같다. 뒤의 명령은 이 변수를 쓴다.
+
+```
+ROOMS=motel_a,pension_a,restroom_d,fitting_a,goshiwon_a,studio_b,restroom_e,sauna_locker,hotel_c,guesthouse_d,restroom_f,pool_locker,fitting_b,bathhouse_h,motel_e,restroom_g,locker_h
+HELD=goshiwon_a,studio_b,restroom_e,sauna_locker,bathhouse_h,motel_e,restroom_g,locker_h    # 머리 판정에 쓴, 따로 둔 방 8개
+```
+
+### 4.1 광선 추적 자료
+
+```
+python3 localization_3d/room_metadata.py                                                    # 방 정의 점검(광선 추적 없음)
+PYTHONHASHSEED=0 python3 localization_3d/raytrace_rooms.py --variants nop --scenes $ROOMS --bands 2g4 --seeds 0,1,2  # 벽 · 가구 위 자리
+PYTHONHASHSEED=0 python3 localization_3d/raytrace_dense_spots.py --scenes $ROOMS --bands 2g4 --seeds 0,1,2           # 다가가 재기용 촘촘한 자리
+python3 localization_3d/make_object_boxes.py nop                                            # "추정 위치가 보이는 자리" 규칙에 쓰는 물체 상자
+```
+
+가장 작은 방(goshiwon_a)은 CPU 4코어에서 벽 · 가구 위 자리가 6초, 촘촘한 자리가 27초 걸린다. 큰 방은 자리 수만큼 더 걸린다.
+
+### 4.2 안테나 표 (NEC2)
+
+```
+PYTHONHASHSEED=0 python3 localization_3d/head_antenna_nec2.py                                                       # localization_3d/nec_cab8_2g4.npy (자세 0° · +40° · −40°, 약 1분 반)
+python3 localization_3d/add_front_end_gain.py localization_3d/nec_cab8_2g4_H4.npy localization_3d/nec_cab8_2g4.npy  # 앞단 이득을 넣고 표 이름을 맞춤
+```
+
+`run_room_localization.py`와 `run_move_closer.py`는 따로 주지 않으면 `localization_3d/nec_cab8_2g4_H4.npy`를 읽는다. 다른 표는 `NEC_FILES=a.npy,b.npy`로 준다.
+
+### 4.3 벽 · 가구 위 네 자리
+
+```
+python3 localization_3d/run_room_localization.py $ROOMS design 2g4 0,1,2 XT40W40r_p2 wall4
+python3 localization_3d/score_3d_error.py XT40W40r=wall4/XT40W40r_p2          # 3차원 채점. 항목을 둘 넘게 주면 첫 항목과 짝 비교
+python3 localization_3d/diagnose_error_sources.py XT40W40r=wall4/XT40W40r_p2  # 오차가 어디서 나는지(직접파가 보이는 자리 수, 숨긴 방식, 높이)
+```
+
+결과는 `results3d/<태그>/<설정>/<방>_<대역>_s<시드>.npz`에 쌓인다. 방 하나에 노트북 GPU(MX570)로 8~9초, CPU 코어 하나(NumPy)로 goshiwon_a가 50초다. 조건 `design`은 사람 없는 방(`nop`)을 쓴다. `real2`는 측정자가 한 명 있는 방(`raytrace_rooms.py --variants op1`)에 하드웨어 위험 값을 더한 조건이다.
+
+### 4.4 다가가 재기
+
+벽 쪽 두 자리로 대강 찾은 뒤, 추정 위치가 보이는 0.8 m쯤 떨어진 곳에서 두 번 더 잰다. 머리 판정(결과 문서 17절)에 쓴 명령이다.
+
+```
+HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD design 2g4 0,1,2 XT40W40r_p2 home_fin
+python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD home_fin/XT40W40r_p2  # 채점, 멈춤 규칙, 공간 종류별 표
+python3 localization_3d/direction_error_move_closer.py --ref 1 home_fin/XT40W40r_p2       # 합친 위치를 마지막 자리에서 본 방향 오차
+python3 localization_3d/diagnose_by_camera_height.py $HELD home_fin/XT40W40r_p2           # 카메라 높이별
+```
+
+- `HOME_POL=pair:2`는 벽 쪽 두 자리에서 시작해 가까이 두 곳을 더 잰다는 뜻이다. `pair:4`는 네 곳까지 재서 멈춤 규칙을 채점할 때 쓴다. `stall:2`는 칸마다 한 번 재는 절차이고 `score_toilet_stall_procedure.py`로 채점한다.
+- `HOME_SEE=1`은 추정 위치가 보이는 자리를 먼저 고른다. `HOME_REFINE=1`은 0.25 m 격자 아래로 국소 정밀 추정을 한다.
+- `HOME_POSE=0.10,0.05,5,2`처럼 주면 놓은 자리와 자세 오차를 키운 민감도 계산이 된다.
+- 파일 하나(방 하나, 시드 하나)에 노트북 GPU로 1~2분이 걸린다. CPU 코어 하나(NumPy)로는 가장 작은 방(goshiwon_a)이 26분 걸렸다.
+
+### 4.5 줄 세워 돌리기
+
+```
+mkdir -p logs
+bash make_job_lines.sh home home_fin XT40W40r_p2 2g4 $HELD 0,1,2 "HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2" > logs/jobs.txt  # 파일마다 한 줄, 있는 결과는 건너뜀
+PY=python3 bash run_job_pool.sh logs/jobs.txt 4 logs/cpu_pool.log  # CPU 4줄
+```
+
+GPU 한 줄로 돌릴 때는 `bash run_queue.sh &`로 줄을 열고 `bash add_to_queue.sh "<명령>"`으로 일을 더한다. `touch logs/queue.stop`으로 멈춘다.
+
+### 4.6 머리 덮개
+
+명령은 [머리_덮개_결과.md](머리_덮개_결과.md) 9절에 있다. 덮개를 넣은 안테나 표를 만든 뒤 `head_cover/run_cover_localization.py`로 같은 방, 같은 난수에서 덮개가 있을 때와 없을 때를 견준다.
+
+### 4.7 안테나 케이블 길이 셈
+
+```
+python3 localization_3d/cable_length_budget.py xt2 88.9  # 출력: results/cable_length_budget_XT40W40.txt
+```
+
+## 5. 장면
+
+- 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
+- 종류별 방: 숙박 7(motel_a, pension_a, goshiwon_a, studio_b, hotel_c, guesthouse_d, motel_e), 화장실 4(restroom_d · e · f · g), 탈의실 5(fitting_a, sauna_locker, pool_locker, fitting_b, locker_h), 목욕탕 1(bathhouse_h).
+- 묶음: A(규칙을 고치는 데 쓴 방 4개: motel_a, pension_a, restroom_d, fitting_a), B(goshiwon_a, studio_b, restroom_e, sauna_locker), C(hotel_c, guesthouse_d, restroom_f, pool_locker, fitting_b), D(bathhouse_h, motel_e, restroom_g, locker_h). 머리 판정(결과 문서 17절)은 따로 둔 B와 D의 방 8개에서 했다. `run_room_localization.py`와 `run_move_closer.py`는 첫 인자로 `A` · `B` · `C` 또는 방 이름을 받는다.
+- 시험실 3개(exam_s, lecture_c, seminar_g)도 정의돼 있다. 지금 머리로는 계산하지 않았다.
+- 방마다 카메라 40곳(실제로 숨기는 자리), 광선 10만 개, 경로는 센 것 80개까지 남긴다.
+- 시드마다 바뀌는 것은 카메라 자리와 방향, 숨긴 방식이다. 방 크기, 벽, 가구, 수신 자리는 같다.
+- 다가가 재기용 촘촘한 자리는 가로세로 0.6 m 간격, 높이 0.6 · 1.25 · 1.9 m이고, 물체에 닿지 않고 바닥까지 비어 있는 곳만 남긴다.
+
+## 6. 스크립트
+
+`localization_3d/`:
+
+| 파일 | 하는 일 |
+|---|---|
+| `realistic_rooms.py`, `scene_builder.py`, `room_metadata.py` | 방 정의, 방을 만드는 도구(재질과 사람 모형), 방 정의 점검 |
+| `raytrace_rooms.py`, `raytrace_dense_spots.py`, `make_object_boxes.py` | 광선 추적(손으로 정한 자리, 촘촘한 자리)과 물체 상자 |
+| `ring_antenna_nec2.py`, `head_antenna_nec2.py`, `add_front_end_gain.py` | NEC2 안테나 표: 선 모형과 풀이, 머리 XT40W40r의 소자 · 케이블 · 부품 금속, 앞단 이득과 표 이름 |
+| `antenna_pattern_3d.py`, `synthesize_csi.py` | 안테나 응답 보간, 신호 합성(AX210의 패킷마다 위상 뒤집힘과 기준 체인, 보정 잔차, 잡음)과 하드웨어 위험 모형 |
+| `estimator_engine.py` | 3차원 추정기(방 지도를 반영한 우도, 두 편파, 국소 정밀 추정). 평면파가 기본이고 구면파도 된다 |
+| `head_config.py`, `run_room_localization.py`, `score_3d_error.py`, `diagnose_error_sources.py`, `compare_map_fusion_rules.py` | 설정 `XT40W40r_p2`, 벽 · 가구 위 네 자리 실행, 3차원 채점과 짝 부트스트랩, 오차 원인 진단, 자리별 지도를 합치는 규칙 비교 |
+| `run_move_closer.py`, `score_move_closer.py`, `direction_error_move_closer.py`, `score_toilet_stall_procedure.py`, `diagnose_by_elevation.py`, `diagnose_visible_spot.py`, `diagnose_by_camera_height.py` | 다가가 재기 실행, 채점, 방향 오차, 칸마다 한 번 절차 채점, 진단(고각별, 보이는 자리, 높이별) |
+| `cable_length_budget.py` | 안테나 케이블 길이 셈 |
+
+`head_cover/`:
+
+| 파일 | 하는 일 |
+|---|---|
+| `cover_far_field_fdtd.py`, `thin_wall_medium.py` | 덮개가 있을 때와 없을 때의 먼 거리 전계(Meep FDTD), 격자보다 얇은 벽을 유효 매질로 넣기 |
+| `make_cover_tables.py`, `cover_sensitivity_table.py`, `compare_cover_pair.py`, `check_grid_resolution.py` | 덮개 영향의 크기, 덮개를 넣은 안테나 표, 경우별 표, 격자 확인 |
+| `check_slab_normal_incidence.py`, `check_slab_oblique_incidence.py`, `check_thin_shell_2d.py` | 얇은 판과 껍질로 한 계산 검증 |
+| `antenna_detune_fdtd.py`, `antenna_detune_table.py` | 가까운 PLA가 필름 안테나의 공진을 옮기는 정도(어림) |
+| `run_cover_localization.py`, `score_cover_localization.py`, `compare_single_vs_17_source.py` | 덮개가 있을 때와 없을 때의 위치 추정 비교와 판정 |
+
+추정기는 광선 추적 결과를 직접 읽지 않는다. 합성한 신호와, 사용자가 실제로 알 수 있는 것(방의 벽 · 천장 · 바닥 위치, 수신기 자세와 그 오차, 안테나 표)만 받는다.
+
+## 7. 핵심 결과 (계산값)
+
+| 물은 것 | 결과 | 근거 |
+|---|---|---|
+| 벽 · 가구 위 네 자리 | 3차원 0.5 m 안 63.3% (따로 둔 방 8개, 카메라 960대) | 3차원-최선-구조-결과 17절 |
+| 다가가 재기(벽 쪽 두 자리 뒤 가까이 두 곳) | 0.5 m 안 80.6%, 0.3 m 안 73.0%, 0.2 m 안 62.9%, 오차 중앙값 0.13 m | 같은 곳 |
+| 공간 종류별(다가가 재기, 0.5 m 안) | 목욕탕 94.2%, 숙박 89.4%, 탈의실 80.0%, 화장실 61.3% | 같은 곳 |
+| 덮개 H21을 씌우면 | 방 17개, 카메라 2,040대에서 63.5% 대 63.4%. 차이 −0.1 %p(95% 구간 −0.9~+0.8)로, 미리 적은 기준에서 "차이 없음" | 머리-덮개-결과 0절 |
+| 덮개가 안테나 응답을 바꾸는 크기 | 2.4 GHz에서 위상 2.6°, 세기 0.33 dB. 5 GHz는 그 세 배쯤(7.8°, 1.0 dB)으로 어림 | 머리-덮개-결과 4절 |
+
+- 금속 칸막이 화장실은 종류마다 0.5 m 안 80%라는 목표(G4)에 못 미친다.
+- 5 GHz에서는 이 머리로 위치 추정을 계산하지 않았다.
+- 실물 보정 정확도, 폰 AR이 주는 수신기 자세의 정확도는 계산에 가정으로만 들어 있다.
+
+## 8. 정리한 뒤 확인한 것 (2026-12-13)
+
+코드를 덜어낸 뒤에도 같은 값이 나오는지, 같은 입력으로 다시 돌려 정리 전 결과와 견줬다. 클라우드 CPU(NumPy)에서 돌렸다.
+
+| 확인한 것 | 방법 | 결과 |
+|---|---|---|
+| 안테나 표 | `head_antenna_nec2.py`와 `add_front_end_gain.py`로 다시 만들어 12-01의 표와 비교 | 세 자세의 항목 63개(자세마다 21개)가 모두 비트 단위로 같다 |
+| 벽 · 가구 위 네 자리 | `run_room_localization.py goshiwon_a design 2g4 0 XT40W40r_p2` | 12-08에 같은 입력으로 낸 결과와 숫자 배열 19개가 모두 같다(0.5 m 안 95.0%, 중앙값 0.23 m). 설정 이름을 적은 글자 항목만 다르다 |
+| 다가가 재기 | `run_move_closer.py` 같은 방, 4.4절의 설정 | 12-01의 결과 파일과 배열 29개가 모두 같다(가까이 두 곳 더 잰 뒤 0.5 m 안 90.0%) |
+| 채점 | `score_move_closer.py`를 12-01의 결과 파일 24개(따로 둔 방 8개, 시드 3개)에 돌림 | 결과 문서 17절의 숫자가 그대로 나온다(다가가 재기 0.5 m 안 80.6%, 0.3 m 안 73.0%, 0.2 m 안 62.9%, 중앙값 0.13 m, 벽 · 가구 위 네 자리 63.3%) |
+| 그 밖의 채점 · 진단 | `score_3d_error.py`, `diagnose_error_sources.py`, `compare_map_fusion_rules.py`, `direction_error_move_closer.py`, `diagnose_by_camera_height.py`, `diagnose_visible_spot.py`, `diagnose_by_elevation.py`, `score_toilet_stall_procedure.py` | 모두 오류 없이 돈다 |
+| 덮개 위치 추정 | `head_cover/run_cover_localization.py design BASE BASE,F12e goshiwon_a 0` | 12-08 결과와 배열 19개가 모두 같다(덮개 없음과 덮개 있음 두 결과 모두) |
+| 케이블 길이 셈 | `cable_length_budget.py xt2 88.9` | `results/cable_length_budget_XT40W40.txt`와 같다 |
+| 방 정의 | `room_metadata.py`의 출력 | 정리 전과 같다 |
+| 광선 추적 | `raytrace_rooms.py`, `raytrace_dense_spots.py`로 goshiwon_a 시드 0을 다시 만듦 | 방 크기, 수신 자리, 카메라 자리와 숨긴 방식은 저장된 자료와 같다. 경로 값은 아래 설명처럼 비트 단위로는 같지 않다 |
+
+광선 추적은 같은 코드를 두 번 돌려도 경로 값이 조금 다르다. Sionna RT가 광선을 뽑는 순서가 실행마다 달라서이고, 이번 정리 때문에 생긴 차이가 아니다(정리 전 코드와 정리 후 코드, 정리 후 코드 두 번을 견줘 확인했다). 노트북에서 만든 자료와 견주면 링크 세기 차이의 중앙값은 0.000 dB이고, 약한 링크 몇 개에서만 크게 다르다(벽 · 가구 위 자리에서 최대 5.2 dB, 촘촘한 자리에서 95%가 0.21 dB 안, 최대 17 dB).
+
+이 차이가 위치 추정에 주는 영향도 같은 방에서 봤다. 새로 만든 광선 추적 자료 두 벌로 `run_room_localization.py`를 돌리면 네 자리 추정은 카메라 40대 가운데 3대가 0.14~0.29 m 움직였고 0.5 m 안 비율은 95.0%로 같았다. 두 자리 추정은 10~11대가 움직였고 0.5 m 안 비율이 67.5%에서 60.0%와 62.5%로 달라졌다. 그러므로 **이 폴더의 숫자를 그대로 다시 내려면 그때의 광선 추적 자료가 있어야 한다.** 자료를 새로 만들면 파일 하나(카메라 40대)의 값은 몇 %p 달라질 수 있다. 12-01과 12-08에 쓴 자료는 저장소에 올리지 않았다(팀 노트북에 있다). 그 자료로 다시 돌리려면 `simulation/data_real/`에 두거나(git이 올리지 않는다) 환경 변수 `DATA_ROOT`로 자리를 알려 준다.
+
+## 9. 알아 둘 함정
+
+- 안테나 모형은 막대 다이폴로 필름 안테나를 대신한다. 실제 필름 안테나의 패턴과 다를 수 있다.
+- 부품 금속 모형은 스위치 기판, 컴퓨터 기판, 모터 덩어리를 가운데에 쌓은 가정이다. CAD의 실제 자리(구동 탑 안의 감속기와 모터, 받침 안의 보조배터리)와 다르다. PLA 뼈대와 상자도 안테나 표에 없다. 덮개 계산에서 뼈대만으로도 응답이 덮개의 두세 배 바뀌는 것으로 어림됐으므로([머리_덮개_결과.md](머리_덮개_결과.md)), 실물 보정표가 중요하다.
+- 이 머리의 안테나 표는 2.4 GHz뿐이다. `head_antenna_nec2.py`는 `5g`도 받지만 이 머리로는 돌려 확인하지 않았다.
+- 다가가 재기는 방마다 만든 자리 격자(높이 3층)에서 자리를 고른다. 그 자리에 가구가 있는지는 보지 않는다(삼각대가 있다고 둔 계산이다). 가구 위에만 놓는 운영은 따로 계산해야 한다.
+- 기본 신호 합성은 평면파다. 끄덕이는 자세 사이에 고리 중심이 움직이는 것(시차)은 평면파 신호에 없다. 구면파는 조건에 `near=True`를 넣는다(`estimator_engine.NearPat`).
+- 광선 추적은 돌릴 때마다 경로 값이 조금 달라진다(8절). 같은 숫자를 다시 내려면 같은 광선 추적 자료를 쓴다.
+- Sionna RT는 두께 6 mm 유리판 뒤에서 직접파를 아예 내지 않는다. 카메라에서 5 mm 안쪽에 면이 있어도 같다. 유리 뒤 카메라의 결과는 실제보다 불리하다.
+- NEC2에서 굵은 선(케이블 묶음, 반지름 1.5~2 mm)을 반지름의 2.5배보다 짧게 나누면 계산이 틀어진다. `head_antenna_nec2.py`의 `thin_fix`가 이를 막는다.
+- 1기로 차례로 재는 것은 계산에서 동시에 잰 것과 같다(장면이 그대로이고 카메라가 계속 보낸다고 둔다).
+- 합격선(공간 종류마다 0.5 m 안 80%)은 결과를 본 뒤 바꾸지 않는다.
+
+## 10. 저장소에 없는 계산
+
+- **수신기를 옮기는 횟수를 줄이는 절차 검증(2026-12-08).** 앱이 첫 자리를 고르고 멈춤 판정을 넣은 절차를 같은 머리, 같은 방에서 계산했다. 절차를 아직 정하지 않아 코드와 결과를 올리지 않았다.

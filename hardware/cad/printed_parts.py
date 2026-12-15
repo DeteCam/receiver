@@ -1121,6 +1121,12 @@ def plinth_tray():
     for (x, y) in PEG_PTS:                                                       # wall-bracket peg holes
         add.append(C(7.0, (x, y, zf - 0.1), (x, y, zf + 7.0)))
         cut.append(C(4.2, (x, y, PL_Z0 - 0.1), (x, y, PL_Z0 + 6.0)))
+        # 12-16: slot for the 45 deg rib under the peg tip (toward -x), PEG_SLOT_C all round; the pad keeps the floor
+        # at least 1.9 mm thick over it outside the boss (the slot is 2.5 mm high where it leaves the boss)
+        w, e = PEG_RIB_T / 2 + PEG_SLOT_C, PEG_TIP + PEG_H + PEG_SLOT_C * math.sqrt(2.0)
+        cut.append(XZ([(x - 3.0, PL_Z0 - 0.1), (x - e - 0.1, PL_Z0 - 0.1), (x - e + 6.0, PL_Z0 + 6.0), (x - 3.0, PL_Z0 + 6.0)],
+                      y - w, y + w))                                             # ends at the top of the hole
+        add.append(B(x - 9.0, x - 6.0, y - 2.6, y + 2.6, zf - 0.1, zf + 2.0))
     for (x, y) in FEET:                                                          # rubber feet: seat, hole, nut boss
         add.append(C(4.5, (x, y, zf - 0.1), (x, y, zf + 3.0)))
         cut.append(C(FOOT_HOLE, (x, y, PL_Z0 - 0.1), (x, y, zf + 3.1)))
@@ -1353,6 +1359,12 @@ def battery_door():
 
 # ================================================================ wall
 PEG_R, PEG_TIP = 3.9, 4.1                   # wall-bracket pegs: radius, distance of the 45 deg tip from the axis (toward -x)
+PEG_H = 5.0                                 # height of the pegs over the shelf (5.0 mm into the 6.0 mm holes of the tray)
+# 12-16 (outside re-review): the tip line of each peg was still a 4.8 mm cantilever of one layer in the print (the peg
+# sticks out of the upright shelf face, and only its root touches it). A 45 deg rib under the tip (world -x = print
+# down) now carries the whole tip line from the shelf face. The tray has a slot of the same shape at the mouth of each
+# peg hole, PEG_SLOT_C wider all round, and a small pad inside so that its floor stays closed over the slot.
+PEG_RIB_T, PEG_SLOT_C = 1.6, 0.3
 
 
 def _peg_outline(n=24):
@@ -1384,8 +1396,11 @@ def wall_bracket():
     # 12-15 (GC-04): the pegs lie horizontal in the print (world -x is down), so their underside drooped. Teardrop
     # section: the round r PEG_R on the upper side, and on the lower side two 45 deg faces that meet PEG_TIP from the
     # axis (inside the unchanged r 4.2 hole of the tray)
-    pegs = [XY([(x + px, y + py) for (px, py) in _peg_outline()], z_shelf - 0.1, z_shelf + 5.0) for (x, y) in PEG_PTS]
-    s = U(plate, shelf, *gus, *pegs)
+    pegs = [XY([(x + px, y + py) for (px, py) in _peg_outline()], z_shelf - 0.1, z_shelf + PEG_H) for (x, y) in PEG_PTS]
+    ribs = [XZ([(x - PEG_TIP + 0.4, z_shelf - 0.1), (x - PEG_TIP - PEG_H - 0.1, z_shelf - 0.1), (x - PEG_TIP - PEG_H, z_shelf),
+                (x - PEG_TIP, z_shelf + PEG_H), (x - PEG_TIP + 0.4, z_shelf + PEG_H)], y - PEG_RIB_T / 2, y + PEG_RIB_T / 2)
+            for (x, y) in PEG_PTS]                          # 12-16: 45 deg rib under the tip line (see PEG_RIB_T)
+    s = U(plate, shelf, *gus, *pegs, *ribs)
     cut = []
     for y in (yc - 30.0, yc + 30.0):                                             # keyholes
         cut.append(C(4.5, (WALL_X - 1, y, -128.0 + dz), (WALL_X + 7, y, -128.0 + dz)))

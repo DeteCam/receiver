@@ -52,30 +52,26 @@ def docs():
     parts = {r["번호"]: r for r in md_table(asm, "번호")}
     screws = {r["기호"]: r for r in md_table(asm, "기호")}
     ports = {int(r["소자"]): r for r in md_table(asm, "소자")}
-    plates, by_key = [], {}
+    plates, keys = [], set()
     for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
         key = r["판"].split("_")[0]
+        if key in keys:                                 # 12-16: one file per plate (06판 too), all for the textured PEI sheet
+            raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
+        keys.add(key)
         codes = re.findall(r"\b([HBW]\d+[a-c]?)\b", r["올리는 부품"])
-        if key in by_key:                               # the same plate for the other sheet (06판: textured or smooth)
-            p = by_key[key]
-            p["parts"] += [c for c in codes if c not in p["parts"]]
-            if r["판 종류"] not in p["sheet"]:
-                p["sheet"] += " 또는 " + r["판 종류"]
-            p["what"] = p["what"].split(". ")[0] + ". 텍스처 판용과 매끈한 판용 파일이 있고, 프린터에 끼운 판에 맞는 것 하나만 뽑는다"
-            continue
-        p = dict(key=key, name=re.sub(r"_(텍스처판|매끈한판)$", "", r["판"]), parts=codes, sheet=r["판 종류"], time=r["시간"],
-                 grams=r["필라멘트"], what=r["올리는 부품"])
-        by_key[key] = p
-        plates.append(p)
+        plates.append(dict(key=key, name=r["판"], parts=codes, sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
+                           what=r["올리는 부품"]))
     return parts, screws, ports, plates
 
 
 def sd_files():
-    """Plate key ('06판') -> (number on the SD card, 'file' or 'file 또는 file'), from web_viewer_notes.SD_ORDER."""
+    """Plate key ('06판') -> (number on the SD card, file), from web_viewer_notes.SD_ORDER (one file per plate)."""
     out = {}
     for f, key in I.SD_ORDER:
-        out.setdefault(key, (int(f[:2]), []))[1].append(f)
-    return {k: (n, " 또는 ".join(fs)) for k, (n, fs) in out.items()}
+        if key in out:
+            raise SystemExit(f"two SD card files for {key} in web_viewer_notes.SD_ORDER")
+        out[key] = (int(f[:2]), f)
+    return out
 
 
 # ---------------------------------------------------------------- what every item is
@@ -126,12 +122,15 @@ def build_info(scene, parts, screws, ports, plates):
         elif n.startswith("film_"):
             k = int(n[5:])
             if k == 16:
-                info[n] = dict(name="기준 안테나 필름", kind="안테나", note="가운데 날개(H10c)의 방 쪽 면에 붙인다. 두 단 사이 가운데 높이(고리 중심)에 세워진다. "
+                info[n] = dict(name="기준 안테나 필름", kind="안테나", note="가운데 날개(H10c)의 방 쪽 면(출력할 때 판에 닿은 면)에 붙인다. "
+                               "붙이기 전에 다른 날개처럼 필름 자리를 물사포로 갈고 알코올(IPA)로 닦는다. 두 단 사이 가운데 높이(고리 중심)에 세워진다. "
                                "Molex 146153 300 mm판, 35 × 9 mm, 제 접착면(3M 9077)으로 붙인다.")
             else:
                 tier = "위" if k % 2 == 0 else "아래"
                 info[n] = dict(name=f"필름 안테나 · 소자 {k}", kind="안테나",
-                               note=f"{tier} 단 날개의 매끈한 면(출력할 때 판에 닿은 면, 설치하면 위를 봄)에 붙인다. 필름 모서리를 날개의 작은 홈 네 곳에 맞추고, "
+                               note=f"{tier} 단 날개에서 출력할 때 판에 닿은 면(설치하면 위를 봄)에 붙인다. 이 면에는 텍스처 판의 무늬가 남으므로, "
+                                    "붙이기 전에 필름 자리(작은 홈 네 곳이 표시하는 9 × 35 mm)만 물을 묻힌 사포 #600, #1000, #2000 순서로 무늬가 "
+                                    "없어질 때까지 갈고, 말린 뒤 알코올(IPA)로 닦는다. 필름 모서리를 날개의 작은 홈 네 곳에 맞추고, "
                                     "케이블이 고리 안쪽을 보게 한 뒤 30초 눌러 준다. Molex 146153 300 mm판, 35 × 9 mm.")
             of[n] = n
         elif n.startswith("ufl_"):

@@ -55,8 +55,6 @@ VARIANTS = {
                sparse_infill_pattern="zig-zag", enable_support="0", curr_bed_type="Textured PEI Plate"),
     "거치대": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="30%",
                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
-    "매끈한판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
-                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="High Temp Plate"),
     # 머리 덮개: 벽 1.2 mm에 가는 잔줄 120개(두께 0.93~1.48 mm)가 있다. 보통 벽 생성(classic)으로는 틈 메움 선이
     # 수십만 개 생기므로, 선 굵기를 바꿔 가며 채우는 Arachne로 벽을 만든다.
     # outer_wall_line_width 0.65: 기본 0.42 mm 선이면 Arachne가 잔줄마다 안쪽에 셋째 선을 넣어, 층마다 짧은 섬이 120개,
@@ -70,17 +68,23 @@ VARIANTS = {
     "덮개": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", wall_generator="arachne",
                outer_wall_line_width="0.65", min_bead_width="100%", min_feature_size="85%"),
-    "텍스처판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
-                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
 }
 
-# 판 이름: (설명, 설정 묶음, 미리보기 색, [(STL 이름, 가운데 x, 가운데 y, 돌리는 각도)])
+# 부품 하나에만 덧씌우는 설정(프로젝트 파일의 개체 설정으로 들어간다. 같은 판의 다른 부품은 판 설정을 그대로 쓴다)
+# B2: 감속기 칸 천장(출력 높이 107 mm)은 한쪽(탑 덮개 B3 쪽)이 열린 40.5 x 46.5 mm 다리다. 다리 방향을 슬라이서에 맡기면
+# 선이 46.5 mm 쪽으로 깔려, 선 끝 한쪽이 같은 층의 열린 가장자리(그 자체가 40 mm 다리) 위에만 걸린다. 90도로 정하면
+# 선이 40.5 mm 쪽으로 깔려 두 끝이 모두 옆벽 위에 놓인다. B2의 다른 다리(높이 51 mm의 앞벽 띠, 감속기 받침 홈 위)도
+# 이 방향이 원래 방향이고, 덮개 나사 구멍 위 다리는 구멍을 가로지르게 되어 짧아진다.
+# 판 전체에 90도를 주면 B5 · H4의 작은 다리가 6~7 mm로 길어져서, B2에만 준다.
+B2_BRIDGE = {"bridge_angle": "90"}
+
+# 판 이름: (설명, 설정 묶음, 미리보기 색, [(STL 이름, 가운데 x, 가운데 y, 돌리는 각도[, 부품 설정])])
 PLATES = {
     "01판_받침통": ("B1 받침 통, B4 배터리 문", "기본", NAVY,
                [("B1_plinth_tray", 128.0, 172.0, 90), ("B4_battery_door", 128.0, 55.0, 0)]),
     "02판_덮개판과탑": ("B2 덮개판 + 두 탑(감속기 · 축 힘을 받아 벽 4겹 · 채움 40%), B5 축받이 뚜껑, H4 오른쪽 허브, H5 왼쪽 속 빈 축, H6 축 고리",
                   "튼튼", NAVY,
-                  [("B2_deck_towers", 128.0, 172.0, 90), ("B5_tower_cap", 45.0, 55.0, 0), ("H4_hub_right", 105.0, 55.0, 0),
+                  [("B2_deck_towers", 128.0, 172.0, 90, B2_BRIDGE), ("B5_tower_cap", 45.0, 55.0, 0), ("H4_hub_right", 105.0, 55.0, 0),
                    ("H5_trunnion_left", 160.0, 55.0, 0), ("H6_trunnion_clip", 210.0, 55.0, 0)]),
     "03판_상자통": ("H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠", "기본", WHITE,
                [("H1_box_tray", 85.0, 140.0, 0), ("H3_sp16t_bridge", 200.0, 140.0, 0), ("H20_tmc_finger", 200.0, 45.0, 0)]),
@@ -89,12 +93,9 @@ PLATES = {
                  ("H12_rail_buttress", 215.0, 100.0, 0)]),
     "05판_고리판": ("H9 위 고리 판, H16 아래 고리 판(지름 140 mm 둘을 대각선으로)", "기본", WHITE,
                [("H9_plate_upper", 73.0, 90.0, 0), ("H16_plate_lower", 183.0, 183.0, 0)]),
-    "06판_날개_매끈한판": ("H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개. 매끈한 판(Smooth PEI = High Temp Plate)용. 판에 닿은 면에 필름을 붙인다",
-                     "매끈한판", WHITE, [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
-                                         ("H10c_fin_centre", 128.0, 50.0, 0)]),
-    "06판_날개_텍스처판": ("6판과 같다. 매끈한 판이 없을 때만 쓴다(필름 붙는 면이 거칠어진다)", "텍스처판", WHITE,
-                     [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
-                      ("H10c_fin_centre", 128.0, 50.0, 0)]),
+    "06판_날개": ("H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개. 판에 닿은 면에 필름을 붙인다(붙이기 전에 필름 자리를 물사포로 간다)",
+              "기본", WHITE, [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
+                            ("H10c_fin_centre", 128.0, 50.0, 0)]),
     "07판_기둥": ("H7 가운데 기둥(키 96 mm, 브림 5 mm), H11 기둥 덧대, H12는 4판", "튼튼_브림", WHITE,
               [("H7_column", 70.0, 140.0, 0), ("H11_column_sleeve", 140.0, 140.0, 0)]),
     "08판_다리": ("H13 다리 3개(채움 100%)", "꽉참", WHITE, [("H13_posts_x3", 128.0, 140.0, 0)]),
@@ -129,7 +130,8 @@ def profiles(variant, tmp):
 def place(stl_dir, items, tmp):
     """STL을 돌리고 옮겨서 임시 폴더에 다시 저장한다. (파일, 위에서 본 모양, 높이, 첫 층 범위)"""
     files, shapes, heights, firsts = [], [], [], []
-    for i, (name, cx, cy, rot) in enumerate(items):
+    for i, it in enumerate(items):
+        name, cx, cy, rot = it[:4]
         m = trimesh.load(os.path.join(stl_dir, name + ".stl"), force="mesh")
         if rot:
             m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(rot), [0, 0, 1]))
@@ -151,7 +153,8 @@ def place(stl_dir, items, tmp):
 def layout_problems(items, shapes):
     """적은 자리가 판 안에 있고, 금지 구역을 피하고, 서로 떨어져 있는지"""
     probs, gap_min, edge_min = [], 1e9, 1e9
-    for (name, cx, cy, rot), s in zip(items, shapes):
+    for it, s in zip(items, shapes):
+        name = it[0]
         x0, y0, x1, y1 = s.bounds
         edge = min(x0, BED - x1, BED - y1)
         edge_min = min(edge_min, edge, y0)
@@ -218,8 +221,46 @@ def gcode_facts(text):
     d["settings"] = {k: t(k) for k in ("layer_height", "wall_loops", "wall_generator", "sparse_infill_density", "sparse_infill_pattern",
                                        "top_shell_layers", "bottom_shell_layers", "enable_support", "curr_bed_type",
                                        "nozzle_temperature", "printer_model", "filament_type", "brim_type", "brim_width",
-                                       "outer_wall_line_width", "min_bead_width", "min_feature_size")}
+                                       "outer_wall_line_width", "min_bead_width", "min_feature_size", "bridge_angle")}
     return d
+
+
+def object_settings(proj, items):
+    """부품 설정(PLATES의 다섯째 값)을 프로젝트 파일의 개체 설정(Metadata/model_settings.config)에 넣는다.
+    돌려주는 값: {STL 이름: 프로젝트 파일에 실제로 들어간 설정}"""
+    want = {it[0] + ".stl": it[4] for it in items if len(it) > 4 and it[4]}
+    if not want:
+        return {}
+    name = "Metadata/model_settings.config"
+    zin = zipfile.ZipFile(proj)
+    cfg = zin.read(name).decode()
+    out = []
+    for block in re.split(r"(?=<object id=)", cfg):
+        m = re.match(r'<object id="\d+">\s*<metadata key="name" value="([^"]+)"/>', block)
+        if m and m.group(1) in want:
+            add = "".join('\n    <metadata key="%s" value="%s"/>' % kv for kv in want[m.group(1)].items())
+            block = block.replace(m.group(0), m.group(0) + add, 1)
+        out.append(block)
+    cfg = "".join(out)
+    tmpf = proj + ".tmp"
+    with zipfile.ZipFile(tmpf, "w") as zout:
+        for it in zin.infolist():
+            data = cfg.encode() if it.filename == name else zin.read(it.filename)
+            zout.writestr(it, data, compress_type=it.compress_type)
+    zin.close()
+    os.replace(tmpf, proj)
+    return read_object_settings(proj, want)
+
+
+def read_object_settings(proj, want):
+    cfg = zipfile.ZipFile(proj).read("Metadata/model_settings.config").decode()
+    got = {}
+    for block in re.split(r"(?=<object id=)", cfg):
+        m = re.match(r'<object id="\d+">\s*<metadata key="name" value="([^"]+)"/>', block)
+        if m and m.group(1) in want:
+            head = block.split("<part ", 1)[0]
+            got[m.group(1)] = {k: v for k, v in re.findall(r'<metadata key="([^"]+)" value="([^"]*)"/>', head) if k in want[m.group(1)]}
+    return got
 
 
 def fix_model_id(gc, model="BL-P001"):
@@ -253,6 +294,10 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     rc1 = run(common + ["--orient", "0", "--arrange", "0", "--export-3mf", proj] + files, tmp, os.path.join(tmp, "1.log"))
     if rc1 != 0 or not os.path.exists(proj):
         return dict(name=name, ok=False, error="프로젝트 만들기 실패 (%d) %s" % (rc1, probs), log=open(os.path.join(tmp, "1.log")).read()[-1200:])
+    obj_set = object_settings(proj, items)
+    for it in items:
+        if len(it) > 4 and it[4] and obj_set.get(it[0] + ".stl") != it[4]:
+            probs.append("%s 부품 설정이 프로젝트 파일에 들어가지 않음 (%s)" % (it[0], obj_set.get(it[0] + ".stl")))
     rc2 = run(common + ["--slice", "0", "--min-save", "--export-3mf", gc, proj], tmp, os.path.join(tmp, "2.log"))
     if rc2 != 0 or not os.path.exists(gc):
         return dict(name=name, ok=False, error="슬라이스 실패 (%d) %s" % (rc2, probs), log=open(os.path.join(tmp, "2.log")).read()[-1200:])
@@ -328,7 +373,8 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
                sec=round(sp["total_predication"]), model_sec=round(sp["main_predication"]),
                g=round(sum(x["total_used_g"] for x in sp["filaments"]), 2), m=round((f["length_mm"] or 0) / 1000.0, 2),
                layers=f["layers"], max_z=f["max_z"], features=f["features"], settings=st, placed=placed, extent=f["extent"],
-               gap_min=gap_min, edge_min=edge_min, notices=[w[0] for w in warns], printer_model_id=model_id, problems=probs)
+               gap_min=gap_min, edge_min=edge_min, notices=[w[0] for w in warns], printer_model_id=model_id, object_settings=obj_set,
+               problems=probs)
     shutil.copy(proj, os.path.join(out, "project", name + ".3mf"))
     shutil.copy(gc, os.path.join(out, "gcode", name + ".gcode.3mf"))
     for key, suffix in (("Metadata/plate_%d.png" % i, ""), ("Metadata/top_%d.png" % i, "_위에서")):
@@ -343,7 +389,9 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
 
 
 def hm(s):
-    return "%d시간 %02d분" % (s // 3600, (s % 3600) // 60) if s >= 3600 else "%d분" % round(s / 60.0)
+    """초를 가장 가까운 분으로 적는다(print/README.md, SD 카드의 00_READ_ME.txt와 같은 방법)."""
+    m = int((s + 30) // 60)
+    return "%d시간 %02d분" % (m // 60, m % 60) if m >= 60 else "%d분" % m
 
 
 if __name__ == "__main__":

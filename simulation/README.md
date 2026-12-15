@@ -50,6 +50,7 @@
 | `head_cover/` | 머리 덮개 계산(Meep FDTD, 덮개를 넣은 안테나 표, 위치 추정 비교) |
 | `계획_2026-12-01_3차원_최선_구조.md`, `3차원_최선_구조_결과.md` | 3차원 위치 오차를 줄이는 방법의 계획서와 결과 |
 | `계획_2026-12-08_머리_덮개.md`, `머리_덮개_결과.md` | 머리 덮개 계산의 계획서와 결과 |
+| `계획_2026-12-16_체인_B_잡음_민감도.md` | 체인 B의 잡음(감쇠기 2와 카메라 세기)이 3차원 위치 추정에 주는 영향의 계획서와 결과 |
 | `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
 | `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
 
@@ -150,6 +151,16 @@ GPU 한 줄로 돌릴 때는 `bash run_queue.sh &`로 줄을 열고 `bash add_to
 python3 localization_3d/cable_length_budget.py xt2 88.9  # 출력: results/cable_length_budget_XT40W40.txt
 ```
 
+### 4.8 체인 B 잡음 민감도와 보정 송신 편파 진단
+
+계획과 결과는 [계획_2026-12-16_체인_B_잡음_민감도.md](계획_2026-12-16_체인_B_잡음_민감도.md)에 있다.
+
+```
+python3 localization_3d/run_snr_sensitivity.py $HELD 2g4 0,1,2 base,pad6,pad6_m10,pad6_p10 snr_sens
+python3 localization_3d/score_3d_error.py --scenes $HELD base=snr_sens/XT40W40r_p2_base pad6=snr_sens/XT40W40r_p2_pad6 m10=snr_sens/XT40W40r_p2_pad6_m10 p10=snr_sens/XT40W40r_p2_pad6_p10
+python3 localization_3d/diagnose_calibration_polarization.py  # 보정 송신 편파마다 기준 안테나 세기와 체인 가르기 여유(평면파 하나, 방 반사 없음)
+```
+
 ## 5. 장면
 
 - 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
@@ -174,6 +185,7 @@ python3 localization_3d/cable_length_budget.py xt2 88.9  # 출력: results/cable
 | `head_config.py`, `run_room_localization.py`, `score_3d_error.py`, `diagnose_error_sources.py`, `compare_map_fusion_rules.py` | 설정 `XT40W40r_p2`, 벽 · 가구 위 네 자리 실행, 3차원 채점과 짝 부트스트랩, 오차 원인 진단, 자리별 지도를 합치는 규칙 비교 |
 | `run_move_closer.py`, `score_move_closer.py`, `direction_error_move_closer.py`, `score_toilet_stall_procedure.py`, `diagnose_by_elevation.py`, `diagnose_visible_spot.py`, `diagnose_by_camera_height.py` | 다가가 재기 실행, 채점, 방향 오차, 칸마다 한 번 절차 채점, 진단(고각별, 보이는 자리, 높이별) |
 | `cable_length_budget.py` | 안테나 케이블 길이 셈 |
+| `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
 
 `head_cover/`:
 
@@ -196,6 +208,7 @@ python3 localization_3d/cable_length_budget.py xt2 88.9  # 출력: results/cable
 | 공간 종류별(다가가 재기, 0.5 m 안) | 목욕탕 94.2%, 숙박 89.4%, 탈의실 80.0%, 화장실 61.3% | 같은 곳 |
 | 덮개 H21을 씌우면 | 방 17개, 카메라 2,040대에서 63.5% 대 63.4%. 차이 −0.1 %p(95% 구간 −0.9~+0.8)로, 미리 적은 기준에서 "차이 없음" | 머리-덮개-결과 0절 |
 | 덮개가 안테나 응답을 바꾸는 크기 | 2.4 GHz에서 위상 2.6°, 세기 0.33 dB. 5 GHz는 그 세 배쯤(7.8°, 1.0 dB)으로 어림 | 머리-덮개-결과 4절 |
+| 체인 B 잡음(벽 · 가구 위 네 자리, 따로 둔 방 8개, 시드 0, 카메라 320대) | 감쇠기 2를 잡음에 넣어도 0.5 m 안 64.4%(넣지 않은 것 63.4%)로 같다. 카메라가 10 dB 약하면 58.1%(짝 차이 −6.2%p, 95% 구간 −11.2~−0.9), 10 dB 세면 63.7%(−0.6%p) | 계획-2026-12-16-체인-B-잡음-민감도 5절 |
 
 - 금속 칸막이 화장실은 종류마다 0.5 m 안 80%라는 목표(G4)에 못 미친다.
 - 5 GHz에서는 이 머리로 위치 추정을 계산하지 않았다.
@@ -231,6 +244,7 @@ python3 localization_3d/cable_length_budget.py xt2 88.9  # 출력: results/cable
 - 광선 추적은 돌릴 때마다 경로 값이 조금 달라진다(8절). 같은 숫자를 다시 내려면 같은 광선 추적 자료를 쓴다.
 - Sionna RT는 두께 6 mm 유리판 뒤에서 직접파를 아예 내지 않는다. 카메라에서 5 mm 안쪽에 면이 있어도 같다. 유리 뒤 카메라의 결과는 실제보다 불리하다.
 - NEC2에서 굵은 선(케이블 묶음, 반지름 1.5~2 mm)을 반지름의 2.5배보다 짧게 나누면 계산이 틀어진다. `head_antenna_nec2.py`의 `thin_fix`가 이를 막는다.
+- 잡음은 기준 체인 SNR(2.4 GHz 16.5 dB, `estimator_engine.ANCHOR_H4`)에 맞춰 자리 · 카메라 짝마다 고정한다. 거리나 가림에 따라 바뀌지 않는다. `synthesize_csi.py` 함수의 기본값(`snr_db=20`, `anchor_alpha=3.5`)은 쓰이지 않는다. 조건 `design`은 체인 B의 감쇠기 2를 잡음에 넣지 않는다(`sw_pad_db` 0). 그 영향은 4.8절의 계획서에 있다.
 - 1기로 차례로 재는 것은 계산에서 동시에 잰 것과 같다(장면이 그대로이고 카메라가 계속 보낸다고 둔다).
 - 합격선(공간 종류마다 0.5 m 안 80%)은 결과를 본 뒤 바꾸지 않는다.
 

@@ -658,15 +658,32 @@ def base_fix_checks(W, zf):
        "battery door B4 under the deck (no bridge strip over the door opening)",
        f"tray material over the opening {over:.2f} mm3 (was a 76.4 mm bridge, 2 mm high); the door bar ends {P.DECK_Z0 - bar[5]:.2f} mm under the "
        f"deck underside, its two bumps press {press:.2f} mm on it (overlap with B2 {v2:.2f} mm3, with B1 {v1:.3f} mm3)")
-    bad, sect = 0.0, 0.0
+    bad, sect, gap, rib_v, rib_top, floor = 0.0, 0.0, 1e9, 1e9, 1e9, 1e9
+    e = P.PEG_TIP + P.PEG_H + P.PEG_SLOT_C * math.sqrt(2.0)                      # slot face: d + h = e (d toward -x)
     for (x, y) in P.PEG_PTS:
-        peg = wb.intersect(P.B(x - 6.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 0.3, P.PL_Z0 + 5.5))
+        rib_box = P.B(x - P.PEG_TIP - P.PEG_H - 1.0, x - P.PEG_TIP + 0.45, y - P.PEG_RIB_T / 2 - 0.01, y + P.PEG_RIB_T / 2 + 0.01,
+                      P.PL_Z0 - 0.5, P.PL_Z0 + 6.0)
+        peg = wb.intersect(P.B(x - 6.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 0.3, P.PL_Z0 + 5.5)).cut(rib_box)
         bad += peg.cut(P.C(4.2 - 0.09, (x, y, P.PL_Z0 - 1.0), (x, y, P.PL_Z0 + 7.0))).Volume()
         sect = peg.intersect(P.B(x - 6.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 1.0, P.PL_Z0 + 2.0)).Volume()
+        # 12-16: the 45 deg rib under the tip line, and its slot in the tray
+        rib = wb.intersect(rib_box).intersect(P.B(x - 20, x + 20, y - 20, y + 20, P.PL_Z0 + 0.01, P.PL_Z0 + 6.0))
+        rib_v = min(rib_v, rib.Volume())
+        rb = bbox(rib)
+        rib_top = min(rib_top, rb[5] - P.PL_Z0)                                  # rib reaches the free end of the peg
+        near = P.B(x - 12.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 0.05, P.PL_Z0 + 6.0)
+        gap = min(gap, wb.intersect(near).distance(tray.intersect(near)))
+        for d in (7.0, 8.0, 9.0):                                                # tray floor left over the slot
+            h = e - d
+            col = tray.intersect(P.B(x - d - 0.05, x - d + 0.05, y - 1.1, y + 1.1, P.PL_Z0 + h + 0.01, P.PL_Z0 + h + 1.91)).Volume()
+            floor = min(floor, col / (0.1 * 2.2 * 1.9))
     vt = wb.intersect(tray).Volume()
-    ok(bad < 0.01 and vt < 0.01 and sect >= 35.0, "wall-bracket pegs (teardrop section) fit the peg holes of the tray",
+    rib_ok = rib_v >= 15.0 and abs(rib_top - P.PEG_H) < 0.01 and gap >= P.PEG_SLOT_C - 0.01 and floor > 0.99
+    ok(bad < 0.01 and vt < 0.01 and sect >= 35.0 and rib_ok, "wall-bracket pegs (teardrop section) fit the peg holes of the tray",
        f"peg r {P.PEG_R}, on its print-down side two 45 deg faces to a tip {P.PEG_TIP} mm from the axis, section {sect:.1f} mm2 "
-       f"(round: {math.pi * P.PEG_R ** 2:.1f}); all of it inside r 4.11 of the r 4.2 hole; W1 x B1 {vt:.3f} mm3")
+       f"(round: {math.pi * P.PEG_R ** 2:.1f}); all of it inside r 4.11 of the r 4.2 hole; W1 x B1 {vt:.3f} mm3. 12-16: a 45 deg rib "
+       f"({P.PEG_RIB_T} mm, {rib_v:.1f} mm3) under the tip line up to its free end ({rib_top:.2f} mm over the shelf) in a slot of the "
+       f"tray; nearest W1 to B1 over the shelf {gap:.2f} mm, tray floor over the slot at least 1.9 mm ({floor * 100:.0f} % filled)")
 
 
 def main():

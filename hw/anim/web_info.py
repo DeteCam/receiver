@@ -57,7 +57,16 @@ ITEMS = {
     "sp_pins": ("SP16T 제어 헤더(2줄 × 8)", "안테나", "CTRL1~9와 GND를 Pico에서 받는다. 헤더의 +5V · +3.3V 핀에는 아무것도 잇지 않는다(5 V는 XH 단자로만)."),
     "adapters": ("SMA–U.FL 어댑터 16개", "안테나", "SP16T 포트 16개에 손으로 돌려 끼운다. 안테나 케이블의 U.FL을 눈으로 보며 수직으로 눌러 꽂는다."),
     "jplugs": ("점퍼 ㄱ자 플러그(뚜껑 쪽 끝)", "안테나", "D5에서 윌킨슨 1 · 2와 감쇠기 2에 미리 꽂아 두는 점퍼 끝. 손으로 돌려 끼우고 살짝 당겨 헛돌지 않는지 본다."),
-    "jplugs_box": ("점퍼 ㄱ자 플러그(상자 쪽 끝)", "안테나", "D11에서 피그테일 A · B와 감쇠기 1에 꽂는 점퍼 끝. 감쇠기 1 쪽은 옆(왼쪽 축 쪽)으로 눕힌다."),
+    "jplug_att1": ("점퍼 ㄱ자 플러그(감쇠기 1 쪽 끝)", "안테나", "D11에서 선반의 감쇠기 1(SP16T 공통 포트)에 꽂는 J3 끝. 위가 아니라 옆(왼쪽 축 쪽, −y)으로 눕힌다."),
+    "jplugs_pig": ("점퍼 ㄱ자 플러그(피그테일 쪽 끝)", "안테나", "D11에서 상자 구석 받침의 피그테일 A · B에 꽂는 J1 · J4 끝. 뚜껑을 상자 위 3 cm쯤으로 내린 뒤에 꽂는다(점퍼 여유가 4~5 cm, 계산값)."),
+    "guide_spine_lo": ("등뼈(아래 단)", "안내", "선이 함께 지나가는 길을 보이려고 그린 띠다. 실물에는 없고, 선끼리 잇는 곳도 아니다. 케이블은 판 위에서 이 길을 따라 뒤쪽 묶음 구멍으로 간다."),
+    "guide_spine_up": ("등뼈(위 단)", "안내", "선이 함께 지나가는 길을 보이려고 그린 띠다. 실물에는 없고, 선끼리 잇는 곳도 아니다. 케이블은 판 위에서 이 길을 따라 뒤쪽 묶음 구멍으로 간다."),
+    "guide_hole_lo": ("묶음 구멍(아래 판)", "안내", "아래 판 뒤쪽의 7 × 6.5 mm 구멍을 보이려고 그린 테두리. 케이블 묶음이 여기로 내려간다."),
+    "guide_hole_up": ("묶음 구멍(위 판)", "안내", "위 판 뒤쪽의 7 × 6.5 mm 구멍을 보이려고 그린 테두리. 케이블 묶음이 여기로 내려간다."),
+    "guide_hole_mid": ("묶음 구멍(가운데 띠)", "안내", "가운데 띠의 구멍을 보이려고 그린 테두리. 위 단 케이블이 여기를 지난다."),
+    "guide_hole_lid": ("묶음 구멍(뚜껑)", "안내", "뚜껑 뒤쪽의 구멍을 보이려고 그린 테두리. 두 레일 사이로 내려온 케이블 묶음이 여기로 상자 안에 들어간다."),
+    "guide_drop_lo": ("묶음이 내려가는 길(아래 판 → 뚜껑)", "안내", "케이블 묶음이 아래 판 구멍에서 두 레일 사이를 따라 뚜껑 구멍까지 내려가는 길을 보이려고 그린 띠. 실물에는 없다."),
+    "guide_drop_up": ("묶음이 내려가는 길(위 판 → 아래 판)", "안내", "위 단 케이블 묶음이 위 판 구멍에서 가운데 띠 구멍을 지나 아래 판 구멍까지 내려가는 길을 보이려고 그린 띠. 실물에는 없다."),
     # ---- base
     "pdtrig": ("PD 트리거(15 V)", "받침",
                "보조배터리에서 15 V를 받아 낸다. 받침 앞쪽 칸의 낮은 벽 둘 사이에 USB-C가 배터리 문 쪽을 보게 놓고 케이블 타이로 감아 잡는다. "
@@ -92,38 +101,38 @@ ITEMS = {
 
 # wire item -> (label, one end, other end, cable).  The colours are the drawing's (빨강 = 15 · 5 V, 주황 = 3.3 V, 검정 = GND).
 WIRES = {
-    "dup_sp1": ("D1", "Pico 핀 4 (GP2)", "SP16T CTRL1 (헤더 2줄 L)", "듀폰 암–암 15 cm"),
-    "dup_sp2": ("D2", "Pico 핀 5 (GP3)", "SP16T CTRL2 (4줄 R)", "듀폰 암–암 15 cm"),
-    "dup_sp3": ("D3", "Pico 핀 6 (GP4)", "SP16T CTRL3 (3줄 R)", "듀폰 암–암 15 cm"),
-    "dup_sp4": ("D4", "Pico 핀 7 (GP5)", "SP16T CTRL4 (3줄 L)", "듀폰 암–암 15 cm"),
-    "dup_sp5": ("D5", "Pico 핀 9 (GP6)", "SP16T CTRL5 (2줄 R)", "듀폰 암–암 15 cm"),
-    "dup_sp6": ("D6", "Pico 핀 10 (GP7)", "SP16T CTRL6 (4줄 L)", "듀폰 암–암 15 cm"),
-    "dup_sp7": ("D7", "Pico 핀 11 (GP8)", "SP16T CTRL7 (5줄 R)", "듀폰 암–암 15 cm"),
-    "dup_sp8": ("D8", "Pico 핀 12 (GP9)", "SP16T CTRL8 (5줄 L)", "듀폰 암–암 15 cm"),
-    "dup_sp9": ("D9", "Pico 핀 14 (GP10)", "SP16T CTRL9 (6줄 R)", "듀폰 암–암 15 cm"),
-    "dup_spgnd": ("D10", "Pico 핀 3 (GND)", "SP16T GND (8줄 L)", "듀폰 암–암 15 cm, 검정"),
+    "dup_sp1": ("D1", "Pico 핀 4 (GP2)", "SP16T CTRL1 (헤더 2줄 L)", "듀폰 암–암 20 cm"),
+    "dup_sp2": ("D2", "Pico 핀 5 (GP3)", "SP16T CTRL2 (4줄 R)", "듀폰 암–암 20 cm"),
+    "dup_sp3": ("D3", "Pico 핀 6 (GP4)", "SP16T CTRL3 (3줄 R)", "듀폰 암–암 20 cm"),
+    "dup_sp4": ("D4", "Pico 핀 7 (GP5)", "SP16T CTRL4 (3줄 L)", "듀폰 암–암 20 cm"),
+    "dup_sp5": ("D5", "Pico 핀 9 (GP6)", "SP16T CTRL5 (2줄 R)", "듀폰 암–암 20 cm"),
+    "dup_sp6": ("D6", "Pico 핀 10 (GP7)", "SP16T CTRL6 (4줄 L)", "듀폰 암–암 20 cm"),
+    "dup_sp7": ("D7", "Pico 핀 11 (GP8)", "SP16T CTRL7 (5줄 R)", "듀폰 암–암 20 cm"),
+    "dup_sp8": ("D8", "Pico 핀 12 (GP9)", "SP16T CTRL8 (5줄 L)", "듀폰 암–암 20 cm"),
+    "dup_sp9": ("D9", "Pico 핀 14 (GP10)", "SP16T CTRL9 (6줄 R)", "듀폰 암–암 20 cm"),
+    "dup_spgnd": ("D10", "Pico 핀 3 (GND)", "SP16T GND (8줄 L)", "듀폰 암–암 20 cm, 검정"),
     "dup_en": ("D11", "Pico 핀 15 (GP11)", "TMC2209 EN", "듀폰 암–암 10 cm"),
     "dup_step": ("D12", "Pico 핀 16 (GP12)", "TMC2209 STEP", "듀폰 암–암 10 cm"),
     "dup_dir": ("D13", "Pico 핀 17 (GP13)", "TMC2209 DIR", "듀폰 암–암 10 cm"),
     "dup_3v3": ("D14", "Pico 핀 36 (3V3 OUT)", "TMC2209 VDD", "듀폰 Y 갈래(암 1 → 암 2), 주황"),
     "dup_3v3b": ("D14", "D14 Y 갈래의 다른 쪽", "ADXL345 VCC", "듀폰 Y 갈래, 주황"),
     "dup_tgnd": ("D15", "Pico 핀 18 (GND)", "TMC2209 GND (VDD 옆)", "듀폰 암–암 10 cm, 검정"),
-    "dup_sda": ("D16", "Pico 핀 19 (GP14, SDA)", "ADXL345 SDA", "듀폰 암–암 15 cm"),
-    "dup_scl": ("D17", "Pico 핀 20 (GP15, SCL)", "ADXL345 SCL", "듀폰 암–암 15 cm"),
-    "dup_agnd": ("D18", "Pico 핀 38 (GND)", "ADXL345 GND", "듀폰 암–암 15 cm, 검정"),
+    "dup_sda": ("D16", "Pico 핀 19 (GP14, SDA)", "ADXL345 SDA", "듀폰 암–암 10 cm"),
+    "dup_scl": ("D17", "Pico 핀 20 (GP15, SCL)", "ADXL345 SCL", "듀폰 암–암 10 cm"),
+    "dup_agnd": ("D18", "Pico 핀 38 (GND)", "ADXL345 GND", "듀폰 암–암 10 cm, 검정"),
     "usb_pico": ("U1", "Pico 마이크로 USB (기판 아래)", "CM4 보드 USB-A", "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm"),
     "buck_in": ("P5(+)", "벅 입력+ (빨강)", "와고 A", "벅에 달린 선"),
     "buck_in_g": ("P5(−)", "벅 입력− (검정)", "와고 B", "벅에 달린 선"),
     "buck_out": ("P6(+)", "벅 출력+ (빨강)", "와고 C", "벅에 달린 선"),
     "buck_out_g": ("P6(−)", "벅 출력− (검정)", "와고 D", "벅에 달린 선"),
-    "pw_vm": ("L1", "와고 A", "TMC2209 VM", "듀폰 암–나선 15 cm, 빨강"),
-    "pw_vmg": ("L2", "와고 B", "TMC2209 GND (VM 옆)", "듀폰 암–나선 15 cm, 검정"),
+    "pw_vm": ("L1", "와고 A", "TMC2209 VM", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 빨강"),
+    "pw_vmg": ("L2", "와고 B", "TMC2209 GND (VM 옆)", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 검정"),
     "pw_usbc": ("U2(+)", "CM4 보드 USB-C 전원 단자", "와고 C (빨강)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
     "pw_usbcg": ("U2(−)", "CM4 보드 USB-C 전원 단자", "와고 D (검정)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
     "pw_cap": ("C1(+)", "콘덴서 + 다리", "와고 A", "콘덴서 다리 그대로"),
     "pw_capg": ("C1(−)", "콘덴서 − 다리 (띠 무늬)", "와고 B", "콘덴서 다리 그대로"),
-    "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)", "XH2.54 2핀 한쪽 커넥터 선 15 cm"),
-    "pw_xhg": ("X1(−)", "와고 D", "SP16T XH 전원 단자 (검정)", "XH2.54 2핀 한쪽 커넥터 선 15 cm"),
+    "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
+    "pw_xhg": ("X1(−)", "와고 D", "SP16T XH 전원 단자 (검정)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "x9v": ("P2", "와고 A", "속 빈 축을 지나 받침으로", "빨강 실리콘선 22 AWG 65 cm, '15V' 이름표"),
     "xgnd": ("P3", "와고 B", "속 빈 축을 지나 받침으로", "검정 실리콘선 22 AWG 50 cm"),
     "xmot0": ("P4 (2B)", "TMC2209 2B", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품), 커넥터를 길게 세워 축을 지남. 그림의 선 색은 구분용"),
@@ -182,3 +191,14 @@ LATER = [("12판", "머리 덮개는 필라멘트 둘째 롤에서"), ("9판", "
 # "준비물" list, still in the parts dictionary
 SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "adxl_arrow", "sp_pins", "sp16t_sma", "marker_10_ink",
        "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps"}
+
+# D7, D10: an antenna cable is laid in three parts (make_video.wire_steps, op grow_seg): (first point, last point) ->
+# what the action does.  {a} {b} {label}: the cable's own words (asm_info.build_info).  The step's own labels name the ends.
+SEG_TEXT = {
+    (0, 2): "필름에서 판 위로 끌어 등뼈를 따라 판 뒤 묶음 구멍까지",
+    (2, 5): "판 뒤 묶음 구멍에서 두 레일 사이를 지나 뚜껑 묶음 구멍까지 내리기",
+    (5, -1): "{b}에 꽂기",
+}
+# lift_to without a list of parts: everything that was held above the box (the lid with all on it, and the shelf)
+LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
+LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기"}   # lift_to of a group: named by its first part

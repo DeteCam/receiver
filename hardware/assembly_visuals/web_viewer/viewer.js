@@ -239,7 +239,7 @@ function interp(tr, t, out, disc) {
 }
 {
   let cur = items.map((it) => [0, it.d.o, 1, 0, 0, 0, 0, 0]);
-  let rig = [0, 0, 0, 0, 0];
+  let rig = [0, 0, 0, 0, 0, 0];
   for (const s of steps) {
     s.snap = cur.map((a) => a.slice());
     s.rig0 = rig.slice();
@@ -255,12 +255,12 @@ const A1 = steps.findIndex((s) => s.code === 'A1');
 const FINAL = steps[A1 >= 0 ? A1 : 1].snap;          // everything in place (after step 0)
 const VIEW_ALL = (steps.find((s) => s.code === 'G3') || steps[0]).view;
 
-function makeState() { return { S: items.map(() => [0, 1, 1, 0, 0, 0, 0, 0]), R: [0, 0, 0, 0, 0] }; }
+function makeState() { return { S: items.map(() => [0, 1, 1, 0, 0, 0, 0, 0]), R: [0, 0, 0, 0, 0, 0] }; }
 function evalState(si, t, st) {
   const s = steps[si];
   for (let i = 0; i < NI; i++) { const a = s.snap[i], o = st.S[i]; for (let j = 0; j < NF; j++) o[j] = a[j]; }
   for (const tr of s.trk) interp(tr, t, st.S[tr.i], 2);
-  if (s.rig) interp(s.rig, t, st.R, 0); else for (let j = 0; j < 5; j++) st.R[j] = s.rig0[j];
+  if (s.rig) interp(s.rig, t, st.R, 0); else for (let j = 0; j < 6; j++) st.R[j] = s.rig0[j];
   return st;
 }
 
@@ -269,7 +269,7 @@ function rigMatrix(group, R, out) {
   if (group === 'wall' || group === 'wallplane') return out.identity();
   out.makeTranslation(R[2], R[3], R[4]);
   if (group === 'head') {
-    out.multiply(_t.makeTranslation(0, 0, R[1] + ZP));
+    out.multiply(_t.makeTranslation(R[5] || 0, 0, R[1] + ZP));   // head lift, and its x offset (F1-F4: on the table in front)
     out.multiply(_r.makeRotationY(R[0] * DEG));
     out.multiply(_t.makeTranslation(0, 0, -ZP));
   }
@@ -870,7 +870,8 @@ function update(now) {
         const P = wirePts(first, S[first.i], first.mesh.matrix);
         const p0 = P[0], p1 = P[P.length - 1];
         const park = first.d.n.endsWith('_park');
-        const ta = nf.a, tb = park ? '끝은 위로 빼 둠' : nf.b;      // an end the step's own label already names is not named twice
+        const ta = first.d.ea || nf.a, tb = park ? '끝은 위로 빼 둠' : first.d.eb || nf.b;   // ea, eb: one part of a base wire (F1-F7)
+        // an end the step's own label already names is not named twice
         if (!said.has(ta)) label(li++, ta, a.k === 'plug' ? p1 : p0, 'act');
         if (!said.has(tb)) label(li++, tb, a.k === 'plug' ? p0 : p1, 'act end');
       } else {
@@ -1055,9 +1056,9 @@ function jumpAct(i) {
   setPlaying(true);
 }
 function renderPlates(p) {
-  p.append(el('p', 'hint', '판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. 순서는 SD 카드 파일 번호와 같습니다(01부터).'));
+  p.append(el('p', 'hint', '판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. 뽑는 차례(hardware/cad/print/README.md의 판 목록)로 적었고, 앞의 번호는 SD 카드 파일 번호(판 번호)입니다.'));
   const ol = el('ol', 'rows');
-  let tot = 0;
+  let ten = 0, eleven = 0, all = 0;
   for (const pl of D.plates) {
     const li = el('li');
     const b = el('button', 'row plate' + (pl.order ? '' : ' later'));
@@ -1075,12 +1076,17 @@ function renderPlates(p) {
       if (!same) b.setAttribute('aria-current', 'true');
       ui.dirty = true;
     });
-    if (pl.order) tot += parseFloat(pl.grams);
+    if (pl.order) {
+      const g = parseFloat(pl.grams.replace(/,/g, ''));
+      all += g;
+      if (pl.key !== '12판' && pl.key !== '09판') ten += g;
+      if (pl.key !== '09판') eleven += g;
+    }
     li.append(b);
     ol.append(li);
   }
   p.append(ol);
-  const note = el('p', 'hint', `01~10판 합계 ${tot.toFixed(1)} g(Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). 머리 덮개와 벽 거치대는 둘째 롤에서 뽑습니다.`);
+  const note = el('p', 'hint', `12판과 09판을 뺀 10판 합계 ${ten.toFixed(1)} g, 12판까지 ${eleven.toFixed(1)} g, 09판까지 모두 ${all.toFixed(1)} g(06판은 하나만 셈, Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). 머리 덮개(12판)와 벽 거치대(09판)는 둘째 롤에서 뽑습니다.`);
   note.style.marginTop = '10px';
   p.append(note);
   const link = el('a', '', '출력 설정 · 판 그림: hardware/cad/print/README.md');

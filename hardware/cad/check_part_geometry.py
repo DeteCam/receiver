@@ -4,8 +4,10 @@ A  the antenna geometry the simulations use (simulation/localization_3d/head_ant
    16 elements, the upright centre film, the box, the pivot; parts that are not the antenna frame keep 15 mm from every
    film; the cables in the tier planes keep clear of the posts; metal (gearbox, motor, power bank) stays below the box
    top and its distance to the films at every nod is reported (11-27 rule: more than 80 mm, see WARN); bought parts
-   find their room (hardware/cad/README.md section 3); at both end stops a 4 mm wire bundle still goes from the hollow
-   trunnion down into the tower groove (12-02).
+   find their room (hardware/cad/README.md section 3); the wire path of the 6 wires (12-02: a 4 mm bundle goes from the
+   hollow trunnion down into the tower groove at both end stops; 12-15: free cross-section of the bore, the groove, the
+   run and the drop hole, the motor plug that must pass); the groove cover B8 against the trunnion and the clip; the
+   battery door, the wall-bracket pegs, the gearbox roof and the motor cavity (print fixes, 12-15).
 B  the head swept from -40 to +40 deg (part pairs every 2 deg, wall and deck every 1 deg) keeps 3 mm from every
    part of the base, except the designed
    bearing / hub interfaces (no overlap, 0.1 mm); on the wall bracket the head keeps 10 mm from the wall plane;
@@ -16,7 +18,7 @@ C  assembly fit at nod 0 (12-02 night, no glue): no two head parts overlap; the 
    finds a continuous hole and its nut a slot; bought parts in the box and the base find their room (CM4-IO-BASE-A
    per the Waveshare drawing with its plugs, Pico H with its micro-USB plug, TMC2209, ADXL345, WAGO, buck, splitters,
    power bank 70 x 109 x 28 mm, PD trigger, AR marker cards); the SP16T shelf goes in (lowered 4 mm toward +x, slid
-   under the lips).
+   under the lips); the fit gaps that depend on the 0.2 mm layers (12-15).
 D  head cover H21 (12-08 exterior, 12-12 skirt): it touches the lid only and keeps 1 mm from every part of the antenna
    frame; its distance to the films is reported (it is a thin shell closer than the 15 mm rule; its effect on the
    antenna responses is computed in simulation/계획_2026-12-08_머리_덮개.md); it slides on from above past the finished head and
@@ -338,6 +340,47 @@ def fit_checks(W):
         under_.append(shelf.intersect(ring).Volume() / ring.Volume())
     ok(all(0.1 <= g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
        f"pillar ends {', '.join(f'{g:.2f}' for g in gaps)} mm over the plate; plate under the pillars {min(under_) * 100:.0f} %")
+    layer_checks(W)
+
+
+def _layers_inside(z0, z1, h=0.2):
+    """How many printed layers (height h, sampled at mid height as a slicer does) lie inside the print-z range z0..z1."""
+    z0, z1 = min(z0, z1), max(z0, z1)
+    return sum(1 for k in range(int(z1 / h) + 2) if z0 - 1e-9 < (k + 0.5) * h < z1 + 1e-9)
+
+
+def layer_checks(W):
+    """12-15 (print fixes GC-12, GC-07, MECH-03, GC-10): fit gaps that are made by 0.2 mm layers. A face that does
+    not lie on a layer boundary moves by up to half a layer in the print, so these are placed on the grid."""
+    on_grid = lambda z: abs(z / 0.2 - round(z / 0.2)) < 1e-6        # noqa: E731
+    # splitter guide groove in the lid (printed upside down: print z = Z_TOP - z)
+    g0, g1 = P.Z_TOP - (P.SPLIT_Z + P.SPLIT_G), P.Z_TOP - (P.SPLIT_Z - P.SPLIT_G)
+    n = _layers_inside(g0, g1)
+    lid = W["H2_box_lid"]
+    (ya, yb) = P.SPLIT_Y[0]
+    jaw = lid.intersect(P.B(P.SPLIT_XS[0][0] - 10.0, P.SPLIT_XS[0][1] + 10.0, ya - 2.5, ya + 2.0, P.SPLIT_Z - 4.0, P.SPLIT_Z + 4.0))
+    hang = 0.0                                                      # widest flat face that looks down in the print (= up in the world)
+    for f in jaw.Faces():
+        nrm = f.normalAt()
+        if nrm.z > 0.999 and abs(f.Center().z - (P.SPLIT_Z - P.SPLIT_G)) < 0.01:
+            fb = f.BoundingBox()
+            hang = max(hang, fb.ymax - fb.ymin)
+    ok(on_grid(g0) and on_grid(g1) and n * 0.2 >= P.SPLIT_T + 0.4 and hang <= 1.05, "splitter guide groove on the 0.2 mm layers (lid upside down)",
+       f"groove print z {g0:.1f}..{g1:.1f} = {n} layers = {n * 0.2:.1f} mm for the {P.SPLIT_T} mm board; the jaw hangs {hang:.2f} mm flat "
+       f"(45 deg fillet {P.SPLIT_FILLET} mm in the corner; it hung 1.9 mm)")
+    # snap edge of the shelf clips over the SP16T board (shelf printed as it lies: print z = z - SH_Z0)
+    zt = P.SP_Z0 + 1.6
+    e0 = zt + P.CLIP_GAP - P.SH_Z0
+    ok(on_grid(e0) and P.CLIP_GAP >= 0.2, "SP16T clips: snap edge on a layer boundary over the board",
+       f"underside of the edge at print z {e0:.1f}, {P.CLIP_GAP:.1f} mm over the top of a 1.6 mm board (was 0.05 mm: one layer lower "
+       f"it pressed on the board)")
+    # clip groove of the trunnion (printed flange down: print z = -BY - y) against the clip H6
+    g0, g1 = -P.BY - P.CLIP_GROOVE[0], -P.BY - P.CLIP_GROOVE[1]
+    n = _layers_inside(g0, g1)
+    clip_t = W["H6_trunnion_clip"].intersect(P.B(9.5, 10.5, -100.0, -80.0, P.ZP - 0.5, P.ZP + 0.5)).Volume()   # thickness through a 1 x 1 mm column
+    ok(n * 0.2 >= clip_t + 0.2 - 1e-6, "clip groove of the trunnion as printed against the clip H6",
+       f"groove y {P.CLIP_GROOVE[0]}..{P.CLIP_GROOVE[1]} = print z {g0:.2f}..{g1:.2f} = {n} layers = {n * 0.2:.1f} mm, clip {clip_t:.1f} mm "
+       f"({(n * 0.2 - clip_t) / 2.0:.2f} mm each side; it printed 1.6 mm wide, no gap)")
 
 def _chain(p0, u, pieces):
     """Cylinders (u0, u1, r) along the unit vector u from p0 (the jack's root at the board edge)."""
@@ -484,6 +527,147 @@ def rf_checks(W, rooms):
        f"{len(rp)} pieces clear of the printed parts and of each other; nearest SP16T connector to the box {wall:.1f} mm"
        if not bad else "; ".join(bad[:10]))
 
+def _free_section(axis, at, box, solids, th=0.02):
+    """Free cross-section (mm2) and its bounding box: a slab of the box, th thick along the axis at 'at', minus the solids."""
+    b = list(box)
+    i = {"x": 0, "y": 2, "z": 4}[axis]
+    b[i], b[i + 1] = at - th / 2.0, at + th / 2.0
+    slab = P.B(*b)
+    for o in solids:
+        slab = slab.cut(o)
+    return slab.Volume() / th, bbox(slab)
+
+
+def _turn_corner(a, b, t):
+    """Longest rigid bar of thickness t that turns the corner from a passage a wide into a passage b wide."""
+    return min(a / math.cos(q) + b / math.sin(q) - t / (math.sin(q) * math.cos(q)) for q in (math.radians(d / 4.0) for d in range(20, 341)))
+
+
+# the 6 wires that cross the trunnion, each counted as a square of its outer diameter:
+# P2, P3 (22 AWG silicone, 1.7 mm), motor x 4 (1.3 mm)
+WIRES_MM2 = 2 * 1.7 ** 2 + 4 * 1.3 ** 2
+WIRES_NEED = math.ceil(WIRES_MM2 / 0.40)  # 32 mm2: every part of the path is given 1 / 0.40 times the wires (fill 40 %)
+BUNDLE = (4.0, 4.0)                      # the 6 wires as one bundle (12-02: 4 mm round), taken as a 4 x 4 mm square
+MOTOR_PLUG = (13.9, 4.5, 6.0)            # 6-pin housing of the motor cable (JST PH series value, not confirmed for this motor)
+
+
+def wire_path_checks(W):
+    """12-15: the wires between the head and the base. Path: bore of the hollow trunnion, slot in its wall (turns with
+    the head), groove under the left bearing, horizontal run in the fairing, drop hole through the deck into the front
+    strip of the tray. The cover B8 closes the open face with 1.5 mm plugs; the wires lie behind them."""
+    b2, b8, h5, h6 = W["B2_deck_towers"], W["B8_groove_cover"], W["H5_trunnion_left"], W["H6_trunnion_clip"]
+    need = WIRES_NEED
+    yp = P.TOWER_L_Y0 + P.B8_PLUG                                  # inner face of the cover plugs
+    yi = (yp, P.TOWER_L_Y1 - 0.01)                                 # behind the plugs, inside the left tower
+    rz0, rz1 = P.WIRE_RUN_Z
+    xm = (P.WIRE_DROP_X[0] + P.WIRE_DROP_X[1]) / 2.0
+    parts = [("groove under the bearing", "z", (P.ZP - 14.0 + rz1) / 2.0, (-12.0, 12.0) + yi + (0, 0), (b2, b8)),
+             ("horizontal run", "x", (P.TOWER_GROOVE_X + P.WIRE_DROP_X[0]) / 2.0, (0, 0) + yi + (rz0 - 6.0, rz1 + 12.0), (b2, b8)),
+             ("drop to the deck", "z", (rz0 + P.DECK_Z1) / 2.0, (xm - 10.0, xm + 10.0) + yi + (0, 0), (b2, b8)),
+             ("hole through the deck plate (no plug there)", "z", (P.DECK_Z0 + P.DECK_Z1) / 2.0,
+              (xm - 10.0, xm + 10.0, P.TOWER_L_Y0 - 2.0, P.TOWER_L_Y1 - 0.01, 0, 0), (b2, b8))]
+    disc = P.C(8.9, (0, -82.01, P.ZP), (0, -81.99, P.ZP)).cut(h5)   # bore of the trunnion, between the box wall and the slot
+    bore = 2.0 * math.sqrt(disc.Volume() / 0.02 / math.pi)
+    res = [("bore of the trunnion", disc.Volume() / 0.02, bore, bore)]
+    for name, axis, at, box, solids in parts:
+        a, b = _free_section(axis, at, box, solids)
+        sides = sorted(v for v in (b[1] - b[0], b[3] - b[2], b[5] - b[4]) if v > 0.1)
+        res.append((name, a, sides[0], sides[1]))
+    worst = min(res, key=lambda r: r[1])
+    ok(all(r[1] >= need and r[2] >= 5.0 for r in res), f"wire path: free cross-section for the 6 wires ({WIRES_MM2:.1f} mm2 as squares, fill 40 %)",
+       "; ".join(f"{n} {a:.1f} mm2 ({s0:.1f} x {s1:.1f})" for (n, a, s0, s1) in res) + f"; need {need} mm2 and 5 mm on the narrow "
+       f"side, behind the {P.B8_PLUG} mm plugs of B8; smallest: {worst[0]}")
+    # The slot in the trunnion wall is a short window (2.75 mm of wall), and it turns with the head while the groove
+    # under it does not. Its free area is taken straight down: the part of the plan (x, y) where a vertical line from
+    # the axis into the groove meets nothing (the horizontal sections every 0.25 mm, laid over each other), behind the
+    # cover plug. The hard check is the 12-02 one: the 6 wires as a 4 mm bundle go straight down from the bore into the
+    # groove at nod 0 and at both end stops, touching neither the trunnion, the tower nor the cover.
+    local = P.B(-14.0, 14.0, P.TOWER_L_Y0 - 3.0, P.TOWER_L_Y1 + 3.0, P.ZP - 20.0, P.ZP + 12.0)
+    b2l, b8l = b2.intersect(local), b8.intersect(local)
+    slot, fits = {}, {}
+    yc = (P.WIRE_SLOT_Y[0] + yp) / 2.0
+    for deg in (0, int(P.NOD_MAX), -int(P.NOD_MAX)):
+        tr = nod(h5, deg).intersect(local)
+        down = P.B(-P.TOWER_GROOVE_X - 0.3, P.TOWER_GROOVE_X + 0.3, yp, P.GROOVE_Y1, -0.5, 0.5)       # the plan, as a 1 mm plate
+        for k in range(49):
+            z = P.ZP - 0.25 * k
+            for o in (tr, b2l, b8l):
+                sect = o.intersect(P.B(-12.0, 12.0, yp - 1.0, P.GROOVE_Y1 + 1.0, z - 0.005, z + 0.005))
+                for sol in sect.Solids():                # each piece of the section as a prism through the plate
+                    if sol.Volume() < 1e-6:
+                        continue
+                    f = max(sol.Faces(), key=lambda f_: abs(f_.normalAt().z) * f_.Area())
+                    prism = cq.Solid.extrudeLinear(f, cq.Vector(0, 0, 3.0))
+                    down = down.cut(prism.translate(cq.Vector(0, 0, -bbox(prism)[4] - 1.5)))
+        slot[deg] = down.Volume() / 1.0
+        free = []
+        for i in range(-45, 46):
+            x = i / 10.0
+            probe = P.B(x - BUNDLE[0] / 2.0, x + BUNDLE[0] / 2.0, yc - BUNDLE[1] / 2.0, yc + BUNDLE[1] / 2.0, P.ZP - 16.0, P.ZP - 4.0)
+            if tr.intersect(probe).Volume() < 0.01 and b2l.intersect(probe).Volume() < 0.01 and b8l.intersect(probe).Volume() < 0.01:
+                free.append(x)
+        fits[deg] = free
+    ok(all(fits.values()), "6 wires from the hollow trunnion into the tower groove at nod 0 and at both end stops",
+       f"slot +-{P.WIRE_SLOT:.0f} deg (+-{P.WIRE_SLOT_TOP:.0f} at the outer end), groove x +-{P.TOWER_GROOVE_X}; a {BUNDLE[0]} x {BUNDLE[1]} mm "
+       f"bundle goes straight down with its centre at " + ", ".join(
+           f"{d:+d} deg x {min(f):.1f}..{max(f):.1f}" if f else f"{d:+d} deg nowhere" for d, f in fits.items()))
+    play = min((max(f) - min(f)) if f else -1.0 for f in fits.values())
+    ok(min(slot.values()) >= need and play >= 1.0, "wire slot in the trunnion wall: free area for the 6 wires (short window, turns with the head)",
+       "straight down from the bore into the groove: " +
+       ", ".join(f"{a:.1f} mm2 at {d:+d} deg (fill {100.0 * WIRES_MM2 / a:.0f} %)" for d, a in slot.items()) +
+       f"; rule {need} mm2 (groove {2 * P.TOWER_GROOVE_X:.0f} x {P.GROOVE_Y1 - yp:.1f} mm behind the plug). "
+       f"The bundle has {play:.1f} mm of side play at the end stops. At the first assembly nod the head by "
+       f"hand to both stops with all wires in and see that the slot edge does not squeeze them", warn=True)
+    # plugs that have to pass (cover B8 off: the groove, the run and the drop are open at the face, wires are laid in)
+    win = (bore * math.sin(math.radians(P.WIRE_SLOT)), abs(P.WIRE_SLOT_Y[2] - P.WIRE_SLOT_Y[0]))     # slot window at the bore surface
+    hole = (res[4][3], res[4][2])
+    turn_m = _turn_corner(bore, win[1], MOTOR_PLUG[1])
+    ok(math.hypot(MOTOR_PLUG[2], MOTOR_PLUG[1]) < bore - 1.0 and MOTOR_PLUG[2] <= win[0] - 1.0 and turn_m >= MOTOR_PLUG[0] + 1.0
+       and MOTOR_PLUG[2] <= hole[0] - 1.0 and MOTOR_PLUG[1] <= hole[1] - 1.0,
+       "motor plug passes the bore, the slot and the deck hole lengthwise",
+       f"bore dia {bore:.1f} mm, slot window {win[0]:.1f} x {win[1]:.1f} mm, deck hole {hole[0]:.1f} x {hole[1]:.1f} mm; motor plug "
+       f"{MOTOR_PLUG[0]} x {MOTOR_PLUG[1]} x {MOTOR_PLUG[2]:.0f} mm with its long side along the path: up to {turn_m:.1f} mm turns "
+       f"(plug size is a series value: measure on arrival)", warn=True)
+    # groove cover B8: its plugs press into the groove (ribs only), it keeps clear of the trunnion at every nod and its
+    # tongue stands in the opening of the clip H6, so the clip does not turn with the head
+    v_ribs = b8.intersect(b2).Volume()
+    d_tr, v_tr = 1e9, 0.0
+    for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10):
+        tr = nod(h5, deg).intersect(local)
+        v_tr += b8l.intersect(tr).Volume()
+        d_tr = min(d_tr, b8l.distance(tr))
+    d_clip = b8.distance(h6)
+    gx = P.TOWER_GROOVE_X
+    plug = bbox(b8.intersect(P.B(-gx, gx, P.TOWER_L_Y0 + 0.5, P.TOWER_L_Y0 + P.B8_PLUG + 1.0, -129.5, -128.5)))    # between the ribs
+    ok(v_tr < 0.01 and d_tr >= 0.5 and 0.5 <= d_clip <= 1.0 and 1.0 <= v_ribs <= 12.0 and abs((plug[1] - plug[0]) - (2 * gx - 0.2)) < 0.01
+       and abs(plug[3] - (P.TOWER_L_Y0 + P.B8_PLUG)) < 0.01,
+       "groove cover B8: presses into the groove, clear of the trunnion, keyed in the clip opening",
+       f"plug {plug[1] - plug[0]:.1f} mm wide in the {2 * gx:.0f} mm groove, {P.B8_PLUG} mm deep, crush ribs overlap {v_ribs:.1f} mm3; "
+       f"trunnion at nod -40..+40: overlap {v_tr:.3f} mm3, nearest {d_tr:.2f} mm (the old cover ended inside the shaft: 16.8 mm3); "
+       f"tongue x +-{P.B8_TONGUE_X} in the clip opening x +-6.75: {d_clip:.2f} mm")
+
+
+def base_fix_checks(W, zf):
+    """12-15: print fixes of the base that change a fit (GC-06 battery door, GC-04 wall-bracket pegs)."""
+    tray, deck, door, wb = W["B1_plinth_tray"], W["B2_deck_towers"], W["B4_battery_door"], W["W1_wall_bracket"]
+    over = tray.intersect(P.B(-38.0, 38.0, P.PL_Y0 - 0.5, P.PL_Y0 + P.PL_WALL + 0.5, P.DECK_Z0 - 3.0, P.DECK_Z0 + 1.0)).Volume()
+    bar = bbox(door.intersect(P.B(-20.0, 20.0, P.PL_Y0 + 0.2, P.PL_Y0 + P.PL_WALL - 0.2, P.DECK_Z0 - 4.0, P.DECK_Z0 + 2.0)))
+    v1, v2 = door.intersect(tray).Volume(), door.intersect(deck).Volume()
+    press = bbox(door)[5] - P.DECK_Z0
+    ok(over < 0.01 and v1 < 0.01 and abs(P.DECK_Z0 - bar[5] - P.DOOR_GAP) < 0.01 and abs(press - P.DOOR_BUMP) < 0.01 and 0.3 <= v2 <= 4.0,
+       "battery door B4 under the deck (no bridge strip over the door opening)",
+       f"tray material over the opening {over:.2f} mm3 (was a 76.4 mm bridge, 2 mm high); the door bar ends {P.DECK_Z0 - bar[5]:.2f} mm under the "
+       f"deck underside, its two bumps press {press:.2f} mm on it (overlap with B2 {v2:.2f} mm3, with B1 {v1:.3f} mm3)")
+    bad, sect = 0.0, 0.0
+    for (x, y) in P.PEG_PTS:
+        peg = wb.intersect(P.B(x - 6.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 0.3, P.PL_Z0 + 5.5))
+        bad += peg.cut(P.C(4.2 - 0.09, (x, y, P.PL_Z0 - 1.0), (x, y, P.PL_Z0 + 7.0))).Volume()
+        sect = peg.intersect(P.B(x - 6.0, x + 6.0, y - 6.0, y + 6.0, P.PL_Z0 + 1.0, P.PL_Z0 + 2.0)).Volume()
+    vt = wb.intersect(tray).Volume()
+    ok(bad < 0.01 and vt < 0.01 and sect >= 35.0, "wall-bracket pegs (teardrop section) fit the peg holes of the tray",
+       f"peg r {P.PEG_R}, on its print-down side two 45 deg faces to a tip {P.PEG_TIP} mm from the axis, section {sect:.1f} mm2 "
+       f"(round: {math.pi * P.PEG_R ** 2:.1f}); all of it inside r 4.11 of the r 4.2 hole; W1 x B1 {vt:.3f} mm3")
+
 
 def main():
     secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "D", "E", "F"}
@@ -627,11 +811,18 @@ def section_a(W, films, allfilm):
     hit = sum(bk.intersect(W[n]).Volume() for n in ("B1_plinth_tray", "B6_bank_sleeve", "B4_battery_door", "B2_deck_towers"))
     sl = bbox(W["B6_bank_sleeve"])
     pegs = P.PL_Y0 + P.PL_WALL + (P.BANK_Y0 - 0.4 - (P.PL_Y0 + P.PL_WALL))
-    ok(hit < 0.01 and bank[0] - bay[0] >= 0.5 and bay[1] - bank[1] >= 0.5 and bank[2] >= bay[2] + 10.0 and bank[5] <= bay[5] - 3.0,
+    # 12-15: also the sleeve itself (no overlap with the tray, the door or the deck) and the play of the bank along y
+    v6 = sum(W["B6_bank_sleeve"].intersect(W[n]).Volume() for n in ("B1_plinth_tray", "B4_battery_door", "B2_deck_towers"))
+    stop = bbox(W["B6_bank_sleeve"].intersect(P.B(-30.0, 30.0, bank[3], bank[3] + 3.5, zf + 11.0, zf + 19.0)))
+    play = (bank[2] - pegs) + (stop[2] - bank[3]) + (bay[3] - sl[3])
+    ok(hit < 0.01 and bank[0] - bay[0] >= 0.5 and bay[1] - bank[1] >= 0.5 and bank[2] >= bay[2] + 10.0 and bank[5] <= bay[5] - 3.0
+       and v6 < 0.01 and bay[3] - bank[3] >= 5.0 and 0.2 <= bay[3] - sl[3] <= 0.4 and play <= 1.6,
        "power bank fits the bay with its sleeve (B6) and the door pegs",
        f"bank {P.BANK[0]:.0f} x {P.BANK[1]:.0f} x {P.BANK[2]:.0f} mm, bay inside {bay[1] - bay[0]:.1f} x {bay[3] - bay[2]:.1f} x "
        f"{bay[5] - bay[4]:.1f}; {bank[2] - bay[2]:.1f} mm for the USB-C plug at the door end, {bay[5] - bank[5]:.1f} mm over the top; "
-       f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); overlap {hit:.3f} mm3")
+       f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); {bay[3] - bank[3]:.1f} mm behind the bank, filled by the stop bar, the "
+       f"legs and the end bar of B6 (B6 ends {bay[3] - sl[3]:.1f} mm from the bay end wall; play of the bank along y {play:.1f} mm); "
+       f"overlap bank {hit:.3f} mm3, sleeve {v6:.3f} mm3")
     # motor connector (NEMA17 side plug, about 16 x 8 x 10 mm): the worm axis position on the 5840 box is not on the
     # seller drawing we saw, so the motor centre may sit anywhere from y 109.9 (centred on the box) to 118.65
     room = []
@@ -699,26 +890,23 @@ def section_a(W, films, allfilm):
        f"inside the flat band; nothing in front of the windows (also on the wall bracket)")
     ok(gearbox[0] >= -20.25 and gearbox[1] <= 20.25 and gearbox[4] >= P.GB_BOT - 0.3 and gearbox[5] <= P.GB_TOP + 0.3,
        "gearbox fits the tower pocket", "58 x 40 profile + 0.3 mm")
+    # 12-15 (GC-01): the motor as a solid at both places it may have (centred on the gearbox / 8.75 mm toward +y) against
+    # the printed parts round it. The old cavity top was a flat ledge that cut 18.3 mm3 into the top corners of the motor
+    mot = [P.B(-21.0, 21.0, yc - 21.0, yc + 21.0, P.MOTOR_BOT, P.GB_BOT) for yc in (109.9, 118.65)]
+    hitm = max(sum(m.intersect(W[n]).Volume() for n in ("B2_deck_towers", "B1_plinth_tray", "B3_tower_cover")) for m in mot)
+    dm = min(m.distance(W["B2_deck_towers"]) for m in mot)
     ok(motor[4] >= P.PL_Z0 + P.PL_FLOOR and motor[0] >= P.MOTOR_CAV[0] and motor[1] <= P.MOTOR_CAV[1]
-       and motor[2] >= P.MOTOR_CAV[2] and motor[3] <= P.MOTOR_CAV[3],
-       "NEMA17 fits the motor cavity", f"bottom {motor[4]:.2f} over the floor {P.PL_Z0 + P.PL_FLOOR:.2f}")
-    # 12-02: the wire slot under the hollow trunnion turns with the head, the groove under the left bearing does not.
-    # At both end stops a 4 mm round bundle (2 x 22 AWG + 4 motor wires, about 9 mm2) must still go straight down
-    # from the bore into the groove without touching the trunnion or the tower (35 deg slot: no room at 40 deg).
-    fits = []
-    for deg in (-int(P.NOD_MAX), int(P.NOD_MAX)):
-        tr = nod(W["H5_trunnion_left"], deg)
-        free = []
-        for i in range(-30, 31):
-            x = i / 10.0
-            yc = (P.WIRE_SLOT_Y[0] + P.WIRE_SLOT_Y[1]) / 2.0                 # middle of the full-width part
-            probe = P.C(2.0, (x, yc, P.ZP - 4.0), (x, yc, P.ZP - 16.0))
-            if tr.intersect(probe).Volume() < 0.01 and W["B2_deck_towers"].intersect(probe).Volume() < 0.01:
-                free.append(x)
-        fits.append((deg, free))
-    ok(all(f for _, f in fits), "6 wires from the hollow trunnion into the tower groove at both end stops",
-       f"slot +-{P.WIRE_SLOT:.0f} deg (+-{P.WIRE_SLOT_TOP:.0f} at the outer end), groove x +-{P.TOWER_GROOVE_X}; 4 mm bundle centre free at "
-       + ", ".join(f"{d:+d} deg x {min(f):.1f}..{max(f):.1f}" if f else f"{d:+d} deg nowhere" for d, f in fits))
+       and motor[2] >= P.MOTOR_CAV[2] and motor[3] <= P.MOTOR_CAV[3] and hitm < 0.01 and dm >= 1.0,
+       "NEMA17 fits the motor cavity", f"bottom {motor[4]:.2f} over the floor {P.PL_Z0 + P.PL_FLOOR:.2f}; the 42 x 42 x 48 mm body at "
+       f"both possible places overlaps no printed part ({hitm:.2f} mm3), nearest face of B2 {dm:.2f} mm (the cavity top is a 45 deg "
+       f"slope from z {P.MOTOR_CAV_Z[0]:.3f} to {P.MOTOR_CAV_Z[1]:.3f})")
+    roof = bbox(W["B2_deck_towers"].intersect(P.B(-5.0, 5.0, 110.0, 120.0, P.GB_TOP, P.GB_TOP + 10.0)))
+    tops = (bbox(W["B2_deck_towers"])[5], bbox(W["B3_tower_cover"])[5])
+    ok(abs(roof[4] - P.GB_TOP - P.GB_ROOF_GAP) < 0.01 and P.GB_ROOF_GAP >= 1.2 and abs(tops[0] - tops[1]) < 0.01,
+       "gearbox pocket roof (a 40.5 mm bridge) has room to sag", f"{roof[4] - P.GB_TOP:.2f} mm over the gearbox (was 0.8), roof "
+       f"{roof[5] - roof[4]:.2f} mm thick; tower top z {tops[0]:.3f}, its cover B3 {tops[1]:.3f}")
+    wire_path_checks(W)
+    base_fix_checks(W, zf)
 
     # printed base parts (PLA, not in the simulation) against the films at every nod: the 12-02 exterior must not
     # bring plastic closer than the 11-27/12-02 base did (right tower top, 40 mm or more)
@@ -745,9 +933,15 @@ def section_b(W):
     head["bundle"] = P.C(3.0, (P.G[0], P.G[1], P.TIER_DZ), (P.G[0], P.G[1], P.Z_TOP))
     head["dome"] = W["H21_head_cover"]              # 12-08: head cover
     base = {"deck_towers": W["B2_deck_towers"], "tray": W["B1_plinth_tray"], "cover": W["B3_tower_cover"],
-            "door": W["B4_battery_door"], "bracket": W["W1_wall_bracket"], "cap": W["B5_tower_cap"]}
-    iface = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("trunnion", "cap"), ("clip", "cap")}
+            "door": W["B4_battery_door"], "bracket": W["W1_wall_bracket"], "cap": W["B5_tower_cap"],
+            "groove_cover": W["B8_groove_cover"]}
+    # 12-15: the groove cover B8 ends 0.6 mm under the trunnion shaft (designed gap, like a bearing). The clip H6 is in
+    # the head list although it stays with the base: the tongue of B8 stands in its opening (section A), so it does not
+    # turn with the head; turning it here with the head only makes the pairs with the tower and the cap stricter
+    iface = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("trunnion", "cap"), ("clip", "cap"),
+             ("trunnion", "groove_cover")}
     near = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("box", "deck_towers"),
+            ("trunnion", "groove_cover"), ("box", "groove_cover"),
             ("trunnion", "cap"), ("clip", "cap"), ("box", "cap"), ("box", "tray"), ("box", "cover"), ("hub", "cover"),
             ("box", "bracket"), ("plate_up", "bracket"), ("plate_lo", "bracket"), ("bundle", "bracket"),
             ("plate_up", "deck_towers"), ("plate_lo", "deck_towers"), ("plate_up", "cap"), ("plate_lo", "cap"),

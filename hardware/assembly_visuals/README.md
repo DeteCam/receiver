@@ -4,13 +4,13 @@
 
 | 파일 | 내용 |
 |---|---|
-| `make_assembly_video.py` | 조립 영상. 출력 부품은 `hardware/cad/printed_parts.py`에서 그대로 가져오고, 전자 부품 · 나사 · 선은 단순한 모양으로 그린다. SP16T · SMA 커넥터 · 감쇠기 · ㄱ자 플러그 · 와고는 `printed_parts.py`의 자리 상수(문서 · 판매 사진으로 잡은 치수)로 그린다. 단계 62개(0, 부품 소개 P1~P6, [조립 순서](../조립_순서.md)의 A~H)를 단계마다 mp4로 만든 뒤 잇는다. VTK로 그리고 PIL로 한글 자막과 부품 카드를 넣는다 |
+| `make_assembly_video.py` | 조립 영상. 출력 부품은 `hardware/cad/printed_parts.py`에서 그대로 가져오고, 전자 부품 · 나사 · 선은 단순한 모양으로 그린다. SP16T · SMA 커넥터 · 감쇠기 · ㄱ자 플러그 · 와고는 `printed_parts.py`의 자리 상수(문서 · 판매 사진으로 잡은 치수)로 그린다. 단계 66개(0, 부품 소개 P1~P6, [조립 순서](../조립_순서.md)의 A~H)를 단계마다 mp4로 만든 뒤 잇는다. VTK로 그리고 PIL로 한글 자막과 부품 카드를 넣는다 |
 | `parts_intro_cards.py` | 부품 소개(P1~P6)의 내용. 단계마다 카드 목록이고, 카드마다 보여 줄 부품, 용도 한 줄, 이름 · 수량(문서와 다를 때만), 흐리게 둘 주변 부품, 사진 번호, 나사를 너트에서 뽑아 보여 줄 길이, 카메라 방향을 적는다. 사진 번호를 파일 이름으로 바꾸는 표 `PHOTO`도 여기 있다 |
 | `assembly_tables.py` | 장면의 부품마다 무엇인지(이름, 수량, 종류, 출력 판, 크기)를 [조립 순서](../조립_순서.md)의 표, [출력 판 목록](../cad/print/README.md), `web_viewer_notes.py`에서 모은다. `intro_cards()`가 카드 글(이름 · 수량 · 용도 · 출력 판 · 크기 · 사진 경로)을 만든다. 영상과 뷰어가 이 한 곳의 카드를 같이 쓴다 |
 | `web_viewer/images/parts/` | 부품 카드의 판매 페이지 사진 36장. 이름은 `17_라즈베리파이_CM4.jpg`처럼 번호_부품이다 |
 | `make_exterior_stills.py` | 조립된 모습 그림(`hardware/images/수신기_외형_*.png`): 정면, 비스듬히, 뒤, 숙임, 덮개 없이, 벽, 투명 배경 |
 | `make_wiring_diagram.py` | 배선 그림(`hardware/images/배선도.png`) |
-| `export_web_viewer_data.py` | 조립 영상의 부품 331개 · 단계 62개 · 움직임 · 이름표 · 카드 83장을 3D 조립 뷰어 자료(`web_viewer/assembly_data.js`)로 뽑는다. 장면과 움직임은 `make_assembly_video.py`를 그대로 돌려서 얻고, 설명은 `assembly_tables.py` · `web_viewer_notes.py`에서 가져온다. 설명이 없는 부품이나 모르는 움직임이 있으면 멈춘다 |
+| `export_web_viewer_data.py` | 조립 영상의 부품 353개 · 단계 66개 · 움직임 · 이름표 · 카드 83장을 3D 조립 뷰어 자료(`web_viewer/assembly_data.js`)로 뽑는다. 장면과 움직임은 `make_assembly_video.py`를 그대로 돌려서 얻고, 설명은 `assembly_tables.py` · `web_viewer_notes.py`에서 가져온다. 설명이 없는 부품이나 모르는 움직임이 있으면 멈춘다 |
 | `web_viewer_notes.py` | 뷰어에 넣는 전자 부품 · 선 설명(이름, 하는 일, 양 끝, 케이블 종류), 나사 조이는 정도, SD 카드 순서, 안테나 케이블 토막(D7 · D10)과 선반 들기 동작의 글 |
 | `web_viewer/` | 3D 조립 뷰어. `index.html`을 브라우저로 연다(three.js r128을 CDN에서 받으므로 인터넷이 필요하다) |
 

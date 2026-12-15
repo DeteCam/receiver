@@ -57,9 +57,19 @@ VARIANTS = {
                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
     "매끈한판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                  sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="High Temp Plate"),
-    # 머리 덮개: 벽 1.2 mm에 잔줄이 있어 보통 벽 생성(classic)으로는 틈 메움 선이 수십만 개 생긴다. 선 굵기를 바꿔 가며 채우는 Arachne로 뽑는다
+    # 머리 덮개: 벽 1.2 mm에 가는 잔줄 120개(두께 0.93~1.48 mm)가 있다. 보통 벽 생성(classic)으로는 틈 메움 선이
+    # 수십만 개 생기므로, 선 굵기를 바꿔 가며 채우는 Arachne로 벽을 만든다.
+    # outer_wall_line_width 0.65: 기본 0.42 mm 선이면 Arachne가 잔줄마다 안쪽에 셋째 선을 넣어, 층마다 짧은 섬이 120개,
+    # 판 전체에서 되감기(retraction)가 69,022번 생긴다. 0.65 mm면 잔줄 벽이 끊기지 않는 선 두 줄(0.52~0.78 mm)이 되고
+    # 되감기는 약 3,500번이다.
+    # min_bead_width 100%: 바깥 선을 넓힌 채 기본값 85%를 두면, 잔줄 위 원뿔 벽 가운데에 0.27 mm 선 두 줄이 나란히
+    # 생긴다(모두 50 m). 100%면 0.50 mm 선 한 줄이 된다.
+    # min_feature_size 85%: 0.34 mm보다 얇은 벽 조각은 넓히지 않고 뺀다. 바깥 선을 넓힌 채 기본값 25%를 두면, 모서리
+    # 구멍(z 143.4) 옆의 1.3 mm 조각 네 개가 어디에도 닿지 않는 선으로 뽑힌다. 85%면 이 조각이 빠지고, 기본 선 굵기일
+    # 때와 같이 한 층 위에서 두 벽 끝 사이를 짧은 다리로 이어 틈을 닫는다.
     "덮개": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
-               sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", wall_generator="arachne"),
+               sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", wall_generator="arachne",
+               outer_wall_line_width="0.65", min_bead_width="100%", min_feature_size="85%"),
     "텍스처판": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                  sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
 }
@@ -207,7 +217,8 @@ def gcode_facts(text):
         return m.group(1).strip() if m else None
     d["settings"] = {k: t(k) for k in ("layer_height", "wall_loops", "wall_generator", "sparse_infill_density", "sparse_infill_pattern",
                                        "top_shell_layers", "bottom_shell_layers", "enable_support", "curr_bed_type",
-                                       "nozzle_temperature", "printer_model", "filament_type", "brim_type", "brim_width")}
+                                       "nozzle_temperature", "printer_model", "filament_type", "brim_type", "brim_width",
+                                       "outer_wall_line_width", "min_bead_width", "min_feature_size")}
     return d
 
 
@@ -307,6 +318,9 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     for k in ("wall_loops", "sparse_infill_density", "enable_support", "curr_bed_type", "top_shell_layers", "bottom_shell_layers"):
         want[k] = VARIANTS[variant][k]
     want["wall_generator"] = VARIANTS[variant].get("wall_generator", "classic")
+    for k in ("outer_wall_line_width", "min_bead_width", "min_feature_size"):      # 머리 덮개 판에만 있는 설정
+        if k in VARIANTS[variant]:
+            want[k] = VARIANTS[variant][k]
     for k, v in want.items():
         if st.get(k) != v:
             probs.append("설정 %s = %s (바란 값 %s)" % (k, st.get(k), v))

@@ -16,6 +16,9 @@ upper plate, the centre fin is pinned to the column, the loose parts sit in prin
 the SP16T shelf stands 1.5 mm higher and is open over the CM4 heat sink, the box has exhaust slots high on its back wall,
 the TMC2209 pocket is open through the floor, and the head cover H21 gets a skirt that ends in the outline of the box
 (held by the four lid screws; two soffit strips H22 close the gaps in front of and behind the lid).
+12-15 (print fixes of the two outside reviews, hardware/cad/README.md section 9): GC-01, 02, 04, 06, 07, 08, 10, 12 and
+MECH-03, and the top end of the groove cover B8 (it ended inside the trunnion shaft). Head, antennas, box outside and
+exterior do not change.
 Run:  python3 hardware/cad/printed_parts.py   (writes hardware/cad/stl/*.stl)"""
 import math
 import os
@@ -75,15 +78,18 @@ CPIN_Z = -24.0              # centre-fin cross pin (plastic M3 x 20) through the
 CFIN_TAIL = -28.0
 # splitters (parts list 3 and 4: 65 x 36 mm board, 3 SMA, seller picture) slide into guides under the lid
 SPLIT_L, SPLIT_W, SPLIT_T, SPLIT_G = 65.0, 36.0, 1.6, 1.1   # SPLIT_G: half height of the guide groove
-SPLIT_Z = -101.5            # board mid plane (SMA bodies about +-4.3)
+SPLIT_Z = -101.6            # board mid plane (SMA bodies about +-4.3). 12-15 (GC-12): was -101.5; the guide groove now ends on
+                            # 0.2 mm layers of the upside-down lid (print z 11.6 and 13.8)
 SPLIT_Y = ((14.5, 50.5), (-52.5, -16.5))     # W1 (reference splitter), W2 (combiner)
 SPLIT_X = (-32.5, 32.5)
 # 12-03 fit re-check: the second 6 dB attenuator goes back onto the W2 sum port (with the right-angle plug of J4), and W2
 # moves 5 mm toward -x so that it keeps 6 mm from the front wall; at the pigtail end it made a 51 mm stack that did not
 # fit under the lid. The guide grooves are 0.9 mm wider than the board on each side and the stop / bump leave 1 mm of
-# play along x, so a board up to 37.8 x 66 mm slides in.
+# play along x, so a board up to 37.8 x 66 mm slides in (12-15, GC-07: up to 37.2 mm wide, see SPLIT_FILLET).
 SPLIT_XS = (SPLIT_X, (SPLIT_X[0] - 5.0, SPLIT_X[1] - 5.0))
 SPLIT_SIDE, SPLIT_STOP = 0.9, 0.6
+SPLIT_FILLET = 0.9          # 12-15 (GC-07): 45 deg fillet in the groove corner under the jaw (the side-play zone), so that
+                            # the jaw hangs 1.0 mm instead of 1.9 mm when the lid is printed upside down
 # SP16T Core Board (parts list 2; seller photos checked 2026-12-03 with Chrome): 60 x 100 mm board, edge-mount SMA jacks
 # that hang 2.4 mm under the board, 8 on the back long edge, 4 on each short edge (13..46 mm from the back edge), the
 # common port in the middle of the front edge, the 2 x 8 control header about 16 mm from the back edge (photo estimates,
@@ -103,6 +109,7 @@ SP_PORTS_S = tuple(SP_X[0] + d for d in (13.0, 24.5, 35.0, 45.5))   # x of the 4
 SP_HDR_X = SP_X[0] + 16.0                       # x of the control header centre
 SH_Z0, SH_Z1 = -118.0, -116.0                   # shelf plate (2.6 mm under the board)
 SH_X = (-40.0, 27.0)                            # shelf plate x range (lips at the -x end, screws near the +x end)
+CLIP_GAP = 0.2                                  # 12-15 (MECH-03): underside of the clips' snap edge over the board top (was 0.05)
 # SMA chain lengths along the port axis from the board edge (u, mm): jack 0..9.5 (r 3.2), on it the SMA-U.FL adapter
 # (parts list 1, seller photos: 8 mm hex, about 12 mm long) hex 3.5..11.5 (r 4.6), back 11.5..15 (r 3.5), U.FL plug
 # 15..17.5 (r 2.5); the 6 dB attenuator (parts list 5, photo about 24.5 x 9 mm) hex 3.5..11.5, body 11.5..28 (r 3.6);
@@ -126,10 +133,23 @@ TOWER_R_Y0, TOWER_R_Y1 = 89.5, 141.0        # right tower, wall side .. open sid
 COVER_Y1 = 143.5
 TOWER_L_Y0, TOWER_L_Y1 = -91.0, -83.0       # left tower (8 mm), bearing for the hollow trunnion
 TRUN_END = -93.5
+CLIP_GROOVE = (-91.2, -93.0)                # y range of the clip groove in the trunnion (the clip H6 is -91.35..-92.95)
 WIRE_SLOT = 55.0                            # half-angle of the wire slot under the hollow trunnion (12-02: 35 -> 55 for the +-40 nod)
 WIRE_SLOT_TOP = 40.0                        # ... narrowing to this at the outer end, so the print needs no long bridge
 WIRE_SLOT_Y = (-84.2, -88.4, -90.5)         # y: full width from the box side to the 2nd value, then narrowing to the 3rd
 TOWER_GROOVE_X = 4.5                        # half-width of the wire groove under the left bearing (fixed, x -4.5..4.5)
+GROOVE_Y1 = -84.0                           # inner end of the groove, the run and the drop hole (1 mm of tower wall left)
+WIRE_RUN_Z = (-162.0, -156.0)               # horizontal wire run: floor, roof at the inner side (the roof rises 45 deg
+                                            # toward the open face)
+WIRE_RUN_X1 = 55.0                          # the run ends over the drop hole
+WIRE_DROP_X = (45.0, WIRE_RUN_X1)           # drop hole through the deck into the front strip
+B8_PLUG = 1.5                               # depth of the groove-cover plugs in the groove mouth
+# 12-15: top end of the groove cover B8. It used to end at z -124.0 / -124.5, inside the trunnion shaft (r 9, lowest
+# point ZP - 9: 16.8 mm3 of overlap that no check looked at). Now the plug ends 1.0 mm and the plate 0.6 mm under the
+# shaft. The plate is full width only below the clip H6 (r 13); above that it is a tongue that stands in the opening of
+# the clip (x +-6.75), so the clip can only go on with its opening down and does not turn with the head
+B8_TOP_PLUG, B8_TOP_TONGUE, B8_TOP_PLATE = ZP - 10.0, ZP - 9.6, ZP - 14.0
+B8_TONGUE_X = 6.0                           # half-width of the tongue (0.75 mm from the edges of the clip opening)
 # base
 # 12-12: half depth 80 (was 65). With the cover on, the head leans up to 171 mm in front of the nod axis at +40 deg and
 # the 130 mm base tipped forward at a 22 deg slope or a 3 N push at the top (weight_torque_tipover.py); the towers, the bay and the
@@ -155,7 +175,17 @@ SW_Z = (PL_Z0 + GRIP_C + DECK_Z0) / 2.0     # middle of the vertical band of the
 SW_BODY = (24.0, 15.0, 21.0)                # room kept behind the wall for the body + tabs + spade plugs (x depth, y, z)
 BAY_X = 39.75                               # battery bay half width (inside)
 BAY_Y1 = 82.0                               # bay ends at the motor cavity wall
+DOOR_GAP, DOOR_BUMP = 0.3, 0.4              # battery door: bar top under the deck underside; the two bumps press this much
 MOTOR_CAV = (-23.0, 23.0, 84.5, TOWER_R_Y1)  # x0, x1, y0, y1 of the motor cavity under the gearbox
+GB_POCKET_X = 20.25                         # half-width of the gearbox pocket (58 x 40 profile + 0.25)
+# 12-15 (GC-01): the cavity (x +-23) used to end in a flat step 0.3 mm under the gearbox pocket (x +-20.25): a 2.75 mm
+# ledge that starts in mid-air and overlapped the top corners of the NEMA17 (x +-21, top GB_BOT) by 18.3 mm3. Now the
+# cavity is full width up to MOTOR_CAV_Z[0] and narrows at 45 deg to the pocket width at MOTOR_CAV_Z[1]; under the
+# wall in front of the gearbox (y < GB_PLANE) it keeps its full width up to MOTOR_CAV_Z[1] (a 46 mm bridge, as before)
+MOTOR_CAV_Z = (GB_BOT + 0.3, GB_BOT + 0.3 + (MOTOR_CAV[1] - GB_POCKET_X))   # -154.525, -151.775
+# 12-15 (GC-02): the roof over the gearbox is a 40.5 mm bridge that sags; 1.2 mm of room for it (was 0.8) under a 2 mm roof
+GB_ROOF_GAP, GB_ROOF_T = 1.2, 2.0
+TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tower (B2) and of its cover (B3); was GB_TOP + 2.8
 # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, seller picture 2026-12-02): 70 x 109 x 28 mm, ports on a
 # 70 mm end facing the battery door. A printed sleeve (B6) holds it at the door end of the bay.
 BANK = (70.0, 109.0, 28.0)
@@ -347,7 +377,7 @@ def text(s, size, depth, at, plane="YZ", rot=0.0):
 def box_tray():
     """H1: the electronics box without its lid. Same outside as the simulated box.
     12-02 night: printed seats for every loose part (no tape): WAGO pockets with crush ribs, ribs + a cable-tie channel
-    for the buck, ADXL345 standoffs (nuts from under the floor), a lug for the TMC2209 hold-down finger, screw blocks
+    for the buck, ADXL345 standoffs (nuts from under the floor), a lug for the TMC2209 hold-down finger, rest blocks
     and lips for the SP16T shelf; the CM4 carrier 6 mm further to -x (angled plugs at both ends)."""
     outer = B(-BX, BX, -BY, BY, Z_BOT, Z_RIM, rz=6.0, rbot=4.5)   # 12-02 exterior: bottom edges R4.5 (was 3)
     inner = B(-BX + WALL_T, BX - WALL_T, -BY + WALL_T, BY - WALL_T, FLOOR, Z_RIM + 1.0, rz=3.5)
@@ -389,17 +419,15 @@ def box_tray():
         add.append(YZ([(yl - 0.01, SH_Z0 - 2.0), (yl + 3.0, SH_Z0 - 2.0), (yl - 0.01, SH_Z0 - 5.0)], xa, xb))
         add.append(B(xa, xb, yr - 6.0, yr + 0.01, SH_Z0 - 2.0, SH_Z0))
         add.append(YZ([(yr + 0.01, SH_Z0 - 2.0), (yr - 6.0, SH_Z0 - 2.0), (yr + 0.01, SH_Z0 - 8.0)], xa, xb))
-    # screw blocks near the +x end of both walls (plastic M3 x 10 down through the shelf, nut slid in from +x) with a
-    # 45 deg support to the wall, placed between the carrier's CAM1 socket and its slide switch; lips at the -x end
-    # (the shelf is lowered 3.5 mm toward +x, slid under them, then the two screws go in)
-    sx = SHELF_SCREWS[0][0]
-    for (wall, sgn, ys) in ((yl, 1.0, SHELF_SCREWS[0][1]), (yr, -1.0, SHELF_SCREWS[1][1])):
+    # rest blocks near the +x end of both walls, with a 45 deg support to the wall, placed between the carrier's CAM1
+    # socket and its slide switch: the +x end of the shelf lies on them and the two lid pillars press it down there.
+    # Lips at the -x end (the shelf is lowered 3.5 mm toward +x and slid under them). 12-15 (GC-08): the blocks are
+    # solid; the hole and the nut slot of the shelf screws N7 (not used since 12-03) are gone
+    for (wall, sgn) in ((yl, 1.0), (yr, -1.0)):
         d = 8.0 if sgn > 0 else 10.0
         ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
         add.append(B(SHELF_BLK[0], SHELF_BLK[1], ya, yb, SH_Z0 - 5.0, SH_Z0))
         add.append(YZ([(wall, SH_Z0 - 4.99), (wall + sgn * d, SH_Z0 - 4.99), (wall, SH_Z0 - 5.0 - d)], SHELF_BLK[0], SHELF_BLK[1]))
-        cut.append(C(1.7, (sx, ys, SH_Z0 + 0.1), (sx, ys, SH_Z0 - 8.4)))
-        cut.append(B(sx - 3.3, SHELF_BLK[1] + 0.1, ys - 2.85, ys + 2.85, SH_Z0 - 3.7, SH_Z0 - 0.9))
     lz0, lz1 = SH_Z1 + 0.3, SH_Z1 + 2.3                  # lips 0.3 mm over the plate
     lx0, lx1 = SH_X[0], SH_X[0] + 3.0
     add.append(B(lx0, lx1, yl - 0.01, yl + 3.0, lz0, lz1))                       # left lip (plate edge 0.3 from the wall)
@@ -501,7 +529,7 @@ def box_tray():
 VENT_HI = (-106.0, -96.0)                   # 12-12: z range of the exhaust slots (4.1 mm of wall left under the rim)
 TMC_SEAT = (39.45, 60.55, 57.95, 74.05)     # PCB seat of the TMC2209 cradle
 TMC_LUG = (30.5, 66.0)                      # x0 of the lug, y of the hold-down finger
-SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # plastic M3 x 10 (N7)
+SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # where the lid pillars press on the shelf (12-02: shelf screws N7, no longer used)
 
 
 def tmc_finger():
@@ -543,13 +571,21 @@ def box_lid():
         cut.append(C(SOF_PIN[2] + 0.2, (x, y, Z_TOP - 2.0), (x, y, Z_TOP + 1)))
     # splitter guides: walls along x hanging under the lid, a 2.2 mm groove at the board plane. 12-03: W2 5 mm toward -x,
     # grooves 0.9 mm deeper than the board edge, the stop 0.6 mm and the bump 1.05 mm past the nominal board ends
+    # 12-15 (GC-07): the lid is printed upside down, so the jaw under each groove hung 1.9 mm in mid-air. A 45 deg fillet
+    # fills the groove corner between the web and the jaw over the side-play zone (SPLIT_FILLET = SPLIT_SIDE); the jaw
+    # still carries 1.0 mm of board edge and the groove is still 2.2 mm high there. A board wider than its drawing rides
+    # up the two fillets: it fits up to +1.2 mm (was +1.8)
     for (ya, yb), (sx0, sx1) in zip(SPLIT_Y, SPLIT_XS):
-        e, st = SPLIT_SIDE, SPLIT_STOP
-        for (r0, r1, g0, g1) in ((ya - e - 1.6, ya + 1.0, ya - e, ya + 1.1), (yb - 1.0, yb + e + 1.6, yb - 1.1, yb + e)):
+        e, st, fl = SPLIT_SIDE, SPLIT_STOP, SPLIT_FILLET
+        zj = SPLIT_Z - SPLIT_G                                                   # top of the jaw
+        for (r0, r1, g0, g1, web, sgn) in ((ya - e - 1.6, ya + 1.0, ya - e, ya + 1.1, ya - e, 1.0),
+                                           (yb - 1.0, yb + e + 1.6, yb - 1.1, yb + e, yb + e, -1.0)):
             rail = B(sx0 - st - 1.0, sx1 + 1.5, r0, r1, SPLIT_Z - SPLIT_G - 1.6, Z_RIM + 0.01)
             rail = D(rail, B(sx0 - st, sx1 + 1.6, g0, g1, SPLIT_Z - SPLIT_G, SPLIT_Z + SPLIT_G))
             rail = U(rail, B(sx1 + 0.45, sx1 + 1.5, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,
-                             SPLIT_Z - SPLIT_G + 0.45))
+                             SPLIT_Z - SPLIT_G + 0.45),
+                     YZ([(web - sgn * 0.01, zj - 0.01), (web + sgn * fl, zj - 0.01), (web + sgn * fl, zj),
+                         (web, zj + fl), (web - sgn * 0.01, zj + fl)], sx0 - st, sx1 + 1.5))
             add.append(rail)
     # 12-03: two pillars hold the SP16T shelf down at its screw points (0.2 mm over the plate)
     for (x, y) in SHELF_SCREWS:
@@ -562,9 +598,10 @@ def sp16t_bridge():
     """H3: shelf for the SP16T Core Board (60 x 100). 12-12: plate z -118.0..-116.0 (1.5 mm higher, open over the CM4
     heat sink between the ribs). 12-03: plate on four short ledges, the board 2.6 mm
     above it on 4 corner posts and 2 ribs (the SMA jacks hang 2.4 mm under the board, their legs and the through-hole
-    pins less), held by 4 corner clips with a 0.3 mm snap edge. The plate is open under the adapter nuts of the short
-    edges, under the common jack and behind the back edge; a big window under the middle lets the CM4 breathe. Lowered
-    3.5 mm toward +x, slid toward -x under the two lips, then two plastic M3 x 10 at the +x end into the screw blocks."""
+    pins less), held by 4 corner clips with a 0.3 mm snap edge (12-15: with a 45 deg lead-in, 0.2 mm over the board).
+    The plate is open under the adapter nuts of the short edges, under the common jack and behind the back edge; a big
+    window under the middle lets the CM4 breathe. Lowered 3.5 mm toward +x, slid toward -x under the two lips; its +x
+    end then lies on the two rest blocks and the lid pillars hold it down (12-03: no shelf screws)."""
     z0, z1 = SH_Z0, SH_Z1
     yl, yr = -BY + WALL_T, BY - WALL_T
     xb0, xb1 = SP_X
@@ -592,10 +629,18 @@ def sp16t_bridge():
     zt = zb + 1.6                                                                # board top
 
     def clip(xa, xb, ya, yb, lip):
-        """Clip wall from the plate to 0.7 mm over the board top, with a 0.3 mm snap edge toward the board."""
+        """Clip wall from the plate to 0.7 mm over the board top, with a 0.3 mm snap edge toward the board.
+        12-15 (MECH-03): the underside of the edge is 0.2 mm over the board (was 0.05: no gap left after the layer
+        rounding) and its top is cut at 45 deg, so that the board finds its way in when it is pressed down."""
         w = B(xa, xb, ya, yb, z1 - 0.01, zt + 0.7)
         dx, dy = lip
-        e = B(xa + min(dx, 0), xb + max(dx, 0), ya + min(dy, 0), yb + max(dy, 0), zt + 0.05, zt + 0.7)
+        za, zb_, zc = zt + CLIP_GAP, zt + 0.7 - abs(dx + dy), zt + 0.7          # underside, start of the lead-in, top
+        if dx:
+            f = xb if dx > 0 else xa                                             # wall face that looks at the board
+            e = XZ([(f - dx / 30.0, za), (f + dx, za), (f + dx, zb_), (f, zc), (f - dx / 30.0, zc)], ya, yb)
+        else:
+            f = yb if dy > 0 else ya
+            e = YZ([(f - dy / 30.0, za), (f + dy, za), (f + dy, zb_), (f, zc), (f - dy / 30.0, zc)], xa, xb)
         return U(w, e)
     for sy in (-1, 1):
         y_in, y_out = sorted((sy * (SP_Y + 0.2), sy * (SP_Y + 2.2)))
@@ -648,7 +693,10 @@ def trunnion_left():
         cut.append(sector(WIRE_SLOT + (WIRE_SLOT_TOP - WIRE_SLOT) * (k + 1) / 8.0,
                           yb + (yc - yb) * k / 8.0, yb + (yc - yb) * (k + 1) / 8.0))
     # groove for the clip
-    cut.append(D(C(9.5, (0, -91.3, ZP), (0, -93.0, ZP)), C(8.0, (0, -91.2, ZP), (0, -93.1, ZP))))   # 12-02 night: inner core longer (it cut the shaft in 3)
+    # 12-02 night: inner core longer (it cut the shaft in 3). 12-15 (GC-10): the groove starts at CLIP_GROOVE[0] = -91.2
+    # (was -91.3): printed flange down in 0.2 mm layers it came out 1.6 mm wide, the same as the clip H6; now 1.8 mm
+    cut.append(D(C(9.5, (0, CLIP_GROOVE[0], ZP), (0, CLIP_GROOVE[1], ZP)),
+                 C(8.0, (0, CLIP_GROOVE[0] + 0.1, ZP), (0, CLIP_GROOVE[1] - 0.1, ZP))))
     return D(s, *cut)
 
 
@@ -1053,7 +1101,8 @@ def plinth_tray():
     """B1: base tray; battery bay under the head (inside 79.5 x 173.6 x 35 mm), front strip for wires (PD trigger),
     motor cavity at the right end. 12-02 exterior: round plan R18, chamfered grip along the front and back bottom edges,
     engraved name. 12-02 night: 4 screw-on rubber feet (nuts dropped into bosses inside), the PD trigger on two ribs
-    held by one cable tie through a floor channel, a pocket for WAGO E, two holders for the AR marker cards."""
+    held by one cable tie through a floor channel, a pocket for WAGO E, two holders for the AR marker cards.
+    12-15 (GC-06): the battery-door opening is open to the top (no 76 mm bridge over the door)."""
     env = base_envelope(PL_Z0, DECK_Z0)
     s = D(env, _tray_cavity())
     zf = PL_Z0 + PL_FLOOR
@@ -1092,7 +1141,9 @@ def plinth_tray():
     for yy in (wy0 + 5.0, wy1 - 5.0):
         post_add.append(C(0.6, (wx0 - 0.4, yy, zf), (wx0 - 0.4, yy, zf + 4.5)))
         post_add.append(C(0.6, (wx1 + 0.4, yy, zf), (wx1 + 0.4, yy, zf + 4.5)))
-    cut.append(B(-38.2, 38.2, PL_Y0 - 1, PL_Y0 + PL_WALL + 0.1, zf, DECK_Z0 - 2.0))      # battery door opening
+    # battery door opening. 12-15 (GC-06): open up to the deck (was DECK_Z0 - 2.0, which left a 76.4 mm bridge strip
+    # 2 mm high over the door that sags); the flat underside of the deck B2 is now the top of the opening
+    cut.append(B(-38.2, 38.2, PL_Y0 - 1, PL_Y0 + PL_WALL + 0.1, zf, DECK_Z0 + 0.1))
     cut.append(B(-25.2, 25.2, TOWER_R_Y1 - 0.1, PL_Y1 + 1, zf, DECK_Z0 + 0.1))   # end wall opening, closed by B3
     cut.append(B(PL_X - PL_WALL - 0.5, PL_X + 0.5, SW_Y - SW_CUT_Y / 2, SW_Y + SW_CUT_Y / 2,
                  SW_Z - SW_CUT_Z / 2, SW_Z + SW_CUT_Z / 2))                       # power switch (rocker up = on)
@@ -1158,7 +1209,7 @@ def deck_towers():
     12-02 exterior: round plan R18 with a 2 mm top edge, concave flares at the foot of both towers, smooth left fairing."""
     deck = B(-PL_X, PL_X, PL_Y0, PL_Y1, DECK_Z0, DECK_Z1, rz=PLAN_R, rtop=2.0)
     # right tower: gearbox pocket open to +y (closed by B3), motor cavity below, wall with the shaft hole
-    zt, rr = GB_TOP + 2.8, 9.0                         # top of the tower, radius of its rounded top edges
+    zt, rr = TOWER_R_TOP, 9.0                          # top of the tower, radius of its rounded top edges
     tr = U(B(-25.0, 25.0, TOWER_R_Y0, TOWER_R_Y1, DECK_Z1 - 0.1, zt - rr),
            B(-25.0 + rr, 25.0 - rr, TOWER_R_Y0, TOWER_R_Y1, zt - rr - 0.01, zt),
            C(rr, (-25.0 + rr, TOWER_R_Y0, zt - rr), (-25.0 + rr, TOWER_R_Y1, zt - rr)),
@@ -1178,11 +1229,16 @@ def deck_towers():
     s = U(deck, tr, tl)
     cut = []
     # gearbox pocket (58 x 40 profile + 0.3), relief for the bosses on its mounting face, shaft hole
-    cut.append(B(-20.25, 20.25, GB_PLANE, TOWER_R_Y1 + 1, GB_BOT - 0.3, GB_TOP + 0.8))   # roof is a 40 mm bridge: 0.8 mm for sag
+    cut.append(B(-GB_POCKET_X, GB_POCKET_X, GB_PLANE, TOWER_R_Y1 + 1, GB_BOT - 0.3, GB_TOP + GB_ROOF_GAP))   # roof is a 40 mm bridge: room for sag
     cut.append(B(-12.5, 12.5, GB_PLANE - 2.7, GB_PLANE + 0.1, ZP - 23.9, ZP + 6.3))
     cut.append(C(5.0, (0, TOWER_R_Y0 - 1, ZP), (0, GB_PLANE + 0.1, ZP)))           # output shaft passes the wall
-    # motor cavity (through the deck into the tray)
-    cut.append(B(MOTOR_CAV[0], MOTOR_CAV[1], MOTOR_CAV[2], TOWER_R_Y1 + 1, DECK_Z0 - 1, GB_BOT - 0.3 + 0.01))
+    # motor cavity (through the deck into the tray). 12-15 (GC-01): full width up to MOTOR_CAV_Z[0], then 45 deg in to
+    # the pocket width beside the gearbox; full width up to MOTOR_CAV_Z[1] under the wall in front of the gearbox
+    mz0, mz1 = MOTOR_CAV_Z
+    cut.append(B(MOTOR_CAV[0], MOTOR_CAV[1], MOTOR_CAV[2], TOWER_R_Y1 + 1, DECK_Z0 - 1, mz0))
+    cut.append(B(MOTOR_CAV[0], MOTOR_CAV[1], MOTOR_CAV[2], GB_PLANE, mz0 - 0.01, mz1))
+    cut.append(XZ([(MOTOR_CAV[0], mz0 - 0.01), (MOTOR_CAV[1], mz0 - 0.01), (MOTOR_CAV[1], mz0), (GB_POCKET_X, mz1),
+                   (-GB_POCKET_X, mz1), (MOTOR_CAV[0], mz0)], GB_PLANE - 0.01, TOWER_R_Y1 + 1))
     # cover screws into the tower walls (nuts from the inside of the pocket walls)
     for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):   # M3 self-tapping
         cut.append(C(1.4, (x, TOWER_R_Y1 - 10.0, z), (x, TOWER_R_Y1 + 0.1, z)))
@@ -1193,11 +1249,12 @@ def deck_towers():
         cut.append(B(x - 2.85, x + 2.85, (TOWER_L_Y0 + TOWER_L_Y1) / 2 - 3.2, TOWER_L_Y1 + 0.1, ZP - 9.5, ZP - 6.8))   # 12-12: 3.2 (was 2.85)
     # the wire groove is open on the outer face (y = -91): wires and the motor plug are laid in, not threaded; the
     # press-fit cover B8 closes it afterwards (12-02 night, instead of tape)
-    cut.append(B(-TOWER_GROOVE_X, TOWER_GROOVE_X, TOWER_L_Y0 - 0.1, -84.0, -162.0, ZP - 5.0))
+    ya, yb = TOWER_L_Y0 - 0.1, GROOVE_Y1
+    rz0, rz1 = WIRE_RUN_Z
+    cut.append(B(-TOWER_GROOVE_X, TOWER_GROOVE_X, ya, yb, rz0, ZP - 5.0))
     # horizontal run: its roof rises 45 deg toward the open face so that it prints without a long bridge (12-02)
-    cut.append(YZ([(TOWER_L_Y0 - 0.1, -162.0), (-84.0, -162.0), (-84.0, -156.0), (TOWER_L_Y0 - 0.1, -156.0 - (TOWER_L_Y0 - 0.1 + 84.0))],
-                  -4.5, 55.0))
-    cut.append(B(45.0, 55.0, TOWER_L_Y0 - 0.1, -84.0, DECK_Z0 - 1, -156.0))
+    cut.append(YZ([(ya, rz0), (yb, rz0), (yb, rz1), (ya, rz1 + (yb - ya))], -TOWER_GROOVE_X, WIRE_RUN_X1))
+    cut.append(B(WIRE_DROP_X[0], WIRE_DROP_X[1], ya, yb, DECK_Z0 - 1, rz1))
     cut.append(B(-25.2, 25.2, TOWER_R_Y1 - 0.01, PL_Y1 + 1, DECK_Z0 - 1, DECK_Z1 + 1))   # room for the cover B3
     # deck screws (countersunk)
     for (x, y) in BOSS_PTS:
@@ -1208,20 +1265,30 @@ def deck_towers():
 
 def groove_cover():
     """B8: cover of the wire groove on the outer face of the left tower (vertical run, horizontal run, drop to the
-    deck). A 1.6 mm plate on the face and 1.5 mm plugs that press into the groove mouth (ribs 0.15 mm), no tape."""
+    deck). A 1.6 mm plate on the face and 1.5 mm plugs that press into the groove mouth (ribs 0.15 mm), no tape.
+    12-15: its top end is a tongue that stands in the opening of the clip H6 and ends 0.6 mm under the trunnion shaft
+    (before, it ended inside the shaft), and the plug of the run ends 0.1 mm under the 45 deg roof (it was 0.9 mm in it)."""
     y0 = TOWER_L_Y0
-    plate = U(B(-6.0, 6.0, y0 - 1.6, y0, -163.5, -124.0),
-              B(-6.0, 57.0, y0 - 1.6, y0, -163.5, -147.4),
-              B(43.5, 56.5, y0 - 1.6, y0, DECK_Z1 + 0.3, -147.5))
-    plugs = U(B(-TOWER_GROOVE_X + 0.1, TOWER_GROOVE_X - 0.1, y0 - 0.01, y0 + 1.5, -161.9, -124.5),
-              B(-TOWER_GROOVE_X + 0.1, 54.9, y0 - 0.01, y0 + 1.5, -161.9, -149.6),
-              B(45.1, 54.9, y0 - 0.01, y0 + 1.5, DECK_Z1 + 0.5, -149.6))
+    gx = TOWER_GROOVE_X
+    rz0, rz1 = WIRE_RUN_Z
+    dx0, dx1 = WIRE_DROP_X
+    zr = rz1 + (GROOVE_Y1 - y0)                          # roof of the run at the open face (-149.0)
+    zp = zr - B8_PLUG - 0.1                              # top of the run plug: 0.1 mm under the 45 deg roof at its inner
+                                                         # edge (12-15: it was 0.9 mm inside the roof there)
+    lap = 1.5                                            # the plate lies this far on the tower face round the mouth
+    plate = U(B(-gx - lap, gx + lap, y0 - 1.6, y0, rz0 - lap, B8_TOP_PLATE),
+              B(-B8_TONGUE_X, B8_TONGUE_X, y0 - 1.6, y0, B8_TOP_PLATE - 0.01, B8_TOP_TONGUE),
+              B(-gx - lap, dx1 + 2.0, y0 - 1.6, y0, rz0 - lap, zr + 1.6),
+              B(dx0 - lap, dx1 + lap, y0 - 1.6, y0, DECK_Z1 + 0.3, zr + 1.5))
+    plugs = U(B(-gx + 0.1, gx - 0.1, y0 - 0.01, y0 + B8_PLUG, rz0 + 0.1, B8_TOP_PLUG),
+              B(-gx + 0.1, dx1 - 0.1, y0 - 0.01, y0 + B8_PLUG, rz0 + 0.1, zp),
+              B(dx0 + 0.1, dx1 - 0.1, y0 - 0.01, y0 + B8_PLUG, DECK_Z1 + 0.5, zp))
     ribs = []
     for z in (-150.0, -135.0):
         for sx in (-1, 1):
-            ribs.append(C(0.5, (sx * (TOWER_GROOVE_X - 0.25), y0 + 0.2, z - 4), (sx * (TOWER_GROOVE_X - 0.25), y0 + 0.2, z + 4)))
+            ribs.append(C(0.5, (sx * (gx - 0.25), y0 + 0.2, z - 4), (sx * (gx - 0.25), y0 + 0.2, z + 4)))
     for xx in (15.0, 35.0):
-        ribs.append(C(0.5, (xx - 4, y0 + 0.2, -161.75), (xx + 4, y0 + 0.2, -161.75)))
+        ribs.append(C(0.5, (xx - 4, y0 + 0.2, rz0 + 0.25), (xx + 4, y0 + 0.2, rz0 + 0.25)))
     return U(plate, plugs, *ribs)
 
 
@@ -1239,8 +1306,9 @@ def tower_cap():
 
 def tower_cover():
     """B3: cover on the open side of the right tower and the motor opening of the tray.
-    12-02 exterior: same outline as the tower (round top R9, flares on the deck)."""
-    zt, rr = GB_TOP + 2.8, 9.0
+    12-02 exterior: same outline as the tower (round top R9, flares on the deck). 12-15 (GC-02): 0.4 mm taller with
+    the tower (TOWER_R_TOP)."""
+    zt, rr = TOWER_R_TOP, 9.0
     y0, y1 = TOWER_R_Y1, COVER_Y1
     zb = PL_Z0 + PL_FLOOR + 0.2
     s = U(B(-25.0, 25.0, y0, y1, zb, zt - rr),
@@ -1264,22 +1332,37 @@ def tower_cover():
 
 def battery_door():
     """B4: door at the left end of the tray (friction fit + two bumps, finger notch). 12-02: rounded corners.
-    12-02 night: two pegs on its inside stop the power bank (upper corners, clear of the ports and the plug)."""
-    plate = B(-40.5, 40.5, PL_Y0 - 1.6, PL_Y0, PL_Z0 + 0.5, DECK_Z0 - 0.5)
+    12-02 night: two pegs on its inside stop the power bank (upper corners, clear of the ports and the plug).
+    12-15 (GC-06): the opening of the tray is open up to the deck, so the bar is 2 mm taller and its two bumps now
+    press 0.4 mm against the flat underside of the deck B2 (they pressed against the bridge strip of the tray). The
+    plate ends level with the bar (0.2 mm higher than before), so that the bar does not hang over its edge in the print."""
+    zb = DECK_Z0 - DOOR_GAP                                                      # top of the bar and of the plate
+    plate = B(-40.5, 40.5, PL_Y0 - 1.6, PL_Y0, PL_Z0 + 0.5, zb)
     try:
         plate = cq.Workplane(obj=plate).edges("|Y").fillet(3.0).val()
     except Exception:
         pass
-    s = U(plate, B(-37.9, 37.9, PL_Y0, PL_Y0 + PL_WALL, PL_Z0 + PL_FLOOR + 0.2, DECK_Z0 - 2.3))
-    add = [C(0.8, (x, PL_Y0 + PL_WALL - 1.2, DECK_Z0 - 2.3), (x, PL_Y0 + PL_WALL - 1.2, DECK_Z0 - 1.6)) for x in (-25, 25)]
+    s = U(plate, B(-37.9, 37.9, PL_Y0, PL_Y0 + PL_WALL, PL_Z0 + PL_FLOOR + 0.2, zb))
+    add = [C(0.8, (x, PL_Y0 + PL_WALL - 1.2, zb), (x, PL_Y0 + PL_WALL - 1.2, zb + DOOR_GAP + DOOR_BUMP)) for x in (-25, 25)]
     zf = PL_Z0 + PL_FLOOR
     for x in (-30.0, 30.0):                                                      # pegs to the bank's port end
         add.append(B(x - 2.0, x + 2.0, PL_Y0 + PL_WALL - 0.01, BANK_Y0 - 0.4, zf + 22.0, zf + 26.0))
     s = U(s, *add)
-    return D(s, B(-12.0, 12.0, PL_Y0 - 2.0, PL_Y0 - 0.8, DECK_Z0 - 9.0, DECK_Z0 - 0.4))
+    return D(s, B(-12.0, 12.0, PL_Y0 - 2.0, PL_Y0 - 0.8, DECK_Z0 - 9.0, zb + 0.1))       # finger notch, open to the top
 
 
 # ================================================================ wall
+PEG_R, PEG_TIP = 3.9, 4.1                   # wall-bracket pegs: radius, distance of the 45 deg tip from the axis (toward -x)
+
+
+def _peg_outline(n=24):
+    """Section of a wall-bracket peg about its axis: circle r PEG_R cut by the lines y = +-(x + PEG_TIP)."""
+    xi = (-PEG_TIP + math.sqrt(2.0 * PEG_R ** 2 - PEG_TIP ** 2)) / 2.0           # where the lines leave the circle
+    a0 = math.atan2(math.sqrt(PEG_R ** 2 - xi ** 2), xi)                        # ... and at which angle (about 93 deg)
+    arc = [(PEG_R * math.cos(a0 - 2.0 * a0 * i / n), PEG_R * math.sin(a0 - 2.0 * a0 * i / n)) for i in range(n + 1)]
+    return [(-PEG_TIP, 0.0)] + arc
+
+
 def wall_bracket():
     """W1: wall bracket. Back on the wall (x = WALL_X), shelf under the base, pegs into the base, holes for two lever
     suction cups (M6 stud), two keyholes for screws / a hook, flat back (removable strips only if the wall needs them).
@@ -1298,7 +1381,10 @@ def wall_bracket():
     shelf = U(B(WALL_X, 69.0, y0, y1, z_shelf - 6.0, z_shelf, rz=8.0), B(WALL_X, WALL_X + 14.0, y0, y1, z_shelf - 6.0, z_shelf))
     gus = [XZ([(WALL_X + 5.0, -262.0 + dz), (WALL_X + 5.0, z_shelf - 5.0), (10.0, z_shelf - 5.0)], y, y + 5.0)
            for y in (y0 + 6.0, y1 - 11.0)]
-    pegs = [C(3.9, (x, y, z_shelf - 0.1), (x, y, z_shelf + 5.0)) for (x, y) in PEG_PTS]
+    # 12-15 (GC-04): the pegs lie horizontal in the print (world -x is down), so their underside drooped. Teardrop
+    # section: the round r PEG_R on the upper side, and on the lower side two 45 deg faces that meet PEG_TIP from the
+    # axis (inside the unchanged r 4.2 hole of the tray)
+    pegs = [XY([(x + px, y + py) for (px, py) in _peg_outline()], z_shelf - 0.1, z_shelf + 5.0) for (x, y) in PEG_PTS]
     s = U(plate, shelf, *gus, *pegs)
     cut = []
     for y in (yc - 30.0, yc + 30.0):                                             # keyholes

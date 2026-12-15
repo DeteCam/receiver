@@ -7,7 +7,7 @@ Motion: each step is sampled RATE times a second through make_assembly_video.app
 recorder.  For each item the viewer gets what place() was given (offset, turn about the screw or ring axis), whether it is
 shown, its opacity, how far its wire has grown (State.grow, also part by part: grow_seg) and how far its plugged end is
 lifted (stretch_of).  Samples that the viewer gets back by drawing straight lines between the kept ones are dropped.
-The head's nod and lift and the offset of the whole receiver form one more track per step.
+The head's nod, lift and x offset and the offset of the whole receiver form one more track per step.
 Labels: text, timing (t0 / t1), tag chips, the facing direction of port tags and the point, resolved to 3-D (a point
 that rides on a lifted part becomes a track).  Notes: the check list of a step with the time each line appears.
 Parts introduction (P1..P6): for every card the items make_assembly_video.intro_scene() shows (and at which opacity, screws
@@ -34,14 +34,15 @@ HW = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import make_assembly_video as M  # noqa: E402  (puts hardware/cad on the path too)
 import web_viewer_notes as I  # noqa: E402
-from assembly_tables import SCREW_RE, build_info, docs, intro_cards  # noqa: E402
+from assembly_tables import SCREW_RE, VARIANT_RE, base_name, build_info, docs, intro_cards, sd_files  # noqa: E402
 
 RATE = 24                                   # samples per second of step time
 OUT = os.path.join(HERE, "web_viewer", "assembly_data.js")
 # a sample is dropped when the straight line between its kept neighbours passes this close to it
-# (item: grown part of the wire, offset x y z in mm, turn in degrees, lifted end in mm;  rig: nod, head lift, whole x y z)
+# (item: grown part of the wire, offset x y z in mm, turn in degrees, lifted end in mm;  rig: nod, head lift, whole x y z,
+# head x offset)
 TOL_ITEM = (0.0015, 0.1, 0.1, 0.1, 0.5, 0.1)
-TOL_RIG = (0.1, 0.1, 0.1, 0.1, 0.1)
+TOL_RIG = (0.1, 0.1, 0.1, 0.1, 0.1, 0.1)
 TOL_POINT = (0.1, 0.1, 0.1)
 # ops that only change the state (no action of their own in the list of the step)
 STATE_OPS = {"ring_set", "show", "hide", "hide_all", "hide_at", "drive_set", "opacity", "opacity_at", "lift", "away_head",
@@ -82,6 +83,13 @@ def geometry():
             d["len"] = num(it.length, 3)
         if it.wire is not None:
             d["w"] = [[num(x) for x in p] for p in it.wire]
+            if base_name(n) in I.BASE_WIRES:                # 12-16: one part of a base wire: what its two ends are
+                m = VARIANT_RE.search(n)
+                v = m.group(1) if m else ""
+                ea, eb = I.PART_ENDS[v + "_motor" if n.startswith("bmot") and v + "_motor" in I.PART_ENDS else v]
+                d["ea"] = ea
+                if eb:
+                    d["eb"] = eb
             d["r"] = num(it.wire_r, 3)
             if n in M.STRETCH:
                 part, at_end = M.STRETCH[n]
@@ -166,7 +174,7 @@ def sample_steps():
     st = M.State()
     last = {n: (np.zeros(3), 0.0) for n in names}
     cur = {n: (0, round(float(M.SCENE[n].base_opacity), 3), 1.0, 0.0, 0.0, 0.0, 0.0, 0.0) for n in names}
-    rig_cur = (0.0, 0.0, 0.0, 0.0, 0.0)
+    rig_cur = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     out = []
     for step in M.STEPS:
         dur = float(step["dur"])
@@ -190,7 +198,7 @@ def sample_steps():
                                    round(float(off[0]), 2), round(float(off[1]), 2), round(float(off[2]), 2), round(spin, 1),
                                    round(float(M.stretch_of(st, n)), 2)))
             rigs.append((round(float(st.nod), 3), round(float(st.head_dz), 2), round(float(st.whole[0]), 2),
-                         round(float(st.whole[1]), 2), round(float(st.whole[2]), 2)))
+                         round(float(st.whole[1]), 2), round(float(st.whole[2]), 2), round(float(st.head_dx), 2)))
             for j in movers:
                 pts[j].append(tuple(round(float(x), 2) for x in M.lab_point(step["labels"][j][1], st)))
         st.nod = 0.0
@@ -292,7 +300,17 @@ def actions(step, info, of):
         elif k == "unlift":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="받쳐 둔 물건을 치우고 뚜껑을 상자 위로 내리기"))
         elif k in ("lift_to", "lift_to_at"):
+            if any(o[0] == "deck_turn" and list(o[1]) == list(op[1] or []) and (o[4], o[5]) == (op[4], op[5]) for o in step["ops"]):
+                continue                                   # lifted and turned at once (F2): the turn says what happens
             acts.append(dict(k="move", items=[], t0=op[4], t1=op[5], text=lift_text(op, info, of)))
+        elif k == "head_path":                             # 12-16: the head through (t, x, z) points, op[2] says what
+            acts.append(dict(k="move", items=[], t0=op[1][0][0], t1=op[1][-1][0], text=op[2]))
+        elif k == "drive_to":                              # 12-16: gearbox + motor in or out (E6 test fit)
+            acts.append(dict(k="move", items=list(M.DRIVE), t0=op[3], t1=op[4], text=op[5]))
+        elif k == "deck_turn":                             # 12-16: the deck stood up or laid down (F2, F3)
+            acts.append(dict(k="move", items=list(op[1]), t0=op[4], t1=op[5], text=op[6]))
+        elif k == "press_in":                              # 12-16: the 6 wires pressed into the tower groove (F4)
+            acts.append(dict(k="wire", items=list(op[1]), t0=op[3], t1=op[4], text=op[5]))
         elif k == "whole_fly":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="수신기를 거치대 선반에 얹기(받침 바닥 구멍 2개가 선반 돌기에 끼워짐)"))
         elif k == "nod":
@@ -356,6 +374,10 @@ def action_text(a, info, of):
     if k == "wire":
         if n.endswith("_park"):
             return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 위로 빼 두기"
+        m = VARIANT_RE.search(n)
+        if m and m.group(1) in I.VARIANT_TEXT:              # one part of a base wire (F1-F7)
+            key = m.group(1) + ("_motor" if n.startswith("bmot") and m.group(1) + "_motor" in I.VARIANT_TEXT else "")
+            return I.VARIANT_TEXT[key].format(**d)
         return f"{d['label']} · {d['a']} → {d['b']}"
     if k == "plug":
         return f"{d['label']} · 빼 둔 끝을 {d['b']}에 꽂기"
@@ -393,7 +415,7 @@ def uses(acts, info, of):
             if n in I.SUB:
                 continue
             key = of[n]
-            cnt.setdefault(key, set()).add(re.sub(r"^N1c_", "N1_", n[:-5] if n.endswith("_park") else n))
+            cnt.setdefault(key, set()).add(re.sub(r"^N1c_", "N1_", base_name(n) if key == base_name(n) else n))
     return {k: len(v) for k, v in cnt.items()}
 
 
@@ -471,8 +493,8 @@ def main():
         steps.append(e)
     for key, code in first.items():
         info[key]["first"] = code
-    sd = {p: (i + 1, f) for i, (f, p) in enumerate(I.SD_ORDER)}
-    plate_list = []
+    sd = sd_files()
+    plate_list = []                                      # in print order, as in hardware/cad/print/README.md
     for p in plates:
         e = dict(p)
         if p["key"] in sd:
@@ -480,7 +502,6 @@ def main():
         else:
             e["later"] = dict(I.LATER).get(p["key"], "")
         plate_list.append(e)
-    plate_list.sort(key=lambda e: e.get("order", 99))
     video = dict(w=M.W, h=M.H, win=[num(x, 4) for x in M.WIN_C], card=M.CARD_X0,
                  kinds={k: "#%02x%02x%02x" % tuple(v) for k, v in M.KIND_COL.items()})
     data = dict(made=datetime.date.today().isoformat(), rate=RATE, zp=num(M.ZP, 3), fov=30, video=video, items=items, info=info,

@@ -9,7 +9,8 @@ import web_viewer_notes as I
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.normpath(os.path.join(HERE, ".."))
 SCREW_RE = re.compile(r"([NS]\d+)([cfshul]?)(n?)(?:_(\d+))?$")
-VARIANT_RE = re.compile(r"_(park|up\d+|m\d+)$")       # in-between shapes of one wire: parked end, lifted shelf or lid
+VARIANT_RE = re.compile(r"_(park|up\d+|m\d+|lo|drop|tail|end)$")   # in-between shapes or parts of one wire: parked end, lifted
+                                                                    # shelf or lid; the 6 base wires laid part by part (E/F)
 
 
 def base_name(n):
@@ -51,14 +52,30 @@ def docs():
     parts = {r["번호"]: r for r in md_table(asm, "번호")}
     screws = {r["기호"]: r for r in md_table(asm, "기호")}
     ports = {int(r["소자"]): r for r in md_table(asm, "소자")}
-    plates = []
+    plates, by_key = [], {}
     for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
-        if "텍스처판" in r["판"]:                       # the same plate for a textured sheet
-            continue
+        key = r["판"].split("_")[0]
         codes = re.findall(r"\b([HBW]\d+[a-c]?)\b", r["올리는 부품"])
-        plates.append(dict(key=r["판"].split("_")[0], name=r["판"], parts=codes, sheet=r["판 종류"], time=r["시간"],
-                           grams=r["필라멘트"], what=r["올리는 부품"]))
+        if key in by_key:                               # the same plate for the other sheet (06판: textured or smooth)
+            p = by_key[key]
+            p["parts"] += [c for c in codes if c not in p["parts"]]
+            if r["판 종류"] not in p["sheet"]:
+                p["sheet"] += " 또는 " + r["판 종류"]
+            p["what"] = p["what"].split(". ")[0] + ". 텍스처 판용과 매끈한 판용 파일이 있고, 프린터에 끼운 판에 맞는 것 하나만 뽑는다"
+            continue
+        p = dict(key=key, name=re.sub(r"_(텍스처판|매끈한판)$", "", r["판"]), parts=codes, sheet=r["판 종류"], time=r["시간"],
+                 grams=r["필라멘트"], what=r["올리는 부품"])
+        by_key[key] = p
+        plates.append(p)
     return parts, screws, ports, plates
+
+
+def sd_files():
+    """Plate key ('06판') -> (number on the SD card, 'file' or 'file 또는 file'), from web_viewer_notes.SD_ORDER."""
+    out = {}
+    for f, key in I.SD_ORDER:
+        out.setdefault(key, (int(f[:2]), []))[1].append(f)
+    return {k: (n, " 또는 ".join(fs)) for k, (n, fs) in out.items()}
 
 
 # ---------------------------------------------------------------- what every item is
@@ -75,7 +92,7 @@ def build_info(scene, parts, screws, ports, plates):
     """info: key -> notes shown in the viewer;  of: item name -> key."""
     info, of = {}, {}
     plate_of = {}
-    sd = {p: (i + 1, f) for i, (f, p) in enumerate(I.SD_ORDER)}
+    sd = sd_files()
     for p in plates:
         for c in p["parts"]:
             plate_of[c] = p
@@ -85,7 +102,7 @@ def build_info(scene, parts, screws, ports, plates):
         if p:
             d["plate"] = p["name"]
             if p["key"] in sd:
-                d["sd"] = f"{sd[p['key']][0]:02d}번 판 · SD 카드 {sd[p['key']][1]}"
+                d["sd"] = f"SD 카드 {sd[p['key']][1]}"
             else:
                 d["sd"] = dict(I.LATER).get(p["key"], "")
         info[code] = d
@@ -184,7 +201,7 @@ def intro_cards(scene, info):
     """code -> [card] for the intro steps: what the card beside the part says (design values; photos are the seller's)."""
     import parts_intro_cards as IP
     out = {}
-    sd = {p: (i + 1, f) for i, (f, p) in enumerate(I.SD_ORDER)}
+    sd = sd_files()
     for code, title, kind, entries, dur in IP.steps():
         cards = []
         for e in entries:
@@ -203,7 +220,7 @@ def intro_cards(scene, info):
             if d.get("plate"):
                 pk = d["plate"].split("_")[0]
                 if pk in sd:
-                    c["plate"] = f"SD 카드 {sd[pk][0]:02d}번 파일 ({sd[pk][1]}) · {d['plate'].replace('_', ' ')}"
+                    c["plate"] = f"{d['plate'].replace('_', ' ')} · SD 카드 {sd[pk][1]}"
                 else:
                     c["plate"] = f"{d['plate'].replace('_', ' ')} · {dict(I.LATER).get(pk, '')}"
             size = e.get("size", True)

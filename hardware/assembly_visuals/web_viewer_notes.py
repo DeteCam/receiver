@@ -139,12 +139,12 @@ WIRES = {
     "xmot1": ("P4 (2A)", "TMC2209 2A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
     "xmot2": ("P4 (1A)", "TMC2209 1A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
     "xmot3": ("P4 (1B)", "TMC2209 1B", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
-    "b9v": ("P2", "속 빈 축에서 내려온 빨강", "와고 E (받침 앞 칸)", "왼쪽 탑 홈 → 덮개판 내림 구멍 → 받침 앞 칸"),
-    "bgnd": ("P3", "속 빈 축에서 내려온 검정", "PD 트리거 출력− 나사 단자", "왼쪽 탑 홈 → 덮개판 내림 구멍 → 받침 앞 칸"),
-    "bmot0": ("P4 (2B)", "속 빈 축에서 내려온 모터 선", "모터 칸 쪽(F5에서 모터에 꽂음)", "남는 길이는 받침 안에서 묶음. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot1": ("P4 (2A)", "속 빈 축에서 내려온 모터 선", "모터 칸 쪽(F5에서 모터에 꽂음)", "남는 길이는 받침 안에서 묶음. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot2": ("P4 (1A)", "속 빈 축에서 내려온 모터 선", "모터 칸 쪽(F5에서 모터에 꽂음)", "남는 길이는 받침 안에서 묶음. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot3": ("P4 (1B)", "속 빈 축에서 내려온 모터 선", "모터 칸 쪽(F5에서 모터에 꽂음)", "남는 길이는 받침 안에서 묶음. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
+    "b9v": ("P2", "속 빈 축에서 내려온 빨강", "와고 E (받침 앞 칸)", "속 빈 축 아래 틈에서 왼쪽 탑 홈을 따라 내려가, 덮개판 내림 구멍을 지나 받침 앞 칸으로"),
+    "bgnd": ("P3", "속 빈 축에서 내려온 검정", "PD 트리거 출력− 나사 단자", "속 빈 축 아래 틈에서 왼쪽 탑 홈을 따라 내려가, 덮개판 내림 구멍을 지나 받침 앞 칸으로"),
+    "bmot0": ("P4 (2B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "남는 길이는 받침 앞 칸 바닥에 둥글게 감아 눕혀 둠. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
+    "bmot1": ("P4 (2A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "남는 길이는 받침 앞 칸 바닥에 둥글게 감아 눕혀 둠. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
+    "bmot2": ("P4 (1A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "남는 길이는 받침 앞 칸 바닥에 둥글게 감아 눕혀 둠. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
+    "bmot3": ("P4 (1B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "남는 길이는 받침 앞 칸 바닥에 둥글게 감아 눕혀 둠. 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
     "bsw_a": ("SW1", "와고 E (P2 옆)", "전원 스위치", "스위치에 달린 선 약 5 cm, 피복 11 mm"),
     "b9v_sw": ("SW2", "전원 스위치", "PD 트리거 출력+ 나사 단자", "스위치에 달린 선 약 20 cm(모자라면 빨강 선을 와고로 이어 늘임), 피복 6 mm"),
     "jumper1": ("J1", "윌킨슨 1", "피그테일 A (구석 받침 앞 홈)", "RG316 ㄱ자–ㄱ자 15 cm"),
@@ -162,7 +162,7 @@ TIGHTEN = {
     "N": "나일론 나사: 손으로 조이는 정도에서 멈춘다(세게 조이면 나사산이 뭉개진다).",
     "N4": "폴리카보네이트 접시머리: 특히 살살 조인다(0.18 N·m에서 끊어진다는 제조사 참고값, 권장은 그 절반).",
     "S2": "허브 고정나사: 감속기 축의 평면을 누른다. 세게 조이지 않는다.",
-    "S4": "태핑 나사: 기둥에 스스로 나사산을 내며 들어간다.",
+    "S4": "둥근머리 나사(M2.5 × 6): 기둥 구멍에 스스로 나사산을 내며 들어간다.",
     "S5": "태핑 나사: 기둥에 스스로 나사산을 내며 들어간다.",
     "S7": "구멍에 스스로 나사산을 내며 들어간다.",
     "S": "강철 나사: 너트를 먼저 홈에 넣은 뒤 조인다.",
@@ -181,11 +181,13 @@ SCREW_WHERE = {
     "N5l": "아래 잠금 고리(H18) → 아래 판 아래 기둥, 아래에서",
 }
 
-# SD card made on 2026-12-14 for the X1 Carbon (files 01..10); the cover and the wall bracket come from the second roll
-SD_ORDER = [("01_P08_legs", "08판"), ("02_P06_wings_SMOOTH", "06판"), ("03_P10_lock_rings", "10판"), ("04_P05_ring_plates", "05판"),
-            ("05_P07_column", "07판"), ("06_P04_box_lid", "04판"), ("07_P03_box", "03판"), ("08_P02_deck_towers", "02판"),
-            ("09_P01_base", "01판"), ("10_P11_battery_frame", "11판")]
-LATER = [("12판", "머리 덮개는 필라멘트 둘째 롤에서"), ("09판", "벽에 걸 때만")]
+# SD card (hardware/cad/print/README.md): one file per plate, the file number is the plate number; plate 06 has one file for
+# each kind of build plate (the README names the textured one first). (card file, plate key)
+SD_ORDER = [("01_base_tray", "01판"), ("02_deck_towers", "02판"), ("03_box_tray", "03판"), ("04_box_lid", "04판"),
+            ("05_ring_plates", "05판"), ("06_fins_smooth_plate", "06판"), ("06_fins_textured_plate", "06판"), ("07_column", "07판"),
+            ("08_legs", "08판"), ("09_wall_bracket", "09판"), ("10_lock_rings", "10판"), ("11_bank_frame_tower_cover", "11판"),
+            ("12_head_cover", "12판")]
+LATER = []                                  # plates not on the SD card (plate key, why): none since 2026-12-16
 
 # parts drawn as details of another part (pins, printed marks, a sticker): left out of action names and of the
 # "준비물" list, still in the parts dictionary
@@ -201,4 +203,24 @@ SEG_TEXT = {
 }
 # lift_to without a list of parts: everything that was held above the box (the lid with all on it, and the shelf)
 LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
-LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기"}   # lift_to of a group: named by its first part
+LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기",   # lift_to of a group: named by its first part
+             "B2_deck_towers": "덮개판(B2)"}
+# 12-16: the 6 wires from the head are laid part by part (make_assembly_video.build, base_wire): what laying each part means.
+# {label} {a} {b}: the wire's own words (assembly_tables.build_info)
+# ... and the ends of each part, named in the viewer while the part is laid (None: the wire's own end, WIRES above)
+BASE_WIRES = ("b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3")
+PART_ENDS = {                    # where a step's own label already names an end, the same words (the viewer names it once)
+    "": ("속 빈 축 아래 틈", "덮개판 내림 구멍"),
+    "lo": ("속 빈 축 아래 틈에서 나온 6가닥", "덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)"),
+    "drop": ("덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)", "받침 앞 칸"),
+    "tail": ("받침 앞 칸 (내림 구멍 아래)", None),
+    "tail_motor": ("받침 앞 칸 (내림 구멍 아래)", "모터 선: 탑 덮개 자리 앞에 둠"),
+    "end": ("모터 선 끝: 탑 덮개 자리 앞", "모터 선을 모터에 꽂기"),
+}
+VARIANT_TEXT = {
+    "lo": "{label} · 머리를 받침 앞에 세운 채 속 빈 축 아래 틈에서 덮개판 내림 구멍까지 (약 17 cm 남김)",
+    "drop": "{label} · 끝을 덮개판 내림 구멍에 위에서 꿰어 받침 앞 칸으로 내리기",
+    "tail": "{label} · 받침 앞 칸을 따라 {b}까지",
+    "tail_motor": "{label} · 받침 앞 칸을 따라 탑 덮개 자리 앞까지 보내 두기 (모터에는 F7에서 꽂음)",
+    "end": "{label} · 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 커넥터에 꽂기",
+}

@@ -51,6 +51,10 @@ VARIANTS = {
     "튼튼_브림": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="40%",
                   sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate",
                   brim_type="outer_only", brim_width="5"),
+    # 날개: 필름을 붙이는 면이 맨 윗면이 되게 눕히고, 그 윗면만 다림질(ironing)한다. 판에 닿는 면에는 텍스처 판의 무늬가
+    # 남으므로 필름 면으로 쓰지 않는다. 다림질 값(흐름 10%, 간격 0.15 mm, 속도 30 mm/s)은 Bambu Studio 기본값이다.
+    "다림질": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
+                sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", ironing_type="top"),
     "꽉참": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="100%",
                sparse_infill_pattern="zig-zag", enable_support="0", curr_bed_type="Textured PEI Plate"),
     "거치대": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="30%",
@@ -93,8 +97,8 @@ PLATES = {
                  ("H12_rail_buttress", 215.0, 100.0, 0)]),
     "05판_고리판": ("H9 위 고리 판, H16 아래 고리 판(지름 140 mm 둘을 대각선으로)", "기본", WHITE,
                [("H9_plate_upper", 73.0, 90.0, 0), ("H16_plate_lower", 183.0, 183.0, 0)]),
-    "06판_날개": ("H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개. 판에 닿은 면에 필름을 붙인다(붙이기 전에 필름 자리를 물사포로 간다)",
-              "기본", WHITE, [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
+    "06판_날개": ("H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개. 필름 면이 위로 오게 눕히고 윗면을 다림질한다(필름은 이 윗면에 붙인다)",
+              "다림질", WHITE, [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
                             ("H10c_fin_centre", 128.0, 50.0, 0)]),
     "07판_기둥": ("H7 가운데 기둥(키 96 mm, 브림 5 mm), H11 기둥 덧대, H12는 4판", "튼튼_브림", WHITE,
               [("H7_column", 70.0, 140.0, 0), ("H11_column_sleeve", 140.0, 140.0, 0)]),
@@ -221,7 +225,7 @@ def gcode_facts(text):
     d["settings"] = {k: t(k) for k in ("layer_height", "wall_loops", "wall_generator", "sparse_infill_density", "sparse_infill_pattern",
                                        "top_shell_layers", "bottom_shell_layers", "enable_support", "curr_bed_type",
                                        "nozzle_temperature", "printer_model", "filament_type", "brim_type", "brim_width",
-                                       "outer_wall_line_width", "min_bead_width", "min_feature_size", "bridge_angle")}
+                                       "outer_wall_line_width", "min_bead_width", "min_feature_size", "bridge_angle", "ironing_type")}
     return d
 
 
@@ -363,6 +367,7 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     for k in ("wall_loops", "sparse_infill_density", "enable_support", "curr_bed_type", "top_shell_layers", "bottom_shell_layers"):
         want[k] = VARIANTS[variant][k]
     want["wall_generator"] = VARIANTS[variant].get("wall_generator", "classic")
+    want["ironing_type"] = VARIANTS[variant].get("ironing_type", "no ironing")     # 날개 판(06판)만 윗면 다림질
     for k in ("outer_wall_line_width", "min_bead_width", "min_feature_size"):      # 머리 덮개 판에만 있는 설정
         if k in VARIANTS[variant]:
             want[k] = VARIANTS[variant][k]

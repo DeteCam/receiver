@@ -1353,6 +1353,31 @@ def intro_steps():
 STEPS[1:1] = intro_steps()
 
 
+def measure_steps():
+    """M1..M6 (12-16): what to measure on the bought parts before the plates drawn around them are printed
+    (measure_cards.py), one card per part, between the parts introduction and A1. The step list is made here, at import;
+    the points of the dimension lines come from the scene after build() (measure_intro())."""
+    import measure_cards as MC
+    out = []
+    for code, title, text, cards, dur in MC.steps(sys.modules[__name__]):
+        st_ = S(code, title, text, dur, V_FRONT)
+        st_["intro"] = True
+        st_["measure"] = True
+        out.append(st_)
+    return out
+
+
+def measure_intro():
+    """code -> dict(title, kind, dur, cards) of the M steps, with the dimension lines on the parts (after build())."""
+    import measure_cards as MC
+    return {code: dict(title=title, kind=MC.MEASURE, dur=dur, cards=cards)
+            for code, title, text, cards, dur in MC.steps(sys.modules[__name__])}
+
+
+_A1 = next(i for i, st_ in enumerate(STEPS) if st_["code"] == "A1")
+STEPS[_A1:_A1] = measure_steps()
+
+
 # ---------------------------------------------------------------- runtime state
 class State:
     def __init__(self):
@@ -1723,7 +1748,8 @@ def grab():
 # ---------------------------------------------------------------- parts introduction (P1..P6)
 INTRO = {}                  # code -> dict(title, kind, dur, cards), filled in render() after build()
 KIND_COL = {"출력 부품": (45, 110, 200), "산 부품 · 전자": (30, 135, 75), "산 부품 · 무선": (205, 110, 15), "산 부품 · 선": (150, 60, 170),
-            "나사 · 너트": (85, 92, 110), "산 부품 · 기타": (20, 125, 135)}
+            "나사 · 너트": (85, 92, 110), "산 부품 · 기타": (20, 125, 135), "받으면 잴 것": (200, 30, 110)}
+DIM_COL = (200, 30, 110)    # 12-16: dimension lines of the measuring cards (M1..M6)
 PHOTOS = {}
 LIGHT = []                  # the head light (brighter for the cards: one part at a time, seen from the side)
 CARD_X0 = 806
@@ -1758,16 +1784,25 @@ def intro_scene(c):
             it.shown = (1.0, 0.0)
 
 
-def intro_pose(c, u):
-    names = c["items"] or c["ctx"]
+def card_box(c):
+    """Box of what a card frames: its parts (screws pulled out) or, for a measuring card, its frame items and dimension lines."""
+    names = c.get("frame") or c["items"] or c["ctx"]
     lo, hi = np.full(3, 1e9), np.full(3, -1e9)
     for n in names:
         b = np.array(SCENE[n].pd.GetBounds()).reshape(3, 2)
         off = -SCENE[n].axis * c["pull"][n] if n in c["pull"] else np.zeros(3)
         lo, hi = np.minimum(lo, b[:, 0] + off), np.maximum(hi, b[:, 1] + off)
+    for dm in c.get("dims", []):
+        for k in ("a", "b", "p", "q"):
+            lo, hi = np.minimum(lo, dm[k]), np.maximum(hi, dm[k])
+    return lo, hi
+
+
+def intro_pose(c, u):
+    lo, hi = card_box(c)
     ctr = (lo + hi) / 2.0
     r = max(6.0, 0.5 * float(np.linalg.norm(hi - lo)))
-    return cam(tuple(ctr), c["az"] + 40.0 * (u - 0.5), c["el"], 6.4 * r)
+    return cam(tuple(ctr), c["az"] + c.get("sweep", 40.0) * (u - 0.5), c["el"], 6.4 * r)
 
 
 def intro_card(img, c, i, n):
@@ -1825,6 +1860,104 @@ def intro_card(img, c, i, n):
                 d.rectangle((xs - 1, yy - 1, xs + im.width, yy + im.height), outline=(200, 205, 215, 255))
                 xs += im.width + 12
             d.text((x0 + pad, yy + ph + 4), "판매 페이지 사진", font=font(15), fill=(120, 125, 140, 255))
+    return img
+
+
+def text_at(d, xy, txt, fnt, fill):
+    """Text whose box (not its baseline) starts at xy."""
+    l_, t_, _, _ = d.textbbox((0, 0), txt, font=fnt)
+    d.text((xy[0] - l_, xy[1] - t_), txt, font=fnt, fill=fill)
+
+
+def measure_card(img, c, i, n):
+    """12-16: the card beside a part to measure (M1..M6): what to measure, numbered like the lines on the part, the print
+    plate drawn around it, and what to do when the part is different. The letters get smaller until the card fits above
+    the caption."""
+    d = ImageDraw.Draw(img, "RGBA")
+    x0, y0, x1, pad = CARD_X0, 92, W - 24, 20
+    col = KIND_COL.get(c["kind"], DIM_COL)
+    tw = x1 - x0 - 2 * pad
+    ymax = H - 40 - (18 + 32 * 2) - 12
+
+    def layout(sz):
+        ops, y = [("chip", y0 + pad)], y0 + pad + 42
+        fn = font(sz + 6, True)
+        for ln in wrap(c["name"], fn, tw, d)[:2]:
+            ops.append(("text", (x0 + pad, y), ln, fn, (20, 30, 50, 255)))
+            y += sz + 13
+        fh, fb_ = font(sz - 2, True), font(sz)
+        for head, lines in (("잴 곳", c["what"]), ("영향 받는 판", [c["aff"]]), ("다르면", [c["fix"]])):
+            y += 8
+            ops.append(("text", (x0 + pad, y), head, fh, col + (255,)))
+            y += sz + 6
+            for item in lines:
+                for ln in wrap(item, fb_, tw, d):
+                    ops.append(("text", (x0 + pad, y), ln, fb_, (25, 30, 40, 255)))
+                    y += round(sz * 1.42)
+                y += 3
+        return ops, y + pad - 8
+
+    for sz in (20, 19, 18, 17, 16):
+        ops, y1 = layout(sz)
+        if y1 <= ymax:
+            break
+    d.rounded_rectangle((x0, y0, x1, y1), 14, fill=(255, 255, 255, 242), outline=col + (255,), width=2)
+    for op in ops:
+        if op[0] == "chip":
+            fk = font(18, True)
+            kw = d.textlength(c["kind"], font=fk)
+            d.rounded_rectangle((x0 + pad, op[1], x0 + pad + kw + 20, op[1] + 30), 8, fill=col + (255,))
+            d.text((x0 + pad + 10, op[1] + 2), c["kind"], font=fk, fill=(255, 255, 255, 255))
+            cnt = f"{i + 1} / {n}"
+            cw = d.textlength(cnt, font=font(18))
+            d.text((x1 - pad - cw, op[1] + 4), cnt, font=font(18), fill=(90, 100, 120, 255))
+        else:
+            d.text(op[1], op[2], font=op[3], fill=op[4])
+    return img
+
+
+def draw_dims(img, c, t):
+    """12-16: the dimension lines of a measuring card (measure_cards.py) on the picture of the part: thin extension lines from
+    the part, the line with an arrow head at each end (outside, pointing in, when the line is short) and its words in a box
+    beside the middle of the line, on the side away from the middle of the part."""
+    d = ImageDraw.Draw(img, "RGBA")
+    lo, hi = card_box(dict(c, dims=[]))
+    mid_part = np.array(project((lo + hi) / 2.0))
+    col = DIM_COL + (255,)
+    fl = font(19, True)
+    for dm in c["dims"]:
+        if t < dm["t0"]:
+            continue
+        a, b, p, q = (np.array(project(dm[k])) for k in ("a", "b", "p", "q"))
+        for s_, e_ in ((a, p), (b, q)):
+            v = e_ - s_
+            L = float(np.linalg.norm(v))
+            if L > 3.0:
+                u_ = v / L
+                d.line([tuple(s_ + 2.0 * u_), tuple(e_ + 5.0 * u_)], fill=DIM_COL + (210,), width=1)
+        v = q - p
+        L = float(np.linalg.norm(v))
+        u_ = v / L if L > 1e-6 else np.array([1.0, 0.0])
+        nrm = np.array([-u_[1], u_[0]])
+        ah, aw = 10.0, 4.0
+        if L >= 2.4 * ah:
+            d.line([tuple(p), tuple(q)], fill=col, width=2)
+            heads = ((p, -u_), (q, u_))
+        else:
+            d.line([tuple(p - 18.0 * u_), tuple(q + 18.0 * u_)], fill=col, width=2)
+            heads = ((p, u_), (q, -u_))
+        for tip, dr in heads:
+            base = tip - dr * ah
+            d.polygon([tuple(tip), tuple(base + nrm * aw), tuple(base - nrm * aw)], fill=col)
+        txt = dm["t"]
+        l_, t_, r_, b_ = d.textbbox((0, 0), txt, font=fl)
+        bw, bh = r_ - l_ + 16, b_ - t_ + 10
+        m = (p + q) / 2.0
+        side = nrm if np.dot(m - mid_part, nrm) >= 0.0 else -nrm
+        cx, cy = m + side * (abs(side[0]) * bw / 2.0 + abs(side[1]) * bh / 2.0 + 5.0)
+        cx = min(max(cx, bw / 2.0 + 4), W - bw / 2.0 - 4)
+        d.rounded_rectangle((cx - bw / 2.0, cy - bh / 2.0, cx + bw / 2.0, cy + bh / 2.0), 6, fill=(255, 255, 255, 240), outline=col, width=2)
+        text_at(d, (cx - bw / 2.0 + 8, cy - bh / 2.0 + 5), txt, fl, (130, 10, 60, 255))
     return img
 
 
@@ -1894,6 +2027,7 @@ def render(which):
     build()
     import assembly_tables
     INTRO.update(assembly_tables.intro_cards(SCENE, assembly_tables.build_info(SCENE, *assembly_tables.docs())[0]))
+    INTRO.update(measure_intro())
     st = State()
     prev = None
     files = []
@@ -1949,7 +2083,11 @@ def render(which):
                 intro_scene(c)
                 set_cam(intro_pose(c, u), None, 1.0, step)
                 camo.SetWindowCenter(*WIN_C)
-                img = intro_card(overlay(grab(), step, t, idx, n), c, ci, len(INTRO[step["code"]]["cards"]))
+                img = grab()
+                if c.get("dims"):
+                    draw_dims(img, c, t)
+                img = (measure_card if c.get("dims") else intro_card)(overlay(img, step, t, idx, n), c, ci,
+                                                                       len(INTRO[step["code"]]["cards"]))
                 if snaps:
                     img.save(os.path.join(OUT, f"snap_{idx:02d}_{step['code']}_{t:05.2f}.png"))
                 elif which in ("test", "intro"):

@@ -36,7 +36,7 @@
 - [x] 시뮬레이션 정리(12-13): 지금 머리의 3차원 계산과 덮개 계산만 남기고, 남긴 코드가 정리 전과 같은 값을 내는지 확인 ([simulation/README.md](../../simulation/README.md) 8절)
 
 ## 벤치 (부품은 주문함, plan.md 2절 순서)
-- [ ] 받은 부품의 크기 · 무게 재기: [hardware/cad/README.md](../../hardware/cad/README.md) 8절 순서. 다르면 `printed_parts.py` · `weight_torque_tipover.py`를 고치고 그 판만 다시 슬라이스 (U25 · U28)
+- [ ] 받은 부품의 크기 · 무게 재기: [hardware/cad/README.md](../../hardware/cad/README.md) 8절 순서. 잴 곳은 조립 영상 · 3D 조립 뷰어의 M1~M6(받으면 잴 것)에 판을 뽑는 차례대로 그려 두었다. 다르면 `printed_parts.py` · `weight_torque_tipover.py`를 고치고 그 판만 다시 슬라이스 (U25 · U28)
 - [ ] 호스트 부품 받기: CM4104000(eMMC 없는 Lite, 무선, 메모리 4 GB), CM4-IO-BASE-A, M.2 변환 어댑터. 2026-12-16 구매 요청서에 적었다. Lite라서 microSD 카드로 부팅한다. 받으면 보드 높이를 잰 뒤에 03판을 뽑는다(출력 3)
 - [ ] 호스트 첫 부팅과 CSI 드라이버 (U6)
 - [ ] 호스트가 처음 부팅되는 날 카드 이미지를 한 벌 백업. 드라이버를 올린 뒤 루트를 읽기 전용 겹침 파일 시스템으로 바꾸고 기록은 따로 둔 쓰기 파티션에 둔다 (FR-11)

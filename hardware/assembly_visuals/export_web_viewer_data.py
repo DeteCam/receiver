@@ -13,6 +13,10 @@ that rides on a lifted part becomes a track).  Notes: the check list of a step w
 Parts introduction (P1..P6): for every card the items make_assembly_video.intro_scene() shows (and at which opacity, screws
 pulled out), the camera of make_assembly_video.intro_pose() at the start and end of the card, and the card's words and photo
 paths from assembly_tables.intro_cards() (parts_intro_cards.py).
+Measuring the bought parts (M1..M6, 12-16): the same for every card of make_assembly_video.measure_intro() (measure_cards.py),
+with its dimension lines in 3-D (the two points measured between, the two ends of the line drawn, the words and the time
+the line appears), the box the camera frames (make_assembly_video.card_box()) and the middle of the part (the words of a
+line go on the side away from it), and the card's lines: what to measure, the plate drawn around the part, what to do.
 Words: step titles and captions come from make_assembly_video.STEPS; printed parts, screws and cable lengths from the tables of
 hardware/조립_순서.md, the print plates from hardware/cad/print/README.md; electronics and wires from web_viewer_notes.py (taken from hardware/배선표.md).
   python3 hardware/assembly_visuals/export_web_viewer_data.py  # -> hardware/assembly_visuals/web_viewer/assembly_data.js  (needs vtk and cadquery, like make_assembly_video.py)
@@ -419,12 +423,18 @@ def uses(acts, info, of):
     return {k: len(v) for k, v in cnt.items()}
 
 
-# ---------------------------------------------------------------- the parts introduction (P1..P6)
+# ---------------------------------------------------------------- the parts introduction (P1..P6) and measuring (M1..M6)
+def pt(p):
+    return [num(x) for x in p]
+
+
 def intro(info, names):
     """code -> cards: what make_assembly_video.intro_scene() and intro_pose() show for every card, and the card's words."""
     idx = {n: i for i, n in enumerate(names)}
     out = {}
-    for code, sec in intro_cards(M.SCENE, info).items():
+    secs = dict(intro_cards(M.SCENE, info))
+    secs.update(M.measure_intro())
+    for code, sec in secs.items():
         cards = []
         for c in sec["cards"]:
             M.intro_scene(c)
@@ -448,14 +458,21 @@ def intro(info, names):
             if len(ctx_op) > 1:
                 raise SystemExit(f"card {c['key']}: the parts around it are drawn at more than one opacity")
             (p0, foc), (p1, foc1) = M.intro_pose(c, 0.0), M.intro_pose(c, 1.0)
-            e = dict(key=c["key"], kind=c["kind"], name=c["name"], count=c["count"], use=c["use"], t0=num(c["t0"], 3),
-                     t1=num(c["t1"], 3), photo=list(c["photo"]), show=show, ctx=ctx, pull=pull,
-                     cam=[[num(x) for x in p0], [num(x) for x in p1], [num(x) for x in foc]])
+            e = dict(key=c["key"], kind=c["kind"], name=c["name"], t0=num(c["t0"], 3), t1=num(c["t1"], 3), show=show, ctx=ctx,
+                     pull=pull, cam=[[num(x) for x in p0], [num(x) for x in p1], [num(x) for x in foc]])
             if ctx:
                 e["co"] = num(ctx_op.pop(), 3)
-            for k in ("plate", "size"):
-                if c.get(k):
-                    e[k] = c[k]
+            if c.get("dims"):                            # a measuring card (M1..M6)
+                lo, hi = M.card_box(c)
+                plo, phi = M.card_box(dict(c, dims=[]))
+                e.update(photo=[], what=list(c["what"]), aff=c["aff"], fix=c["fix"], fb=[pt(lo), pt(hi)], mid=pt((plo + phi) / 2.0),
+                         dims=[dict(a=pt(d["a"]), b=pt(d["b"]), p=pt(d["p"]), q=pt(d["q"]), t=d["t"], t0=num(d["t0"], 3))
+                               for d in c["dims"]])
+            else:
+                e.update(count=c["count"], use=c["use"], photo=list(c["photo"]))
+                for k in ("plate", "size"):
+                    if c.get(k):
+                        e[k] = c[k]
             for p in e["photo"]:
                 if not os.path.exists(os.path.join(HERE, "web_viewer", p)):
                     raise SystemExit(f"card {c['key']}: photo {p} is not in web_viewer/")
@@ -490,6 +507,8 @@ def main():
         if step.get("intro"):
             e["intro"] = 1
             e["cards"] = cards[step["code"]]
+        if step.get("measure"):
+            e["measure"] = 1
         steps.append(e)
     for key, code in first.items():
         info[key]["first"] = code
@@ -515,7 +534,8 @@ def main():
     nk = sum(len(tr["k"]) for s in steps for tr in s["tracks"].values())
     nc = sum(len(s.get("cards", [])) for s in steps)
     print(f"wrote {OUT}: {os.path.getsize(OUT) / 1e6:.2f} MB, {len(items)} items, geometry {len(blob) / 1e6:.2f} MB, "
-          f"{len(steps)} steps, {nk} keyframes, {sum(len(s['acts']) for s in steps)} actions, {nc} intro cards, "
+          f"{len(steps)} steps, {nk} keyframes, {sum(len(s['acts']) for s in steps)} actions, {nc} cards "
+          f"({sum(len(s['cards']) for s in steps if s.get('measure'))} of them measuring), "
           f"{sum(len(s['labels']) for s in steps)} labels")
 
 

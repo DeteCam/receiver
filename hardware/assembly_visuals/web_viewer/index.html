@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>DeteCam 수신기 조립 시뮬레이션</title>
-<meta name="claude:search" content="DeteCam 수신기 조립 3D 시뮬레이션: 단계 62개, 부품 소개 카드, 부품 설명, 나사 하나씩, 선 하나씩">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +13,7 @@
 <header class="top">
   <div class="top-in">
     <h1>DeteCam 수신기 조립 시뮬레이션</h1>
-    <p class="sub">설계값으로 그린 3D 그림입니다(실물 사진이 아님). 맨 앞 <b>P1~P6</b>에서는 부품을 하나씩 이름 · 수량 · 용도와 함께 소개합니다(사서 쓰는 부품은 판매 페이지 사진도 함께). 부품을 누르면 설명이 나오고, <b>자세히</b>를 켜면 나사 하나, 선 하나씩 가까이 보여 줍니다.</p>
+    <p class="sub">설계값으로 그린 3D 그림입니다(실물 사진이 아님). 맨 앞 <b>P1~P6</b>에서는 부품을 하나씩 이름 · 수량 · 용도와 함께 소개합니다(사서 쓰는 부품은 판매 페이지 사진도 함께). <b>M1~M6</b>은 부품을 받으면 출력 전에 잴 곳을 치수선과 설계값으로 보여 줍니다. 부품을 누르면 설명이 나오고, <b>자세히</b>를 켜면 나사 하나, 선 하나씩 가까이 보여 줍니다.</p>
   </div>
 </header>
 
@@ -31,6 +30,8 @@
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="수신기 3D 장면. 끌어서 돌리고, 휠이나 두 손가락으로 확대합니다."></canvas>
       <div class="labels" id="labels" aria-hidden="true"></div>
+      <svg class="dims" id="dims" aria-hidden="true"></svg>
+      <div class="dimlabs" id="dimlabs" aria-hidden="true"></div>
       <div class="loading" id="loading">3D 장면을 만드는 중</div>
       <div class="notes" id="notes" aria-live="polite"></div>
       <div class="actnow" id="actnow" aria-live="polite" hidden></div>
@@ -38,8 +39,14 @@
         <div class="ic-top"><span class="ic-kind" id="ickind"></span><span class="ic-n" id="icn"></span></div>
         <h3 class="ic-name" id="icname"></h3>
         <p class="ic-count" id="iccount"></p>
-        <p class="ic-uh">용도</p>
+        <p class="ic-uh" id="icuh">용도</p>
         <p class="ic-use" id="icuse"></p>
+        <div class="ic-ms" id="icms" hidden>
+          <p class="ic-uh">잴 곳 (설계값, mm)</p>
+          <ol class="ic-what" id="icwhat"></ol>
+          <p class="ic-row"><b class="ic-uh">영향 받는 판</b> <span id="icaff"></span></p>
+          <p class="ic-row"><b class="ic-uh">다르면</b> <span id="icfix"></span></p>
+        </div>
         <p class="ic-meta" id="icmeta"></p>
         <div class="ic-ph" id="icph"></div>
       </div>
@@ -99,7 +106,7 @@
 </main>
 
 <footer class="foot">
-  <p>그림과 순서는 receiver 저장소의 <code>hardware/assembly_visuals/make_assembly_video.py</code>(조립 영상과 같은 장면), 설명은 <code>hardware/조립_순서.md</code> · <code>hardware/배선표.md</code> · <code>hardware/cad/print/README.md</code>에서 가져왔습니다. 숫자는 모두 계산값 · 설계값이고, 실물로 조립해 본 것이 아닙니다. 부품 소개(P1~P6)의 사진은 판매 페이지 사진이고, 우리가 산 부품을 찍은 사진이 아닙니다. 끌어서 돌리기 · 휠로 확대 · 오른쪽 끌기로 옮기기. 키: ← → 단계, 스페이스 재생.</p>
+  <p>그림과 순서는 receiver 저장소의 <code>hardware/assembly_visuals/make_assembly_video.py</code>(조립 영상과 같은 장면), 설명은 <code>hardware/조립_순서.md</code> · <code>hardware/배선표.md</code> · <code>hardware/cad/print/README.md</code>에서 가져왔습니다. 숫자는 모두 계산값 · 설계값이고, 실물로 조립해 본 것이 아닙니다. 부품 소개(P1~P6)의 사진은 판매 페이지 사진이고, 우리가 산 부품을 찍은 사진이 아닙니다. 받으면 잴 것(M1~M6)의 숫자는 CAD에 넣은 설계값이고, 산 부품을 잰 값이 아닙니다. 끌어서 돌리기 · 휠로 확대 · 오른쪽 끌기로 옮기기. 키: ← → 단계, 스페이스 재생.</p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

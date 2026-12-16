@@ -8,6 +8,8 @@ const ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// as make_assembly_video.wrap(): a number and its unit ("12.6 mm") stay on one line
+const nb = (t) => t.replace(/(\d) (?=(mm|cm|kg|m|g|V|A|N|W)(?![A-Za-z]))/g, '$1\u00a0');
 const KEY = 'detecam-asm-v1';
 const store = {
   all() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } },
@@ -31,8 +33,9 @@ const PACE = {                          // detailed mode: seconds to move the ca
   plug: { a: 0.45, min: 1.4, r: 0.3 }, part: { a: 0.55, min: 1.8, r: 0.3 }, turn: { a: 0.6, min: 2.8, r: 0.4 }, move: { a: 0, min: 0, r: 0.3 },
 };
 const CARD_MIN = 4;                     // detailed mode: least seconds a parts card stays (the video gives 1.6 to 2.4 s)
+const MEASURE_MIN = (c) => 4 + 2 * c.dims.length;   // detailed mode: a measuring card (M1..M6) stays longer, 2 s more for each line
 const NEAR = { screw: 150, nut: 140, plug: 150, wire: 180, part: 210, turn: 280 };
-const SECTIONS = { 0: '시작', P: 'P. 부품 소개', A: 'A. 출력', B: 'B. 고리(안테나 틀)', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침',
+const SECTIONS = { 0: '시작', P: 'P. 부품 소개', M: 'M. 받으면 잴 것', A: 'A. 출력', B: 'B. 고리(안테나 틀)', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침',
   F: 'F. 머리 얹기', G: 'G. 확인과 덮개', H: 'H. 벽에 걸기' };
 const KIND_ORDER = ['출력', '전자', '안테나', '받침', '나사', '너트', '선', '시험', '벽'];
 const A1_TEXT = '출력 부품을 판별로 뽑습니다(Bambu Lab X1 Carbon, PLA, 서포트 없음). 오른쪽 목록에서 판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. '
@@ -325,7 +328,8 @@ function introFit(c, L) {
   c.fit = c.fit || {};
   if (c.fit[L.key]) return c.fit[L.key];
   const box = new THREE.Box3();
-  for (const i of (c.show.length ? c.show : c.ctx)) {
+  if (c.fb) box.set(V(c.fb[0]), V(c.fb[1]));          // a measuring card: the part and its dimension lines
+  else for (const i of (c.show.length ? c.show : c.ctx)) {
     const p = c.pull[i] || [0, 0, 0];
     box.union(_b.copy(items[i].box).applyMatrix4(_m.makeTranslation(p[0], p[1], p[2])));
   }
@@ -370,8 +374,25 @@ function renderCard(s, ci) {
   $('#ickind').textContent = c.kind;
   $('#icn').textContent = `${ci + 1} / ${s.cards.length}`;
   $('#icname').textContent = c.name;
+  const ms = !!c.dims;
+  box.classList.toggle('measure', ms);
+  for (const id of ['#iccount', '#icuh', '#icuse']) $(id).hidden = ms;
+  $('#icms').hidden = !ms;
+  if (ms) {
+    const ol = $('#icwhat');
+    ol.textContent = '';
+    for (const w of c.what) ol.append(el('li', '', nb(w)));
+    $('#icaff').textContent = nb(c.aff);
+    $('#icfix').textContent = nb(c.fix);
+    $('#icmeta').hidden = true;
+    $('#icph').hidden = true;
+    box.classList.add('nophoto');
+    box.setAttribute('aria-label', `받으면 잴 것 ${ci + 1} / ${s.cards.length}: ${c.name}`);
+    fitCard();
+    return;
+  }
   $('#iccount').textContent = c.count ? `수량  ${c.count}` : '';
-  $('#icuse').textContent = c.use;
+  $('#icuse').textContent = nb(c.use);
   const meta = $('#icmeta');
   meta.textContent = '';
   if (c.plate) meta.append(el('span', '', `출력  ${c.plate}`));
@@ -406,6 +427,71 @@ function fitCard() {
   }
 }
 
+// ------------------------------------------------------------------ measuring cards (M1..M6): dimension lines on the part
+// as make_assembly_video.draw_dims(): thin extension lines from the part, the line with an arrow head at each end (outside,
+// pointing in, when the line is short) and its words in a box beside the middle of the line, away from the middle of the part
+const dimsEl = $('#dims'), dimLabs = $('#dimlabs');
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, cls) => { const e = document.createElementNS(SVGNS, tag); if (cls) e.setAttribute('class', cls); return e; };
+let dimCard = null;
+function setDims(c) {
+  if (dimCard === c) return;
+  dimCard = c;
+  dimsEl.textContent = '';
+  dimLabs.textContent = '';
+  dimsEl.style.display = dimLabs.style.display = c ? '' : 'none';
+  if (!c) return;
+  c.dimEls = c.dims.map((d) => {
+    const g = svgEl('g', 'dim');
+    const E = { g, e1: svgEl('line', 'ext'), e2: svgEl('line', 'ext'), ln: svgEl('line', 'dl'), h1: svgEl('polygon', 'ah'), h2: svgEl('polygon', 'ah') };
+    g.append(E.e1, E.e2, E.ln, E.h1, E.h2);
+    dimsEl.append(g);
+    E.lab = el('div', 'dimlab', d.t);
+    dimLabs.append(E.lab);
+    E.w = 0;
+    return E;
+  });
+}
+const _q = new THREE.Vector3();
+function scr(a, W, H) { _q.set(a[0], a[1], a[2]).project(camera); return [(_q.x + 1) / 2 * W, (1 - _q.y) / 2 * H]; }
+function svgLine(e, a, b) {
+  e.setAttribute('x1', a[0].toFixed(1)); e.setAttribute('y1', a[1].toFixed(1));
+  e.setAttribute('x2', b[0].toFixed(1)); e.setAttribute('y2', b[1].toFixed(1));
+}
+function drawDims(c, t, L) {
+  setDims(c && c.dims ? c : null);
+  if (!dimCard) return;
+  const W = L.W, H = L.H, mid = scr(c.mid, W, H), AH = 10, AW = 4;
+  c.dims.forEach((d, k) => {
+    const E = c.dimEls[k], on = t >= d.t0 - 1e-6;
+    E.g.style.display = E.lab.style.display = on ? '' : 'none';
+    if (!on) return;
+    const a = scr(d.a, W, H), b = scr(d.b, W, H), p = scr(d.p, W, H), q = scr(d.q, W, H);
+    for (const [e, s0, e0] of [[E.e1, a, p], [E.e2, b, q]]) {
+      const vx = e0[0] - s0[0], vy = e0[1] - s0[1], l = Math.hypot(vx, vy);
+      e.style.display = l > 3 ? '' : 'none';
+      if (l > 3) svgLine(e, [s0[0] + 2 * vx / l, s0[1] + 2 * vy / l], [e0[0] + 5 * vx / l, e0[1] + 5 * vy / l]);
+    }
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const ux = l > 1e-6 ? (q[0] - p[0]) / l : 1, uy = l > 1e-6 ? (q[1] - p[1]) / l : 0, nx = -uy, ny = ux;
+    let heads;
+    if (l >= 2.4 * AH) { svgLine(E.ln, p, q); heads = [[p, -ux, -uy], [q, ux, uy]]; }
+    else { svgLine(E.ln, [p[0] - 18 * ux, p[1] - 18 * uy], [q[0] + 18 * ux, q[1] + 18 * uy]); heads = [[p, ux, uy], [q, -ux, -uy]]; }
+    [E.h1, E.h2].forEach((h, j) => {
+      const [tip, dx, dy] = heads[j], bx = tip[0] - dx * AH, by = tip[1] - dy * AH;
+      h.setAttribute('points', `${tip[0].toFixed(1)},${tip[1].toFixed(1)} ${(bx + nx * AW).toFixed(1)},${(by + ny * AW).toFixed(1)} ${(bx - nx * AW).toFixed(1)},${(by - ny * AW).toFixed(1)}`);
+    });
+    if (!E.w) { E.w = E.lab.offsetWidth; E.h = E.lab.offsetHeight; }
+    const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    const sg = (mx - mid[0]) * nx + (my - mid[1]) * ny >= 0 ? 1 : -1, sx = sg * nx, sy = sg * ny;
+    const off = Math.abs(sx) * E.w / 2 + Math.abs(sy) * E.h / 2 + 5;
+    // the words stay in the free part of the stage (not under the card)
+    const cx = clamp(mx + sx * off, L.reg.x + E.w / 2 + 4, L.reg.x + L.reg.w - E.w / 2 - 4);
+    const cy = clamp(my + sy * off, L.reg.y + E.h / 2 + 4, L.reg.y + L.reg.h - E.h / 2 - 4);
+    E.lab.style.transform = `translate(${(cx - E.w / 2).toFixed(1)}px, ${(cy - E.h / 2).toFixed(1)}px)`;
+  });
+}
+
 // ------------------------------------------------------------------ timeline of a step (detailed mode slows down every action)
 function timeline(si, detail) {
   const s = steps[si], segs = [];
@@ -418,7 +504,11 @@ function timeline(si, detail) {
       return { si, segs, total: d, acts, starts: acts.map((a) => a.t0), plain: true, intro: true };
     }
     const starts = [];
-    acts.forEach((a, i) => { starts.push(d); push(Math.max(CARD_MIN, a.t1 - a.t0), a.t0, a.t1, { type: 'card' }, i); });
+    acts.forEach((a, i) => {
+      const c = s.cards[i];
+      starts.push(d);
+      push(Math.max(c.dims ? MEASURE_MIN(c) : CARD_MIN, a.t1 - a.t0), a.t0, a.t1, { type: 'card' }, i);
+    });
     return { si, segs, total: d, acts, starts, intro: true };
   }
   const acts = s.acts.map((a) => Object.assign({}, a));
@@ -558,7 +648,7 @@ function goStep(si, opt) {
   ui.entry = opt.instant || REDUCE || cut ? null : { from: fromPose, t0: performance.now() };
   const intro = !!steps[si].intro;
   stage.classList.toggle('intro', intro);
-  if (!intro) { $('#icard').hidden = true; setViewOffset(null); headLight.intensity = HEAD; }
+  if (!intro) { $('#icard').hidden = true; setViewOffset(null); setDims(null); headLight.intensity = HEAD; }
   else { preloadPhotos(steps[si]); headLight.intensity = HEAD_CARD; }
   if (opt.play != null) setPlaying(opt.play);
   try { history.replaceState(null, '', '#' + steps[si].code); } catch (e) { /* file:// */ }
@@ -795,6 +885,7 @@ function updateIntro(now, s, t) {
   setViewOffset(L);
   if (ui.follow) followCamera(now, introCam(c, u, introFit(c, L)));
   camera.updateMatrixWorld();
+  drawDims(c, t, L);
   hideLabels(0);
   labQ = [];
   renderNotes(t);
@@ -976,8 +1067,9 @@ function renderGuide(p) {
   p.append(el('p', 'hint', '완성된 모습입니다. 쓰는 법:'));
   const ol = el('ol', 'guide');
   [
-    ['재생', '을 누르면(스페이스 키) 조립 영상과 같은 순서로 움직입니다. P 부품 소개, A1 출력부터 H2 벽에 걸기까지 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
+    ['재생', '을 누르면(스페이스 키) 조립 영상과 같은 순서로 움직입니다. P 부품 소개, M 받으면 잴 것, A1 출력부터 H2 벽에 걸기까지 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
     ['부품 소개(P1~P6)', '에서는 부품을 하나씩 따로 보여 주고, 옆 카드에 이름 · 수량 · 용도와 판매 페이지 사진이 나옵니다. 흐리게 보이는 것은 그 부품이 들어가는 자리 둘레입니다.'],
+    ['받으면 잴 것(M1~M6)', '에서는 사서 받은 부품 가운데 출력 판 모양을 정하는 곳을 분홍 치수선으로 보여 줍니다. 숫자는 CAD에 넣은 설계값이고, 잰 값이 다르면 그 판을 뽑기 전에 CAD를 고칩니다. 판을 뽑는 차례(08 · 03 · 04 · 02 · 01 · 11판)로 놓았습니다.'],
     ['자세히', '를 켜 두면 나사 · 너트 · 선 하나마다 카메라가 가까이 가서 천천히 보여 주고, 부품 카드도 읽을 시간을 줍니다. 끄면 조립 영상과 같은 빠르기입니다.'],
     ['이 단계', ' 탭에는 지금 단계의 동작(부품 소개에서는 카드)이 차례대로 있습니다. 줄을 누르면 그 동작부터 다시 봅니다.'],
     ['부품을 누르면', ' 이름, 하는 일, 나사 규격과 조이는 정도가 나옵니다. 준비물 탭은 이 단계에서 쓰는 것, 부품 사전은 전체 목록입니다.'],
@@ -987,7 +1079,8 @@ function renderGuide(p) {
   p.append(ol);
 }
 function renderCards(p, s) {
-  p.append(el('p', 'hint', `부품 ${s.cards.length}개를 하나씩 봅니다. 줄을 누르면 그 부품 카드로 갑니다.`));
+  p.append(el('p', 'hint', s.measure ? `잴 부품 ${s.cards.length}개입니다. 분홍 치수선이 잴 곳이고, 숫자는 설계값(mm)입니다. 줄을 누르면 그 부품으로 갑니다.`
+    : `부품 ${s.cards.length}개를 하나씩 봅니다. 줄을 누르면 그 부품 카드로 갑니다.`));
   const ol = el('ol', 'rows');
   ui.tl.acts.forEach((a, i) => {
     const c = s.cards[i];
@@ -997,8 +1090,8 @@ function renderCards(p, s) {
     b.dataset.a = i;
     b.append(el('span', 'no', String(i + 1)));
     const tx = el('span', 'tx', c.name);
-    tx.append(el('small', '', c.use));
-    b.append(tx, el('span', 'end', c.count || ''));
+    tx.append(el('small', '', c.dims ? `영향 받는 판: ${c.aff}` : c.use));
+    b.append(tx, el('span', 'end', c.dims ? `${c.dims.length}곳` : c.count || ''));
     b.addEventListener('click', () => jumpAct(i));
     li.append(b);
     ol.append(li);
@@ -1148,6 +1241,7 @@ function renderUses() {
   const p = $('#p-use'), s = steps[ui.si];
   p.textContent = '';
   if (s.code === 'A1') { p.append(el('p', 'hint', '출력 판은 "이 단계" 탭에 있습니다.')); return; }
+  if (s.measure) { p.append(el('p', 'hint', '받으면 잴 것 단계입니다. 잴 부품은 "이 단계" 탭에 있고, 줄을 누르면 그 부품으로 갑니다. 버니어캘리퍼스(또는 자)를 준비합니다.')); return; }
   if (s.intro) { p.append(el('p', 'hint', '부품 소개 단계입니다. 부품 목록은 "이 단계" 탭에 있고, 줄을 누르면 그 부품 카드로 갑니다.')); return; }
   const g = useRows(s.uses);
   if (!g.length) { p.append(el('p', 'hint', s.code === '0' ? '완성품입니다. 부품 사전 탭에서 모든 부품을 볼 수 있습니다.' : '이 단계에서 새로 쓰는 부품이 없습니다.')); return; }

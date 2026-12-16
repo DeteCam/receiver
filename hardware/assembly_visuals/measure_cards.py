@@ -1,0 +1,264 @@
+"""Measuring the bought parts on arrival (12-16): for every part that a print plate is drawn around, where to measure it
+and the design value to compare with, drawn on the part as dimension lines in the assembly video and the web viewer.
+
+The values come from hardware/cad/README.md (8절 "받으면 먼저 잴 것", 4절 parts table, 5절 fits) and
+hardware/cad/print/README.md ("뽑기 전에"); the points are the parts as make_assembly_video.build() draws them.
+
+Each section is one step (M1..M6), in the order the plates are printed (08 first, then 03, 04, 02, 01, 11).  Each card:
+  key    a name for the card
+  name   the part, as the person holds it
+  items  scene items drawn solid (the part); ctx: scene items drawn faint (where it goes); frame: items the camera frames
+  pull   screw items pulled out along their axis (mm)
+  az, el, sweep   camera direction (deg) and how far it turns while the card is shown
+  dims   dimension lines: a, b = the two points measured between (on the part), p, q = the ends of the line drawn
+         (a + off, b + off), t = the words beside the line (numbered like the card's lines)
+  what   the card's lines: what to measure and the design value
+  aff    the print plate (and part) drawn around it;  fix: what to do when the part is different
+Design values (mm); nothing here was measured on a real part.
+"""
+import numpy as np
+
+MEASURE = "받으면 잴 것"
+TEXT = ("받은 부품을 그 판을 뽑기 전에 잽니다. 분홍 치수선이 잴 곳이고 숫자는 CAD에 넣은 설계값(mm)입니다. "
+        "다르면 잰 값으로 CAD를 고쳐 그 판만 다시 슬라이스합니다.")
+TEXT_SCREW = ("나사 · 너트는 08판(다리, 47분)을 먼저 뽑아 끼워 보는 것으로 잽니다. 분홍 치수선이 잴 곳이고 숫자는 CAD에 넣은 설계값(mm)입니다.")
+
+
+def card_dur(c):
+    return round(5.5 + 0.6 * len(c["dims"]), 2)
+
+
+def dim_t0(k):
+    """Seconds after the card's start when its k-th dimension line appears."""
+    return 0.4 + 0.5 * k
+
+
+def D(a, b, text, off=None, p=None, q=None):
+    """A dimension line between the points a and b of a part, drawn from p to q (default: a + off, b + off)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    o = np.zeros(3) if off is None else np.asarray(off, float)
+    p = a + o if p is None else np.asarray(p, float)
+    q = b + o if q is None else np.asarray(q, float)
+    return dict(a=a, b=b, p=p, q=q, t=text)
+
+
+def C(key, name, items, dims, what, aff, fix, **kw):
+    d = dict(key=key, name=name, items=list(items), dims=dims, what=what, aff=aff, fix=fix)
+    d.update(kw)
+    return d
+
+
+def sections(M):
+    """(code, title, text, cards) for M1..M6, from the scene that make_assembly_video.build() has made (module M)."""
+    P = M.P
+    S = M.SCENE
+
+    def bb(*names):
+        """Box of drawn items. The step list is made when make_assembly_video is imported, before build(): then the boxes
+        are not known yet and are given as zeros (only the number of cards and lines counts there)."""
+        if not all(n in S for n in names):
+            return np.zeros(3), np.zeros(3)
+        lo, hi = np.full(3, 1e9), np.full(3, -1e9)
+        for n in names:
+            b = np.array(S[n].pd.GetBounds()).reshape(3, 2)
+            lo, hi = np.minimum(lo, b[:, 0]), np.maximum(hi, b[:, 1])
+        return lo, hi
+
+    F = M.FLOOR
+    out = []
+
+    # ---- M1: screws and nuts (an N2 pan head screw with its nut; the screw pulled 8 mm out of its hole)
+    pull = 8.0
+    hlo, hhi = bb("N2_0")
+    sx, sy = (hlo[0] + hhi[0]) / 2.0, (hlo[1] + hhi[1]) / 2.0
+    zh = M.Z_TOP + 2.5 + pull                                   # under the head (the screw points down)
+    rh = 3.0 * 0.92                                             # head radius as drawn (screw_pd)
+    nlo, nhi = bb("N2n_0")
+    ext = nhi - nlo
+    ax = 0 if ext[0] < ext[1] else 1                            # across the flats of the hex
+    nz0, nz1 = nlo[2], nhi[2]
+    e = np.eye(3)[ax]
+    n0 = np.array([sx, sy, 0.0]) - e * ext[ax] / 2.0
+    n1 = np.array([sx, sy, 0.0]) + e * ext[ax] / 2.0
+    side = np.eye(3)[1 - ax]
+    out.append(("M1", "받으면 잴 것 ① 나사 · 너트 (08판으로 맞춰 봄)", TEXT_SCREW, [
+        C("screw", "플라스틱 나사 · 너트 (M3 나일론)", ["N2_0", "N2n_0"], [
+            D((sx - rh, sy, zh + 2.2), (sx + rh, sy, zh + 2.2), "① 지름 6까지", off=(0, 0, 3.2)),
+            D((sx + rh, sy, zh), (sx + rh, sy, zh + 2.2), "② 높이 2.4까지", off=(4.0, 0, 0)),
+            D(n0 + [0, 0, nz0], n1 + [0, 0, nz0], "③ 맞변 5.5", off=(0, 0, -3.2)),
+            D(n1 + side * 0 + [0, 0, nz0], n1 + [0, 0, nz1], "④ 두께 2.4", off=e * 3.5)],
+          ["① ② 둥근머리: 지름 6 mm, 높이 2.4 mm까지 들어감",
+           "③ ④ 너트: 맞변 5.5 mm, 두께 2.4 mm",
+           "접시머리(N4, 다리): 머리 각 90°, 지름 5.6 ~ 6 mm"],
+          "모든 판의 나사 구멍과 너트 홈. 08판(다리)을 먼저 뽑아 끼워 본다",
+          "빡빡하면 홈을 줄 · 칼로 다듬는다. 많이 다르면 나사 자리를 고친다",
+          pull={"N2_0": pull}, az=30.0, el=12.0)]))
+
+    # ---- M2: plate 03 (box tray, SP16T shelf, TMC2209 hold-down)
+    cards = []
+    clo, chi = bb("cm4")
+    top = bb("heatsink")[1][2]
+    zc = M.Z_CTOP
+    x0, x1, y0 = clo[0], chi[0], clo[1]
+    cards.append(C("cm4", "CM4 + CM4 보드 + 방열판", ["carrier", "cm4", "heatsink"], [
+        D((x0, y0, zc), (x0, y0, top), "① 12.6 이하", off=(-6.0, 0, 0)),
+        D((x1, y0, zc), (x1, y0, P.SH_Z0), "② 선반 밑 14.05", off=(6.0, 0, 0))],
+        ["① CM4를 꽂고 패드 · 방열판을 얹은 높이(보드 윗면 → 방열판 윗면): 12.6 mm 이하",
+         "② 그 위 선반(H3) 판 밑까지 14.05 mm라 1.45 mm가 남음"],
+        "03판 선반(H3)", "12.6 mm보다 높으면 선반을 올려 03판을 다시 만든다",
+        ctx=["H3_sp16t_bridge"], frame=["cm4", "heatsink"], az=250.0, el=16.0))
+    tlo, thi = bb("tmc")
+    zb = M.FLOOR + 10.0                                         # board underside (the board lies upside down)
+    ex = tlo[0] + 0.0                                           # 39.85: the short edge at the EN / VM end (trimmer)
+    ey0, ey1 = 58.4, 73.6                                       # long edges: motor row (y 59.65) / logic row
+    fy0, fy1 = P.TMC_LUG[1] - P.TMC_FINGER_HALF, P.TMC_LUG[1] + P.TMC_FINGER_HALF
+    px = M.tmc_pin("1B")[0]
+    cards.append(C("tmc", "TMC2209 (뒤집어 가변저항 쪽)", ["tmc", "tmc_pins"], [
+        D((ex, ey0, zb), (ex + 6.0, ey0, zb), "① 6 안", off=(0, -5.0, 0)),
+        D((thi[0], fy0, zb), (thi[0], fy1, zb), "② 띠 7.4 ~ 10.9", off=(5.0, 0, 0)),
+        D((px, 59.65, zb), (px, 59.65, zb - 2.5), "③ 2.5까지", off=(0, -5.0, 0))],
+        ["① 가변저항이 짧은 변에서 6 mm 안(아니면 두 살 사이 5.6 mm 틈)",
+         "② 칩 쪽 낱개 핀이 누름쇠 띠(모터 줄 쪽 긴 변에서 7.4 ~ 10.9 mm) 밖",
+         "③ 핀의 공장 납땜 자국 2.5 mm까지"],
+        "03판 받침 틀(살 두 줄)과 누름쇠(H20). 방열판은 쓰지 않는다", "살 · 누름쇠 자리를 옮겨 03판을 다시 만든다",
+        ctx=["H20_tmc_finger"], frame=["tmc"], az=235.0, el=-32.0))
+    alo, ahi = bb("ax210")
+    zt_m = F + P.M2_POST[4]                                     # adapter underside on its tail post
+    xe = ahi[0]                                                 # gold-finger end of the adapter (in the M-key socket)
+    ym = (alo[1] + ahi[1]) / 2.0
+    cards.append(C("m2", "M.2 어댑터 + AX210 (CM4 보드 밑)", ["ax210"], [
+        D((xe, ym, M.Z_CARRIER), (xe, ym, zt_m + 0.8), "① 2.25 ~ 4.2", off=(6.0, 0, 0)),
+        D((xe - 30.0, alo[1], zt_m), (xe - 30.0, alo[1], F - 1.25), "② 5.25 이하", off=(0, -7.0, 0))],
+        ["① CM4 보드의 M-key 소켓 높이(보드 밑면 → 어댑터): 2.25 ~ 4.2 mm",
+         "② 어댑터의 A-key 소켓 · AX210 기둥 · 차폐 · 플러그를 모은 높이(어댑터 밑면 → 가장 낮은 곳): 5.25 mm 이하"],
+        "03판 상자 바닥의 오목한 자리(1.6 mm)와 꼬리 받침(4 mm)", "오목한 자리 · 받침 높이를 고쳐 03판을 다시 만든다",
+        ctx=["carrier"], frame=["ax210"], az=290.0, el=8.0))
+    xb0, xb1 = P.SP_X
+    zt = M.Z_SHELF + 1.6
+    ys = P.SP_Y
+    cards.append(C("sp16t", "SP16T 스위치 기판", ["sp16t", "sp16t_sma", "sp_pins"], [
+        D((xb1, -ys, zt), (xb1, ys, zt), "① 100", off=(15.0, 0, 0)),
+        D((xb0, ys, zt), (xb1, ys, zt), "② 60", off=(0, 15.0, 0)),
+        D((xb0, -ys, zt), (P.SP_PORTS_S[0], -ys, zt), "③ 13", off=(0, -13.0, 0)),
+        D((xb0, -ys, zt), (P.SP_PORTS_S[-1], -ys, zt), "④ 45.5", off=(0, -22.0, 0))],
+        ["① ② 판 크기 100 × 60 mm(모서리 고리에 끼움)",
+         "③ ④ 짧은 변 포트 4개: 포트 8개가 있는 긴 변에서 13 ~ 45.5 mm(±2 mm 추정)",
+         "공통 포트는 반대쪽 긴 변 가운데, 제어 헤더(2 × 8)는 포트 8개 변에서 16 mm"],
+        "03판 선반(H3)의 고리와 포트 밑 뚫린 곳", "포트 자리 값을 고쳐 03판을 다시 만든다",
+        ctx=["H3_sp16t_bridge"], frame=["sp16t"], az=-60.0, el=58.0))
+    out.append(("M2", "받으면 잴 것 ② 03판(상자 통 · 선반) 전에", TEXT, cards))
+
+    # ---- M3: plate 04 (box lid with the guide grooves of the splitters)
+    (wx0, wx1), (wy0, wy1) = P.SPLIT_XS[0], P.SPLIT_Y[0]
+    wz0, wz1 = P.SPLIT_Z - P.SPLIT_T / 2.0, P.SPLIT_Z + P.SPLIT_T / 2.0
+    jlo, jhi = bb("wilk1")
+    out.append(("M3", "받으면 잴 것 ③ 04판(상자 뚜껑) 전에", TEXT, [
+        C("wilk", "윌킨슨 분배기 기판 (2개)", ["wilk1"], [
+            D((wx0, wy0, wz1), (wx1, wy0, wz1), "① 65", off=(0, -9.0, 0)),
+            D((wx1, wy0, wz1), (wx1, wy1, wz1), "② 36", off=(15.0, 0, 0)),
+            D((wx0, wy1, wz0), (wx0, wy1, wz1), "③ 1.6", off=(0, 6.0, 0)),
+            D((wx1, (wy0 + wy1) / 2.0, P.SPLIT_Z + 3.1), (jhi[0], (wy0 + wy1) / 2.0, P.SPLIT_Z + 3.1), "④ 약 9.5", off=(0, 0, 6.0))],
+          ["① ② 기판 65 × 36 mm(홈은 66 × 37.2 mm까지 받음)",
+           "③ 기판 두께 1.6 mm(홈 높이 2.2 mm)",
+           "④ 단자가 기판 끝에서 나온 길이 약 9.5 mm(추정)"],
+          "04판 뚜껑(H2) 밑 홈 레일", "빡빡하면 홈 턱 밑을 줄로 다듬는다. 많이 다르면 홈을 고쳐 04판을 다시 만든다",
+          ctx=["H2_box_lid"], frame=["wilk1"], az=-58.0, el=30.0)]))
+
+    # ---- M4: plate 02 (deck with the two towers, hub, trunnion)
+    gy0, gy1 = P.GB_PLANE, P.GB_PLANE + 30.8
+    gt, gbot, zp = P.GB_TOP, P.GB_BOT, M.ZP
+    cards = [C("gearbox", "웜 감속기 (5840)", ["gearbox", "dshaft"], [
+        D((20.0, gy0, gt), (20.0, gy1, gt), "① 30.8", off=(0, 0, 6.0)),
+        D((-4.0, gy0, zp), (-20.0, gy0, gt), "② 20.2", p=(-27.0, gy0, zp), q=(-27.0, gy0, gt)),
+        D((0.0, gy0, zp + 4.0), (0.0, 79.5, zp + 4.0), "③ 15", off=(0, 0, 9.0)),
+        D((-20.0, gy1, gbot), (20.0, gy1, gbot), "④ 40", off=(0, 7.0, 0))],
+        ["① 몸 두께 30.8 mm", "② 축 가운데 → 먼 끝 20.2 mm", "③ 출력축 길이 15 mm(지름 8 mm, D 평면까지 7 mm)",
+         "④ 몸 너비 40 mm(칸 40.5 mm)"],
+        "02판 구동 탑 칸(천장 틈 1.2 mm)과 허브(H4)", "칸 · 허브를 고쳐 02판을 다시 만든다",
+        ctx=["B2_deck_towers"], frame=["gearbox", "dshaft"], az=230.0, el=18.0)]
+    mlo, mhi = bb("motor")
+    mb, mt = gbot - 48.0, gbot
+    my0 = 88.9
+    cards.append(C("motor", "NEMA17 스테핑 모터 (감속기에 단 채로)", ["motor", "motor_caps"], [
+        D((-21.0, my0, mb), (21.0, my0, mb), "① 42", off=(0, -8.0, 0)),
+        D((21.0, gy0, mt), (21.0, (my0 + 130.9) / 2.0, mt), "② 15.4 ~ 24.2", off=(0, 0, 9.0)),
+        D((21.0, 130.9, mb), (21.0, 130.9, mt), "③ 48", off=(0, 8.0, 0))],
+        ["① 모터 42 × 42 mm(칸 46 mm)", "② 감속기 축 쪽 면 → 모터 가운데 15.4 ~ 24.2 mm", "③ 모터 길이 48 mm",
+         "옆 커넥터는 축과 나란한 쪽(축 쪽이나 그 반대쪽)을 봐야 함(칸 옆 틈 2 mm). 플러그 13.9 × 4.5 × 6 mm. 라벨의 전류 · 토크를 적는다"],
+        "02판 모터 칸(46 × 56.5 mm), 배선표의 Vref", "칸을 고쳐 02판을 다시 만든다. Vref는 라벨 전류로 정한다",
+        ctx=["gearbox"], frame=["motor"], az=-50.0, el=24.0))
+    out.append(("M4", "받으면 잴 것 ④ 02판(덮개판과 탑) 전에", TEXT, cards))
+
+    # ---- M5: plate 01 (plinth tray: switch hole, WAGO E pocket, AR marker holders)
+    xs, ys_, zs = P.PL_X, P.SW_Y, P.SW_Z
+    xw = xs - P.PL_WALL
+    cards = [C("switch", "전원 스위치 (KCD1 로커)", ["pswitch", "pswitch_tabs"], [
+        D((xw - 13.0, ys_ + 6.2, zs - 9.5), (xw - 13.0, ys_ + 6.2, zs + 9.5), "① 19.6", off=(0, 7.0, 0)),
+        D((xw - 13.0, ys_ - 6.2, zs - 9.5), (xw - 13.0, ys_ + 6.2, zs - 9.5), "② 13.0", off=(0, 0, -7.0)),
+        D((xw, ys_ + 7.5, zs + 10.5), (xs, ys_ + 7.5, zs + 10.5), "③ 벽 2.4", off=(0, 0, 6.0))],
+        ["① ② 몸통이 구멍 19.6 × 13.0 mm에 들어가는지(앞 테 21 × 15 mm)", "③ 걸쇠가 2.4 mm 벽에 걸리는지",
+         "단자 · 꽂개까지 뒤로 24 mm 안"],
+        "01판 받침 통 앞면 구멍", "구멍을 고쳐 01판을 다시 만든다(살짝 작으면 줄로 다듬는다)",
+        frame=["pswitch", "pswitch_tabs"], az=150.0, el=22.0)]
+    ex0, ex1, ey0_, ey1_ = P.WAGO_E
+    zf = P.PL_Z0 + P.PL_FLOOR
+    cards.append(C("wagoE", "와고 221-412 (2구, 받침)", ["wago_E"], [
+        D((ex0, ey0_, zf + 8.4), (ex1, ey0_, zf + 8.4), "① 13.2", off=(0, -7.0, 0)),
+        D((ex1, ey0_, zf), (ex1, ey1_, zf), "② 18.6", off=(7.0, 0, 0)),
+        D((ex1, ey1_, zf), (ex1, ey1_, zf + 8.4), "③ 8.4", off=(0, 7.0, 0))],
+        ["① 너비 13.2 mm(홈 13.3 mm, 0.1 mm 여유)", "② 길이 18.6 mm", "③ 높이 8.4 mm"],
+        "01판 받침 통 앞 칸 홈", "빡빡하면 홈을 줄로 다듬는다",
+        frame=["wago_E"], az=-50.0, el=32.0))
+    xm = P.PL_X + 0.6
+    ya, yb = P.MARK_Y
+    zm = P.MARK_Z
+    cards.append(C("marker", "종이 표식 시험 (AR 표식 2장)", ["marker_10", "marker_10_ink", "marker_11", "marker_11_ink"], [
+        D((xm, ya - 9.0, zm - 9.0), (xm, ya + 9.0, zm - 9.0), "① 18", off=(0, 0, -8.0)),
+        D((xm, ya, zm + 9.0), (xm, yb, zm + 9.0), "② 135", off=(0, 0, 12.0))],
+        ["① 표식 한 변 18 mm(ArUco ID 10 · 11)", "② 두 표식 가운데끼리 135 mm",
+         "종이에 뽑아 평평한 상자에 붙이고 0.3 · 0.5 · 1 m에서 정면과 30 ~ 45°로 찍어 각도기 값과 견준다(640 × 480과 고해상도)"],
+        "01판 표식 받침의 자리와 크기", "잘 안 읽히면 표식 크기 · 간격을 바꿔 01판을 다시 만든다",
+        ctx=["B1_plinth_tray"], frame=["marker_10", "marker_11"], az=0.0, el=8.0, sweep=40.0))
+    out.append(("M5", "받으면 잴 것 ⑤ 01판(받침 통) 전에", TEXT, cards))
+
+    # ---- M6: plate 11 (bank sleeve, tower cover, groove cover)
+    bx, by0, bz0 = P.BANK[0] / 2.0, P.BANK_Y0, zf
+    by1, bz1 = by0 + P.BANK[1], zf + P.BANK[2]
+    out.append(("M6", "받으면 잴 것 ⑥ 11판(배터리 틀) 전에", TEXT, [
+        C("bank", "보조배터리 (45 W)", ["bank", "bank_label"], [
+            D((-bx, by1, bz1), (bx, by1, bz1), "① 70", off=(0, 9.0, 0)),
+            D((bx, by0, bz1), (bx, by1, bz1), "② 109", off=(10.0, 0, 0)),
+            D((-bx, by1, bz0), (-bx, by1, bz1), "③ 28", off=(-9.0, 0, 0))],
+          ["① ② 가로 · 세로 70 × 109 mm(틀은 71 × 110 mm까지 받음)", "③ 두께 28 mm(칸 높이 35 mm)",
+           "15 V가 나오는지, 스위치를 끄고 10분 뒤 다시 켜지는지"],
+          "11판 배터리 틀(B6)", "B6만 고쳐 11판을 다시 만든다",
+          ctx=["B6_bank_sleeve"], frame=["bank"], az=-50.0, el=30.0)]))
+    return out
+
+
+def steps(M):
+    """(code, title, text, cards with t0 / t1 / kind / dims' t0 filled in, duration) for every section."""
+    out = []
+    for code, title, text, cards in sections(M):
+        t = 0.0
+        cs = []
+        for c in cards:
+            c = dict(c)
+            c.setdefault("ctx", [])
+            c.setdefault("pull", {})
+            c.setdefault("frame", c["items"])
+            c.setdefault("az", 35.0)
+            c.setdefault("el", 25.0)
+            c.setdefault("sweep", 24.0)
+            c["kind"] = MEASURE
+            dur = card_dur(c)
+            c["t0"], c["t1"] = round(t, 3), round(t + dur, 3)
+            c["dims"] = [dict(d, t0=round(t + dim_t0(k), 3)) for k, d in enumerate(c["dims"])]
+            t += dur
+            cs.append(c)
+        out.append((code, title, text, cs, round(t, 3)))
+    return out
+
+
+def count(M):
+    return sum(len(s[3]) for s in sections(M))

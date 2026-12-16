@@ -36,7 +36,7 @@ const SECTIONS = { 0: '시작', P: 'P. 부품 소개', A: 'A. 출력', B: 'B. �
   F: 'F. 머리 얹기', G: 'G. 확인과 덮개', H: 'H. 벽에 걸기' };
 const KIND_ORDER = ['출력', '전자', '안테나', '받침', '나사', '너트', '선', '시험', '벽'];
 const A1_TEXT = '출력 부품을 판별로 뽑습니다(Bambu Lab X1 Carbon, PLA, 서포트 없음). 오른쪽 목록에서 판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. '
-  + '날개 판은 매끈한 판(Smooth PEI)에서 뽑습니다. 시간 · 무게는 Bambu Studio 계산값입니다.';
+  + '판 12개 모두 텍스처 PEI 판에서 뽑습니다. 날개는 필름을 붙이기 전에 필름 자리만 물사포로 갑니다(B1). 시간 · 무게는 Bambu Studio 계산값입니다.';
 const NF = 8;                           // an item's state: shown, opacity, grown part, offset x y z, turn, lift of its plugged end
 const ZP = D.zp;
 const VID = D.video;                    // the video frame: size, where the part sits beside the card, chip colours
@@ -1086,7 +1086,7 @@ function renderPlates(p) {
     ol.append(li);
   }
   p.append(ol);
-  const note = el('p', 'hint', `12판과 09판을 뺀 10판 합계 ${ten.toFixed(1)} g, 12판까지 ${eleven.toFixed(1)} g, 09판까지 모두 ${all.toFixed(1)} g(06판은 하나만 셈, Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). 머리 덮개(12판)와 벽 거치대(09판)는 둘째 롤에서 뽑습니다.`);
+  const note = el('p', 'hint', `12판과 09판을 뺀 10판 합계 ${ten.toFixed(1)} g, 12판까지 ${eleven.toFixed(1)} g, 09판까지 모두 ${all.toFixed(1)} g(Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). 머리 덮개(12판)와 벽 거치대(09판)는 둘째 롤에서 뽑습니다.`);
   note.style.marginTop = '10px';
   p.append(note);
   const link = el('a', '', '출력 설정 · 판 그림: hardware/cad/print/README.md');

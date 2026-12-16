@@ -319,6 +319,20 @@ def wago_entry(w, k):
     return np.array([x0 + 3.0 + 6.0 * k, y0 + WAGO_D + 0.5 if sg > 0 else y0 - 0.5, FLOOR + 3.5])
 
 
+# 12-16 (바깥 재검토): the capacitor C1 lies on the floor in front of the facing end ports of WAGO A (+ leg, port 4) and
+# WAGO B (- leg, port 0), 8.8 mm apart; its short legs wear sleeves cut from the leftover 22 AWG black wire, so only the
+# 11 mm inside the WAGO is bare (hardware/배선표.md 2.4절). Can drawn 8 x 13 mm, leg pitch 3.5 mm (size not measured)
+CAP_R, CAP_L, CAP_GAP, CAP_PITCH = 4.0, 13.0, 7.0, 3.5     # can radius, length, can bottom to the WAGO entry face, leg pitch
+CAP_PORTS = (("A", 4), ("B", 0))                            # + leg, - leg (stripe)
+
+
+def cap_axis():
+    """(x, y, z) of the middle of C1's leg end (can bottom) on its axis; the can lies along +y, the legs point to -y."""
+    (wa, ka), (wb, kb) = CAP_PORTS
+    xa, xb = wago_entry(wa, ka)[0], wago_entry(wb, kb)[0]
+    return np.array([(xa + xb) / 2.0, P.WAGO_POS[wa][1] + WAGO_D + CAP_GAP, FLOOR + CAP_R])
+
+
 def sp_ports():
     """The 16 element ports of the SP16T (12-03: positions estimated from the seller photos, see printed_parts.py)."""
     out = []
@@ -462,8 +476,10 @@ def build():
                                *[box(wx + 0.6 + 6.0 * k, wx + 5.4 + 6.0 * k, wy + 1.0, wy + WAGO_D - 1.0, FLOOR + WAGO_H - 2.0,
                                      FLOOR + WAGO_H) for k in range(5)]),
             WAGO, group="head")
-    cap_xy = (-8.0, 12.0)
-    add("cap", cyl((cap_xy[0], cap_xy[1], FLOOR), (cap_xy[0], cap_xy[1], FLOOR + 13.0), 4.0, 20), (0.10, 0.20, 0.55), group="head")
+    cap0 = cap_axis()                                   # 12-16: C1 lies in front of the facing end ports of WAGO A and B
+    add("cap", cyl(cap0, cap0 + [0, CAP_L, 0], CAP_R, 20), (0.10, 0.20, 0.55), group="head")
+    add("cap_stripe", box(cap0[0] + CAP_R - 0.3, cap0[0] + CAP_R + 0.12, cap0[1] + 0.8, cap0[1] + CAP_L - 0.8, cap0[2] - 1.3,
+                          cap0[2] + 1.3), (0.80, 0.82, 0.88), group="head")    # the - stripe, on the side of the - leg (WAGO B)
     # Wilkinson splitters in the guide rails under the lid (12-02 night), board 65 x 36 mm, 3 SMA
     wk = []
     for i, ((ya, yb), (sx0, sx1)) in enumerate(zip(P.SPLIT_Y, P.SPLIT_XS)):
@@ -637,10 +653,12 @@ def build():
         add_wire(nm, [uc + [-16.0, dy, 0], uc + [-21.0, dy, 0], (-62, uc[1] + 8 + dy, FLOOR + 12), (-62, 6 + dy, FLOOR + 12),
                       (e[0] - 4, e[1] + 6.0 * P.WAGO_POS[w][2], FLOOR + 12), e + [0, 3.0 * P.WAGO_POS[w][2], 0], e],
                  WIRE[c], 0.8, "head")
-    add_wire("pw_cap", [(cap_xy[0] - 1, cap_xy[1], FLOOR + 13), (cap_xy[0] - 1, cap_xy[1], FLOOR + 16), we("A", 3) + [0, 6, 6],
-                        we("A", 3) + [0, 3, 0], we("A", 3)], WIRE["grey"], 0.4, "head")
-    add_wire("pw_capg", [(cap_xy[0] + 1, cap_xy[1], FLOOR + 13), (cap_xy[0] + 1, cap_xy[1], FLOOR + 16), we("B", 3) + [0, 6, 6],
-                         we("B", 3) + [0, 3, 0], we("B", 3)], WIRE["grey"], 0.4, "head")
+    # 12-16: C1's legs in their sleeves (1.6 mm, from the leftover black 22 AWG wire) from the can straight into the facing
+    # end ports: + to WAGO A port 4 (B-side end), - (stripe) to WAGO B port 0 (A-side end)
+    for nm, sg, (w, k) in zip(("pw_cap", "pw_capg"), (-1.0, 1.0), CAP_PORTS):
+        e = we(w, k)
+        lx = cap0[0] + sg * CAP_PITCH / 2.0
+        add_wire(nm, [(lx, cap0[1] + 0.5, cap0[2]), (lx, cap0[1] - 1.5, cap0[2]), (e[0], e[1] + 1.5, e[2]), e], WIRE["black"], 0.8, "head")
     xh = np.array([P.SP_X[1] - 8.0, 36.0, zs + 4.0])
     for nm, w, k, c, dx in [("pw_xh", "C", 3, "red", 0.0), ("pw_xhg", "D", 3, "black", 2.0)]:
         e = we(w, k)
@@ -656,7 +674,7 @@ def build():
         return [e, e + [0, 4, 0], e + [0, 8, 8], [dx, 6, -115.5], [dx, -60, -115.5], [dx, -78, ZP - 1.0 + 0.3 * dx],
                 [dx * 0.4, -84.5, ZP - 3.5], out_end + [dx * 0.3, 0, 0]]
     add_wire("x9v", cross(we("A", 0), -2.0), WIRE["red"], 0.9, "head")
-    add_wire("xgnd", cross(we("B", 0), 2.0), WIRE["black"], 0.9, "head")
+    add_wire("xgnd", cross(we("B", 3), 2.0), WIRE["black"], 0.9, "head")      # 12-16: port 0 is the capacitor's (C1 -)
     mcol = ["black", "green", "red", "blue"]
     for i, pn in enumerate(["2B", "2A", "1A", "1B"]):
         a = tmc_pin(pn)
@@ -1084,9 +1102,9 @@ def fin_fly(names_fins, t0, dt, dist=60.0):
 STEPS = [
     S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 접착제 없이 나사 · 끼움으로 고정합니다.", 4.5, V_FRONT,
       ops=[("show_final", None)]),
-    S("A1", "A. 출력 부품 (PLA)", "Bambu Studio에서 판별로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hardware/cad/stl). 날개는 매끈한 판에서 뽑습니다.", 7.0, V_PRINT,
+    S("A1", "A. 출력 부품 (PLA)", "Bambu Studio에서 판별로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hardware/cad/stl). 판 12개 모두 텍스처 PEI 판에서 뽑습니다(날개 판도 같음).", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
-    S("B1", "B1. 필름 17장을 날개에 붙이기", "날개의 매끈한 면(출력할 때 판에 닿은 면)에, 필름 모서리를 날개의 작은 홈 네 곳에 맞춰 붙입니다. 케이블은 고리 안쪽으로. 이 면이 설치하면 위를 봅니다. 30초씩 눌러 줍니다.", 8.0, V_RING,
+    S("B1", "B1. 필름 자리를 물사포로 갈고 필름 17장 붙이기", "필름은 날개가 출력할 때 판에 닿은 면(설치하면 위를 보는 면)에 붙입니다. 이 면에 남은 판 무늬는 필름 자리(작은 홈 네 곳 사이 9 × 35 mm)만 물을 묻힌 사포 #600, #1000, #2000 순서로 갈아 없애고, 말린 뒤 알코올(IPA)로 닦습니다. 필름 모서리를 홈 네 곳에 맞추고 케이블은 고리 안쪽으로, 30초씩 눌러 줍니다.", 10.0, V_RING,
       ops=[("show", FINS)] + [("fly", f, (0, 0, 25), 0.4 + 0.35 * i, 0.9 + 0.35 * i) for i, f in enumerate(FILMS)]),
     S("B2", "B2. 위 판에 잠금 고리 매달기 · N5 (M3 × 10 나일론) 3개", "위 판(H9) 아래 기둥 3개의 홈에 나일론 너트를 넣고, 잠금 고리(H17)를 아래에 대어 N5를 2~3바퀴만 넣습니다. 고리는 위에서 볼 때 반시계 방향 끝(연 자리)에 둡니다.", 8.0, V_RING,
       ops=[("hide", FINS + FILMS), ("fly", "H9_plate_upper", (0, 0, 60), 0.2, 1.4), ("ring_set", "H17_lock_ring_upper", TW),
@@ -1117,7 +1135,7 @@ STEPS = [
     S("C3", "C3. CM4 보드 고정 · S4 4개 · 피그테일 끝 2개를 구석 받침에", "보드를 기둥 4개에 얹어 S4(M2.5 × 6 둥근머리)로 살살 조입니다(기둥 구멍에 스스로 나사산이 남, 어댑터 꼬리는 바닥 받침에 얹힘). 피그테일 SMA 끝을 왼쪽 뒤 구석 받침의 홈에 옆에서 밀어 넣고 위에서 너트를 조입니다(앞 = 체인 A, 벽 쪽 = 체인 B).", 8.0, V_CARRIER,
       ops=screws("S4", 4, 0.5, 4.5) + [("fly", "pig_sma", (25, 0, 0), 5.0, 6.8)],
       labels=[("USB-C(전원)", (CX0 - 2.0, CY1 - 10.75, Z_CTOP + 3.0)), ("피그테일 A · B", (P.PIG_X, P.PIG_Y[0], FLOOR + 20.0))]),
-    S("C4", "C4. Pico H 고정 · S5 (M2 × 5 태핑) 4개 · USB", "핀이 위로 오게 거꾸로 6 mm 기둥에 올려 4개를 조이고, 기판 아래 마이크로 USB 단자에서 ㄱ자 USB-A 쪽을 CM4 보드 USB-A에 꽂습니다(벽까지 14 mm라 곧은 플러그는 안 들어감).", 7.0, V_PICO,
+    S("C4", "C4. Pico H 고정 · S5 (M2 × 5 태핑) 4개 · USB", "핀이 위로 오게 거꾸로 6 mm 기둥에 올려 4개를 조이고, 기판 아래 마이크로 USB 단자에서 ㄱ자 USB-A 쪽을 CM4 보드의 아래 USB-A 단자에 꽂습니다. USB-A 쪽 선은 RJ45 · Pico 쪽(+y)으로 나가야 합니다(벽까지 14 mm라 곧은 플러그나 HDMI 쪽으로 꺾인 플러그는 안 들어감).", 7.0, V_PICO,
       ops=[("fly", "pico", (0, 0, 50), 0.0, 1.0), ("fly", "pico_pins", (0, 0, 50), 0.0, 1.0)] + screws("S5", 4, 1.2, 4.0)
       + [("fly", "usb_plug_micro", (0, -20, 0), 4.2, 4.8), ("grow", "usb_pico", 4.8, 6.2), ("fly", "usb_plug_a", (20, 0, 0), 6.0, 6.6)],
       labels=[("Pico 1번 핀", pico_pin(1)), ("ㄱ자 USB-A", (CX1 + 10.0, CY1 - 28.0, Z_CTOP + 8.0))]),
@@ -1126,10 +1144,10 @@ STEPS = [
            ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8),
            ("fly", "adxl_arrow", (0, 0, 40), 3.8, 4.8)] + screws("N9", 2, 5.0, 7.0),
       labels=[("TMC2209 + 누름쇠", (50, 66, FLOOR + 14)), ("ADXL345", (15, 57, Z_ADXL + 2)), ("x → 방 쪽", (23, 56, Z_ADXL + 2))]),
-    S("C6", "C6. 와고 A~D 끼우기 · 벅 + N10 (M3 × 10 나일론) 2개 · 콘덴서", "와고를 바닥 홈 4개에 레버가 위로 눌러 끼웁니다(A · B · C는 선 구멍이 오른쪽 벽 쪽, D는 반대로). 벅은 받침 둘 위에 선 나오는 쪽이 와고 쪽을 보게 놓고, 귀 홈에 N10을 넣어 바닥 밑 너트에 조입니다.", 7.5, V_WAGO,
+    S("C6", "C6. 와고 A~D 끼우기 · 벅 + N10 (M3 × 10 나일론) 2개 · 콘덴서", "와고를 바닥 홈 4개에 레버가 위로 눌러 끼웁니다(A · B · C는 선 구멍이 오른쪽 벽 쪽, D는 반대로). 벅은 받침 둘 위에 선 나오는 쪽이 와고 쪽을 보게 놓고, 귀 홈에 N10을 넣어 바닥 밑 너트에 조입니다. 콘덴서는 와고 A · B가 마주 보는 끝 구멍 앞에 눕혀 둡니다(다리는 C9에서 꽂음).", 7.5, V_WAGO,
       ops=[("fly", f"wago_{w}", (0, 0, 40), 0.3 + 0.6 * i, 1.0 + 0.6 * i) for i, w in enumerate("ABCD")]
-      + [("fly", "buck", (0, 0, 40), 3.0, 4.0)] + screws("N10", 2, 4.2, 5.8) + [("fly", "cap", (0, 0, 40), 6.0, 6.8)],
-      labels=[("A 15V", wago_port("A", 4) + [0, 4, 6]), ("B GND", wago_port("B", 4) + [0, 4, 6]), ("C 5V", wago_port("C", 4) + [0, 4, 6]),
+      + [("fly", "buck", (0, 0, 40), 3.0, 4.0)] + screws("N10", 2, 4.2, 5.8) + [("fly", "cap", (0, 0, 40), 6.0, 6.8), ("fly", "cap_stripe", (0, 0, 40), 6.0, 6.8)],
+      labels=[("A 15V", wago_port("A", 4) + [0, 4, 6]), ("B GND", wago_port("B", 2) + [0, 4, 6]), ("C 5V", wago_port("C", 4) + [0, 4, 6]),
               ("D GND", wago_port("D", 4) + [0, -4, 6]), ("벅 15→5 V(귀 나사 2개)", (-31.5, 44, FLOOR + 22))]),
     S("C7", "C7. 신호선 ① Pico → SP16T 제어선 10가닥", "GP2~GP10(핀 4·5·6·7·9·10·11·12·14) → CTRL1~9, 핀 3 → GND. SP16T가 아직 없으니 끝을 위로 빼 둡니다.", 7.0, V_PICO,
       ops=grow([n + "_park" for n in SPW], 0.3, 6.5), labels=[("GP2 → CTRL1", pico_pin(4)), ("GND → GND", pico_pin(3))]),
@@ -1137,10 +1155,11 @@ STEPS = [
       ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5),
       labels=[("EN", tmc_pin("EN")), ("STEP", tmc_pin("STEP")), ("DIR", tmc_pin("DIR")), ("3.3 V(주황)", pico_pin(36)),
               ("SDA", adxl_pin("SDA")), ("SCL", adxl_pin("SCL"))]),
-    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력, TMC VM · GND, 100 µF 콘덴서, CM4 보드 USB-C 전원선(U2) 빨강 → C · 검정 → D. 40핀 헤더에는 꽂지 않습니다(선반 아래 높이가 모자람).", 8.5, V_WAGO,
+    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력, TMC VM · GND, CM4 보드 USB-C 전원선(U2) 빨강 → C · 검정 → D. 콘덴서는 다리마다 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다(선반 아래 높이가 모자람).", 9.5, V_WAGO,
       ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_usbc", "pw_usbcg",
-                                                              "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 8.0),
-      labels=[("USB-C 전원선(U2)", (CX0 - 10.0, CY1 - 10.75, Z_CTOP + 4.0)), ("40핀: 비워 둠", hdr40_pin(4))]),
+                                                              "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 9.0),
+      labels=[("USB-C 전원선(U2)", (CX0 - 10.0, CY1 - 10.75, Z_CTOP + 4.0)), ("40핀: 비워 둠", hdr40_pin(4)),
+              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=6.2))]),
     S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽, 잭이 선반에 닿지 않게 2.6 mm 떠 있음). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 앞 끝은 뚜껑을 닫으면 뚜껑 기둥이 누릅니다. 빼 둔 선을 헤더와 XH 단자에.", 9.0, V_SP,
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
@@ -1155,9 +1174,10 @@ STEPS = [
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
     S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 7.0, V_BOX,
       ops=grow(XWIRES, 0.3, 6.5), labels=[("속 빈 축", (0, -86, ZP + 12))]),
-    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, I2C 0x53, Vref 0.4 V(0.55 V 넘지 않게). 끈 뒤 모터 선을 TMC에 꽂습니다.", 8.0, V_ALL,
+    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53, Vref 0.4 V(0.55 V 넘지 않게). 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
       ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("fly", "motor_plug_tmc", (0, 0, 25), 6.2, 7.4)],
-      note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ ADXL345 0x53", "✓ Vref 0.4 V", "→ 끄고 모터 선 꽂기"]),
+      note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref 0.4 V",
+            "→ 끄고 모터 선 꽂기"]),
     S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LIDLOW,
       ops=[("hide", ["test_bank", "test_pd", "test_9v"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], 70.0),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.2)] + [("fly", n, (0, 0, 120), 1.3 + 0.4 * i, 2.1 + 0.4 * i) for i, n in enumerate(POSTS)]
@@ -1296,7 +1316,7 @@ STEPS = [
       ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55), ("fly", "B6_bank_sleeve", (0, -230, 0), 0.3, 2.0),
            ("fly", "bank", (0, -200, 0), 2.2, 4.0), ("fly", "bank_label", (0, -200, 0), 2.2, 4.0), ("fly", "B4_battery_door", (0, -60, 0), 4.4, 5.6),
            ("opacity_at", "B2_deck_towers", 1.0, 6.2), ("opacity_at", "B1_plinth_tray", 1.0, 6.2)]),
-    S("G1", "G1. 켜고 끄덕여 보기  −40° · 0° · +40°", "앞면 스위치를 켜고(I) 앱으로 끄덕여 봅니다. 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다. 재는 동안은 모터를 끕니다.", 9.0, V_FRONT,
+    S("G1", "G1. 켜고 끄덕여 보기  −40° · 0° · +40°", "앞면 스위치를 켜고(I), 먼저 켤 때 머리가 튀지 않는지 세 번 봅니다(ADXL345 각도가 0.1° 안에서 같아야 함). 0° · +5° · 0°로 조금 돌려 보고 SP16T 17상태 시험을 한 뒤, 앱으로 끄덕여 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다.", 10.0, V_FRONT,
       ops=[("nod", None)]),
     S("G2", "G2. 머리 덮개 씌우기 · 처마 밑 판 2장 · N1 다시 조이기", "뚜껑의 N1 4개를 풀고, 처마 밑 판(H22) 2장의 핀을 뚜껑 앞뒤 구멍에 꽂습니다. 덮개(H21)를 위에서 씌워 네 모서리를 맞추고, 같은 N1 4개를 덮개 모서리 구멍으로 넣어 조입니다. 한 번 더 끄덕여 보고, 보정표는 덮개를 씌운 채로 만듭니다.", 11.0, V_LID,
       ops=[("screw", f"N1_{i}", 0.3 + 0.25 * i, 1.2 + 0.25 * i, 0.0, 1.0) for i in range(4)] + [("hide_at", [f"N1_{i}" for i in range(4)], 2.1),
@@ -1305,7 +1325,7 @@ STEPS = [
       labels=[("처마 밑 판(핀 2개)", (66.0, 0.0, Z_TOP + 1.0)), ("N1 (덮개 모서리 구멍으로)", (P.LID_SX, P.LID_SY, Z_TOP + 6.0))]),
     S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
       ops=[("orbit", 70.0)]),
-    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 축은 벽에서 175 mm(−40°에서 덮개가 벽과 10 mm).", 8.0, V_WALL,
+    S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개, 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 받침은 앞면(AR 표식)이 방 쪽을 볼 때만 거치대 돌기 2개에 끼워집니다(돌기 밑 45° 살이 구멍 입구 홈에 들어감). 축은 벽에서 175 mm(−40°에서 덮개가 벽과 10 mm).", 8.0, V_WALL,
       ops=[("show", ["wall"]), ("fly", "W1_wall_bracket", (0, 0, 80), 0.3, 1.8), ("fly", "cup_0", (-40, 0, 0), 2.0, 3.0),
            ("fly", "cup_1", (-40, 0, 0), 2.3, 3.3), ("whole_fly", (0, 0, 120), 3.6, 6.0), ("grow", "lanyard", 6.0, 7.6)]),
     S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.5 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽 흡착판이 벽에서 떨어지려는 힘(계산 약 35 N)을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,

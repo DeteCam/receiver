@@ -76,7 +76,8 @@ def draw(name, stl_dir, out_dir):
     ren.AddActor(actor(box_pd(0, BED, 0, BED, -3.0, 0.0), (0.14, 0.15, 0.17), 0.05))           # bed
     ren.AddActor(actor(box_pd(18.0, 240.0, 0.0, 14.0, 0.0, 0.05), (0.32, 0.33, 0.36), 0.0))   # start line strip (kept free)
     zmax = 0.0
-    for (stl, cx, cy, rot) in items:
+    for it in items:                                     # 다섯째 값(부품 설정)이 있어도 그림에는 앞의 넷만 쓴다
+        stl, cx, cy, rot = it[:4]
         m = trimesh.load(os.path.join(stl_dir, stl + ".stl"))
         if rot:
             m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(rot), [0, 0, 1]))
@@ -114,7 +115,7 @@ def draw(name, stl_dir, out_dir):
     d = ImageDraw.Draw(img)
     d.text((18, 12), name.replace("_", " "), font=font(24, True), fill=(20, 24, 30))
     v = VARIANTS[variant]
-    plate = "매끈한 판" if "High" in v["curr_bed_type"] else "텍스처 PEI"
+    plate = {"Textured PEI Plate": "텍스처 PEI"}.get(v["curr_bed_type"], v["curr_bed_type"])     # 지금은 모든 판이 텍스처 PEI
     d.text((18, 46), f"설정: {variant} (벽 {v['wall_loops']} · 채움 {v['sparse_infill_density']}, {plate}, X1 Carbon, 판 256 × 256 mm, "
                      "앞쪽 띠는 비움)", font=font(14), fill=(60, 66, 76))
     img.save(os.path.join(out_dir, name + ".png"))

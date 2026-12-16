@@ -94,8 +94,9 @@ SECTIONS = [
         E("buck", ["buck"], "15 V를 5 V로 낮춰 CM4 · SP16T에 준다", name="벅 컨버터 (15 V → 5 V)", count="1개", photo=["p15"], el=35),
         E("wago_A", ["wago_A", "wago_B", "wago_C", "wago_D"], "레버를 올리고 선을 꽂아 전원선끼리 잇는다(A 15 V · B GND · C 5 V · D GND)",
           name="와고 221-415 (5구)", count="4개", photo=["p23"], el=40, size="wago_A"),
-        E("cap", ["cap"], "모터가 돌고 설 때 15 V가 출렁이는 것을 받는다(− 다리는 띠 무늬 쪽)", name="전해 콘덴서 100 µF 35 V",
-          count="1개", photo=["p29"]),
+        E("cap", ["cap", "cap_stripe", "pw_cap", "pw_capg"], "모터가 돌고 설 때 15 V가 출렁이는 것을 받는다(− 다리는 띠 무늬 쪽). "
+          "다리마다 피복 관을 씌워 와고 A · B가 마주 보는 끝 구멍에 꽂는다", name="전해 콘덴서 100 µF 35 V",
+          count="1개", photo=["p29"], ctx=["wago_A", "wago_B"], el=40, size="cap"),
         E("pdtrig", ["pdtrig", "dip"], "보조배터리에서 15 V를 꺼낸다(딥 스위치를 15 V로)", name="USB-C PD 트리거", count="1개",
           photo=["p14"], el=40),
         E("pswitch", ["pswitch", "pswitch_tabs"], "받침 앞면에서 15 V를 켜고 끈다(선이 달려 나옴)", name="전원 스위치 (KCD1 로커)",
@@ -138,7 +139,8 @@ SECTIONS = [
           name="듀폰 Y 갈래 (1 → 2)", count="1개", photo=["p27"], ctx=["pico", "tmc", "adxl"], el=40, size=False),
         E("pw_xh", ["pw_xh", "pw_xhg"], "와고 C · D의 5 V를 SP16T 전원 단자에 준다(X1)", name="XH2.54 2핀 선", count="1개",
           photo=["p28"], ctx=["sp16t", "wago_C", "wago_D"], el=40, size=False),
-        E("usb_pico", ["usb_pico", "usb_plug_a", "usb_plug_micro"], "CM4 보드와 Pico를 잇는다(U1). 상자 벽이 가까워 양쪽 다 ㄱ자",
+        E("usb_pico", ["usb_pico", "usb_plug_a", "usb_plug_micro"], "CM4 보드와 Pico를 잇는다(U1). 상자 벽이 가까워 양쪽 다 ㄱ자이고, "
+          "USB-A 쪽 선이 Pico 쪽(+y)으로 나가는 것을 쓴다",
           name="ㄱ자 USB-A ↔ ㄱ자 마이크로 USB (25 cm)", count="1개", photo=["p32"], ctx=["carrier", "pico"], el=40, size=False),
         E("pw_usbc", ["pw_usbc", "pw_usbcg", "usbc_plug"], "와고 C · D의 5 V를 CM4 보드의 USB-C 단자에 넣는다(U2)",
           name="ㄱ자 USB-C → 2핀 전원선 (20 cm)", count="1개", photo=["p43"], ctx=["carrier", "wago_C", "wago_D"], el=40, size=False),

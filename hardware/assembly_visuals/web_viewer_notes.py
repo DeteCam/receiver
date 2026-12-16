@@ -34,12 +34,19 @@ ITEMS = {
     "adxl_arrow": ("ADXL345 x 화살표", "전자", "판에 인쇄된 x축 화살표. 상자 앞(방 쪽)을 보게 놓는다."),
     "buck": ("벅 컨버터(15 V → 5 V)", "전자",
              "15 V를 CM4 · SP16T용 5 V로 낮춘다(63 × 32 × 18 mm). 받침 2개 위에 선 나오는 쪽이 와고 쪽을 보게 놓고, 양쪽 귀 홈을 N10으로 조인다."),
-    "wago_A": ("와고 A(15 V)", "전자", "221-415 5구. P2 빨강, 벅 입력+, TMC2209 VM, 콘덴서 + 다리가 모인다. 레버가 위, 선 구멍이 오른쪽 벽 쪽."),
-    "wago_B": ("와고 B(GND)", "전자", "221-415 5구. P3 검정, 벅 입력−, TMC2209 GND(VM 옆), 콘덴서 − 다리가 모인다."),
+    "wago_A": ("와고 A(15 V)", "전자", "221-415 5구. P2 빨강, 벅 입력+, TMC2209 VM, 콘덴서 + 다리가 모인다. 콘덴서 다리는 B 쪽 끝 구멍에 꽂는다. "
+               "레버가 위, 선 구멍이 오른쪽 벽 쪽."),
+    "wago_B": ("와고 B(GND)", "전자", "221-415 5구. P3 검정, 벅 입력−, TMC2209 GND(VM 옆), 콘덴서 − 다리가 모인다. 콘덴서 다리는 A 쪽 끝 구멍에 "
+               "꽂고, P3 같은 나머지 선은 남은 구멍에 꽂는다."),
     "wago_C": ("와고 C(5 V)", "전자", "221-415 5구. 벅 출력+, CM4 보드 USB-C 전원선(U2) 빨강, SP16T XH 단자 빨강이 모인다."),
     "wago_D": ("와고 D(GND)", "전자", "221-415 5구. 벅 출력−, U2 검정, SP16T XH 단자 검정이 모인다. 선 구멍이 A~C와 반대쪽."),
-    "cap": ("전해 콘덴서 100 µF 35 V", "전자", "모터가 멈추고 돌 때 15 V가 출렁이는 것을 받는다. + 다리는 와고 A, − 다리(띠 무늬 쪽)는 와고 B."),
-    "usb_plug_a": ("ㄱ자 USB-A 플러그(U1)", "전자", "CM4 보드 USB-A에 꽂는다. 단자에서 상자 벽까지 14 mm라 곧은 플러그는 들어가지 않는다."),
+    "cap": ("전해 콘덴서 100 µF 35 V", "전자",
+            "모터가 멈추고 돌 때 15 V가 출렁이는 것을 받는다. 와고 A · B가 마주 보는 끝 구멍(약 9~10 mm 떨어짐) 앞에 눕히고, 다리를 자르지 않고 "
+            "곧게 꽂는다. + 다리는 와고 A, − 다리(띠 무늬 쪽)는 와고 B. 다리에는 피복 관을 씌운다(15 V 다리와 GND 다리가 닿지 않게)."),
+    "cap_stripe": ("콘덴서 띠 무늬", "전자", "콘덴서 몸통의 − 표시 띠. 이쪽 다리가 와고 B(GND)로 간다."),
+    "usb_plug_a": ("ㄱ자 USB-A 플러그(U1)", "전자",
+                   "CM4 보드의 아래 USB-A 단자에 꽂고, 선이 RJ45 · Pico 쪽(+y)으로 나가게 한다. 단자에서 상자 벽까지 14 mm라 곧은 플러그는 "
+                   "들어가지 않고, HDMI 쪽으로 꺾인 플러그도 선을 되돌릴 자리가 없다. 산 케이블이 반대로 꺾이면 반대 옵션을 쓴다(배선표 2.4절)."),
     "usb_plug_micro": ("마이크로 USB 플러그(U1)", "전자", "Pico 기판 아래 단자(y 5 끝)에 꽂는다."),
     "usbc_plug": ("ㄱ자 USB-C 플러그(U2)", "전자", "CM4 보드 USB-C 전원 단자에 꽂는다. 단자에서 벽까지 24 mm라 곧은 플러그는 굽힐 자리가 없다."),
     "motor_plug_tmc": ("모터 선 4핀 커넥터", "전자", "C15 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 TMC2209의 2B · 2A · 1A · 1B에 꽂는다. 전원이 있을 때는 꽂거나 빼지 않는다."),
@@ -120,7 +127,8 @@ WIRES = {
     "dup_sda": ("D16", "Pico 핀 19 (GP14, SDA)", "ADXL345 SDA", "듀폰 암–암 10 cm"),
     "dup_scl": ("D17", "Pico 핀 20 (GP15, SCL)", "ADXL345 SCL", "듀폰 암–암 10 cm"),
     "dup_agnd": ("D18", "Pico 핀 38 (GND)", "ADXL345 GND", "듀폰 암–암 10 cm, 검정"),
-    "usb_pico": ("U1", "Pico 마이크로 USB (기판 아래)", "CM4 보드 USB-A", "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm"),
+    "usb_pico": ("U1", "Pico 마이크로 USB (기판 아래)", "CM4 보드 USB-A (아래 단자)",
+                 "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm. USB-A 쪽 선이 RJ45 · Pico 쪽(+y)으로 나가는 것"),
     "buck_in": ("P5(+)", "벅 입력+ (빨강)", "와고 A", "벅에 달린 선"),
     "buck_in_g": ("P5(−)", "벅 입력− (검정)", "와고 B", "벅에 달린 선"),
     "buck_out": ("P6(+)", "벅 출력+ (빨강)", "와고 C", "벅에 달린 선"),
@@ -129,12 +137,14 @@ WIRES = {
     "pw_vmg": ("L2", "와고 B", "TMC2209 GND (VM 옆)", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 검정"),
     "pw_usbc": ("U2(+)", "CM4 보드 USB-C 전원 단자", "와고 C (빨강)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
     "pw_usbcg": ("U2(−)", "CM4 보드 USB-C 전원 단자", "와고 D (검정)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
-    "pw_cap": ("C1(+)", "콘덴서 + 다리", "와고 A", "콘덴서 다리 그대로"),
-    "pw_capg": ("C1(−)", "콘덴서 − 다리 (띠 무늬)", "와고 B", "콘덴서 다리 그대로"),
+    "pw_cap": ("C1(+)", "콘덴서 + 다리", "와고 A (B 쪽 끝 구멍)",
+               "콘덴서 다리 그대로(자르지 않음). 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 와고에 들어가는 끝 11 mm만 드러냄"),
+    "pw_capg": ("C1(−)", "콘덴서 − 다리 (띠 무늬)", "와고 B (A 쪽 끝 구멍)",
+                "콘덴서 다리 그대로(자르지 않음). + 다리와 같은 피복 관을 씌워 끝 11 mm만 드러냄"),
     "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "pw_xhg": ("X1(−)", "와고 D", "SP16T XH 전원 단자 (검정)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "x9v": ("P2", "와고 A", "속 빈 축을 지나 받침으로", "빨강 실리콘선 22 AWG 65 cm, '15V' 이름표"),
-    "xgnd": ("P3", "와고 B", "속 빈 축을 지나 받침으로", "검정 실리콘선 22 AWG 50 cm"),
+    "xgnd": ("P3", "와고 B (남은 구멍)", "속 빈 축을 지나 받침으로", "검정 실리콘선 22 AWG 50 cm"),
     "xmot0": ("P4 (2B)", "TMC2209 2B", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품), 커넥터를 길게 세워 축을 지남. 그림의 선 색은 구분용"),
     "xmot1": ("P4 (2A)", "TMC2209 2A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
     "xmot2": ("P4 (1A)", "TMC2209 1A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
@@ -181,10 +191,10 @@ SCREW_WHERE = {
     "N5l": "아래 잠금 고리(H18) → 아래 판 아래 기둥, 아래에서",
 }
 
-# SD card (hardware/cad/print/README.md): one file per plate, the file number is the plate number; plate 06 has one file for
-# each kind of build plate (the README names the textured one first). (card file, plate key)
+# SD card (hardware/cad/print/README.md): one file per plate, the file number is the plate number (12-16: plate 06 is one file
+# too, all plates are for the textured PEI sheet). (card file, plate key)
 SD_ORDER = [("01_base_tray", "01판"), ("02_deck_towers", "02판"), ("03_box_tray", "03판"), ("04_box_lid", "04판"),
-            ("05_ring_plates", "05판"), ("06_fins_smooth_plate", "06판"), ("06_fins_textured_plate", "06판"), ("07_column", "07판"),
+            ("05_ring_plates", "05판"), ("06_fins", "06판"), ("07_column", "07판"),
             ("08_legs", "08판"), ("09_wall_bracket", "09판"), ("10_lock_rings", "10판"), ("11_bank_frame_tower_cover", "11판"),
             ("12_head_cover", "12판")]
 LATER = []                                  # plates not on the SD card (plate key, why): none since 2026-12-16
@@ -192,7 +202,7 @@ LATER = []                                  # plates not on the SD card (plate k
 # parts drawn as details of another part (pins, printed marks, a sticker): left out of action names and of the
 # "준비물" list, still in the parts dictionary
 SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "adxl_arrow", "sp_pins", "sp16t_sma", "marker_10_ink",
-       "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps"}
+       "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps", "cap_stripe"}
 
 # D7, D10: an antenna cable is laid in three parts (make_assembly_video.wire_steps, op grow_seg): (first point, last point) ->
 # what the action does.  {a} {b} {label}: the cable's own words (assembly_tables.build_info).  The step's own labels name the ends.

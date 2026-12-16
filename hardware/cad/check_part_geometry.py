@@ -186,9 +186,14 @@ def head_rooms():
              ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
              ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
              ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
-             ("TMC2209 heat sink under the board (seller photo, about 9 x 9 x 12 mm, not confirmed)",
-              ((P.TMC_SEAT[0] + P.TMC_SEAT[1]) / 2 - 4.75, (P.TMC_SEAT[0] + P.TMC_SEAT[1]) / 2 + 4.75,
-               (P.TMC_SEAT[2] + P.TMC_SEAT[3]) / 2 - 4.75, (P.TMC_SEAT[2] + P.TMC_SEAT[3]) / 2 + 4.75, F + 10.0 - 12.0, F + 10.0)),
+             # 12-16: no heat sink. Under the upside-down board: the trimmer at the EN/VM end (seller photo: next to the
+             # short edge, toward the motor row; the box is drawn larger than the photo shows) and the soldered pin tails
+             ("TMC2209 trimmer under the EN/VM end (seller photo, size and place estimated generously)",
+              (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[0] + 5.4, P.TMC_SEAT[2] + 2.5, P.TMC_SEAT[2] + 9.0, F + 10.0 - 2.5, F + 10.0)),
+             ("TMC2209 soldered pin tails under the motor row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 60.9, F + 10.0 - 2.0, F + 10.0)),
+             ("TMC2209 soldered pin tails under the EN row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.1, 73.6, F + 10.0 - 2.0, F + 10.0)),
+             ("TMC2209 extra pin + spacer at the VM corner, up (seller photo, estimated)",
+              (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[0] + 3.4, 61.0, 65.0, F + 11.6, F + 11.6 + 8.5)),
              ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
              ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
              ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
@@ -308,7 +313,14 @@ def fit_checks(W):
     if v > 0.01:
         bad.append(f"carrier underside {v:.2f} mm3")
     ok(not bad, "bought parts in the head box find their room", f"{len(rooms) + 1} rooms (CM4-IO-BASE-A per the Waveshare drawing, "
-       f"angled USB-C and USB-A plugs, Pico H, TMC2209, ADXL345, splitters)" if not bad else "; ".join(bad))
+       f"angled USB-C and USB-A plugs, Pico H, TMC2209 with its trimmer and pin tails, ADXL345, splitters)" if not bad else "; ".join(bad))
+    # 12-16: the TMC2209 board rests on the two ribs only (0.05 mm under the board: rib tops, nothing at the ends)
+    tx0, tx1, ty0, ty1 = P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4
+    under_b = P.B(tx0, tx1, ty0, ty1, F + 9.95, F + 10.0).intersect(W["H1_box_tray"])
+    a_rib = under_b.Volume() / 0.05
+    bb_r = bbox(under_b) if a_rib > 0 else (0, 0, 0, 0, 0, 0)
+    ok(a_rib > 15.0 and bb_r[0] > tx0 + 5.0 and bb_r[1] < tx1 - 5.0, "TMC2209 board rests on the two ribs (ends free for the trimmer)",
+       f"contact {a_rib:.1f} mm2 at x {bb_r[0]:.1f}..{bb_r[1]:.1f} (board x {tx0:.1f}..{tx1:.1f}), y {bb_r[2]:.1f}..{bb_r[3]:.1f}")
     gap_plug = (P.BX - P.WALL_T) - (cx1 + 5.0)
     ok(gap_plug >= 13.0 and (cx0 - 2.0) - (-P.BX + P.WALL_T) >= 22.0, "room for the plugs at both carrier ends",
        f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall "

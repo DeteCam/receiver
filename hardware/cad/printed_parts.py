@@ -19,6 +19,8 @@ the TMC2209 pocket is open through the floor, and the head cover H21 gets a skir
 12-15 (print fixes of the two outside reviews, hardware/cad/README.md section 9): GC-01, 02, 04, 06, 07, 08, 10, 12 and
 MECH-03, and the top end of the groove cover B8 (it ended inside the trunnion shaft). Head, antennas, box outside and
 exterior do not change.
+12-16 (outside parts-spec report, hardware/cad/README.md section 9): the TMC2209 sits on two ribs without its heat sink
+(trimmer and soldered pin rows clear, both ends open through the floor), and the hold-down finger moved 1.5 mm.
 Run:  python3 hardware/cad/printed_parts.py   (writes hardware/cad/stl/*.stl)"""
 import math
 import os
@@ -446,14 +448,21 @@ def box_tray():
     # 12-03: the micro-USB socket (about 7.5 x 5.5 x 2.7 mm, under the upside-down board between the two holes at the USB
     # end) needs 0.6 mm of each standoff top there (1.0 mm wall left round the M2 hole)
     post_cut.append(B(44.6, 52.4, 3.4, 9.8, FLOOR + PICO_SO - 3.0, FLOOR + PICO_SO + 0.2))
-    # TMC2209 cradle (module upside down, heatsink in the pocket, pins up)
+    # TMC2209 cradle (module upside down: printed side with the trimmer down, pins up)
     cx0, cx1, cy0, cy1 = TMC_SEAT
     add.append(B(cx0 - 1.6, cx1 + 1.6, cy0 - 1.6, cy1 + 1.6, FLOOR - 0.1, FLOOR + 11.0))
     cut.append(B(cx0, cx1, cy0, cy1, FLOOR + 10.0, FLOOR + 11.1))                 # PCB seat
-    # 12-12: the pocket is open through the floor (was 9.2 mm deep): the driver comes with a loose finned heat sink of
-    # unknown height (seller photo, about 9 x 9 x 12 mm); 12.5 mm to the outside of the floor, and air from below
-    cut.append(B(cx0 + 3.0, cx1 - 3.0, cy0 + 1.5, cy1 - 1.5, Z_BOT - 0.1, FLOOR + 10.1))   # heatsink pocket
-    cut.append(B(cx0 + 5.0, cx1 - 5.0, cy0 - 2.0, cy1 + 2.0, FLOOR + 2.0, FLOOR + 7.0))    # air slots
+    # 12-16: no heat sink (the one in the bag is about 15 x 14.5 x 13 mm, wider than the old pocket, and 0.28 A warms the
+    # chip by well under 0.1 W). The trimmer sits at the EN/VM end next to the edge and the header pins are soldered under
+    # both rows (seller photo), so the board rests only on two ribs across its middle, clear of both. Both ends and the
+    # space under the rows are open through the floor; the trimmer is turned from below (Vref). No side air slots.
+    xm, ym = (cx0 + cx1) / 2.0, (cy0 + cy1) / 2.0
+    ribs = [(xm + a, xm + b) for (a, b) in TMC_RIBS]
+    for (a, b) in ((cx0, ribs[0][0]), (ribs[0][1], ribs[1][0]), (ribs[1][1], cx1)):
+        cut.append(B(a, b, cy0, cy1, Z_BOT - 0.1, FLOOR + 10.1))
+    for (a, b) in ribs:                                                            # ribs 2.5 mm lower under the pin rows
+        cut.append(B(a - 0.1, b + 0.1, cy0, ym - TMC_RIB_HALF, FLOOR + 7.5, FLOOR + 10.1))
+        cut.append(B(a - 0.1, b + 0.1, ym + TMC_RIB_HALF, cy1, FLOOR + 7.5, FLOOR + 10.1))
     # 12-02 night: lug at the -x end for the hold-down finger (H20): a channel keeps the finger straight, plastic
     # M3 x 10 into a nut slid in from -y
     lx0, ly = TMC_LUG
@@ -528,7 +537,11 @@ def box_tray():
 
 VENT_HI = (-106.0, -96.0)                   # 12-12: z range of the exhaust slots (4.1 mm of wall left under the rim)
 TMC_SEAT = (39.45, 60.55, 57.95, 74.05)     # PCB seat of the TMC2209 cradle
-TMC_LUG = (30.5, 66.0)                      # x0 of the lug, y of the hold-down finger
+TMC_RIBS = ((-4.0, -2.8), (2.8, 4.0))       # 12-16: x of the two ribs under the TMC2209, from the seat centre
+TMC_RIB_HALF = 4.6                          # 12-16: the ribs touch the board within this of the seat centre in y (pin rows at 6.35)
+TMC_LUG = (30.5, 67.5)                      # x0 of the lug, y of the hold-down finger (12-16: 1.5 mm toward the EN row,
+                                            # away from the extra pin at the VM corner)
+TMC_FINGER_HALF = 1.75                      # 12-16: half width of the finger over the board (was 2.0)
 SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # where the lid pillars press on the shelf (12-02: shelf screws N7, no longer used)
 
 
@@ -539,9 +552,10 @@ def tmc_finger():
     z0 = FLOOR + 10.6
     zt = FLOOR + 11.6                               # top of the PCB in its seat
     x0, x1 = TMC_SEAT[0], TMC_SEAT[1]
+    hw = TMC_FINGER_HALF
     s = U(B(lx0, x0 - 1.5, ly - 3.0, ly + 3.0, z0, z0 + 4.0),
-          B(x0 - 1.5 - 0.01, x1 - 1.0, ly - 2.0, ly + 2.0, zt, zt + 3.0))
-    s = D(s, B(x0 + 2.5, x1 - 3.0, ly - 2.1, ly + 2.1, zt - 0.1, zt + 2.0),        # relief over the chip
+          B(x0 - 1.5 - 0.01, x1 - 1.0, ly - hw, ly + hw, zt, zt + 3.0))
+    s = D(s, B(x0 + 2.5, x1 - 3.0, ly - hw - 0.1, ly + hw + 0.1, zt - 0.1, zt + 2.0),        # relief over the chip
           C(1.7, (lx0 + 3.5, ly, z0 - 0.1), (lx0 + 3.5, ly, z0 + 4.1)))
     return s
 
@@ -1377,7 +1391,8 @@ def _peg_outline(n=24):
 
 def wall_bracket():
     """W1: wall bracket. Back on the wall (x = WALL_X), shelf under the base, pegs into the base, holes for two lever
-    suction cups (M6 stud), two keyholes for screws / a hook, flat back (removable strips only if the wall needs them).
+    suction cups (12-16: the cups have an M6 female thread, so an M6 x 10 hex bolt goes in from the front with its head
+    in the hex seat), two keyholes for screws / a hook, flat back (removable strips only if the wall needs them).
     12-02 exterior: rounded plate and shelf. 12-02 night: the base stands on the shelf with its own bottom (the rubber
     feet are outside the shelf). 12-12: the base is 160 mm deep and ends 11 mm in front of the shelf; the front lip is
     gone (the part would be 259 mm tall on the bed), the two pegs keep the base from sliding."""
@@ -1406,7 +1421,7 @@ def wall_bracket():
         cut.append(C(4.5, (WALL_X - 1, y, -128.0 + dz), (WALL_X + 7, y, -128.0 + dz)))
         cut.append(B(WALL_X - 1, WALL_X + 7, y - 2.25, y + 2.25, -128.0 + dz, -120.0 + dz))
         cut.append(C(2.25, (WALL_X - 1, y, -120.0 + dz), (WALL_X + 7, y, -120.0 + dz)))
-    for z in (-140.0 + dz, -250.0 + dz):                                         # suction-cup studs (M6) + nut seat
+    for z in (-140.0 + dz, -250.0 + dz):                                         # suction-cup bolts (M6 x 10) + head seat
         cut.append(C(3.3, (WALL_X - 1, yc, z), (WALL_X + 7, yc, z)))
         cut.append(hexnut(WALL_X + 6.0 - 4.0, yc, z, "x", 4.1, af=10.2))
     cut.append(C(2.5, (WALL_X - 1, yc, -118.0 + dz), (WALL_X + 7, yc, -118.0 + dz)))  # lanyard

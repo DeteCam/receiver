@@ -38,7 +38,7 @@ PLATES = [
     ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑", "B2 덮개판과 두 탑, B5, H4, H5, H6", TEXTURED, MEASURE,
      "감속기, 모터"),
     ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 선반, H20 누름쇠", TEXTURED, MEASURE,
-     "CM4와 캐리어 보드, TMC2209, AX210, SP16T의 높이"),
+     "CM4와 캐리어 보드, AX210, SP16T의 높이와 TMC2209의 가변저항 자리"),
     ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 띠, H12 받침", TEXTURED, MEASURE,
      "분배기(윌킨슨) 단자"),
     ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", TEXTURED, NOW,
@@ -67,9 +67,11 @@ SAME_AS_OLD_CARD = ["05", "07", "08", "10"]             # G-code byte-identical 
 AGAIN = ["01", "02", "09"]                              # made once more after the outside re-review of 2026-12-16
 AGAIN_WHAT = "02: 감속기 칸 천장의 다리 선 방향, 09: 받침 돌기 밑 45° 살, 01: 그 살이 들어가는 홈"
 OLD_06 = ["06_fins_textured_plate", "06_fins_smooth_plate"]   # the two 06 files of the first 2026-12-16 card, now one file
-KEEP_FROM_FIRST_1216 = ["03", "04", "05", "07", "08", "10", "11", "12"]   # unchanged since the first 2026-12-16 card
+KEEP_FROM_FIRST_1216 = ["04", "05", "07", "08", "10", "11", "12"]   # unchanged since the first 2026-12-16 card
+AFTER_PARTS_REPORT = ["03"]                             # made again after the parts-spec report (2026-12-16, TMC2209 cradle)
 OLD_NAME_OF_PRINTED = "05_P07_column"                   # name of the already printed file on the card before this one
 FINS_BEFORE_FLIP = "1시간 02분"                        # 06_fins before the fins were flipped to iron the film face (2026-12-16)
+FINS_AFTER_FLIP = "1시간 46분"                         # 06_fins after the flip (cards made later the same day)
 
 EXTRA_KEYS = (
     '    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>\n'
@@ -193,7 +195,7 @@ def readme(rows):
     out.append(f"  예전 카드의 {OLD_NAME_OF_PRINTED} 이 지금의 07_column 입니다. G-code가 같습니다(12-15에 뽑은 파일).")
     out.append("- " + ", ".join(REMADE) + "번은 설계나 출력 설정을 고쳐 다시 만든 파일입니다. "
                + ", ".join(SAME_AS_OLD_CARD) + "번은 예전 카드와 G-code가 같습니다.")
-    out.append("  06번은 아래 \"2026-12-16에 바뀐 것\"을 봅니다. 예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
+    out.append("  03번과 06번은 아래 \"2026-12-16에 바뀐 것\"을 봅니다. 예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
     out.append("")
     out.append("2026-12-16에 바뀐 것")
     out.append("- 바깥 재검토 뒤 " + ", ".join(AGAIN) + "번을 한 번 더 고쳐 다시 만들었습니다(" + AGAIN_WHAT + ").")
@@ -202,10 +204,15 @@ def readme(rows):
     out.append("  필름은 이 다림질한 윗면에 붙이고, 텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 그래서 물사포로 갈지 않습니다.")
     if "06_fins" in rows:
         out.append(f"  다림질 때문에 시간이 {FINS_BEFORE_FLIP}에서 {hm(rows['06_fins'][0])}으로 늘었습니다.")
+    out.append("- 부품 실사양 조사 글을 본 뒤 " + ", ".join(AFTER_PARTS_REPORT) + "번을 다시 만들었습니다. TMC2209를 방열판 없이")
+    out.append("  받침 살 두 줄에 얹고, 기판 양 끝을 바닥 밖까지 틔워 가변저항을 상자 밑에서 돌리게 했습니다.")
     out.append("- 먼저 받은 2026-12-16 카드를 쓰고 있으면")
-    out.append("  " + "와 ".join(OLD_06) + "가 있는 카드: " + ", ".join(AGAIN) + "번 파일을 이 폴더의 것으로 바꾸고,")
+    after = ", ".join(c for c, *_ in PLATES if c[:2] in AFTER_PARTS_REPORT)
+    out.append("  " + "와 ".join(OLD_06) + "가 있는 카드: " + ", ".join(sorted(AGAIN + AFTER_PARTS_REPORT))
+               + "번 파일을 이 폴더의 것으로 바꾸고,")
     out.append("  두 06 파일을 지운 뒤 06_fins를 넣고, 이 글과 md5_list.txt도 바꿉니다.")
-    out.append("  06_fins가 이미 있는 카드: 06_fins와 이 글, md5_list.txt만 바꿉니다.")
+    out.append(f"  날개를 뒤집기 전 06_fins(시간 {FINS_BEFORE_FLIP})가 있는 카드: {after}, 06_fins와 이 글, md5_list.txt를 바꿉니다.")
+    out.append(f"  날개를 뒤집은 06_fins(시간 {FINS_AFTER_FLIP})가 있는 카드: {after}와 이 글, md5_list.txt만 바꿉니다.")
     out.append(f"  나머지 {len(KEEP_FROM_FIRST_1216)}개(" + ", ".join(KEEP_FROM_FIRST_1216) + "번)는 그대로입니다.")
     out.append("")
     out.append("2. 파일 목록")

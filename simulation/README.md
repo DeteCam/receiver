@@ -2,26 +2,28 @@
 
 **이 폴더의 숫자는 모두 시뮬레이션(계산값)이며 실측이 아니다.** 설계를 고르는 근거로만 쓰고 "성능"이나 "목표 달성"으로 쓰지 않는다. 규칙은 [docs/AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md) 5장이다. 계획서를 결과 전에 고정하고, 시드 3개 이상, 방마다 카메라 40곳 이상으로 돌리고, 결과를 본 뒤 더한 것은 "사후 추가"로 표시한다.
 
-마지막 수정: 2026-12-13
+마지막 수정: 2026-12-16
 
 ## 1. 무엇이 있나
 
-지금 만드는 수신기와 가장 가까운 3차원 계산 하나와, 그 위에서 돌린 머리 덮개 계산만 있다. 그 밖의 계산은 2026-12-13에 모두 지웠다.
+지금 만드는 수신기와 가장 가까운 3차원 계산 하나와, 그 위에서 돌린 계산(머리 덮개, 체인 B 잡음 민감도, 시험실 의심 책상 채점)만 있다. 그 밖의 계산은 2026-12-13에 모두 지웠다.
 
 | 항목 | 내용 |
 |---|---|
 | 머리 | 기울인 지그재그 두 단(XT40W40). 필름 안테나 16개와 가운데 기준 안테나, 안테나 케이블, 상자 안 부품의 금속을 넣은 NEC2 모형이다(`localization_3d/head_antenna_nec2.py`의 배치 `xrk2j`, 안테나 표 이름 `d120_16xrk2j`) |
 | 설정 | `XT40W40r_p2`. 끄덕이는 자세 0° · +40° · −40°, 두 편파 추정기(`localization_3d/head_config.py`) |
-| 방 | 실제와 비슷하게 만든 방 17개(숙박 7, 화장실 4, 탈의실 5, 목욕탕 1). 사람 없음, 방마다 카메라 40곳, 시드 3개 |
+| 방 | 실제와 비슷하게 만든 방 17개(숙박 7, 화장실 4, 탈의실 5, 목욕탕 1). 사람 없음, 방마다 카메라 40곳, 시드 3개. 시험실 3개(사람 착석)는 시험실 채점에만 쓴다 |
 | 전파 | Sionna RT 광선 추적(반사 4회까지, 투과, 회절, 난반사), 2.437 GHz |
 | 채점 | 위치는 3차원 거리, 방향은 방위각과 고각 |
 | 재는 절차 | 벽 · 가구 위 네 자리(`localization_3d/run_room_localization.py`), 다가가 재기(`localization_3d/run_move_closer.py`) |
 | 머리 덮개 | 덮개 H21을 씌우면 안테나 응답과 위치 추정이 얼마나 바뀌는지(`head_cover/`, Meep FDTD) |
 
-결과 문서는 두 개다.
+결과 문서는 아래와 같다.
 
 - [3차원_최선_구조_결과.md](3차원_최선_구조_결과.md): 3차원 위치 오차를 줄이는 방법(다가가 재기, 멈춤 규칙, 케이블과 부품 금속 모형)과 머리 XT40W40을 고른 판정(17절). 2026-12-01~02.
 - [머리_덮개_결과.md](머리_덮개_결과.md): 머리 덮개 H21의 영향. 2026-12-08에 계산했고, 덮개를 치마 모양으로 바꾼 뒤 12-13에 다시 확인했다.
+- [계획_2026-12-16_체인_B_잡음_민감도.md](계획_2026-12-16_체인_B_잡음_민감도.md): 체인 B의 잡음(감쇠기 2와 카메라 세기)이 위치 추정에 주는 영향. 계획서와 결과가 한 문서에 있다.
+- [계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md): 시험실(사람 착석)에서 진짜 책상이 의심 책상 3곳 안에 드는 비율(G4 지표)을 지금 머리로 다시 매긴 것과, 3차원 오차가 큰 까닭(사람 가림 · 반사 · 거리), 가구 위 자리, 평평한 고리와의 비교. 계획서와 결과가 한 문서에 있다.
 
 지금 고른 설계와 결정 이력은 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)와 [docs/인수인계.md](https://github.com/DeteCam/docs/blob/main/인수인계.md)에 있다.
 
@@ -51,12 +53,13 @@
 | `계획_2026-12-01_3차원_최선_구조.md`, `3차원_최선_구조_결과.md` | 3차원 위치 오차를 줄이는 방법의 계획서와 결과 |
 | `계획_2026-12-08_머리_덮개.md`, `머리_덮개_결과.md` | 머리 덮개 계산의 계획서와 결과 |
 | `계획_2026-12-16_체인_B_잡음_민감도.md` | 체인 B의 잡음(감쇠기 2와 카메라 세기)이 3차원 위치 추정에 주는 영향의 계획서와 결과 |
+| `계획_2026-12-16_시험실_책상_채점.md` | 시험실 의심 책상 채점을 지금 머리로 다시 한 계획서와 결과(사람 효과 진단, 가구 위 자리, 머리 비교) |
 | `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
 | `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
 
 저장소에 넣지 않는 것은 아래와 같다. 모두 4절의 명령으로 다시 만들 수 있다.
 
-- 광선 추적 자료 `data_real/`: 벽 · 가구 위 자리 `nop/`(파일 51개, 약 40 MB), 다가가 재기용 촘촘한 자리 `dense_nop/`(파일 51개, 약 0.9 GB), 물체 상자 `boxes_nop.npy`
+- 광선 추적 자료 `data_real/`: 벽 · 가구 위 자리 `nop/`(파일 51개, 약 40 MB), 다가가 재기용 촘촘한 자리 `dense_nop/`(파일 51개, 약 0.9 GB), 물체 상자 `boxes_nop.npy`, 사람이 앉은 시험실 `base/`(exam_s · lecture_c · seminar_g, 2.4 · 5 GHz, 시드 3개, 파일 18개, 약 12 MB, 2026-11-26에 만든 것)
 - 안테나 표 `localization_3d/nec_*.npy`
 - 결과 `results3d/`, `results3d_cover/`, `head_cover/out*/`
 - 실행 기록 `logs/`
@@ -161,12 +164,27 @@ python3 localization_3d/score_3d_error.py --scenes $HELD base=snr_sens/XT40W40r_
 python3 localization_3d/diagnose_calibration_polarization.py  # 보정 송신 편파마다 기준 안테나 세기와 체인 가르기 여유(평면파 하나, 방 반사 없음)
 ```
 
+### 4.9 시험실 의심 책상 채점
+
+계획과 결과는 [계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md)에 있다. 안테나 표는 지금 머리(`nec_cab8_2g4_H4.npy`)와, 비교용 평평한 고리 표(`nec_h3d_2g4_1.npy`, `nec_cab6_2g4_H4.npy`, 커밋 `f446f4a`의 코드로 만든 것)를 쓴다.
+
+```
+PYTHONHASHSEED=0 python3 localization_3d/raytrace_rooms.py --variants base --scenes exam_s,lecture_c,seminar_g --bands 2g4 --seeds 0,1,2   # 사람 착석
+python3 localization_3d/score_exam_room_desks.py XT40W40r_p2 design none base r_XT_design.npz      # 조건 real2, 진단 los_only · dyn0, 머리 P0 · P0r · XT40W40r_p0도 같은 꼴
+python3 localization_3d/summarize_exam_room_scores.py --detail XT=r_XT_design.npz
+# 사람 효과: base와 nop을 같은 날 같은 도구로 새로 만든 자료(DATA_ROOT)로
+python3 localization_3d/score_exam_room_desks.py XT40W40r_p2 design none nop r_XT_rtnop.npz
+python3 localization_3d/count_blocked_direct_paths.py
+```
+
+GPU로 한 벌(방 3개 × 시드 3개)이 약 12분 걸린다. `EXAM_SCENES`, `EXAM_SEEDS`로 나눠 돌리면 요약 스크립트가 glob으로 합친다.
+
 ## 5. 장면
 
 - 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
 - 종류별 방: 숙박 7(motel_a, pension_a, goshiwon_a, studio_b, hotel_c, guesthouse_d, motel_e), 화장실 4(restroom_d · e · f · g), 탈의실 5(fitting_a, sauna_locker, pool_locker, fitting_b, locker_h), 목욕탕 1(bathhouse_h).
 - 묶음: A(규칙을 고치는 데 쓴 방 4개: motel_a, pension_a, restroom_d, fitting_a), B(goshiwon_a, studio_b, restroom_e, sauna_locker), C(hotel_c, guesthouse_d, restroom_f, pool_locker, fitting_b), D(bathhouse_h, motel_e, restroom_g, locker_h). 머리 판정(결과 문서 17절)은 따로 둔 B와 D의 방 8개에서 했다. `run_room_localization.py`와 `run_move_closer.py`는 첫 인자로 `A` · `B` · `C` 또는 방 이름을 받는다.
-- 시험실 3개(exam_s, lecture_c, seminar_g)도 정의돼 있다. 지금 머리로는 계산하지 않았다.
+- 시험실 3개: exam_s(9 × 7.5 m, 24석에 26명), lecture_c(12 × 9 m 계단식, 70석에 37명), seminar_g(7.2 × 6 m, 20석에 21명). 사람이 앉은 `base`가 기본이고, 사람을 뺀 `nop`은 진단에만 쓴다. 수신 자리는 앞벽 · 뒷벽 벽 거치대(고리 중심 2.0 m, lecture_c 뒷벽 2.6 m)와 앞쪽 가구 위(교탁 · 교사 책상 · 강의대 · TV 수레)다. 2026-12-16에 지금 머리로 의심 책상을 채점했다([계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md)).
 - 방마다 카메라 40곳(실제로 숨기는 자리), 광선 10만 개, 경로는 센 것 80개까지 남긴다.
 - 시드마다 바뀌는 것은 카메라 자리와 방향, 숨긴 방식이다. 방 크기, 벽, 가구, 수신 자리는 같다.
 - 다가가 재기용 촘촘한 자리는 가로세로 0.6 m 간격, 높이 0.6 · 1.25 · 1.9 m이고, 물체에 닿지 않고 바닥까지 비어 있는 곳만 남긴다.
@@ -185,6 +203,7 @@ python3 localization_3d/diagnose_calibration_polarization.py  # 보정 송신 �
 | `head_config.py`, `run_room_localization.py`, `score_3d_error.py`, `diagnose_error_sources.py`, `compare_map_fusion_rules.py` | 설정 `XT40W40r_p2`, 벽 · 가구 위 네 자리 실행, 3차원 채점과 짝 부트스트랩, 오차 원인 진단, 자리별 지도를 합치는 규칙 비교 |
 | `run_move_closer.py`, `score_move_closer.py`, `direction_error_move_closer.py`, `score_toilet_stall_procedure.py`, `diagnose_by_elevation.py`, `diagnose_visible_spot.py`, `diagnose_by_camera_height.py` | 다가가 재기 실행, 채점, 방향 오차, 칸마다 한 번 절차 채점, 진단(고각별, 보이는 자리, 높이별) |
 | `cable_length_budget.py` | 안테나 케이블 길이 셈 |
+| `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
 | `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
 
 `head_cover/`:
@@ -209,6 +228,7 @@ python3 localization_3d/diagnose_calibration_polarization.py  # 보정 송신 �
 | 덮개 H21을 씌우면 | 방 17개, 카메라 2,040대에서 63.5% 대 63.4%. 차이 −0.1 %p(95% 구간 −0.9~+0.8)로, 미리 적은 기준에서 "차이 없음" | 머리-덮개-결과 0절 |
 | 덮개가 안테나 응답을 바꾸는 크기 | 2.4 GHz에서 위상 2.6°, 세기 0.33 dB. 5 GHz는 그 세 배쯤(7.8°, 1.0 dB)으로 어림 | 머리-덮개-결과 4절 |
 | 체인 B 잡음(벽 · 가구 위 네 자리, 따로 둔 방 8개, 시드 0, 카메라 320대) | 감쇠기 2를 잡음에 넣어도 0.5 m 안 64.4%(넣지 않은 것 63.4%)로 같다. 카메라가 10 dB 약하면 58.1%(짝 차이 −6.2%p, 95% 구간 −11.2~−0.9), 10 dB 세면 63.7%(−0.6%p) | 계획-2026-12-16-체인-B-잡음-민감도 5절 |
+| 시험실 의심 책상(앞벽 벽 거치대 두 자리, 사람 착석, 방 3개, 카메라 360대) | 한 칸씩 띄운 자리의 진짜 책상이 의심 책상 3곳 안 94.4%(exam_s 95.8 · lecture_c 88.3 · seminar_g 99.2%), 현실 조건 85.8%(90.0 · 70.0 · 97.5%). 3차원 0.5 m 안 36.9%로 낮은 것은 먼 책상 때문이다(사람을 빼도 그대로). 앞쪽 가구 위 70.8% | 계획-2026-12-16-시험실-책상-채점 7절 |
 
 - 금속 칸막이 화장실은 종류마다 0.5 m 안 80%라는 목표(G4)에 못 미친다.
 - 5 GHz에서는 이 머리로 위치 추정을 계산하지 않았다.

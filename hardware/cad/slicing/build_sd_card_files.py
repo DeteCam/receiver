@@ -44,7 +44,7 @@ PLATES = [
     ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", TEXTURED, NOW,
      "너트가 안 들어가면 홈을 다듬습니다."),
     ("06_fins", "06판_날개", "06판 날개", "H10 날개 17장", TEXTURED, NOW,
-     "다 식은 뒤에 판에서 뗍니다. 필름을 붙이기 전에 필름 자리를 물사포로 갑니다(5절)."),
+     "다 식은 뒤에 판에서 뗍니다. 다림질한 윗면이 필름 면이니 긁히지 않게 둡니다(5절)."),
     ("07_column", "07판_기둥", "07판 기둥", "H7 가운데 기둥, H11 기둥 덧대", TEXTURED, DONE, ""),
     ("08_legs", "08판_다리", "08판 다리", "H13 다리 3개", TEXTURED, NOW,
      "먼저 뽑아, 나사를 조여 보고 너트가 홈에 들어가는지 봅니다."),
@@ -69,6 +69,7 @@ AGAIN_WHAT = "02: 감속기 칸 천장의 다리 선 방향, 09: 받침 돌기 �
 OLD_06 = ["06_fins_textured_plate", "06_fins_smooth_plate"]   # the two 06 files of the first 2026-12-16 card, now one file
 KEEP_FROM_FIRST_1216 = ["03", "04", "05", "07", "08", "10", "11", "12"]   # unchanged since the first 2026-12-16 card
 OLD_NAME_OF_PRINTED = "05_P07_column"                   # name of the already printed file on the card before this one
+FINS_BEFORE_FLIP = "1시간 02분"                        # 06_fins before the fins were flipped to iron the film face (2026-12-16)
 
 EXTRA_KEYS = (
     '    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>\n'
@@ -194,13 +195,17 @@ def readme(rows):
                + ", ".join(SAME_AS_OLD_CARD) + "번은 예전 카드와 G-code가 같습니다.")
     out.append("  06번은 아래 \"2026-12-16에 바뀐 것\"을 봅니다. 예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
     out.append("")
-    out.append("2026-12-16에 바뀐 것 (바깥 재검토 뒤)")
-    out.append("- " + ", ".join(AGAIN) + "번을 한 번 더 고쳐 다시 만들었습니다(" + AGAIN_WHAT + ").")
+    out.append("2026-12-16에 바뀐 것")
+    out.append("- 바깥 재검토 뒤 " + ", ".join(AGAIN) + "번을 한 번 더 고쳐 다시 만들었습니다(" + AGAIN_WHAT + ").")
     out.append("- 06번은 텍스처 PEI 판용 파일 하나(06_fins)만 남기고, 매끈한 판용 파일은 없앴습니다.")
-    out.append("  06_fins는 이름을 바꿔 다시 슬라이스한 것이어서, 설정과 찍는 선이 전의 06_fins_textured_plate와 같습니다")
-    out.append("  (한 층 안에서 찍는 차례만 다릅니다). 시간과 필라멘트도 같습니다.")
-    out.append("- 먼저 받은 2026-12-16 카드를 쓰고 있으면 " + ", ".join(AGAIN) + "번 파일을 이 폴더의 것으로 바꾸고,")
-    out.append("  " + "와 ".join(OLD_06) + "를 지운 뒤 06_fins를 넣고, 이 글과 md5_list.txt도 바꿉니다.")
+    out.append("- 그 뒤 06_fins를 다시 만들었습니다. 날개를 뒤집어 필름을 붙일 면이 맨 위에 오게 하고, 그 윗면만 다림질합니다.")
+    out.append("  필름은 이 다림질한 윗면에 붙이고, 텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 그래서 물사포로 갈지 않습니다.")
+    if "06_fins" in rows:
+        out.append(f"  다림질 때문에 시간이 {FINS_BEFORE_FLIP}에서 {hm(rows['06_fins'][0])}으로 늘었습니다.")
+    out.append("- 먼저 받은 2026-12-16 카드를 쓰고 있으면")
+    out.append("  " + "와 ".join(OLD_06) + "가 있는 카드: " + ", ".join(AGAIN) + "번 파일을 이 폴더의 것으로 바꾸고,")
+    out.append("  두 06 파일을 지운 뒤 06_fins를 넣고, 이 글과 md5_list.txt도 바꿉니다.")
+    out.append("  06_fins가 이미 있는 카드: 06_fins와 이 글, md5_list.txt만 바꿉니다.")
     out.append(f"  나머지 {len(KEEP_FROM_FIRST_1216)}개(" + ", ".join(KEEP_FROM_FIRST_1216) + "번)는 그대로입니다.")
     out.append("")
     out.append("2. 파일 목록")
@@ -271,10 +276,11 @@ def readme(rows):
     out.append("")
     out.append("5. 뽑을 때")
     out.append("- 프린터에 텍스처 PEI 판이 끼워져 있는지 먼저 봅니다. 모든 파일이 이 판용이고, 판 종류가 다르면 프린터가 멈춥니다.")
-    out.append("- 06 날개는 판에 닿은 면에 필름을 붙입니다. 그 면에는 텍스처 판의 무늬가 남으므로, 붙이기 전에 날개마다")
-    out.append("  필름 자리(작은 홈 네 곳이 표시하는 9 × 35 mm)만 #600, #1000, #2000 물사포로 차례로, 물을 묻혀")
-    out.append("  무늬가 없어질 때까지 갑니다. 말린 뒤 알코올(IPA)로 닦고 붙여 누릅니다.")
-    out.append("  처음에는 필름 하나만 붙여 하루 두고 들뜨지 않는지 봅니다(GitHub의 hardware/안테나_부착과_배선.md 2절).")
+    out.append("- 06 날개는 필름을 붙일 면이 맨 위에 오게 눕혀 뽑고, 그 윗면만 다림질합니다. 필름은 이 다림질한 윗면에 붙입니다.")
+    out.append("  텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 붙이기 전에 필름 자리(작은 홈 네 곳이 표시하는 9 × 35 mm)를")
+    out.append("  알코올(IPA)로 닦고 말린 뒤 붙여 누릅니다. 다림질한 윗면이 긁히지 않게 다룹니다.")
+    out.append("  처음에는 필름 하나만 붙여 하루 두고 들뜨지 않는지 봅니다. 들뜨면 그 자리만 #1000, #2000 물사포로 물을 묻혀")
+    out.append("  살짝 문지른 뒤 다시 봅니다(GitHub의 hardware/안테나_부착과_배선.md 2절).")
     out.append("- PLA는 닫힌 프린터 안이 더워지면 노즐이 막힐 수 있습니다. 뽑는 동안 앞문을 열고 위 유리 뚜껑도 벗겨 둡니다")
     out.append("  (판 온도가 45 °C를 넘을 때의 Bambu 권장입니다. 이 파일들은 모두 판 55 °C입니다).")
     out.append("- 파일은 카드 맨 위(폴더 없이)에 두어야 프린터가 찾습니다. 이 글 파일은 프린터가 무시합니다.")

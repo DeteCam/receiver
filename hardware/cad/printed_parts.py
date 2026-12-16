@@ -1496,10 +1496,11 @@ def export(out_dir=os.path.join(HERE, "stl")):
     rr = [flat_for_print(r, ("x", 90)) for r in (r1, r2)]
     save("H8_rails_x2", cq.Compound.makeCompound([rr[0].translate(cq.Vector(0, -8, 0)), rr[1].translate(cq.Vector(0, 8, 0))]))
     save("H13_posts_x3", _sheet([flat_for_print(post(i), ("y", -90)) for i in range(len(POST_PTS))], 1, 0.0, 12.0))   # lying on the flush -x face
-    # fins lie on their film face (upper -t, lower +t, centre +x): upper H10a x 8, lower H10b x 8 (corner notch), centre H10c
-    save("H10a_fins_upper_x8", _sheet([flat_for_print(_fin_local(False), ("x", 90)) for _ in range(8)], 4, 24.0, 56.0))
-    save("H10b_fins_lower_x8", _sheet([flat_for_print(_fin_local(True), ("x", -90)) for _ in range(8)], 4, 24.0, 56.0))
-    save("H10c_fin_centre", flat_for_print(fin(16), ("y", 90)))
+    # fins lie with their film face up (upper -t, lower +t, centre +x): the film face is the ironed top surface, not the
+    # textured plate face. Upper H10a x 8, lower H10b x 8 (corner notch), centre H10c
+    save("H10a_fins_upper_x8", _sheet([flat_for_print(_fin_local(False), ("x", -90)) for _ in range(8)], 4, 24.0, 56.0))
+    save("H10b_fins_lower_x8", _sheet([flat_for_print(_fin_local(True), ("x", 90)) for _ in range(8)], 4, 24.0, 56.0))
+    save("H10c_fin_centre", flat_for_print(fin(16), ("y", -90)))
     return info
 
 

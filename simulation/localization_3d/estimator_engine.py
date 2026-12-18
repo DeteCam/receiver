@@ -449,7 +449,8 @@ def look_parts(look):
 
 
 def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
-    """Observations X[look][cam, spot] (M, K).
+    """Observations X[look][cam, spot] (M, K) and per-link stats[look][cam, spot] = (direct-path power share, sign
+    accuracy, kept packets with the wrong reference row, packets dropped by the row rule; the last two since 2026-12-18).
     Random streams: crc("sig", scene, band, seed, cam, look * n_spot + spot)  (= my_eval's node numbering)."""
     n, nc = sc.n_spot, sc.n_cam
     df = make_df(cond["bw_hz"])
@@ -475,7 +476,7 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
         if key not in pats_np:
             pats_np[key] = make_pattern(nec_db[(key, sc.band)], sc.fc)
         Xl = None
-        st_l = np.zeros((nc, n, 2), dtype=np.float32)
+        st_l = np.zeros((nc, n, 4), dtype=np.float32)    # los_frac, sign_acc, row_wrong_kept, row_dropped
         for i in range(n):
             yaw_i = sc.yaw[i] + np.radians(yoff)
             if v2 and (cond["sig_tilt"] > 0 or cond["sig_nod"] > 0):
@@ -511,7 +512,7 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
                 if Xl is None:
                     Xl = np.zeros((nc, n) + X.shape, dtype=np.complex64)
                 Xl[r, i] = X
-                st_l[r, i] = (st["los_frac"], st["sign_acc"])
+                st_l[r, i] = (st["los_frac"], st["sign_acc"], st.get("row_wrong_kept", 0.0), st.get("row_dropped", 0.0))
         out.append(Xl)
         stats.append(st_l)
     return out, stats, df

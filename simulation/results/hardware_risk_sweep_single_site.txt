@@ -1,0 +1,84 @@
+# python3 localization_3d/sweep_hardware_risks_single_site.py 1200 all   (2026-12-18, NEC_FILES=localization_3d/nec_cab8_2g4_H4.npy, PyNEC 2.4.1 table, NumPy 2.5.5, cloud CPU one core 9 min)
+# quick estimate (docs AGENTS.md 5.3): plane wave, one site, three nod poses, 2.4 GHz, no room. Columns: angle error median / mean / 90th percentile / share over 20 deg, azimuth and elevation error median / mean (deg), sign errors, kept row swaps, dropped packets.
+## base
+baseline (design values)           | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+no hardware error at all           | angle med   0.7 mean   1.0 p90   2.1 >20deg   0.0% | az med   0.4 mean   0.7 | el med   0.4 mean   0.7 | sign err  6.4% swap  0.0% drop  0.0%
+## cal
+port cal error 0 deg / 0.00 dB     | angle med   0.7 mean   1.0 p90   2.3 >20deg   0.0% | az med   0.4 mean   0.7 | el med   0.5 mean   0.7 | sign err  6.4% swap  0.0% drop  0.0%
+port cal error 4.5 deg / 0.40 dB   | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+port cal error 8 deg / 0.71 dB     | angle med   1.3 mean   1.5 p90   2.6 >20deg   0.0% | az med   1.0 mean   1.2 | el med   0.6 mean   0.9 | sign err  6.4% swap  0.0% drop  0.0%
+port cal error 15 deg / 1.33 dB    | angle med   2.1 mean   2.2 p90   3.7 >20deg   0.0% | az med   1.8 mean   1.9 | el med   0.9 mean   1.1 | sign err  6.4% swap  0.0% drop  0.0%
+port cal error 25 deg / 2.22 dB    | angle med   3.3 mean   3.4 p90   5.5 >20deg   0.0% | az med   2.8 mean   3.0 | el med   1.2 mean   1.6 | sign err  6.4% swap  0.0% drop  0.0%
+port cal error 40 deg / 3.56 dB    | angle med   5.1 mean   5.1 p90   8.4 >20deg   0.0% | az med   4.2 mean   4.6 | el med   1.9 mean   2.4 | sign err  6.4% swap  0.0% drop  0.0%
+## dd
+dir-dep model error 0 deg (+fit 16 ports) | angle med   0.7 mean   1.0 p90   2.3 >20deg   0.0% | az med   0.4 mean   0.7 | el med   0.5 mean   0.7 | sign err  6.4% swap  0.0% drop  0.0%
+dir-dep model error 3 deg (+fit 16 ports) | angle med   0.7 mean   1.2 p90   2.2 >20deg   0.2% | az med   0.5 mean   0.8 | el med   0.5 mean   0.8 | sign err  6.5% swap  0.0% drop  0.0%
+dir-dep model error 6 deg (+fit 16 ports) | angle med   0.9 mean   1.3 p90   2.3 >20deg   0.2% | az med   0.5 mean   1.0 | el med   0.5 mean   0.9 | sign err  6.5% swap  0.0% drop  0.0%
+dir-dep model error 12 deg (+fit 16 ports) | angle med   1.5 mean   1.9 p90   3.2 >20deg   0.2% | az med   1.0 mean   1.4 | el med   0.8 mean   1.3 | sign err  6.7% swap  0.0% drop  0.0%
+dir-dep model error 20 deg (+fit 16 ports) | angle med   2.2 mean   2.9 p90   4.3 >20deg   0.5% | az med   1.3 mean   2.1 | el med   1.3 mean   1.9 | sign err  7.0% swap  0.0% drop  0.0%
+dir-dep model error 30 deg (+fit 16 ports) | angle med   3.1 mean   3.8 p90   6.1 >20deg   0.8% | az med   1.8 mean   2.7 | el med   1.8 mean   2.5 | sign err  7.5% swap  0.0% drop  0.0%
+## anchor
+anchor error 0 deg / 0.00 dB       | angle med   0.9 mean   1.2 p90   2.2 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+anchor error 3 deg / 0.25 dB       | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+anchor error 6 deg / 0.50 dB       | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.6 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+anchor error 12 deg / 1.00 dB      | angle med   1.1 mean   1.3 p90   2.5 >20deg   0.0% | az med   0.7 mean   1.0 | el med   0.6 mean   0.9 | sign err  6.4% swap  0.0% drop  0.0%
+anchor error 20 deg / 1.67 dB      | angle med   1.3 mean   1.6 p90   3.0 >20deg   0.0% | az med   0.9 mean   1.2 | el med   0.7 mean   1.0 | sign err  6.5% swap  0.0% drop  0.0%
+## agcbias
+chain-B state bias 2 deg / 0.09 dB | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+chain-B state bias 5 deg / 0.22 dB | angle med   1.2 mean   1.4 p90   2.6 >20deg   0.0% | az med   0.8 mean   1.1 | el med   0.6 mean   0.9 | sign err  6.5% swap  0.0% drop  0.0%
+chain-B state bias 10 deg / 0.43 dB | angle med   1.7 mean   2.0 p90   3.6 >20deg   0.0% | az med   1.1 mean   1.5 | el med   0.9 mean   1.3 | sign err  6.6% swap  0.0% drop  0.0%
+chain-B state bias 20 deg / 0.87 dB | angle med   3.1 mean   3.6 p90   6.3 >20deg   0.2% | az med   2.0 mean   2.5 | el med   1.8 mean   2.4 | sign err  7.4% swap  0.0% drop  0.0%
+## agcjit
+chain-B packet jitter 5 deg / 0.22 dB | angle med   1.0 mean   1.2 p90   2.2 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.5% swap  0.0% drop  0.0%
+chain-B packet jitter 10 deg / 0.43 dB | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.6 mean   0.8 | sign err  6.6% swap  0.0% drop  0.0%
+chain-B packet jitter 20 deg / 0.87 dB | angle med   1.1 mean   1.4 p90   2.5 >20deg   0.0% | az med   0.8 mean   1.0 | el med   0.7 mean   0.9 | sign err  7.3% swap  0.0% drop  0.0%
+chain-B packet jitter 40 deg / 1.74 dB | angle med   2.3 mean   2.5 p90   4.3 >20deg   0.0% | az med   1.5 mean   1.8 | el med   1.4 mean   1.7 | sign err 11.9% swap  0.0% drop  0.0%
+## sign
+extra sign errors 5% (mean)        | angle med   1.2 mean   1.5 p90   2.7 >20deg   0.0% | az med   0.8 mean   1.1 | el med   0.7 mean   1.0 | sign err 10.8% swap  0.0% drop  0.0%
+extra sign errors 10% (mean)       | angle med   1.8 mean   2.2 p90   4.0 >20deg   0.0% | az med   1.1 mean   1.5 | el med   1.1 mean   1.4 | sign err 15.1% swap  0.0% drop  0.0%
+extra sign errors 20% (mean)       | angle med   3.9 mean   5.0 p90   8.5 >20deg   0.8% | az med   2.5 mean   3.7 | el med   2.2 mean   3.1 | sign err 23.9% swap  0.0% drop  0.0%
+extra sign errors 30% (mean)       | angle med   9.7 mean  32.6 p90 121.6 >20deg  28.2% | az med   7.1 mean  29.1 | el med   5.7 mean  16.0 | sign err 32.6% swap  0.0% drop  0.0%
+extra sign errors 5% (trim)        | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.1% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err 10.8% swap  0.0% drop  0.0%
+extra sign errors 10% (trim)       | angle med   1.0 mean   1.2 p90   2.3 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err 15.1% swap  0.0% drop  0.0%
+extra sign errors 20% (trim)       | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.1% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err 23.9% swap  0.0% drop  0.0%
+extra sign errors 30% (trim)       | angle med   1.3 mean   1.6 p90   2.9 >20deg   0.1% | az med   0.8 mean   1.1 | el med   0.7 mean   1.0 | sign err 32.6% swap  0.0% drop  0.0%
+## swap
+row swaps 2% (mean)                | angle med   1.7 mean   2.0 p90   3.5 >20deg   0.0% | az med   1.1 mean   1.4 | el med   0.9 mean   1.3 | sign err  6.3% swap  2.0% drop  0.0%
+row swaps 5% (mean)                | angle med   3.4 mean   5.9 p90   9.8 >20deg   3.4% | az med   2.3 mean   4.6 | el med   1.9 mean   3.5 | sign err  6.1% swap  5.0% drop  0.0%
+row swaps 10% (mean)               | angle med  18.6 mean  41.5 p90 119.6 >20deg  48.8% | az med  11.4 mean  38.9 | el med   7.8 mean  19.2 | sign err  5.8% swap 10.0% drop  0.0%
+row swaps 20% (mean)               | angle med  76.9 mean  78.8 p90 141.5 >20deg  87.4% | az med  69.8 mean  76.9 | el med  31.0 mean  34.4 | sign err  5.1% swap 20.0% drop  0.0%
+row swaps 40% (mean)               | angle med  88.8 mean  87.9 p90 144.5 >20deg  91.8% | az med  87.0 mean  85.0 | el med  34.8 mean  38.4 | sign err  3.9% swap 40.0% drop  0.0%
+row swaps 2% (trim)                | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.3% swap  2.0% drop  0.0%
+row swaps 5% (trim)                | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.1% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  6.1% swap  5.0% drop  0.0%
+row swaps 10% (trim)               | angle med   1.0 mean   1.2 p90   2.4 >20deg   0.1% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  5.8% swap 10.0% drop  0.0%
+row swaps 20% (trim)               | angle med   1.0 mean   1.3 p90   2.5 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  5.1% swap 20.0% drop  0.0%
+row swaps 40% (trim)               | angle med  71.4 mean  71.0 p90 139.1 >20deg  76.4% | az med  61.3 mean  70.3 | el med  24.2 mean  30.6 | sign err  3.9% swap 40.0% drop  0.0%
+row order by strength rule (rss)   | angle med   1.0 mean   2.1 p90   3.0 >20deg   0.9% | az med   0.7 mean   1.5 | el med   0.6 mean   1.4 | sign err  5.3% swap  4.6% drop  0.0%
+rss rule + trimmed                 | angle med   1.0 mean   2.4 p90   3.2 >20deg   1.1% | az med   0.7 mean   1.7 | el med   0.6 mean   1.5 | sign err  5.3% swap  4.6% drop  0.0%
+## rows
+rss (mean)                         | angle med   1.0 mean   2.1 p90   3.0 >20deg   0.9% | az med   0.7 mean   1.5 | el med   0.6 mean   1.4 | sign err  5.3% swap  4.6% drop  0.0%
+rss + trim                         | angle med   1.0 mean   2.4 p90   3.2 >20deg   1.1% | az med   0.7 mean   1.7 | el med   0.6 mean   1.5 | sign err  5.3% swap  4.6% drop  0.0%
+rss + drop <=1 dB + trim           | angle med   1.0 mean   2.4 p90   3.4 >20deg   1.1% | az med   0.7 mean   1.7 | el med   0.6 mean   1.6 | sign err  5.3% swap  3.6% drop  2.9%
+template level rule + trim         | angle med   1.0 mean   1.3 p90   2.5 >20deg   0.1% | az med   0.7 mean   0.9 | el med   0.6 mean   0.9 | sign err  6.2% swap  0.5% drop  1.7%
+template level rule (mean)         | angle med   1.0 mean   1.3 p90   2.4 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.6 mean   0.8 | sign err  6.2% swap  0.5% drop  1.7%
+real2-like with template rule      | angle med   2.4 mean   2.8 p90   5.3 >20deg   0.0% | az med   2.3 mean   2.8 | el med   0.7 mean   1.0 | sign err  6.2% swap  0.9% drop  2.1%
+2x real2 with template rule        | angle med   4.4 mean   5.4 p90  10.2 >20deg   0.2% | az med   4.5 mean   5.4 | el med   1.1 mean   1.5 | sign err  6.4% swap  1.7% drop  2.4%
+## rows_jit
+rss + trim, level jitter 2 dB      | angle med   1.0 mean   2.4 p90   3.3 >20deg   1.1% | az med   0.7 mean   1.7 | el med   0.6 mean   1.6 | sign err  5.3% swap  4.7% drop  0.0%
+template rule + trim, level jitter 2 dB | angle med   1.0 mean   1.4 p90   2.7 >20deg   0.0% | az med   0.7 mean   1.0 | el med   0.6 mean   0.9 | sign err  5.8% swap  5.0% drop  3.4%
+rss (mean), level jitter 2 dB      | angle med   1.0 mean   2.2 p90   3.0 >20deg   1.0% | az med   0.7 mean   1.5 | el med   0.6 mean   1.5 | sign err  5.3% swap  4.7% drop  0.0%
+template rule (mean), level jitter 2 dB | angle med   1.8 mean   2.1 p90   3.8 >20deg   0.1% | az med   1.2 mean   1.5 | el med   1.1 mean   1.4 | sign err  5.8% swap  5.0% drop  3.4%
+## snr
+camera -10 dB                      | angle med   1.0 mean   1.2 p90   2.2 >20deg   0.0% | az med   0.7 mean   0.9 | el med   0.5 mean   0.8 | sign err  7.1% swap  0.0% drop  0.0%
+camera -20 dB                      | angle med   1.3 mean   2.3 p90   3.1 >20deg   0.8% | az med   0.9 mean   1.8 | el med   0.7 mean   1.4 | sign err 12.9% swap  0.0% drop  0.0%
+camera -25 dB                      | angle med   2.4 mean  10.7 p90  14.2 >20deg   9.2% | az med   1.6 mean   9.1 | el med   1.3 mean   5.8 | sign err 21.3% swap  0.0% drop  0.0%
+camera -30 dB                      | angle med  17.2 mean  45.9 p90 125.7 >20deg  48.5% | az med  11.8 mean  43.5 | el med   7.3 mean  19.5 | sign err 32.3% swap  0.0% drop  0.0%
+## yaw
+receiver yaw error sigma 1.5 deg   | angle med   1.5 mean   1.7 p90   3.1 >20deg   0.0% | az med   1.2 mean   1.5 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+receiver yaw error sigma 3 deg     | angle med   2.2 mean   2.5 p90   4.7 >20deg   0.0% | az med   2.2 mean   2.5 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+receiver yaw error sigma 5 deg     | angle med   3.2 mean   3.8 p90   7.2 >20deg   0.0% | az med   3.5 mean   4.0 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+receiver yaw error sigma 10 deg    | angle med   5.9 mean   7.0 p90  14.2 >20deg   2.5% | az med   6.6 mean   7.8 | el med   0.5 mean   0.8 | sign err  6.4% swap  0.0% drop  0.0%
+## real2
+real2-like (all at real2 levels)   | angle med   2.5 mean   3.9 p90   6.0 >20deg   1.2% | az med   2.3 mean   3.5 | el med   0.7 mean   1.7 | sign err  5.4% swap  4.8% drop  0.0%
+2x real2                           | angle med   4.6 mean   6.7 p90  10.6 >20deg   1.7% | az med   4.6 mean   6.7 | el med   1.1 mean   2.2 | sign err  5.7% swap  5.1% drop  0.0%
+4x real2                           | angle med   9.2 mean  12.5 p90  21.9 >20deg  12.4% | az med   9.5 mean  12.9 | el med   2.2 mean   3.6 | sign err  6.4% swap  5.8% drop  0.0%

@@ -23,6 +23,16 @@ Risk models (all off by default):
   alpha_err_deg / alpha_err_db   residual error of the anchor calibration (default 3 deg / 0.25 dB as the repository).
   iq_conj / iq_selftest      capture tool reads I/Q in the wrong order (= complex conjugate); self-test: sign of the
                              anchor delay slope across subcarriers (anchor_delay_ns) -> conjugate back.
+  order_model / order_proc   order_model "rss": the AX210 reports the row of the stronger chain first (integer RSS
+                             readings).  order_proc = how the receiver tells the two rows apart:
+                             "naive" stronger row = reference chain (real2); "refdrop" the same, rows within
+                             drop_margin_db dropped; "stronger" / "drop" stronger row = switch chain;
+                             "ref_level" (2026-12-18) per packet, the row whose reading is nearer the reference-chain level
+                             of the all-off slots (median of n_sweep all-off readings with their own level jitter); packets
+                             whose two distances differ by less than ref_margin_db are dropped;
+                             "ref_level_port" (2026-12-18) per port, the row that stays nearer that level over the port's
+                             packets (smaller mean square distance); packets whose rows are within row_margin_db dropped.
+                             stats: row_wrong_kept (kept packets whose reference row is the switch chain), row_dropped.
 """
 import zlib
 import numpy as np
@@ -94,7 +104,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
                alpha_err_deg=3.0, alpha_err_db=0.25, anchor_delay_ns=1.5, iq_conj=False, iq_selftest=False,
                cal_in=None, order_model=None, ref_pad_db=0.0, order_proc="stronger", drop_margin_db=3.0,
                rss_read_noise_db=0.3, collide=None, qc_model=None, qc_thr=0.5, qc_rule=False, return_pkt=False,
-               sw_pad_db=0.0):
+               sw_pad_db=0.0, ref_margin_db=0.5, row_margin_db=1.0):
     """cal_in: calibration residuals of another sweep of the SAME receiver (port_cal, anchor error, reference row);
     the draws are still made (stream alignment) but replaced, as one device's calibration does not change between
     two head orientations.  The residuals used are returned in stats['cal_out']."""
@@ -205,6 +215,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
     # ---- risk: per-chain AGC gain states ----
     P0 = 10 * np.log10(np.mean(np.abs(Y0) ** 2, axis=2) + 1e-30)   # input level per chain (what energy_a/b report)
     P1 = 10 * np.log10(np.mean(np.abs(Y1) ** 2, axis=2) + 1e-30)
+    P0_pre = P0                                  # reference-chain level before the camera's level jitter (all-off slots)
     if agc:
         step = float(agc.get("step_db", 2.0))
         jit = rr.normal(0.0, float(agc.get("lvl_jit_db", 2.0)), (T, N, 1))
@@ -267,6 +278,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
         B = np.where(sw_first[:, :, None], Y0, Y1)
         EA, EB = np.maximum(rS, rR), np.minimum(rS, rR)
         st_extra["order_flip"] = float(np.mean(~sw_first))
+        keep_in = keep
         if order_proc in ("naive", "refdrop"):            # the first (stronger) row is taken as the reference chain
             Y0, Y1 = A, B
             if order_proc == "refdrop":
@@ -275,15 +287,43 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
                 st_extra["dropped"] = float(np.mean(~ok))
             st_extra["ref_wrong"] = float(np.mean(sw_first))            # first row is really the switch chain
             st_extra["ref_wrong_kept"] = float(np.mean(sw_first & keep))
+            row_wrong = sw_first
+        elif order_proc in ("ref_level", "ref_level_port"):
+            # reference-chain level of the all-off slots: one all-off packet per sweep, read like the other packets
+            # (its own level jitter, reading noise and integer boundary); its own generator so rr is not consumed
+            ra = np.random.default_rng(zlib.crc32(repr(rr.bit_generator.state).encode()) ^ 0x2E1F)
+            jit_sd = float(agc.get("lvl_jit_db", 2.0)) if agc else 0.0
+            m_off = ra.integers(0, N, T)
+            l_off = np.floor(P0_pre[np.arange(T), m_off] + ra.normal(0.0, jit_sd, T)
+                             + ra.normal(0.0, rss_read_noise_db, T) + ra.uniform(0.0, 1.0, T))
+            L_ref = float(np.median(l_off))
+            if order_proc == "ref_level":                 # per packet: the row nearer the all-off level
+                dA, dB = np.abs(EA - L_ref), np.abs(EB - L_ref)
+                ref_first = dA <= dB
+                ok = np.abs(dA - dB) >= ref_margin_db
+            else:                                         # per port: the row that stays nearer it over the port's packets
+                sA = np.mean((EA - L_ref) ** 2, axis=0)
+                sB = np.mean((EB - L_ref) ** 2, axis=0)
+                ref_first = np.broadcast_to((sA <= sB)[None, :], (T, N))
+                ok = (EA - EB) >= row_margin_db
+            Y0 = np.where(ref_first[:, :, None], A, B)
+            Y1 = np.where(ref_first[:, :, None], B, A)
+            keep = keep & ok
+            st_extra["dropped"] = float(np.mean(~ok))
+            row_wrong = ref_first == sw_first             # the chosen reference row is really the switch chain
+            bad |= row_wrong
         else:                                             # design rule: chain A (stronger) = switch port
             Y1, Y0 = A, B
             if order_proc == "drop":
                 ok = (EA - EB) >= drop_margin_db
                 keep = keep & ok
                 st_extra["dropped"] = float(np.mean(~ok))
-        if order_proc not in ("naive", "refdrop"):
+            row_wrong = ~sw_first
+        if order_proc not in ("naive", "refdrop", "ref_level", "ref_level_port"):
             st_extra["kept_wrong"] = float(np.mean((~sw_first) & keep))
             bad |= ~sw_first
+        st_extra["row_wrong_kept"] = float(np.mean(row_wrong & keep))
+        st_extra["row_dropped"] = float(np.mean(keep_in & ~keep))
         dE_read = EA - EB
     else:
         dE_read = np.round(P1) - np.round(P0)

@@ -2,11 +2,11 @@
 
 **이 폴더의 숫자는 모두 시뮬레이션(계산값)이며 실측이 아니다.** 설계를 고르는 근거로만 쓰고 "성능"이나 "목표 달성"으로 쓰지 않는다. 규칙은 [docs/AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md) 5장이다. 계획서를 결과 전에 고정하고, 시드 3개 이상, 방마다 카메라 40곳 이상으로 돌리고, 결과를 본 뒤 더한 것은 "사후 추가"로 표시한다.
 
-마지막 수정: 2026-12-16
+마지막 수정: 2026-12-19
 
 ## 1. 무엇이 있나
 
-지금 만드는 수신기와 가장 가까운 3차원 계산 하나와, 그 위에서 돌린 계산(머리 덮개, 체인 B 잡음 민감도, 시험실 의심 책상 채점)만 있다. 그 밖의 계산은 2026-12-13에 모두 지웠다.
+지금 만드는 수신기와 가장 가까운 3차원 계산 하나와, 그 위에서 돌린 계산(머리 덮개, 체인 B 잡음 민감도, 시험실 의심 책상 채점, 시험실 행 가르기 규칙과 U38 사다리, 핵심 위험 빠른 어림)만 있다. 그 밖의 계산은 2026-12-13에 모두 지웠다.
 
 | 항목 | 내용 |
 |---|---|
@@ -24,6 +24,8 @@
 - [머리_덮개_결과.md](머리_덮개_결과.md): 머리 덮개 H21의 영향. 2026-12-08에 계산했고, 덮개를 치마 모양으로 바꾼 뒤 12-13에 다시 확인했다.
 - [계획_2026-12-16_체인_B_잡음_민감도.md](계획_2026-12-16_체인_B_잡음_민감도.md): 체인 B의 잡음(감쇠기 2와 카메라 세기)이 위치 추정에 주는 영향. 계획서와 결과가 한 문서에 있다.
 - [계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md): 시험실(사람 착석)에서 진짜 책상이 의심 책상 3곳 안에 드는 비율(G4 지표)을 지금 머리로 다시 매긴 것과, 3차원 오차가 큰 까닭(사람 가림 · 반사 · 거리), 가구 위 자리, 평평한 고리와의 비교. 계획서와 결과가 한 문서에 있다.
+- [계획_2026-12-18_행_가르기_규칙과_U38_사다리.md](계획_2026-12-18_행_가르기_규칙과_U38_사다리.md): 시험실(사람 착석, 앞벽 두 자리)에서 CSI 두 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견준 것(지금 규칙을 그대로 둠)과, 현실 조건의 요소를 하나씩 설계 값으로 되돌려 지금 머리와 평평한 고리의 차이(docs 현재_방향 U38)가 어디서 나는지 본 사다리. 계획서와 결과가 한 문서에 있다.
+- [results/hardware_risk_sweep_single_site.txt](results/hardware_risk_sweep_single_site.txt): 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 방 반사 없음, docs AGENTS.md 5.3절의 빠른 확인) 출력 원본. 읽는 법은 docs [research/핵심_위험_네_가지_점검.md](https://github.com/DeteCam/docs/blob/main/research/핵심_위험_네_가지_점검.md) 5절에 있다.
 
 지금 고른 설계와 결정 이력은 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)와 [docs/인수인계.md](https://github.com/DeteCam/docs/blob/main/인수인계.md)에 있다.
 
@@ -54,6 +56,8 @@
 | `계획_2026-12-08_머리_덮개.md`, `머리_덮개_결과.md` | 머리 덮개 계산의 계획서와 결과 |
 | `계획_2026-12-16_체인_B_잡음_민감도.md` | 체인 B의 잡음(감쇠기 2와 카메라 세기)이 3차원 위치 추정에 주는 영향의 계획서와 결과 |
 | `계획_2026-12-16_시험실_책상_채점.md` | 시험실 의심 책상 채점을 지금 머리로 다시 한 계획서와 결과(사람 효과 진단, 가구 위 자리, 머리 비교) |
+| `계획_2026-12-18_행_가르기_규칙과_U38_사다리.md` | 시험실에서 체인 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견주고, 현실 조건의 요소를 하나씩 뺀 사다리로 지금 머리와 평평한 고리의 차이(U38)를 나눈 계획서와 결과 |
+| `results/hardware_risk_sweep_single_site.txt` | 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, `localization_3d/sweep_hardware_risks_single_site.py`)의 출력 |
 | `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
 | `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
 
@@ -179,6 +183,22 @@ python3 localization_3d/count_blocked_direct_paths.py
 
 GPU로 한 벌(방 3개 × 시드 3개)이 약 12분 걸린다. `EXAM_SCENES`, `EXAM_SEEDS`로 나눠 돌리면 요약 스크립트가 glob으로 합친다.
 
+### 4.10 행 가르기 규칙과 U38 사다리(시험실), 핵심 위험 빠른 어림
+
+계획과 결과는 [계획_2026-12-18_행_가르기_규칙과_U38_사다리.md](계획_2026-12-18_행_가르기_규칙과_U38_사다리.md)에 있다. 광선 추적은 4.9절의 사람 착석 자료(`base`)를 쓴다. 평평한 고리 `P0r`의 표(`nec_cab6_2g4_H4.npy`)는 커밋 `f446f4a`의 `sim/mysim/rod_heads.py`와 `ring_pynec.py`로 만든다.
+
+```
+mkdir -p /tmp/f446 ladder && git show f446f4a:sim/mysim/rod_heads.py > /tmp/f446/rod_heads.py && git show f446f4a:sim/mysim/ring_pynec.py > /tmp/f446/ring_pynec.py
+PYTHONHASHSEED=0 python3 /tmp/f446/rod_heads.py localization_3d/nec_cab6_2g4.npy d120_16rk2i,d120_16rk2i_ty+20,d120_16rk2i_ty-20 2g4
+python3 localization_3d/add_front_end_gain.py localization_3d/nec_cab6_2g4_H4.npy localization_3d/nec_cab6_2g4.npy
+export NEC_FILES=localization_3d/nec_cab6_2g4_H4.npy,localization_3d/nec_cab8_2g4_H4.npy
+EXAM_SCENES=exam_s python3 localization_3d/score_exam_room_ladder.py XT40W40r_p2 real2 ladder/XT40W40r_p2__real2__exam_s.npz   # 머리 2 × 조건 13 × 방 3 = 78개를 같은 꼴로
+python3 localization_3d/summarize_exam_room_ladder.py ladder
+OMP_NUM_THREADS=1 python3 localization_3d/sweep_hardware_risks_single_site.py 1200 all > /tmp/hardware_risk_sweep.txt   # 빠른 어림, 한 코어 약 9분. 저장소 파일은 이 출력 맨 위에 설명 두 줄을 붙인 것
+```
+
+조건 이름은 `score_exam_room_ladder.py`의 `VARIANTS`에 있다. 파일 하나(머리 하나, 조건 하나, 방 하나, 시드 3개)가 클라우드 CPU 한 코어에서 지금 머리 약 5~12분, `P0r` 약 2~4분 걸린다. 오래 걸리면 `EXAM_SEEDS=0`처럼 시드를 나눠 돌리고 파일 이름 끝에 `_s0`을 붙여도 된다. 요약이 glob으로 합치며, 나눠 돌려도 값이 같다(2026-12-19 지금 머리 `real2` lecture_c 시드 0으로 비트 단위 확인).
+
 ## 5. 장면
 
 - 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
@@ -205,6 +225,7 @@ GPU로 한 벌(방 3개 × 시드 3개)이 약 12분 걸린다. `EXAM_SCENES`, `
 | `cable_length_budget.py` | 안테나 케이블 길이 셈 |
 | `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
 | `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
+| `score_exam_room_ladder.py`, `summarize_exam_room_ladder.py`, `sweep_hardware_risks_single_site.py` | 시험실 앞벽 두 자리만 합성해 행 가르기 규칙과 현실 조건 사다리를 두 머리로 채점, 그 표와 짝 부트스트랩, 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 결론 근거 아님) |
 
 `head_cover/`:
 
@@ -229,6 +250,7 @@ GPU로 한 벌(방 3개 × 시드 3개)이 약 12분 걸린다. `EXAM_SCENES`, `
 | 덮개가 안테나 응답을 바꾸는 크기 | 2.4 GHz에서 위상 2.6°, 세기 0.33 dB. 5 GHz는 그 세 배쯤(7.8°, 1.0 dB)으로 어림 | 머리-덮개-결과 4절 |
 | 체인 B 잡음(벽 · 가구 위 네 자리, 따로 둔 방 8개, 시드 0, 카메라 320대) | 감쇠기 2를 잡음에 넣어도 0.5 m 안 64.4%(넣지 않은 것 63.4%)로 같다. 카메라가 10 dB 약하면 58.1%(짝 차이 −6.2%p, 95% 구간 −11.2~−0.9), 10 dB 세면 63.7%(−0.6%p) | 계획-2026-12-16-체인-B-잡음-민감도 5절 |
 | 시험실 의심 책상(앞벽 벽 거치대 두 자리, 사람 착석, 방 3개, 카메라 360대) | 한 칸씩 띄운 자리의 진짜 책상이 의심 책상 3곳 안 94.4%(exam_s 95.8 · lecture_c 88.3 · seminar_g 99.2%), 현실 조건 85.8%(90.0 · 70.0 · 97.5%). 3차원 0.5 m 안 36.9%로 낮은 것은 먼 책상 때문이다(사람을 빼도 그대로). 앞쪽 가구 위 70.8% | 계획-2026-12-16-시험실-책상-채점 7절 |
+| 시험실 행 가르기 규칙과 U38 사다리(앞벽 두 자리, 사람 착석, 방 3개, 카메라 360대, 광선 추적 새로 만듦) | 현실 조건 G4 지표 지금 머리 87.2%, 평평한 고리 92.8%. "모두 끔 기준 세기에 가까운 행" 규칙은 지금 머리 −6.4%p(95% 구간 −11.1 ~ −1.4)라 "센 쪽 = 기준"을 그대로 둔다. 가중 켤레곱 평균 − 버린 평균은 +1.4%p(−1.7 ~ +4.4)로 차이 없음. 머리 차이 −5.6%p(−11.7 ~ +0.0)를 혼자서 절반 넘게 줄이는 요소는 없다(가장 큰 것이 행 순서 +2.2%p). 자세 오차를 설계 값으로 줄이면 3차원 0.5 m 안 19.7 → 23.3% | 계획-2026-12-18-행-가르기-규칙과-U38-사다리 7절 |
 
 - 금속 칸막이 화장실은 종류마다 0.5 m 안 80%라는 목표(G4)에 못 미친다.
 - 5 GHz에서는 이 머리로 위치 추정을 계산하지 않았다.

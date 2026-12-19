@@ -151,6 +151,7 @@ const items = D.items.map((d, i) => {
     it.pts = d.w.map((q) => new THREE.Vector3(q[0], q[1], q[2]));
     it.cum = cumLen(it.pts);
     it.sw = d.sw || null;                 // how much each point follows a lifted plugged end (make_assembly_video.stretch_w)
+    it.sd = d.sd ? new THREE.Vector3(d.sd[0], d.sd[1], d.sd[2]) : new THREE.Vector3(0, 0, 1);   // 12-19: the way it moves (spring: +y)
     geom = tubeGeom(it.pts, d.r);
     it.full = geom;
     it.grown = 1;
@@ -187,7 +188,7 @@ items.forEach((it) => { nameIndex[it.d.n] = it.i; });
 // the wire's points with its plugged end lifted by h (the far end stays), as make_assembly_video.stretch_pts()
 function bentPts(it, h) {
   if (!h || !it.sw) return it.pts;
-  return it.pts.map((p, j) => new THREE.Vector3(p.x, p.y, p.z + it.sw[j] * h));
+  return it.pts.map((p, j) => p.clone().addScaledVector(it.sd, it.sw[j] * h));
 }
 function partialPts(P, L, f) {
   const total = L[L.length - 1], s = Math.max(1e-3, f) * total;

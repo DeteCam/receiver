@@ -40,6 +40,9 @@ FILM = (0.95, 0.58, 0.10)
 NYLON = (0.97, 0.97, 0.95)
 ORANGE_W = (0.95, 0.45, 0.10)
 WAGO = (0.75, 0.77, 0.80)
+CORD = (0.45, 0.85, 0.15)                  # 12-19 night: PE braided line #4 of the bias (drawn bright green, real colour varies)
+TOOL = (0.96, 0.80, 0.22)                  # the gap gauge T1 (a printed tool, not part of the receiver)
+PEG = (0.86, 0.22, 0.20)                   # a clothes peg that holds the cord end until it is tied (E8-G1)
 WIRE = {"red": (0.85, 0.12, 0.10), "black": (0.08, 0.08, 0.08), "orange": (1.0, 0.55, 0.05), "yellow": (0.95, 0.80, 0.10),
         "green": (0.10, 0.65, 0.25), "blue": (0.15, 0.35, 0.85), "white": (0.95, 0.95, 0.95), "purple": (0.55, 0.25, 0.75),
         "grey": (0.55, 0.55, 0.58), "brown": (0.50, 0.30, 0.15), "cable": (0.30, 0.30, 0.32)}
@@ -109,6 +112,47 @@ def unit(v):
     return v / np.linalg.norm(v)
 
 
+def lathe(c, axis, profile, n=28):
+    """Surface of revolution about the line through c along axis: profile = [(s along the axis, r), ...] (12-19 night: V-groove
+    bearings). Ends are closed with discs."""
+    a = unit(axis)
+    u = unit(np.cross(a, [1.0, 0.0, 0.0] if abs(a[0]) < 0.9 else [0.0, 1.0, 0.0]))
+    v = np.cross(a, u)
+    c = np.asarray(c, float)
+    prof = [(profile[0][0], 0.0)] + list(profile) + [(profile[-1][0], 0.0)]
+    pts = vtk.vtkPoints()
+    for s_, r_ in prof:
+        for j in range(n):
+            t_ = 2.0 * math.pi * j / n
+            pts.InsertNextPoint(*(c + a * s_ + r_ * (math.cos(t_) * u + math.sin(t_) * v)))
+    cells = vtk.vtkCellArray()
+    for i in range(len(prof) - 1):
+        for j in range(n):
+            q = [i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j]
+            cells.InsertNextCell(4, q)
+    pd = vtk.vtkPolyData()
+    pd.SetPoints(pts)
+    pd.SetPolys(cells)
+    nm = vtk.vtkPolyDataNormals()
+    nm.SetInputData(pd)
+    nm.SetFeatureAngle(40)
+    nm.SplittingOn()
+    nm.ConsistencyOn()
+    nm.AutoOrientNormalsOn()
+    nm.Update()
+    return nm.GetOutput()
+
+
+def sphere(c, r, n=14):
+    s = vtk.vtkSphereSource()
+    s.SetCenter(*map(float, c))
+    s.SetRadius(r)
+    s.SetThetaResolution(n)
+    s.SetPhiResolution(n)
+    s.Update()
+    return s.GetOutput()
+
+
 def hexnut(c, axis, af=5.5, h=2.4):
     a = unit(axis)
     c = np.asarray(c, float)
@@ -159,9 +203,12 @@ def stretch_w(pts, at_end=True):
     return w
 
 
-def stretch_pts(pts, h, at_end=True):
+def stretch_pts(pts, h, at_end=True, w=None, d=None):
+    """The wire with its moving end shifted by h: along z (a lifted plug) or along d, with the weights w when the item has its
+    own (12-19 night: the spring and the tied cord move along +y with the nod)."""
     pts = np.asarray(pts, float)
-    return pts + np.outer(stretch_w(pts, at_end), [0.0, 0.0, h])
+    w = stretch_w(pts, at_end) if w is None else np.asarray(w, float)
+    return pts + np.outer(w, [0.0, 0.0, h] if d is None else h * np.asarray(d, float))
 
 
 def ease(t):
@@ -189,6 +236,8 @@ class Item:
         self.wire = None                       # polyline (for growing wires)
         self.wire_r = 0.7
         self.shown = (1.0, 0.0)                # (grown part, end lift) of the wire the mapper shows now
+        self.sw = None                         # 12-19 night: own weights of the moving end (else stretch_w) ...
+        self.sdir = None                       # ... and the direction it moves in (else +z)
 
 
 SCENE = {}
@@ -378,11 +427,225 @@ def marker_cells(mid):
 
 
 # ---------------------------------------------------------------- build everything (hidden at first)
+CORD_W = 0.45                     # drawn radius of the cord (the 0.33 mm line itself would not show)
+WRAP = (P.DRUM_ARC[0] - 3.0, 180.0 + P.NOD_MAX)   # cord on the drum (drum angles): from the knot, just outside the 112 deg face of
+                                                   # the end block, to the tangent point, which is at 180 + nod (deg)
+
+
+def cord_below(deg=-P.NOD_MAX):
+    """The bias cord from the near hook of the spring round pulley 2 and pulley 1 to the right side of pulley 1 (world, the
+    hook at nod deg), from printed_parts.cord_path() read backwards."""
+    segs = dict(P.cord_path(deg))
+    out = []
+    for name in ("run -y", "pulley 2", "run -x", "pulley 1"):
+        for q in segs[name][::-1]:
+            if not out or np.linalg.norm(np.subtract(q, out[-1])) > 1e-6:
+                out.append(tuple(q))
+    return out
+
+
+# 12-19 night: the motor cable P4 in the base lies on the floor of the front strip and is tied at the two tie points of the
+# tray (printed_parts.TIE_COIL, TIE_P4): 4 wires side by side, its slack coiled round the first tie point (hardware/배선표.md
+# 3절, 조립_순서.md F2). Drawn with the length of the cable (sold as 1 m), so the coil shows where the rest goes.
+P4_PITCH = 1.1                     # centre distance of the 4 wires lying side by side (drawn r 0.55)
+P4_COIL = (61.0, 5.0, 7.0, 9.0)    # coil of the slack: centre x, y, end radius, half the straight; its left straight (x 54)
+                                   # lies over the tie block TIE_COIL (the strap runs along x under it)
+P4_TURNS = 4                       # turns of the coil (so that the drawn cable is about 1 m: 0.85..0.91 m with 3 turns)
+P4_LAYER = 1.15                    # a later turn lies on the one under it
+P4_SLOPE = 0.8                     # the cable rises or falls at most this much per mm along its way
+
+
+def chaikin(pts, n=3):
+    """Corner cutting with the two ends kept (the drawn way of the motor cable between its fixed points)."""
+    p = np.asarray(pts, float)
+    for _ in range(n):
+        q = [p[0]]
+        for a, b in zip(p[:-1], p[1:]):
+            q += [0.75 * a + 0.25 * b, 0.25 * a + 0.75 * b]
+        q.append(p[-1])
+        p = np.asarray(q)
+    return p
+
+
+def resample(pts, step=1.0):
+    p = np.asarray(pts, float)
+    d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    s = np.linspace(0.0, d[-1], max(2, int(round(d[-1] / step)) + 1))
+    return np.column_stack([np.interp(s, d, p[:, k]) for k in range(p.shape[1])])
+
+
+def p4_centre():
+    """Centre line (x, y) of the motor cable on the tray floor: from the drop slot of the deck along the room side of the
+    front strip (clear of the PD trigger walls, the S6 bosses and the wall-bracket peg boss), the coil round TIE_COIL,
+    on past WAGO E and under the power switch, along x over TIE_P4 and up to the motor end of the tray."""
+    cx, cy, rr, hl = P4_COIL
+    x0 = cx - rr
+    a = chaikin([(48.8, -84.0), (53.5, -77.0), (60.3, -66.0), (60.3, -63.0), (61.4, -50.0), (61.4, -21.0), (59.0, -14.0),
+                 (x0, cy - hl)])
+    coil = []
+    for _ in range(P4_TURNS):
+        coil += [(x0, y) for y in np.linspace(cy - hl, cy + hl, 19)]
+        coil += [(cx + rr * math.cos(t), cy + hl + rr * math.sin(t)) for t in np.linspace(math.pi, 0.0, 23)]
+        coil += [(cx + rr, y) for y in np.linspace(cy + hl, cy - hl, 19)]
+        coil += [(cx + rr * math.cos(t), cy - hl + rr * math.sin(t)) for t in np.linspace(0.0, -math.pi, 23)]
+    coil += [(x0, y) for y in np.linspace(cy - hl, cy + hl, 19)]
+    b = chaikin([(x0, cy + hl), (x0, 22.0), (56.0, 29.0), (59.5, 35.0), (59.5, 40.0), (61.0, 47.0), (61.0, 86.0), (60.0, 94.0),
+                 (52.0, 102.0), (42.0, 109.5), (37.0, 112.0), (P.TIE_P4[0] - 5.0, P.TIE_P4[1]), (22.0, 112.7), (12.0, 116.0),
+                 (4.0, 124.0), (0.0, 131.0), (0.0, 133.0)])
+    out = []
+    for q in list(resample(a)) + list(resample(coil)) + list(resample(b)):
+        if not out or np.linalg.norm(np.subtract(q, out[-1])) > 0.3:
+            out.append(np.asarray(q, float))
+    return np.asarray(out)
+
+
+def p4_drape(c, nr, zf0, z_start):
+    """z of the centre line: on the floor (or on a tie block where any of the 4 wires is over it), a later pass on top
+    of an earlier one, never steeper than P4_SLOPE, starting at the drop end (z_start)."""
+    s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+    half = 1.5 * P4_PITCH + 0.55
+    base = np.full(len(c), zf0 + 0.55)
+    for tx, ty in (P.TIE_COIL, P.TIE_P4):
+        on = np.zeros(len(c), bool)
+        for i in range(4):
+            w = c + (i - 1.5) * P4_PITCH * nr
+            on |= (np.abs(w[:, 0] - tx) < 4.5 + 1.15) & (np.abs(w[:, 1] - ty) < 4.5 + 1.15)   # clear of the block edge
+        base[on] = zf0 + 3.4 + 0.55
+    z = base.copy()
+    for _ in range(20):                                  # each pass can lift a turn one layer; stop when nothing moves
+        prev = z.copy()
+        tgt = base.copy()
+        for i in range(len(c)):
+            j = np.nonzero(s < s[i] - 12.0)[0]
+            if len(j):
+                near = j[np.linalg.norm(c[j] - c[i], axis=1) < 2.0 * half + 0.2]
+                if len(near):
+                    tgt[i] = max(tgt[i], z[near].max() + P4_LAYER)
+        tgt[0] = z_start
+        z = tgt.copy()
+        for i in range(1, len(c)):
+            z[i] = max(z[i], z[i - 1] - P4_SLOPE * (s[i] - s[i - 1]))
+        for i in range(len(c) - 2, -1, -1):
+            z[i] = max(z[i], z[i + 1] - P4_SLOPE * (s[i + 1] - s[i]))
+        z[0] = z_start
+        if np.abs(z - prev).max() < 1e-6:
+            break
+    return z
+
+
+def motor_tails(zf0, z_start):
+    """The 4 wires of P4 on the tray floor (wire i = bmot{i}, i = 0 on the -x side at the drop slot), each from just after
+    the drop end to under the motor cavity, and the two cable ties round them."""
+    c = p4_centre()
+    t = np.gradient(c, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    nr = np.column_stack([t[:, 1], -t[:, 0]])            # right of the way (wire 0 on the left = -x at the start)
+    z = p4_drape(c, nr, zf0, z_start)
+    wires = []
+    for i in range(4):
+        o = (i - 1.5) * P4_PITCH
+        w = np.column_stack([c + o * nr, z])
+        mx = -1.5 + i
+        w = list(w[2:]) + [(2 * mx, 136.5, zf0 + 0.55), (2 * mx, 139.5, P.DECK_Z0 - 6.0)]
+        wires.append(np.asarray(w, float))
+    ties = {}
+    # TIE_P4: the strap through the tunnel along y, round the cable that runs along x on the block
+    tx, ty = P.TIE_P4
+    ztop = max(z[(np.abs(c[:, 0] - tx) < 2.0) & (np.abs(c[:, 1] - ty) < 3.0)]) + 0.55 + 0.6
+    ties["tie_p4"] = [(tx, ty - 5.2, zf0 + 1.4), (tx, ty + 5.2, zf0 + 1.4), (tx, ty + 5.2, ztop), (tx, ty - 5.2, ztop),
+                      (tx, ty - 5.2, zf0 + 1.4)]
+    tx, ty = P.TIE_COIL
+    ztop = max(z[(np.abs(c[:, 0] - tx) < 2.0) & (np.abs(c[:, 1] - ty) < 3.0)]) + 0.55 + 0.6
+    ties["tie_coil"] = [(tx - 5.2, ty, zf0 + 1.4), (tx + 5.2, ty, zf0 + 1.4), (tx + 5.2, ty, ztop), (tx - 5.2, ty, ztop),
+                        (tx - 5.2, ty, zf0 + 1.4)]
+    return wires, ties
+
+
+def bias_items(scr):
+    """12-19 night: the ball plungers BP1 BP2 (hub) and BP3 (cap B5), the gap gauge T1, the two 623VV pulleys with S11 S12 S13 and
+    their washers, the extension spring and the cord in its four shapes: clipped on the back wall of the tray (E8 to F3),
+    clipped on the tower top (F3 to G1), tied (G1 on), and its part on the drum (head group, grown with the nod)."""
+    def plunger(name, back, axis, out, group):              # M5 x 8 body, 3 mm ball `out` mm past its end
+        a = unit(axis)
+        b = np.asarray(back, float)
+        it = add(name, merge(cyl(b, b + a * 8.0, 2.5, 16), sphere(b + a * (8.0 + out - 1.5), 1.5)), STEEL, group=group, spec=0.7)
+        it.axis, it.length, it.head = a, 8.0, b
+        return it
+    for i, a_ in enumerate(P.PLUNGER_DEG):                   # bodies flush with the hub face, balls 1.0 mm proud
+        x, z = P.PLUNGER_R * math.cos(math.radians(a_)), ZP + P.PLUNGER_R * math.sin(math.radians(a_))
+        plunger(f"BP{i + 1}", (x, P.HUB_FACE - 8.0, z), (0, 1, 0), 1.0, "head")
+    plunger("BP3", (0.0, YC_L, ZP + 9.8 + 8.0), (0, 0, -1), 0.8, "")    # set back one turn from the bottom: ball 0.2 mm in
+    add("T1_gap_gauge", cad_poly(P.gap_gauge(), tol=0.15), TOOL)
+    v_ = [(-2.0, 6.0), (-1.5, 6.0), (0.0, 4.5), (1.5, 6.0), (2.0, 6.0), (2.0, 2.6), (2.05, 2.6), (2.05, 1.6)]
+    x1, _, z1 = P.PUL1
+    x2, y2 = P.PUL2
+    cz = P.CORD_Z
+    add("pulley1", lathe((x1, P.PUL_Y, z1), (0, 1, 0), [(-2.05, 1.6), (-2.05, 2.6), (-2.0, 2.6)] + v_), STEEL, spec=0.6)
+    add("pulley2", lathe((x2, y2, cz), (0, 0, 1), [(-2.05, 1.6), (-2.05, 2.6), (-2.0, 2.6)] + v_), STEEL, spec=0.6)
+    scr("S11", (x1, P.BAY_Y1 - P.PUL1_BOSS, z1), (0, 1, 0), 12.0, "flat", STEEL, group="")
+    w_ = add("washer_s12", cyl((x2, y2, cz + P.PUL_B / 2.0), (x2, y2, cz + P.PUL_B / 2.0 + 0.5), 3.5, 20), STEEL, spec=0.6)
+    w_.axis, w_.head, w_.length = np.array([0.0, 0.0, -1.0]), np.array([x2, y2, cz + P.PUL_B / 2.0 + 0.5]), 0.0   # pulled with S12 on its card
+    scr("S12", (x2, y2, cz + P.PUL_B / 2.0 + 0.5), (0, 0, -1), 10.0, "pan", STEEL, group="")
+    zh = P.ANCHOR_TOP + P.SPRING[1] / 2.0                   # wire centre of the hooks, on the spring axis
+    w_ = add("washer_s13", cyl((P.SPRING_X, P.ANCHOR_Y[0], zh + 0.6), (P.SPRING_X, P.ANCHOR_Y[0], zh + 1.4), 4.5, 20), STEEL, spec=0.6)
+    w_.axis, w_.head, w_.length = np.array([0.0, 0.0, -1.0]), np.array([P.SPRING_X, P.ANCHOR_Y[0], zh + 1.4]), 0.0
+    scr("S13", (P.SPRING_X, P.ANCHOR_Y[0], zh + 1.4), (0, 0, -1), 10.0, "pan", STEEL, group="")
+    # the spring at its free length (the cord is tied at -40 deg so that it just starts to pull there): far hook round S13,
+    # close-wound body, near hook where the cord is tied. Weights: how much each point follows the near hook (along +y)
+    re_ = (P.SPRING[0] - P.SPRING[1]) / 2.0
+    xs_, yf, yn = P.SPRING_X, P.ANCHOR_Y[0], P.spring_hook_y(-P.NOD_MAX)
+    pts, w = [], []
+    for j in range(25):
+        f = 2.0 * math.pi * j / 24
+        pts.append((xs_ - re_ * math.sin(f), yf + re_ * math.cos(f), zh))
+        w.append(0.0)
+    yb0, yb1 = yf + re_ + P.SPRING[1] * 0.5, yn - 2.0 * re_ - P.SPRING[1] * 0.5     # body between the two hooks
+    nt =max(1, int(round((yb1 - yb0) / P.SPRING[1])))
+    m_ = 12
+    for j in range(nt * m_ + 1):
+        f = j / (nt * m_)
+        a_ = 2.0 * math.pi * nt * f
+        pts.append((xs_ + re_ * math.cos(a_), yb0 + (yb1 - yb0) * f, zh + re_ * math.sin(a_)))
+        w.append(f)
+    for j in range(25):
+        f = 2.0 * math.pi * j / 24
+        pts.append((xs_ + re_ * math.sin(f), yn - re_ - re_ * math.cos(f), zh))
+        w.append(1.0)
+    it = add_wire("spring", pts, STEEL, r=P.SPRING[1] / 2.0)
+    it.sw, it.sdir = np.array(w), np.array([0.0, 1.0, 0.0])
+    it.actor.GetProperty().SetSpecular(0.6)
+    # the cord: (a) E8: up from pulley 1 and over the back wall of the tray, clipped there; (b) F3: up through the motor
+    # cavity of the deck past the drum, clipped on the tower top; (c) G1: tied, from the drum at 180 deg (world) down
+    below = cord_below()
+    xr = -P.CORD_R                                           # the cord stands at x -21.77 above pulley 1
+    zw = P.DECK_Z0 + 6.0
+    add_wire("cord_wall", below + [(xr, P.PUL_Y, zw - 2.0), (xr - 3.0, P.PUL_Y, zw), (-P.PL_X + 1.2, P.PUL_Y, zw),
+                                   (-P.PL_X - 1.0, P.PUL_Y, zw - 2.0), (-P.PL_X - 1.0, P.PUL_Y, P.DECK_Z0 - 1.5)], CORD, CORD_W)
+    add("clip_wall", merge(box(-P.PL_X - 3.5, -P.PL_X - 1.6, P.PUL_Y - 4.5, P.PUL_Y + 4.5, P.DECK_Z0 - 3.5, P.DECK_Z0 + 7.5),
+                           box(-P.PL_X + P.PL_WALL + 0.1, -P.PL_X + P.PL_WALL + 2.0, P.PUL_Y - 4.5, P.PUL_Y + 4.5, P.DECK_Z0 - 3.5,
+                               P.DECK_Z0 + 7.5),
+                           box(-P.PL_X - 3.5, -P.PL_X + P.PL_WALL + 2.0, P.PUL_Y - 4.5, P.PUL_Y + 4.5, P.DECK_Z0 + 5.0,
+                               P.DECK_Z0 + 7.5)), PEG, spec=0.3)
+    zt_ = P.TOWER_R_TOP
+    add_wire("cord_up", below + [(xr, P.PUL_Y, zt_ + 8.0)], CORD, CORD_W)
+    add("clip_top", merge(box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.PUL_Y - 0.6, zt_ - 4.0, zt_ + 11.0),
+                          box(xr - 5.0, xr + 5.0, P.TOWER_R_Y0 + 2.6, P.TOWER_R_Y0 + 4.5, zt_ - 4.0, zt_ + 11.0),
+                          box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.TOWER_R_Y0 + 4.5, zt_ + 8.5, zt_ + 11.0)), PEG, spec=0.3)
+    tied = below + [(xr, P.CORD_Y, ZP)]
+    it = add_wire("cord_tied", tied, CORD, CORD_W)
+    it.sw, it.sdir = np.array([1.0] + [0.0] * (len(tied) - 1)), np.array([0.0, 1.0, 0.0])   # only the spring end moves
+    wrap = [(P.CORD_R * math.cos(math.radians(a)), P.CORD_Y, ZP + P.CORD_R * math.sin(math.radians(a)))
+            for a in np.linspace(WRAP[0], WRAP[1], 112)]
+    add_wire("cord_wrap", wrap, CORD, CORD_W, group="head")
+    a0 = math.radians(WRAP[0])
+    add("cord_knot", sphere((P.CORD_R * math.cos(a0), P.CORD_Y, ZP + P.CORD_R * math.sin(a0)), 1.2, 10), CORD, group="head")
+
+
 def build():
     W_ = P.all_world()
     head_print = ["H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip",
                   "H7_column", "H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H11_column_sleeve", "H12_rail_buttress",
-                  "H8_rail_1", "H8_rail_2", "H13_post_1", "H13_post_2", "H13_post_3", "H20_tmc_finger"]
+                  "H8_rail_1", "H8_rail_2", "H13_post_1", "H13_post_2", "H13_post_3", "H20_tmc_finger", "H23_drum"]
     for n in head_print:
         add(n, cad_poly(W_[n]), WHITE_PLA, group="head")
     for n in COVER_SET:                                                    # 12-12: head cover and its two soffit strips
@@ -739,12 +1002,14 @@ def build():
                         pd_in[0]], WIRE["red"], 0.8)
     base_wire("bgnd", [(46, -52, zf0 + 16.5), (46, -30, zf0 + 15.5), (51, -13, zf0 + 15.5), pd_in[1] + [0, 3, 1.5], pd_in[1]],
               WIRE["black"], 0.9)
+    # 12-19 night: the motor cable on the floor, its slack coiled round TIE_COIL, tied there and at TIE_P4 (motor_tails)
+    p4_wires, p4_ties = motor_tails(zf0, zt)
     for i in range(4):
         mx = -1.5 + i
-        lane = 54.5 + 1.2 * i
-        base_wire(f"bmot{i}", [(lane, -70, zf0 + 21.5), (lane, 86, zf0 + 21.5), (40, 95 + i, zf0 + 25.5), (26, 100 + i, zf0 + 25.5),
-                               (8 + 2 * mx, 128.0, zf0 + 26.5), (2 * mx, 139.5, P.DECK_Z0 - 6.0)], WIRE[mcol[i]], 0.55)
+        base_wire(f"bmot{i}", [tuple(q) for q in p4_wires[i]], WIRE[mcol[i]], 0.55)
         add_wire(f"bmot{i}_end", [(2 * mx, 139.5, P.DECK_Z0 - 6.0), (2 * mx, 140.2, -201.0), (2 * mx, 137.9, -196.0)], WIRE[mcol[i]], 0.55)
+    for nm, pts in p4_ties.items():
+        add_wire(nm, pts, WHITE_PLA, 0.6)
     # ---------- base: PD trigger, power bank, motor + gearbox, feet, AR markers
     zf = zf0
     px0, px1, py0, py1 = P.PD_ROOM                    # 12-03: 11 x 28 mm board between two walls, USB-C toward the door end
@@ -846,7 +1111,9 @@ def build():
     for i, (x, z) in enumerate(HUB_PTS):
         scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 12.0, "pan", STEEL)
         nut(f"S1n_{i}", (x, 74.5, z), (0, 1, 0), STEEL)
-    scr("S2", (0.0, 85.6, ZP + 13.5), (0, 0, -1), 10.0, "pan", STEEL)
+    scr("S2", (0.0, 85.6, ZP + 15.0), (0, 0, -1), 12.0, "pan", STEEL)              # 12-19: M3 x 12, tip on the shaft flat (3.0 mm)
+    a2 = math.radians(P.HUB_S2B_DEG)                                          # 12-19: S2b, M3 x 10 from the front, tip on the round (4.0 mm)
+    scr("S2b", (14.0 * math.cos(a2), 85.6, ZP + 14.0 * math.sin(a2)), (-math.cos(a2), 0, -math.sin(a2)), 10.0, "pan", STEEL)
     for i, (x, z) in enumerate(TRUN_PTS):
         scr(f"S3_{i}", (x, -BY - 3.0, z), (0, 1, 0), 10.0, "flat", STEEL)
         nut(f"S3n_{i}", (x, -BY + 3.7, z), (0, 1, 0), STEEL)
@@ -865,6 +1132,8 @@ def build():
     for i, (x, y) in enumerate(FEET):                                        # S9: rubber feet
         scr(f"S9_{i}", (x, y, P.PL_Z0 - 5.0), (0, 0, 1), 12.0, "pan", STEEL, group="")
         nut(f"S9n_{i}", (x, y, zf + 1.85), (0, 0, 1), STEEL, group="")
+    # ---------- 12-19 night: what keeps the head from rattling (printed_parts: DRUM_*, PUL*, SPRING*, PLUNGER_*, gap_gauge)
+    bias_items(scr)
     for n in DECK_SET:                                                       # 12-16: F2 stands the deck up about its drop hole
         it = SCENE[n]
         it.axis, it.head, it.length = np.array([1.0, 0.0, 0.0]), np.array(DECK_HINGE), 0.0
@@ -917,6 +1186,7 @@ V_PICO = cam((42, 40, -132), 205, 64, 250)
 V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # 12-02 night: from the room side (USB-C plug at the back)
 V_SP = cam((0, 0, -114), 205, 58, 340)
 V_HUB = cam((0, 84, -117), 75, 18, 230)
+V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # 12-19: hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)
 V_TOPC = cam((-20, -10, 15), 25, 52, 390)
@@ -1003,7 +1273,8 @@ SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1"]  
 SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                                  # wires from the box up to the shelf
 # 12-15: wires whose one end rides on a lifted part: name -> (the part, True if the moving end is the wire's last point)
 STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
-           **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP}}
+           **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP},
+           "spring": ("@nod", True), "cord_tied": ("@nod", True)}     # 12-19 night: they follow the nod once the cord is tied
 GUIDES_LO = ["guide_spine_lo", "guide_hole_lo", "guide_hole_lid", "guide_drop_lo"]
 GUIDES_UP = ["guide_spine_up", "guide_hole_up", "guide_hole_mid", "guide_hole_lo", "guide_hole_lid", "guide_drop_lo", "guide_drop_up"]
 SPINE_LAB = "등뼈: 선이 모여 함께 가는 길 (선끼리 잇는 곳 아님)"
@@ -1168,14 +1439,23 @@ STEPS = [
       labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (24, 36, -108))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
-    S("C12", "C12. 오른쪽 허브 · S1 (M3 × 12) 4개 · 고정나사 S2", "허브를 오른쪽 바깥 패드에 대고 4개를 안쪽 너트에 조입니다. 위 구멍의 S2는 2~3바퀴만.", 7.0, V_HUB,
-      ops=[("fly", "H4_hub_right", (0, 50, 0), 0.2, 1.4)] + screws("S1", 4, 1.6, 5.2) + [("screw_part", "S2", 5.4, 6.6, 0.6)],
-      labels=[("D 구멍(감속기 축)", (0, 88.5, ZP)), ("S2", (0, 85.6, ZP + 14))]),
+    S("C12a", "C12a. 허브에 볼 플런저 BP1 · BP2 (허브 뒤에서)", "허브를 상자에 달기 전에, 탑 벽 쪽 면의 작은 구멍 2개(축 중심에서 8.5 mm, 앞 위와 뒤 아래)에 볼 플런저 BP1 · BP2를 허브 뒤(상자 쪽 면)에서 2.5 mm 육각 렌치로 돌려 넣습니다. 구멍에 스스로 나사산이 나므로 곧게 세워 천천히 돌리고, 몸 앞 끝이 허브 바깥 면과 같은 높이가 되면 멈춥니다(볼만 약 1 mm 나옴).", 8.0,
+      cam((10, 118, ZP), -35, 30, 270),
+      ops=[("carry", ["H4_hub_right"], (0, 70, 0), 0.2, 5.8, 7.2), ("screw_carry", "BP1", (0, 70, 0), 1.2, 3.0, 5.8, 7.2),
+           ("screw_carry", "BP2", (0, 70, 0), 3.2, 5.0, 5.8, 7.2)],
+      labels=[("BP1 (앞 위)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 62.0, ZP + P.PLUNGER_R * 0.5), dict(t0=1.2, t1=5.8)),
+              ("BP2 (뒤 아래)", (-P.PLUNGER_R * 0.866, P.HUB_FACE + 62.0, ZP - P.PLUNGER_R * 0.5), dict(t0=3.2, t1=5.8, side="left")),
+              ("허브를 상자 오른쪽 벽에 댐 (볼은 바깥 면 쪽)", (0.0, P.HUB_FACE - 6.0, ZP + 14.0), dict(t0=7.2))],
+      note=[(5.2, "✓ 몸 끝이 허브 면과 같은 높이")]),
+    S("C12b", "C12b. 오른쪽 허브 · S1 (M3 × 12) 4개 · 고정나사 S2 · S2b", "허브를 오른쪽 바깥 패드에 대고 S1 4개를 안쪽 너트에 조입니다. 위 구멍의 S2(M3 × 12)와 앞쪽 조금 아래 구멍의 S2b(M3 × 10)는 2~3바퀴만 넣어 둡니다(F8에서 조임). 줄 감는 고리(H23)는 F4a에서 머리를 얹기 직전에 끼웁니다.", 6.8, V_HUB,
+      ops=screws("S1", 4, 0.4, 4.0) + [("screw_part", "S2", 4.2, 5.1, 0.6), ("screw_part", "S2b", 5.4, 6.3, 0.6)],
+      labels=[("D 구멍(감속기 축)", (0, 88.5, ZP)), ("S2", (0, 85.6, ZP + 16), dict(t0=4.2)), ("S2b", (14.5, 85.6, ZP - 4.0), dict(t0=5.4)),
+              ("BP1 · BP2 (볼만 약 1 mm 나옴)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 1.0, ZP + P.PLUNGER_R * 0.5), dict(t0=0.3, t1=4.2))]),
     S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
     S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 7.0, V_BOX,
       ops=grow(XWIRES, 0.3, 6.5), labels=[("속 빈 축", (0, -86, ZP + 12))]),
-    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 모터 라벨로 정한 시작 값(0.42 N·m · 1.5 A면 0.4 V, 상한 0.55 V)에 맞추고, 가변저항은 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
+    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 모터 라벨로 정한 시작 값(0.42 N·m · 1.5 A면 0.51 V, 상한 0.55 V)에 맞추고, 가변저항은 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
       ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("fly", "motor_plug_tmc", (0, 0, 25), 6.2, 7.4)],
       note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
             "→ 끄고 모터 선 꽂기"]),
@@ -1250,44 +1530,72 @@ STEPS = [
       ops=[("lift", DECK_SET, DECK_UP), ("fly", "B2_deck_towers", (0, 0, 70), 0.2, 1.4),
            ("fly", "S8n_0", (0, 25, 0), 2.0, 2.9), ("fly", "S8n_1", (0, 25, 0), 2.8, 3.7)],
       labels=[("S8 너트 홈 2곳", ("on", "B2_deck_towers", (16.0, YC_L + 4.0, ZP - 8.15)), dict(base=True, t0=1.8))]),
-    S("E6", "E6. 감속기 · 모터 맞춰 보기 (모터 커넥터 방향)", "감속기를 구동 탑 칸에 열린 쪽(+y)에서 밀어 넣어 보고, 빡빡하지 않은지 본 뒤 다시 뺍니다. 모터 칸은 방 쪽 · 벽 쪽으로 틈이 2 mm뿐이라 모터 커넥터는 탑 덮개 쪽(+y)이나 배터리 칸 쪽(−y)을 봐야 합니다. 어느 쪽인지 적어 둡니다(그림의 모터는 탑 덮개 쪽).", 7.5,
+    S("E6", "E6. 감속기 · 모터를 입구에 대 보기 (모터 커넥터 방향)", "감속기 + 모터를 구동 탑 칸의 열린 쪽(+y) 입구에 대 보고 모터 커넥터가 어느 쪽을 보는지 적어 둡니다(그림의 모터는 탑 덮개 쪽). 칸 옆벽의 눌림 돌기를 지나도록 끝까지 밀어 넣지는 않습니다(돌기는 F7에서 한 번만 눌려야 감속기를 꽉 잡습니다). 모터 칸은 방 쪽 · 벽 쪽 틈이 2 mm뿐이라 커넥터는 탑 덮개 쪽이나 배터리 칸 쪽을 봐야 합니다.", 7.0,
       cam((0, 125, ZP + DECK_UP - 40), 40, 22, 470),
-      ops=[("lift", DRIVE, DECK_UP), ("drive_set", 140.0), ("show", DRIVE), ("drive_to", 140.0, 0.0, 0.6, 3.0, "감속기 · 모터를 구동 탑 칸에 열린 쪽에서 밀어 넣어 보기"),
-           ("drive_to", 0.0, 140.0, 4.6, 6.4, "빡빡하지 않은지 본 뒤 다시 빼기"), ("hide_at", DRIVE, 7.2)],
-      labels=[("모터 커넥터(탑 덮개 쪽, +y)", ("on", "motor", (0.0, 137.4, -196.0)), dict(base=True, t0=0.4, t1=4.6)),
-              ("모터 칸: 방 쪽 · 벽 쪽 틈 2 mm", ("on", "B2_deck_towers", (-23.0, 112.0, -186.0)), dict(base=True, t0=3.0, t1=4.6, side="left"))],
-      note=[(3.2, "✓ 빡빡하지 않음"), (3.9, "✓ 커넥터 방향 적기")]),
+      ops=[("lift", DRIVE, DECK_UP), ("drive_set", 140.0), ("show", DRIVE),
+           ("drive_to", 140.0, 36.0, 0.6, 2.4, "감속기 + 모터를 구동 탑 입구에 대 보기(눌림 돌기 앞까지만)"),
+           ("drive_to", 36.0, 140.0, 4.4, 5.9, "커넥터 방향을 적고 다시 빼기"), ("hide_at", DRIVE, 6.6)],
+      labels=[("모터 커넥터(탑 덮개 쪽, +y)", ("on", "motor", (0.0, 137.4, -196.0)), dict(base=True, t0=0.4, t1=4.4)),
+              ("눌림 돌기 앞에서 멈춤 (F7에서 처음 지남)", ("on", "B2_deck_towers", (P.GB_POCKET_X - P.GB_RIB_H, 126.0, P.GB_RIB_Z[0])),
+               dict(base=True, t0=2.4, t1=4.4)),
+              ("모터 칸: 방 쪽 · 벽 쪽 틈 2 mm", ("on", "B2_deck_towers", (-23.0, 112.0, -186.0)), dict(base=True, t0=3.0, t1=4.4, side="left"))],
+      note=[(2.8, "✓ 돌기 앞에서 멈춤"), (3.6, "✓ 커넥터 방향 적기")]),
     S("E7", "E7. 덮개판을 얹어 보기만 (S6은 아직)", "덮개판을 받침 통에 얹어 나사 자리 6곳이 맞는지 보고 다시 듭니다. 덮개판은 막힌 판이라 조이고 나면 받침 안에 손이 닿지 않으므로, 받침 안 선을 잇고 전압을 잰 뒤(F2 · F3)에 S6을 조입니다.", 6.0, V_BASE,
       ops=[("lift_to", DECK_SET, DECK_UP, 0.0, 0.4, 2.0), ("lift_to_at", DECK_SET, 0.0, DECK_UP, 3.6, 5.2)],
       labels=[("나사 자리 6곳이 맞는지", (P.BOSS_PTS[1][0], P.BOSS_PTS[1][1], P.DECK_Z1), dict(base=True, t0=2.0, t1=3.6))]),
+    S("E8", "E8. 줄 · 도르래 2개 · 스프링 · 배터리 틀(B6)", "덮개판을 덮기 전에 넣습니다. 배터리 칸 끝 벽 바깥에 623VV를 세워 S11(M3 × 12 접시머리)로, 뒤쪽 띠 기둥 위에 623VV를 눕혀 평와셔와 S12(M3 × 10)로 답니다. 스프링 먼 고리를 고정 블록 첫째 구멍에 큰 와셔와 S13(M3 × 10)으로 조이고, PE 4호 줄을 가까운 고리에 묶어 도르래 2 뒤 · 도르래 1 밑으로 감아 올린 뒤 끝을 받침 벽에 집게로 물려 둡니다. 배터리 틀을 칸에 넣습니다.", 15.5,
+      cam((-28, 30, -222), 18, 58, 430),
+      ops=[("hide", DECK_SET), ("fly", "pulley1", (0, 0, 60), 0.3, 1.4), ("screw", "S11", 1.5, 3.0),
+           ("fly", "pulley2", (0, 0, 60), 3.2, 4.2), ("fly", "washer_s12", (0, 0, 60), 4.3, 5.0), ("screw", "S12", 5.1, 6.4),
+           ("fly", "spring", (0, 0, 60), 6.6, 7.6), ("fly", "washer_s13", (0, 0, 60), 7.7, 8.3), ("screw", "S13", 8.4, 9.6),
+           ("grow", "cord_wall", 9.8, 11.8), ("fly", "clip_wall", (0, 0, 40), 11.9, 12.7),
+           ("fly", "B6_bank_sleeve", (0, 0, 120), 13.0, 14.6)],
+      labels=[("도르래 1 (623VV, 세워서) · S11", (P.PUL1[0], P.PUL1[1], P.PUL1[2] + 7.0), dict(base=True, t0=0.6, t1=3.2)),
+              ("도르래 2 (623VV, 눕혀서) · 와셔 · S12", (P.PUL2[0], P.PUL2[1], P.CORD_Z + 6.0), dict(base=True, t0=3.4, t1=6.6)),
+              ("스프링 먼 고리 · 큰 와셔 · S13 (첫째 구멍)", (P.SPRING_X, P.ANCHOR_Y[0], P.ANCHOR_TOP + 6.0), dict(base=True, t0=6.8, t1=9.8)),
+              ("줄: 스프링 → 도르래 2 뒤 → 도르래 1 밑 → 위", (P.SPRING_X + 4.0, 60.0, P.CORD_Z + 2.0), dict(base=True, t0=9.9, t1=12.8)),
+              ("줄 끝: 받침 벽 위에 집게로", (-P.PL_X - 1.0, P.PUL_Y, P.DECK_Z0 + 8.0), dict(base=True, t0=12.0, t1=13.2, side="left")),
+              ("배터리 틀(B6): 판스프링 면이 위", (0.0, 0.0, P.PL_Z0 + 24.0), dict(base=True, t0=13.6))],
+      note=[(3.0, "✓ 도르래 1이 부드럽게 돎"), (6.4, "✓ 도르래 2가 돎"), (11.8, "✓ 줄이 V홈 안"), (14.8, "✓ 배터리 틀")]),
     S("F1", "F1. 머리를 받침 바로 앞에 세우고 선 6가닥을 내림 구멍에 꿰기", "머리를 받침 통 바로 앞에 같은 방향으로 붙여 세웁니다(속 빈 축이 배터리 문 쪽 끝). 덮개판을 손에 들고, 속 빈 축 아래 틈에서 나온 6가닥의 끝을 내림 구멍(10 × 7.1 mm)에 위에서 아래로 꿰어 받침 앞 칸으로 내립니다. 모터 선의 커넥터를 먼저 넣습니다. 축 끝에서 구멍까지 약 17 cm를 남깁니다.", 9.5,
       cam((60, -30, -160), -62, 20, 820),
-      ops=[("head_path", [(0.3, 0.0, 260.0), (2.2, HEAD_FRONT[0], 200.0), (3.9, HEAD_FRONT[0], HEAD_FRONT[1])],
+      ops=[("show", DECK_SET), ("head_path", [(0.3, 0.0, 260.0), (2.2, HEAD_FRONT[0], 200.0), (3.9, HEAD_FRONT[0], HEAD_FRONT[1])],
             "머리를 받침 통 바로 앞에 같은 방향으로 붙여 세우기"), ("opacity", "B2_deck_towers", 0.55)]
       + grow(BW_LO[2:], 4.2, 6.0) + grow(BW_LO[:2], 4.6, 6.4) + grow(BW_DROP[2:], 6.4, 7.6) + grow(BW_DROP[:2], 6.8, 8.0),
       labels=[("속 빈 축 아래 틈에서 나온 6가닥", out_end_pt(), dict(t0=4.0)),
               ("덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)", ("on", "B2_deck_towers", (50.0, -91.0, P.DECK_Z1 + 2.0)), dict(base=True, t0=5.6))]),
-    S("F2", "F2. 덮개판을 세워 둔 채 받침 안 선 잇기", "덮개판의 왼쪽 끝을 받침 통의 왼쪽 끝 벽에 걸쳐 세우고 조금 젖혀 기대어 둡니다(내림 구멍 자리는 거의 그대로). 스위치가 꺼져(O) 있고 보조배터리가 빠져 있는지 본 뒤, 검정(P3)은 PD 트리거 출력 −에, 빨강(P2)은 와고 E에, 스위치 선 SW1은 와고 E(P2 옆)에, SW2는 PD 트리거 출력 +에 잇습니다. 모터 선은 앞 칸을 따라 탑 덮개 자리 앞까지 보냅니다.", 11.0,
+    S("F2", "F2. 덮개판을 세워 둔 채 받침 안 선 잇기 · 모터 선 묶기", "덮개판의 왼쪽 끝을 받침 통 왼쪽 끝 벽에 걸쳐 세워 기대어 둡니다. 스위치가 꺼져(O) 있고 보조배터리가 빠져 있는지 본 뒤, 검정(P3)은 PD 트리거 출력 −에, 빨강(P2)은 와고 E에, SW1은 와고 E(P2 옆)에, SW2는 PD 트리거 출력 +에 잇습니다. 모터 선은 앞 칸 바닥을 따라 보내 모터 칸 앞 묶음 자리에 타이로 묶고, 남는 길이는 앞 칸 가운데 묶음 자리에 둥글게 감아 묶습니다.", 14.0,
       cam((35, 20, -222), 160, 58, 470),
       ops=[("opacity", "B1_plinth_tray", 0.6), ("lift_to", DECK_SET, DECK_UP, 0.0, 0.3, 2.2),
            ("deck_turn", DECK_SET, 0.0, DECK_TURN, 0.3, 2.2, "덮개판의 왼쪽 끝을 받침 통 왼쪽 끝 벽에 걸쳐 세우고 조금 젖혀 기대어 두기"),
            ("grow", "bgnd_tail", 2.6, 4.0), ("grow", "b9v_tail", 4.1, 5.5), ("grow", "bsw_a", 5.7, 6.6), ("grow", "b9v_sw", 6.8, 8.2)]
-      + grow(BW_TAIL[2:], 8.4, 10.2),
+      + [("grow", n, 8.4, 11.8) for n in BW_TAIL[2:]] + [("fly", "tie_p4", (0, 0, 25), 12.0, 12.6), ("fly", "tie_coil", (0, 0, 25), 12.8, 13.4)],
       labels=[("P3 → PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=2.6, t1=4.1)),
               ("P2 → 와고 E", (P.WAGO_E[0] + 3.3, P.WAGO_E[2], P.PL_Z0 + 7.0), dict(base=True, t0=4.1, t1=5.7)),
               ("SW1 → 와고 E", (P.WAGO_E[0] + 9.8, P.WAGO_E[2], P.PL_Z0 + 7.0), dict(base=True, t0=5.7, t1=6.8)),
               ("SW2 → PD 트리거 출력 +", (P.PD_C[0] - 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=6.8, t1=8.4)),
-              ("모터 선: 탑 덮개 자리 앞에 둠", (0.0, 139.5, P.DECK_Z0 - 6.0), dict(base=True, t0=8.6))],
-      note=[(4.0, "✓ P3 → PD −"), (5.5, "✓ P2 → 와고 E"), (6.6, "✓ SW1 → 와고 E"), (8.2, "✓ SW2 → PD +")]),
-    S("F3", "F3. 전압 재기 · 덮개판 덮고 S6 6개", "보조배터리를 배터리 칸에 위에서 잠시 넣고 P1을 꽂습니다. 스위치를 끈 채(O) 와고 E와 PD 트리거 출력 − 사이가 0 V인지, 켜면(I) 14.3~15.7 V인지 잽니다(켜면 CM4도 켜짐). 끄고 P1과 배터리를 뺀 뒤 덮개판을 내려 덮고 S6(M3 × 12 접시머리) 6개로 조입니다.", 12.0,
+              ("모터 선: 앞 칸 바닥을 따라", (61.0, -40.0, P.PL_Z0 + P.PL_FLOOR + 1.0), dict(base=True, t0=8.6, t1=12.0)),
+              ("묶음 자리 1: 모터 칸 앞 바닥", (P.TIE_P4[0], P.TIE_P4[1], P.PL_Z0 + P.PL_FLOOR + 8.0), dict(base=True, t0=12.0)),
+              ("묶음 자리 2: 남는 길이를 감아 묶기", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=12.8, side="left"))],
+      note=[(4.0, "✓ P3 → PD −"), (5.5, "✓ P2 → 와고 E"), (6.6, "✓ SW1 → 와고 E"), (8.2, "✓ SW2 → PD +"), (13.4, "✓ 모터 선 묶음 2곳")]),
+    S("F3", "F3. 전압 재기 · 줄 끝 위로 · 덮개판 덮고 S6 6개", "보조배터리를 문 쪽에서 배터리 틀 안으로 잠시 밀어 넣고 P1을 꽂습니다. 스위치를 끈 채(O) 와고 E와 PD 트리거 출력 − 사이가 0 V인지, 켜면(I) 14.3~15.7 V인지 잽니다. 끄고 P1과 배터리를 뺀 뒤, 집게에서 푼 줄 끝을 덮개판 모터 칸의 뒤쪽 가장자리로 밑에서 위로 꿰면서 덮개판을 덮고, 줄 끝을 탑 위에 다시 물려 둡니다. S6(M3 × 12 접시머리) 6개로 조입니다.", 12.5,
       cam((10, 25, -218), 160, 60, 540),
-      ops=[("fly", "bank", (0, 0, 130), 0.3, 1.5), ("fly", "bank_label", (0, 0, 130), 0.3, 1.5), ("hide_at", ["bank", "bank_label"], 4.4),
-           ("deck_turn", DECK_SET, DECK_TURN, 0.0, 4.6, 6.2, "덮개판을 받침 통에 내려 덮기(선이 벽 윗면 · 나사 기둥 위에 걸치지 않게)"),
-           ("opacity_at", "B1_plinth_tray", 1.0, 6.2), ("opacity_at", "B2_deck_towers", 1.0, 6.2)] + screws("S6", 6, 6.6, 11.6),
+      ops=[("fly", "bank", (0, -200, 0), 0.3, 1.5), ("fly", "bank_label", (0, -200, 0), 0.3, 1.5),
+           ("fly_out", "bank", (0, -200, 0), 3.6, 4.4), ("fly_out", "bank_label", (0, -200, 0), 3.6, 4.4),
+           ("deck_turn", DECK_SET, DECK_TURN, 0.0, 4.6, 6.2, "덮개판을 받침 통에 내려 덮기(줄 끝은 모터 칸 뒤쪽 가장자리로 위로 꿰기)"),
+           ("reshape", ["cord_wall", "clip_wall"], ["cord_up", "clip_top"], 5.4),
+           ("opacity_at", "B1_plinth_tray", 1.0, 6.2), ("opacity_at", "B2_deck_towers", 1.0, 6.2)] + screws("S6", 6, 6.8, 12.0),
       labels=[("와고 E", (P.WAGO_E[0] + 6.5, P.WAGO_E[2] + 9.0, P.PL_Z0 + 9.0), dict(base=True, t0=1.6, t1=4.4)),
-              ("PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.6, t1=4.4))],
+              ("PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.6, t1=4.4)),
+              ("줄 끝: 탑 위에 집게로", (-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0), dict(base=True, t0=6.2, t1=8.6))],
       note=[(2.0, "✓ 스위치 O: 0 V"), (2.9, "✓ 스위치 I: 14.3~15.7 V"), (3.8, "✓ 끄고 P1 · 배터리 빼기")]),
-    S("F4", "F4. 머리를 탑에 얹고 선을 홈에 · 선 홈 덮개(B8)", "머리를 두 손으로 들어, 선이 당겨지지 않게 받침 쪽으로 가져오며 탑 위로 옮깁니다. 속 빈 축을 왼쪽 탑의 반달 축받이에, 허브를 오른쪽 탑 벽 앞에 내려놓습니다(오른쪽은 손으로 받침). 6가닥을 탑 바깥 면의 홈, 아래 가로 홈, 내림 구멍 쪽 세로 홈에 차례로 눌러 넣고, 축 아래에 3 cm쯤 여유를 둔 뒤 선 홈 덮개(B8)를 눌러 끼웁니다.", 9.0,
+    S("F4a", "F4a. 줄 감는 고리(H23)를 허브 보스에", "머리를 얹기 직전에 줄 감는 고리(H23)를 허브 보스에 바깥에서 밀어 끼웁니다. 고리 안쪽의 홈을 보스의 키 돌기(축 뒤쪽, 수평에서 20° 위)에 맞추고, 트인 쪽이 위와 앞을 보게 해서 S2 · S2b 구멍과 S1 머리 하나가 트인 곳에 오게 합니다. 고리가 허브 턱에 닿을 때까지 밉니다.", 5.0,
+      cam((HEAD_FRONT[0], 88.0, ZP + HEAD_FRONT[1]), 55, 22, 260),
+      ops=[("fly", "H23_drum", (0, 45, 0), 0.4, 2.2)],
+      labels=[("줄 감는 고리(H23)", (-P.CORD_R, P.CORD_Y + 40.0, ZP), dict(t0=0.5, t1=2.2, side="left")),
+              ("트인 쪽: 위 · 앞 (S2 · S2b가 보임)", (6.0, P.CORD_Y, ZP + 22.0), dict(t0=2.4))],
+      note=[(3.0, "✓ 고리가 허브 턱에 닿음")]),
+    S("F4b", "F4b. 머리를 탑에 얹고 선을 홈에 · 선 홈 덮개(B8)", "머리를 두 손으로 들어, 선이 당겨지지 않게 받침 쪽으로 가져오며 탑 위로 옮깁니다. 속 빈 축을 왼쪽 탑의 반달 축받이에, 허브를 오른쪽 탑 벽 앞에 내려놓습니다(오른쪽은 손으로 받침). 6가닥을 탑 바깥 면의 홈, 아래 가로 홈, 내림 구멍 쪽 세로 홈에 차례로 눌러 넣고, 축 아래에 3 cm쯤 여유를 둔 뒤 선 홈 덮개(B8)를 눌러 끼웁니다. 줄이 고리 밑에 깔리지 않게 합니다.", 9.0,
       cam((40, -50, -150), -58, 20, 640),
       ops=[("hide_at", BW_LO, 0.3), ("head_path", [(0.3, HEAD_FRONT[0], HEAD_FRONT[1]), (1.7, HEAD_FRONT[0], 120.0), (3.2, 0.0, 120.0), (4.6, 0.0, 0.0)],
                                              "머리를 들어 탑 위로 옮겨 내려놓기: 속 빈 축은 왼쪽 탑 축받이에, 허브는 오른쪽 탑 벽 앞에"),
@@ -1296,40 +1604,67 @@ STEPS = [
       labels=[("탑 홈", (0, -91, -140), dict(base=True, t0=4.9, t1=7.0)), ("아래 가로 홈", (26, -91, -160), dict(base=True, t0=5.2, t1=7.0)),
               ("내림 구멍 쪽 세로 홈", (50, -91, -185), dict(base=True, t0=5.5, t1=7.0)),
               ("선 홈 덮개(B8)", (0, -93, -150), dict(base=True, t0=7.0))]),
-    S("F5", "F5. 축받이 뚜껑 · S8 (M3 × 20) 2개 · 축 고리(H6)", "축받이 뚜껑(B5)을 덮고 S8 2개를 위에서 넣어 E5의 너트에 조입니다. 축 끝 홈에 축 고리(H6)를 벌어진 쪽이 아래로 가게 눌러 끼웁니다. 선 홈 덮개의 혀가 고리의 벌어진 틈에 서서 고리가 머리를 따라 돌지 않습니다. 감속기를 넣기 전에 머리를 앞뒤로 40°까지 천천히 기울여 선이 당겨지지 않는지 봅니다.", 8.0, V_TRUN,
-      ops=[("fly", "B5_tower_cap", (0, 0, 50), 0.2, 1.4)] + screws("S8", 2, 1.6, 4.6) + [("fly", "H6_trunnion_clip", (0, -30, 0), 5.0, 6.4)],
-      labels=[("축 고리: 벌어진 쪽이 아래", (0.0, -92.2, ZP + 13.0), dict(base=True, t0=5.0)),
-              ("선 홈 덮개의 혀", (0.0, -92.0, ZP - 12.0), dict(base=True, t0=6.4, side="left"))]),
+    S("F5", "F5. 축받이 뚜껑 · S8 (M3 × 20) 2개 · 볼 플런저 BP3 · 축 고리(H6)", "축받이 뚜껑(B5)을 덮고 S8 2개를 위에서 넣어 E5의 너트에 조입니다. 뚜껑 위 구멍에 볼 플런저 BP3을 2.5 mm 육각 렌치로 돌려 넣어, 볼이 축에 닿아 렌치가 무거워지는 자리에서 멈추고 한 바퀴 되돌려 풉니다(볼 0.2 mm 눌림, 약 7 N). 축 끝 홈에 축 고리(H6)를 벌어진 쪽이 아래로 가게 끼우고, 감속기를 넣기 전에 머리를 앞뒤로 40°까지 천천히 기울여 선이 당겨지지 않는지 봅니다.", 9.8, V_TRUN,
+      ops=[("fly", "B5_tower_cap", (0, 0, 50), 0.2, 1.4)] + screws("S8", 2, 1.6, 4.6)
+      + [("screw_part", "BP3", 4.8, 6.6, 1.031), ("screw_part", "BP3", 6.8, 7.6, 1.0, 1.031), ("fly", "H6_trunnion_clip", (0, -30, 0), 8.0, 9.4)],
+      labels=[("BP3: 끝까지 → 한 바퀴 풀기", (0.0, YC_L, ZP + 21.0), dict(base=True, t0=4.8, t1=8.0)),
+              ("축 고리: 벌어진 쪽이 아래", (0.0, -92.2, ZP + 13.0), dict(base=True, t0=8.0)),
+              ("선 홈 덮개의 혀", (0.0, -92.0, ZP - 12.0), dict(base=True, t0=9.4, side="left"))],
+      note=[(6.6, "✓ 볼이 축에 닿음"), (7.6, "✓ 한 바퀴 풀기 (0.2 mm 눌림)")]),
     S("F6", "F6. 모터 선 (커넥터 방향 보기)", "스위치가 꺼져 있고 보조배터리가 빠져 있는지 봅니다. 모터 커넥터가 배터리 칸 쪽을 보는 모터는 감속기 + 모터를 탑 입구에 걸쳐 든 채 지금 꽂습니다. 그림처럼 탑 덮개 쪽을 보는 모터는 감속기를 다 넣은 뒤(F7) 받침 오른쪽 끝의 열린 곳으로 손을 넣어 꽂습니다.", 5.5,
       cam((5, 170, -165), 45, 24, 560),
       ops=[("lift", DRIVE, 0.0), ("drive_set", 140.0)] + [("fly", n, (0, 60, 0), 0.3, 1.6) for n in DRIVE]
       + [("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55)],
       labels=[("모터 커넥터(탑 덮개 쪽)", (0.0, 277.0, -196.0), dict(base=True, t0=1.6)),
               ("모터 선 끝: 탑 덮개 자리 앞", (0.0, 139.5, P.DECK_Z0 - 6.0), dict(base=True, t0=2.2))]),
-    S("F7", "F7. 감속기 · 모터 밀어 넣기 · 모터 선 꽂기", "열린 쪽에서 밀어 넣으며 머리를 천천히 앞뒤로 돌려 D축 평면을 허브 구멍에 맞춥니다(모터는 아래 모터 칸으로). 모터 선이 모터와 칸 벽 사이에 끼지 않는지 봅니다. 다 넣은 뒤 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 선을 모터에 꽂습니다.", 9.0, V_BASER,
+    S("F7", "F7. 감속기 · 모터 밀어 넣기 · 모터 선 꽂기", "열린 쪽에서 밀어 넣습니다(모터는 아래 모터 칸으로). 넣는 동안 탑 위에 물려 둔 줄을 살짝 당겨 칸 끝 벽에 붙여 둡니다(모터와 약 2 mm). 칸 옆벽의 눌림 돌기(양쪽 2줄씩)부터는 감속기를 벽에 나란히 대고 단단히 밉니다. 출력축이 탑 벽 축받이(8.2 mm)를 지나면 머리를 천천히 앞뒤로 돌려 D축 평면을 허브 구멍에 맞춥니다. 모터 선이 끼지 않는지 보고, 다 넣은 뒤 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 선을 모터에 꽂습니다.", 10.0, V_BASER,
       ops=[("slide_drive", 140.0, 0.3, 6.0)] + grow(BW_END, 6.4, 8.0),
-      labels=[("모터 선을 모터에 꽂기", (0.0, 134.5, -199.0), dict(base=True, t0=6.4))]),
-    S("F8", "F8. 허브 고정나사 S2 조이기", "상자와 탑 벽 사이 틈으로 드라이버를 넣어 조입니다. 세게 조이지 않습니다.", 4.5, V_HUB,
-      ops=[("opacity", "B2_deck_towers", 1.0), ("opacity", "B1_plinth_tray", 1.0), ("screw_part", "S2", 0.3, 3.5, 1.0, 0.6)]),
+      labels=[("눌림 돌기(양쪽 2줄씩)", (P.GB_POCKET_X - P.GB_RIB_H, 110.0, P.GB_RIB_Z[0]), dict(base=True, t0=3.0, t1=6.4)),
+              ("축받이 8.2 mm", (0.0, 90.5, ZP - 4.1), dict(base=True, t0=4.6, t1=8.0, side="left")),
+              ("줄: 칸 끝 벽에 붙여 곧게 (모터와 약 2 mm)", (-P.CORD_R, P.PUL_Y, -172.0), dict(base=True, t0=0.6, t1=3.0, side="left")),
+              ("모터 선을 모터에 꽂기", (0.0, 134.5, -199.0), dict(base=True, t0=6.4))]),
+    S("F8", "F8. 틈 게이지(T1)로 허브 자리 맞추고 S2 · S2b 조이기", "머리를 0°로 두고 틈 게이지(T1, 0.8 mm)를 허브 면과 탑 벽 사이에 위에서 끼웁니다. 머리를 탑 쪽으로 지그시 밀어 허브 면이 게이지에 닿게 한 채(플런저 2개 약 15 N), 위에서 S2(M3 × 12)를 먼저, 앞에서 S2b(M3 × 10)를 조입니다. 게이지를 뽑으면 플런저 볼이 탑 벽을 0.2 mm 눌러 축이 옆으로 놀지 않습니다. 머리 끝을 밀어 허브에서 딸깍 소리가 없는지 봅니다.", 10.0, V_HUBF,
+      ops=[("opacity", "B2_deck_towers", 1.0), ("opacity", "B1_plinth_tray", 1.0), ("fly", "T1_gap_gauge", (0, 0, 60), 0.3, 1.5),
+           ("screw_part", "S2", 2.0, 4.4, 1.0, 0.6), ("screw_part", "S2b", 4.8, 7.2, 1.0, 0.6), ("fly_out", "T1_gap_gauge", (0, 0, 60), 7.8, 9.0)],
+      labels=[("틈 게이지 T1 (0.8 mm)", (-8.0, P.HUB_FACE + 0.4, P.TOWER_R_TOP + 14.0), dict(base=True, t0=0.6, t1=2.0)),
+              ("머리를 탑 쪽으로 지그시 밀기", (30.0, 60.0, ZP + 30.0), dict(t0=1.5, t1=7.4)),
+              ("S2 (위에서)", (0, 85.6, ZP + 16), dict(t0=2.0)), ("S2b (앞에서)", (14.5, 85.6, ZP - 4.0), dict(t0=4.8))],
+      note=[(7.4, "✓ S2 · S2b 단단히"), (9.2, "✓ 게이지 뽑기: 틈 0.8 mm")]),
     S("F9", "F9. 탑 덮개 · S7 (M3 × 12) 4개", "덮개를 대고 4개를 조입니다(구멍에 스스로 나사산을 냅니다).", 6.0, V_BASER,
       ops=[("fly", "B3_tower_cover", (0, 60, 0), 0.2, 1.4)] + screws("S7", 4, 1.6, 5.6)),
-    S("F10", "F10. 배터리 틀 · 보조배터리 · P1 · 문", "문을 열고 배터리 틀(B6)을 칸 끝까지 밀어 넣은 뒤, 보조배터리(70 × 109 × 28 mm)를 틀 안으로 넣어 P1 케이블을 꽂고 문을 끼워 닫습니다. 문 안쪽 돌기 2개가 배터리를 잡습니다.", 7.0, V_BASEL,
-      ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55), ("fly", "B6_bank_sleeve", (0, -230, 0), 0.3, 2.0),
-           ("fly", "bank", (0, -200, 0), 2.2, 4.0), ("fly", "bank_label", (0, -200, 0), 2.2, 4.0), ("fly", "B4_battery_door", (0, -60, 0), 4.4, 5.6),
-           ("opacity_at", "B2_deck_towers", 1.0, 6.2), ("opacity_at", "B1_plinth_tray", 1.0, 6.2)]),
-    S("G1", "G1. 켜고 끄덕여 보기  −40° · 0° · +40°", "앞면 스위치를 켜고(I), 먼저 켤 때 머리가 튀지 않는지 세 번 봅니다(ADXL345 각도가 0.1° 안에서 같아야 함). 0° · +5° · 0°로 조금 돌려 보고 SP16T 17상태 시험을 한 뒤, 앱으로 끄덕여 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, U.FL이 빠지지 않는지 봅니다.", 10.0, V_FRONT,
+    S("F10", "F10. 보조배터리 · P1 · 문", "배터리 문(B4)을 열고 보조배터리를 배터리 틀(E8에서 넣어 둠) 안으로 밀어 넣습니다(USB-C 단자가 문 쪽). 판스프링 기둥 4개가 배터리 윗면을 눌러 조금 빡빡합니다. 안쪽 끝 막대에 닿을 때까지 밀고 P1 케이블을 꽂은 뒤 문을 끼워 닫습니다. 받침을 들고 흔들어 배터리가 덜컹거리지 않는지 봅니다(누르는 힘 6~18 N, 계산값).", 6.5, V_BASEL,
+      ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55),
+           ("fly", "bank", (0, -200, 0), 0.3, 2.3), ("fly", "bank_label", (0, -200, 0), 0.3, 2.3), ("fly", "B4_battery_door", (0, -60, 0), 2.7, 3.9),
+           ("opacity_at", "B2_deck_towers", 1.0, 4.4), ("opacity_at", "B1_plinth_tray", 1.0, 4.4)],
+      labels=[("판스프링 기둥 4개가 배터리 윗면을 누름", (P.BANK_LEAF_X, -20.0, P.PL_Z0 + P.PL_FLOOR + P.BANK[2]), dict(base=True, t0=1.6, t1=4.4))],
+      note=[(5.2, "✓ 흔들어도 덜컹거리지 않음")]),
+    S("G1a", "G1a. 켜기 · 켤 때 튐 보기 · 0° → +5° → 0°", "보조배터리를 꽂고 앞면 스위치를 켭니다(I). 켤 때 머리가 튀지 않는지 세 번 보고(ADXL345 각도가 0.1° 안에서 같아야 함), 모터를 0° → +5° → 0°로 조금 돌려 본 뒤 SP16T 17상태 시험을 합니다(배선표 4절 7 · 8단계). 스위치를 끈 채 0 V, 켜면 14.3~15.7 V인지는 F3에서 이미 쟀습니다.", 6.5, V_FRONT,
+      ops=[("nod_path", [(0.5, 0.0), (2.0, 5.0), (3.6, 5.0), (5.0, 0.0)])],
+      note=[(1.0, "✓ 켤 때 튐 없음 (세 번)"), (5.2, "✓ 0° · +5° · 0°"), (6.0, "✓ SP16T 17상태")]),
+    S("G1b", "G1b. 줄 묶기 (−40°에서)", "머리를 −40°(위를 보는 쪽 끝)로 보내고 드라이버를 켠 채 둡니다. 탑 위에 물려 둔 줄 끝을 풀어 위로 곧게 살짝 당기고(0.5 kg보다 약하게), 고리 끝 블록의 트인 쪽 면에 맞춰 줄에 표시합니다. 표시 자리에 8자 매듭을 두 번 겹쳐 짓고, 줄을 고리 홈에 감아 매듭 앞의 줄을 블록 틈에 밀어 넣습니다. 머리를 +40°까지 천천히 보내면 줄이 고리에 약 30 mm 더 감기며 스프링을 늘입니다.", 16.8,
+      cam((-35, 40, -168), 150, 26, 520),
+      ops=[("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.5), ("opacity", "B3_tower_cover", 0.35),
+           ("nod_path", [(0.4, 0.0), (3.0, -40.0), (8.5, -40.0), (12.0, 40.0), (14.5, -40.0), (16.3, 0.0)]),
+           ("reshape", ["cord_up", "clip_top"], ["cord_tied", "cord_wrap", "cord_knot"], 5.0),
+           ("opacity_at", "B2_deck_towers", 1.0, 16.4), ("opacity_at", "B1_plinth_tray", 1.0, 16.4), ("opacity_at", "B3_tower_cover", 1.0, 16.4)],
+      labels=[("줄 끝을 풀어 위로 곧게 (0.5 kg보다 약하게)", (-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 10.0), dict(base=True, t0=3.0, t1=5.0)),
+              ("8자 매듭 두 번 → 끝 블록 틈에", (P.CORD_R * math.cos(math.radians(WRAP[0])), P.CORD_Y, ZP + P.CORD_R * math.sin(math.radians(WRAP[0]))),
+               dict(t0=5.0, t1=8.6)),
+              ("+40°: 줄이 약 30 mm 더 감기고 스프링이 늘어남", (P.SPRING_X, 30.0, P.CORD_Z + 6.0), dict(base=True, t0=9.0, t1=14.6))],
+      note=[(8.6, "✓ 줄 묶음 (−40°)"), (12.2, "✓ +40°: 스프링 30 mm 늘어남"), (16.4, "✓ 줄이 홈 · 틈에 그대로")]),
+    S("G1c", "G1c. 끄덕여 보기 −40° · 0° · +40° · 밀어 보기", "앱으로 끄덕여 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, 줄이 고리 홈에 그대로 있는지, U.FL이 빠지지 않는지 봅니다. 드라이버를 끈 채 −40° · 0° · +40°에서 머리 끝을 밀었다 놓아 0.1° 안으로 돌아오는지, 1분 두어 0.1° 넘게 밀리지 않는지 봅니다. 0°에는 양쪽에서 들어와 선 각도의 차가 0.1° 안인지 봅니다.", 13.0, V_FRONT,
       ops=[("nod", None)]),
     S("G2", "G2. 머리 덮개 씌우기 · 처마 밑 판 2장 · N1 다시 조이기", "뚜껑의 N1 4개를 풀고, 처마 밑 판(H22) 2장의 핀을 뚜껑 앞뒤 구멍에 꽂습니다. 덮개(H21)를 위에서 씌워 네 모서리를 맞추고, 같은 N1 4개를 덮개 모서리 구멍으로 넣어 조입니다. 한 번 더 끄덕여 보고, 보정표는 덮개를 씌운 채로 만듭니다.", 11.0, V_LID,
       ops=[("screw", f"N1_{i}", 0.3 + 0.25 * i, 1.2 + 0.25 * i, 0.0, 1.0) for i in range(4)] + [("hide_at", [f"N1_{i}" for i in range(4)], 2.1),
            ("fly", "H22_cover_soffit", (45, 0, 30), 2.3, 3.4), ("fly", "H22_cover_soffit_back", (-45, 0, 30), 2.7, 3.8),
            ("fly", "H21_head_cover", (0, 0, 210), 4.2, 6.8)] + screws("N1c", 4, 7.2, 10.4),
       labels=[("처마 밑 판(핀 2개)", (66.0, 0.0, Z_TOP + 1.0)), ("N1 (덮개 모서리 구멍으로)", (P.LID_SX, P.LID_SY, Z_TOP + 6.0))]),
-    S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
+    S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 안에 숨긴 줄과 스프링이 머리를 늘 뒤로 당겨 기어 틈이 한쪽에 붙어 있습니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
       ops=[("orbit", 70.0)]),
     S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개(M6 × 10 볼트로 닮), 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 받침은 앞면(AR 표식)이 방 쪽을 볼 때만 거치대 돌기 2개에 끼워집니다(돌기 밑 45° 살이 구멍 입구 홈에 들어감). 축은 벽에서 175 mm(−40°에서 덮개가 벽과 10 mm).", 8.0, V_WALL,
       ops=[("show", ["wall"]), ("fly", "W1_wall_bracket", (0, 0, 80), 0.3, 1.8), ("fly", "cup_0", (-40, 0, 0), 2.0, 3.0),
            ("fly", "cup_1", (-40, 0, 0), 2.3, 3.3), ("whole_fly", (0, 0, 120), 3.6, 6.0), ("grow", "lanyard", 6.0, 7.6)]),
-    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.5 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽 흡착판이 벽에서 떨어지려는 힘(계산 약 35 N)을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
+    S("H2", "큰 흡착판 하나는 권하지 않습니다", "약 2.5 kg이 벽에서 17 cm 넘게 떨어져 있어 위쪽 흡착판이 벽에서 떨어지려는 힘(계산 약 36 N)을 받습니다. 한 점이면 돌아가거나 바람이 빠질 때 통째로 떨어집니다.", 6.0, V_WALL,
       ops=[]),
 ]
 
@@ -1467,6 +1802,8 @@ def apply(st, t, step, frames_t):
             frac_end = op[4] if len(op) > 4 else 1.0
             frac_start = op[5] if len(op) > 5 else 0.0
             it = SCENE[n]
+            if t < t0 and n in extras:            # 12-19 night: a second op on the same screw waits for its start (BP3)
+                continue
             if t >= t0:
                 st.visible.add(n)
             f = frac_start + (frac_end - frac_start) * ease((t - t0) / max(1e-6, t1 - t0))
@@ -1475,6 +1812,53 @@ def apply(st, t, step, frames_t):
             spins[n] = -720.0 * f if f > 0.4 else 0.0
             if k == "screw_part":
                 st.persist[n] = extras[n] if frac_end < 1.0 else np.zeros(3)
+        elif k == "carry":                    # 12-19 night: parts held in the hand at an offset from ts, brought in between t0 and t1
+            _, ns, off, ts, t0, t1 = op[:6]
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in ns:
+                if t >= ts:
+                    st.visible.add(n)
+                    extras[n] = (1 - f) * np.array(off, float)
+        elif k == "screw_carry":              # ... a screw turned into such a held part (t0..t1), then carried in with it (tm0..tm1)
+            _, n, off, t0, t1, tm0, tm1 = op[:7]
+            it = SCENE[n]
+            if t >= t0:
+                st.visible.add(n)
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            g = ease((t - tm0) / max(1e-6, tm1 - tm0))
+            extras[n] = -it.axis * (it.length + 18.0) * (1.0 - f) + (1 - g) * np.array(off, float)
+            spins[n] = -720.0 * f if f > 0.4 else 0.0
+        elif k == "fly_out":                  # ... a part taken away (the gap gauge T1 after F8)
+            _, n, off, t0, t1 = op[:5]
+            if t >= t0:
+                f = ease((t - t0) / max(1e-6, t1 - t0))
+                if t < t1:
+                    st.visible.add(n)
+                    extras[n] = f * np.array(off, float)
+                else:
+                    st.visible.discard(n)
+        elif k == "nod_path":                 # ... the head nodded through (t, deg) points (G1a, G1b)
+            pts_ = op[1]
+            if t <= pts_[0][0]:
+                st.nod = pts_[0][1]
+            elif t >= pts_[-1][0]:
+                st.nod = pts_[-1][1]
+            else:
+                for (ta, da), (tb, db) in zip(pts_[:-1], pts_[1:]):
+                    if ta <= t <= tb:
+                        st.nod = da + (db - da) * ease((t - ta) / max(1e-6, tb - ta))
+                        break
+        elif k == "reshape":                  # ... one shape of an item for another at t0 (the cord: clipped, threaded up, tied)
+            _, olds, news, t0 = op[:4]
+            if t >= t0:
+                for n in olds:
+                    st.visible.discard(n)
+                for n in news:
+                    st.visible.add(n)
+        elif k == "show_at":
+            if t >= op[2]:
+                for n in op[1]:
+                    st.visible.add(n)
         elif k == "grow":
             _, n, t0, t1 = op
             if t >= t0:
@@ -1583,10 +1967,13 @@ def apply(st, t, step, frames_t):
         elif k == "show_final":
             for n, it in SCENE.items():
                 if not n.endswith(("_park", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
-                        and not n.startswith(("tie_bundle", "N1_", "guide_")):   # N1_*: the lid screws before the cover goes on
+                        and not n.startswith(("tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
+                    # N1_*: the lid screws before the cover goes on; the cord before it is tied, its pegs and the gap gauge
                     st.visible.add(n)
         elif k == "print_bed":
             pass
+    if "cord_wrap" in st.visible:                 # 12-19 night: the cord on the drum, from the knot to the tangent point at 180 + nod
+        st.grow["cord_wrap"] = min(1.0, max(0.0, (180.0 + st.nod - WRAP[0]) / (WRAP[1] - WRAP[0])))
     for n, it in SCENE.items():
         if n in st.visible:
             it.actor.VisibilityOn()
@@ -1594,7 +1981,7 @@ def apply(st, t, step, frames_t):
             if it.wire is not None:
                 shape = (round(st.grow.get(n, 1.0), 4), round(stretch_of(st, n), 3))
                 if shape != it.shown:
-                    pts = stretch_pts(it.wire, shape[1], STRETCH[n][1]) if shape[1] else it.wire
+                    pts = stretch_pts(it.wire, shape[1], STRETCH[n][1], it.sw, it.sdir) if shape[1] else it.wire
                     it.mapper.SetInputData(it.pd if shape == (1.0, 0.0) else tube(partial(pts, shape[0]), it.wire_r))
                     it.shown = shape
         else:
@@ -1602,8 +1989,13 @@ def apply(st, t, step, frames_t):
 
 
 def stretch_of(st, n):
-    """How far the moving end of a wire is lifted now (the lift of the part it is plugged into)."""
-    return st.lift.get(STRETCH[n][0], 0.0) if n in STRETCH else 0.0
+    """How far the moving end of a wire is lifted now (the lift of the part it is plugged into). 12-19 night: the spring and the
+    tied cord: how far the spring is stretched at this nod (0 at -40 deg, where the cord is tied, 30.4 mm at +40 deg)."""
+    if n not in STRETCH:
+        return 0.0
+    if STRETCH[n][0] == "@nod":
+        return P.spring_stretch(st.nod) if "cord_tied" in st.visible else 0.0
+    return st.lift.get(STRETCH[n][0], 0.0)
 
 
 # ---------------------------------------------------------------- rendering

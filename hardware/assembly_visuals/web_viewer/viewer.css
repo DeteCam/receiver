@@ -171,6 +171,7 @@ code { font-size: 0.92em; }
 .stage.narrow .ic-imgs { flex-direction: column; gap: 6px; }
 .stage.narrow .ic-imgs img { height: auto; max-height: 76px; max-width: 104px; }
 .stage.narrow .icard.tighter .ic-imgs img { max-height: 56px; }
+.stage.narrow .icard.tighter { max-height: 60%; }
 .stage.narrow .ic-cap { font-size: 12px; }
 .stage.narrow .icard.measure { grid-template-columns: minmax(0, 1fr); }
 .stage.narrow .icard.measure h3.ic-name { font-size: 16px; margin: 4px 0 3px; }

@@ -50,7 +50,7 @@ TOL_RIG = (0.1, 0.1, 0.1, 0.1, 0.1, 0.1)
 TOL_POINT = (0.1, 0.1, 0.1)
 # ops that only change the state (no action of their own in the list of the step)
 STATE_OPS = {"ring_set", "show", "hide", "hide_all", "hide_at", "drive_set", "opacity", "opacity_at", "lift", "away_head",
-             "orbit", "show_final", "print_bed"}
+             "orbit", "show_final", "print_bed", "show_at"}
 
 
 def num(x, nd=2):
@@ -97,7 +97,10 @@ def geometry():
             d["r"] = num(it.wire_r, 3)
             if n in M.STRETCH:
                 part, at_end = M.STRETCH[n]
-                d["sw"] = [num(x, 4) for x in M.stretch_w(it.wire, at_end)]
+                w = it.sw if it.sw is not None else M.stretch_w(it.wire, at_end)   # 12-19 night: own weights (spring, cord)
+                d["sw"] = [num(x, 4) for x in w]
+                if it.sdir is not None:                     # ... and the way the moving end goes (else +z)
+                    d["sd"] = [num(x, 4) for x in it.sdir]
         else:
             pts, tri = mesh_arrays(it.pd)
             lo, hi = pts.min(0), pts.max(0)
@@ -277,8 +280,31 @@ def actions(step, info, of):
         if k in ("screw", "screw_part"):
             fe = op[4] if len(op) > 4 else 1.0
             fs = op[5] if len(op) > 5 else 0.0
-            how = "out" if fe < fs else ("part" if fe < 1.0 else ("finish" if fs > 0 else "full"))
+            if fe > 1.0:                                   # 12-19 night: a ball plunger in to the bottom (BP3) ...
+                how = "bottom"
+            elif fs > 1.0 and fe == 1.0:                   # ... and one turn back
+                how = "back"
+            else:
+                how = "out" if fe < fs else ("part" if fe < 1.0 else ("finish" if fs > 0 else "full"))
             acts.append(dict(k="screw", items=[op[1]], t0=op[2], t1=op[3], how=how))
+        elif k == "carry":                                 # 12-19 night: a part held aside, then put in place (C12a)
+            acts.append(dict(k="move", items=list(op[1]), t0=op[4], t1=op[5],
+                             text=f"제자리에 대기: {names_text(list(op[1]), info, of)}"))
+        elif k == "screw_carry":                           # ... a ball plunger turned into it while it is held
+            acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how="flush"))
+        elif k == "fly_out":                               # ... a part taken away again (the power bank in F3, T1 in F8)
+            acts.append(dict(k="move", items=[op[1]], t0=op[3], t1=op[4], text=f"{names_text([op[1]], info, of)} 빼내기"))
+        elif k == "nod_path":                              # ... the head turned through some angles (G1a, G1b)
+            degs = []
+            for _, d_ in op[1]:
+                if not degs or abs(d_ - degs[-1]) > 1e-9:
+                    degs.append(d_)
+            txt = " → ".join(("+" if d_ > 0 else "") + f"{d_:g}°" for d_ in degs)
+            acts.append(dict(k="move", items=[], t0=op[1][0][0], t1=op[1][-1][0], text=f"머리를 {txt}로 돌리기"))
+        elif k == "reshape":                               # ... the cord laid another way (F3: up to the tower top, G1b: tied)
+            if op[2][0] not in I.RESHAPE_TEXT:
+                raise SystemExit(f"no words for the cord shape {op[2][0]} ({step['code']}): add it to web_viewer_notes.RESHAPE_TEXT")
+            acts.append(dict(k="wire", items=list(op[2]), t0=op[3], t1=op[3] + 0.4, text=I.RESHAPE_TEXT[op[2][0]]))
         elif k == "fly":
             acts.append(dict(k=kind_of_fly(op[1]), items=[op[1]], t0=op[3], t1=op[4]))
         elif k == "fly2":
@@ -331,21 +357,20 @@ def actions(step, info, of):
         else:
             merged.append(a)
     # the n-th screw or nut of the same symbol in this step
-    count, seen = {}, {}
+    count = {}
 
     def group(a):
         m = SCREW_RE.match(a["items"][0])
         return (a["k"], m.group(1) + m.group(2) + m.group(3)) if m else (a["k"], a["text"] if "text" in a else of[a["items"][0]])
-    for a in merged:
-        if a["k"] in ("screw", "nut"):
-            count[group(a)] = count.get(group(a), 0) + 1
+    for a in merged:                                       # 12-19 night: count items, not actions (BP3 is turned in, then back)
+        if a["k"] in ("screw", "nut") and a["items"][0] not in count.setdefault(group(a), []):
+            count[group(a)].append(a["items"][0])
     for a in merged:
         a["t0"], a["t1"] = num(a["t0"], 3), num(a["t1"], 3)
         if a["k"] in ("screw", "nut"):
             n = a["items"][0]
             g = group(a)
-            seen[g] = seen.get(g, 0) + 1
-            a["i"], a["of"] = seen[g], count[g]
+            a["i"], a["of"] = count[g].index(n) + 1, len(count[g])
             m = SCREW_RE.match(n)
             where = I.SCREW_WHERE.get(m.group(1) + m.group(2)) if m else None
             if where:
@@ -371,7 +396,9 @@ def action_text(a, info, of):
     d = info[of[n]] if n else {}
     k = a["k"]
     if k == "screw":
-        how = {"part": "2~3바퀴만 넣어 둡니다", "finish": "마저 조입니다", "out": "풉니다", "full": "조입니다"}[a["how"]]
+        how = {"part": "2~3바퀴만 넣어 둡니다", "finish": "마저 조입니다", "out": "풉니다", "full": "조입니다",
+               "flush": "몸 끝이 면과 같아질 때까지 돌려 넣습니다", "bottom": "볼이 닿아 렌치가 무거워질 때까지 돌려 넣습니다",
+               "back": "한 바퀴 되돌려 풉니다"}[a["how"]]
         return f"{d['name']} {a['i']}/{a['of']} · {d['spec']} · {how}"
     if k == "nut":
         return f"{d['name']} {a['i']}/{a['of']} 넣기 · {d['spec']}"

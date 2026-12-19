@@ -34,13 +34,13 @@ NOW, DONE, MEASURE, LAST = "지금 뽑아도 됨", "12-15에 뽑음", "부품을
 # note: what to measure first (MEASURE plates) or what to look at when printing (other plates)
 PLATES = [
     ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", TEXTURED, MEASURE,
-     "전원 스위치, 와고 커넥터. 종이 표식 시험도 먼저 합니다"),
-    ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑", "B2 덮개판과 두 탑, B5, H4, H5, H6", TEXTURED, MEASURE,
-     "감속기, 모터"),
+     "전원 스위치, 와고 커넥터, 623VV 베어링(바깥 12 mm, 두께 4 mm). 종이 표식 시험도 먼저 합니다"),
+    ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑", "B2 덮개판과 두 탑, B5, H4, H5, H6, H23 줄 감는 고리, T1 틈 게이지(조립 도구)",
+     TEXTURED, MEASURE, "감속기(몸 너비 40 mm, 출력축 8 mm), 모터, 볼 플런저의 볼이 몸 끝에서 나온 길이(1.0 mm)"),
     ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 선반, H20 누름쇠", TEXTURED, MEASURE,
      "CM4와 캐리어 보드, AX210, SP16T의 높이와 TMC2209의 가변저항 자리"),
     ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 띠, H12 받침", TEXTURED, MEASURE,
-     "분배기(윌킨슨) 단자"),
+     "분배기(윌킨슨) 단자와 기판 두께(1.6 mm)"),
     ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", TEXTURED, NOW,
      "너트가 안 들어가면 홈을 다듬습니다."),
     ("06_fins", "06판_날개", "06판 날개", "H10 날개 17장", TEXTURED, NOW,
@@ -53,7 +53,7 @@ PLATES = [
     ("10_lock_rings", "10판_잠금고리", "10판 잠금 고리", "H17 위 잠금 고리, H18 아래 잠금 고리", TEXTURED, NOW,
      "핀 아래 꼭짓점이 뭉개지면 칼로 다듬습니다."),
     ("11_bank_frame_tower_cover", "11판_배터리틀_탑덮개", "11판 배터리 틀 · 탑 덮개", "B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개",
-     TEXTURED, MEASURE, "보조배터리"),
+     TEXTURED, MEASURE, "보조배터리(70 × 109 × 28 mm)"),
     ("12_head_cover", "12판_머리덮개", "12판 머리 덮개", "H21 머리 덮개, H22 처마 밑 판 2장", TEXTURED, LAST,
      "벽 선을 넓게(0.65 mm) 찍는 첫 판이라 처음 몇 층과 잔줄 벽을 지켜봅니다."),
 ]
@@ -62,13 +62,16 @@ ORDER_NOW = ["08", "05", "10", "06"]
 ORDER_MEASURE = ["03", "04", "02", "01", "11"]
 ORDER_LAST = ["12", "09"]
 SECOND_ROLL = ["12", "09"]                              # printed from the second filament roll
-REMADE = ["01", "02", "03", "04", "09", "11", "12"]     # made again after the first card (design or print settings changed)
-SAME_AS_OLD_CARD = ["05", "07", "08", "10"]             # G-code byte-identical to the 2026-12-15 card
+REMADE = ["01", "02", "03", "04", "05", "09", "10", "11", "12"]   # made again after the first card (design or print settings changed)
+SAME_AS_OLD_CARD = ["07", "08"]                         # G-code byte-identical to the 2026-12-15 card
 AGAIN = ["01", "02", "09"]                              # made once more after the outside re-review of 2026-12-16
 AGAIN_WHAT = "02: 감속기 칸 천장의 다리 선 방향, 09: 받침 돌기 밑 45° 살, 01: 그 살이 들어가는 홈"
 OLD_06 = ["06_fins_textured_plate", "06_fins_smooth_plate"]   # the two 06 files of the first 2026-12-16 card, now one file
 KEEP_FROM_FIRST_1216 = ["04", "05", "07", "08", "10", "11", "12"]   # unchanged since the first 2026-12-16 card
 AFTER_PARTS_REPORT = ["03"]                             # made again after the parts-spec report (2026-12-16, TMC2209 cradle)
+AFTER_RATTLE = ["01", "02", "03", "04", "05", "10", "11"]   # made again after the anti-rattle work (2026-12-19 evening/night)
+DRIVE_FIX_02_TIME = "6시간 13분"                        # 02_deck_towers of the 2026-12-19 day card (drive fix only)
+TMC_FIX_TIME = "4시간 47분"                             # 03_box_tray after the TMC2209 cradle fix: tells the last 2026-12-16 card
 OLD_NAME_OF_PRINTED = "05_P07_column"                   # name of the already printed file on the card before this one
 FINS_BEFORE_FLIP = "1시간 02분"                        # 06_fins before the fins were flipped to iron the film face (2026-12-16)
 FINS_AFTER_FLIP = "1시간 46분"                         # 06_fins after the flip (cards made later the same day)
@@ -195,7 +198,8 @@ def readme(rows):
     out.append(f"  예전 카드의 {OLD_NAME_OF_PRINTED} 이 지금의 07_column 입니다. G-code가 같습니다(12-15에 뽑은 파일).")
     out.append("- " + ", ".join(REMADE) + "번은 설계나 출력 설정을 고쳐 다시 만든 파일입니다. "
                + ", ".join(SAME_AS_OLD_CARD) + "번은 예전 카드와 G-code가 같습니다.")
-    out.append("  03번과 06번은 아래 \"2026-12-16에 바뀐 것\"을 봅니다. 예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
+    out.append("  03번과 06번은 아래 \"2026-12-16에 바뀐 것\"을, " + ", ".join(AFTER_RATTLE) + "번은 \"2026-12-19에 바뀐 것\"도 봅니다.")
+    out.append("  예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
     out.append("")
     out.append("2026-12-16에 바뀐 것")
     out.append("- 바깥 재검토 뒤 " + ", ".join(AGAIN) + "번을 한 번 더 고쳐 다시 만들었습니다(" + AGAIN_WHAT + ").")
@@ -214,6 +218,20 @@ def readme(rows):
     out.append(f"  날개를 뒤집기 전 06_fins(시간 {FINS_BEFORE_FLIP})가 있는 카드: {after}, 06_fins와 이 글, md5_list.txt를 바꿉니다.")
     out.append(f"  날개를 뒤집은 06_fins(시간 {FINS_AFTER_FLIP})가 있는 카드: {after}와 이 글, md5_list.txt만 바꿉니다.")
     out.append(f"  나머지 {len(KEEP_FROM_FIRST_1216)}개(" + ", ".join(KEEP_FROM_FIRST_1216) + "번)는 그대로입니다.")
+    out.append("")
+    out.append("2026-12-19에 바뀐 것")
+    nums = ", ".join(AFTER_RATTLE)
+    keep = ", ".join(num(c) for c, *_ in PLATES if num(c) not in AFTER_RATTLE)
+    out.append("- 나사를 다 조인 뒤 손으로 흔들어도, 모터가 돌아도 덜컹거리지 않게 고쳐 " + nums + "번을 다시 만들었습니다.")
+    out.append("  02: 탑 벽의 감속기 출력축 축받이, 감속기 칸 옆벽 눌림 돌기, 허브 둘째 고정나사 구멍과 볼 플런저 구멍,")
+    out.append("      왼쪽 축받이의 V 받침과 뚜껑의 볼 플런저 구멍, 덮개판 밑 배터리 틀 잎 자리. 새로 H23 줄 감는 고리와")
+    out.append("      T1 틈 게이지(조립 도구, 수신기에 넣지 않음)가 함께 뽑힙니다.")
+    out.append("  01: 받침 안에 숨긴 줄의 도르래 자리 2곳, 인장 스프링 고정 블록, 모터 선 묶는 자리 2곳.")
+    out.append("  03: 선반의 스프링 혀 4개와 그 밑 오목 자리, SP16T 모서리 받침.  04: 분배기 홈 눌림 마루, 기둥 구멍 · 처마 판 핀 구멍 눌림 돌기.")
+    out.append("  05: 날개 홈 돌기.  10: 잠금 고리 핀 뿌리.  11: 배터리 틀(이제 윗면을 판에 대고 뒤집어 뽑고, 윗판의 잎 4개가 배터리를 누릅니다).")
+    out.append(f"- 2026-12-16 저녁 카드(03_box_tray가 {TMC_FIX_TIME})나 2026-12-19 낮 카드(02_deck_towers가 {DRIVE_FIX_02_TIME})를")
+    out.append(f"  쓰고 있으면 {nums}번과 이 글, md5_list.txt를 바꿉니다. {keep}번은 그대로입니다.")
+    out.append("  그보다 앞선 카드면 위 2026-12-16 줄대로 06을 바꾼 뒤 이 7개도 바꿉니다.")
     out.append("")
     out.append("2. 파일 목록")
     out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + "언제 뽑나")

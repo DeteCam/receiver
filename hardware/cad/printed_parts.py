@@ -75,7 +75,7 @@ BOSS_RAD = 60.0
 RELIEF = (55.0, 65.0, 1.5)  # film-side pocket in the plate slots (u0, u1, depth): the film never touches the plate
 CS_R = 3.0                  # countersink radius at the surface, plastic M3 flat head (FM-3X10, head about 5.5-6 mm)
 RAIL_TEN = (-48.0, -42.0)   # x range of the rail tenons through the lid and the upper plate
-RAIL_TOP = UP_Z0 - 0.2      # rail shoulder 0.2 mm under the upper plate
+RAIL_TOP = UP_Z0            # rail shoulder on the upper plate (12-19: was 0.2 mm under it, so the rail could lift)
 CPIN_Z = -24.0              # centre-fin cross pin (plastic M3 x 20) through the column, under the film (film ends -17.5)
 CFIN_TAIL = -28.0
 # splitters (parts list 3 and 4: 65 x 36 mm board, 3 SMA, seller picture) slide into guides under the lid
@@ -131,7 +131,8 @@ GB_PLANE = 94.5                             # y of the gearbox mounting plane (p
 GB_TOP, GB_BOT = ZP + 20.2, ZP - 37.8       # -96.825, -154.825
 MOTOR_BOT = GB_BOT - 48.0                   # -202.825
 HUB_FACE = 88.5                             # outer face of the right hub (1 mm from the tower wall at 89.5)
-TOWER_R_Y0, TOWER_R_Y1 = 89.5, 141.0        # right tower, wall side .. open side (closed by the cover)
+TOWER_R_Y0, TOWER_R_Y1 = 89.3, 141.0        # right tower, wall side .. open side (closed by the cover). 12-19: 89.5 -> 89.3,
+                                            # the hub face now stands 0.8 mm from the wall (gap gauge T1, ball plungers 0.2 mm in)
 COVER_Y1 = 143.5
 TOWER_L_Y0, TOWER_L_Y1 = -91.0, -83.0       # left tower (8 mm), bearing for the hollow trunnion
 TRUN_END = -93.5
@@ -188,6 +189,71 @@ MOTOR_CAV_Z = (GB_BOT + 0.3, GB_BOT + 0.3 + (MOTOR_CAV[1] - GB_POCKET_X))   # -1
 # 12-15 (GC-02): the roof over the gearbox is a 40.5 mm bridge that sags; 1.2 mm of room for it (was 0.8) under a 2 mm roof
 GB_ROOF_GAP, GB_ROOF_T = 1.2, 2.0
 TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tower (B2) and of its cover (B3); was GB_TOP + 2.8
+# 12-19: the drive must not rattle. The gearbox + motor (0.57 kg) had nothing under them: they hung on the output shaft in
+# the hub, and the shaft only came to rest in the 10 mm wall hole after about 1 mm of sag; the gearbox body stood
+# 0.25 mm off each pocket wall (it could turn about 0.4 deg on its shaft). Now the wall hole is the right bearing of the
+# nod axis (8.2 mm round, 45 deg pointed top so that it prints without a bridge, 0.4 mm entry chamfer on the gearbox
+# side), and two crush ribs on each side wall of the pocket hold the body without a gap (0.15 mm into the 40 mm body).
+SHAFT_BRG_R = 4.1                           # right bearing in the tower wall: D8 shaft, 0.1 mm gap on the radius
+SHAFT_BRG_CH = 0.4                          # entry chamfer on the gearbox side (the bearing is y 89.3..91.4, 2.1 mm long)
+GB_RIB_Z = (ZP + 14.0, ZP - 30.0)           # heights of the crush ribs on the pocket side walls (two per wall)
+GB_RIB_H = 0.4                              # rib height: tip at x +-19.85, 0.15 mm into the body (58 x 40 x 30.8)
+GB_RIB_FLAT = 0.6                           # flat top of a rib (3 layers of 0.2 mm touch the body, 45 deg flanks)
+GB_RIB_Y = (97.0, 124.0, 128.0)             # full height from the 1st to the 2nd value, lead-in to the 3rd (insertion side)
+HUB_S2B_DEG = 345.0                         # second set screw S2b in the hub (0 = +x, 90 = up): front, a little low
+# 12-19 evening (user request: nothing may rattle when the receiver is shaken by hand with every screw tight, or when the
+# motor runs; only parts that are sold as they are, no torsion spring). The worm gearbox has 0.5-2 deg of backlash, and
+# gravity on the head changes sign near 0 deg (weight_torque_tipover.py), so the head could knock from one flank of the
+# gear to the other. A cord on a drum ring H23 on the hub boss runs down through the motor cavity, round two V-groove
+# bearings under the deck and along the back strip of the tray to an extension spring: it pulls the head toward -theta
+# (top toward the wall) at every nod, so the gear always rests on the same flank. All of it is hidden in the base.
+DRUM_R = (13.15, 22.5)                      # drum ring H23: bore on the hub boss (r 13, 0.15 mm), outer rim
+DRUM_Y = (BY + 4.0 + 0.1, HUB_FACE - 0.1)   # 82.85..88.4: from the hub flange to 0.9 mm before the tower wall
+DRUM_ARC = (112.0, 325.0)                   # C ring; the 147 deg opening leaves S1 (45 deg), S2 (90) and S2b (345) free
+DRUM_END = 6.0                              # end block without groove (112..118 deg); the cord's stopper knot sits on its 112 deg face
+GROOVE_R, GROOVE_Y = 21.6, (86.0, 86.6)     # cord groove: flat floor, 45 deg roof on the +y side (prints without support)
+CORD_D = 0.33                               # PE braided line #4 (0.33 mm, about 20 kg)
+CORD_R = GROOVE_R + CORD_D / 2.0                                        # 21.765: cord centre on the drum
+CORD_Y = GROOVE_Y[1] + CORD_D / 2.0 - CORD_D / 2.0 * math.sqrt(2.0)     # 86.53: in the corner of the floor and the roof
+SLIT = (21.2, 86.05, 86.85)                 # slit through the end block: bottom r, y range (4 layers of 0.2 mm in the print)
+KEY_DEG, KEY_W, KEY_R = 160.0, 3.0, 15.0    # key rib on the hub boss (r 13..15); the cord pull keeps the notch on one face
+S1_POCKET_R, S1_POCKET_Y = 3.3, 85.5        # loose pockets in the drum over the S1 pan heads at 135, 225, 315 deg
+PUL_R = 4.5 + CORD_D / 2.0 * math.sqrt(2.0)  # 4.733: cord centre radius on a 623VV (3 x 12 x 4) with a 90 deg V on 9 mm
+PUL_D, PUL_B = 12.0, 4.0                    # bearing outside diameter, width
+PUL_Y = CORD_Y                              # mid plane of pulley 1 = plane of the cord on the drum: the cord drops straight
+                                            # down (2.2 mm from the motor in the cavity) and does not push the drum along y
+PUL1 = (-CORD_R - PUL_R, PUL_Y, DECK_Z0 - 2.8 - PUL_D / 2.0)            # (-26.50, 86.53, -211.3): axle along y
+CORD_Z = PUL1[2] - PUL_R                                                # -216.03: level of the cord under the deck
+SPRING_X = -56.0                                                        # spring axis in the back strip (no wires there)
+PUL2 = (SPRING_X + PUL_R, PUL_Y - PUL_R)                                # (-51.27, 81.80): upright axle
+PUL2_POST_R = 6.0                                                       # post under pulley 2 (cord pull up to 34 N)
+PUL1_BOSS, PUL1_CHEEK_Y1 = 1.0, 95.0                                    # pulley 1: boss on the bay side of the end wall, cheek end
+SPRING = (10.0, 1.2, 75.0, 0.60, 5.49)      # extension spring: OD, wire, length over the hooks, rate N/mm, initial tension N
+ANCHOR_Y = (-35.0, -40.0, -45.0)            # three holes for the far hook; the first is the normal one
+ANCHOR_TOP = CORD_Z - 0.72                  # the far hook lies flat on the anchor block (wire centre on the spring axis)
+PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.15   # M5 x 8 ball plungers through the hub, set from the back
+V_HALF = 45.0                               # left bearing: two flats at +-45 deg from the bottom, tangent to r 9.0
+GAUGE_T = 0.8                               # gap gauge T1 between the hub face and the tower wall while S2 / S2b are tightened:
+                                            # the hub plungers (bodies flush with the hub face, balls 1.0 mm proud) go 0.2 mm in
+TIE_P4 = (32.0, 112.0)                      # tie point on the tray floor for the motor cable (it then runs on to the front strip)
+# 12-19 evening: press and spring features against rattle (design values, PLA; check_part_geometry.py rattle_checks).
+# A face that sets a press across the print layers is put on the 0.2 mm layer grid, as in layer_checks
+PEG_DZ = 1.7        # twist-ring peg: half height at its root in the r 1.5 fin hole (0.2 mm into the top and the bottom)
+PEG_LEAD = 1.5      # ... tapering to PEG_D at the tip over this length, so that the twist pushes it in
+SLOT_RIB = 0.2      # fin slots: two ribs on the tab-side face reach 0.2 mm into the 0.15 mm gap (0.05 mm press)
+COL_RIB = 0.25      # column holes of the lid (r 6.15) and the centre strip (r 8.15): 3 ribs reach 0.25 mm in (0.1 mm press)
+SOF_TRI = 1.15      # soffit pin holes: triangles with this inradius for the r 1.2 pins (0.05 mm press on 3 faces)
+SPLIT_RIDGE = 0.8   # splitter grooves: 2 crush ridges per rail hang 0.8 mm (4 layers) from the groove roof. The groove is
+                    # 2.2 mm for a 1.6 mm board, so they press 0.2 mm (0.04..0.36 for a 1.44..1.76 mm board) and the board
+                    # edge shaves them to its own thickness when it slides in (12-19 night: 0.4 mm left a 0.2 mm gap)
+SPLIT_RIDGE_L = 3.0  # ... flat length of each ridge along x (45 deg ends); short, so that the board still slides in by hand
+BANK_LEAF = (12.0, 28.0, 0.8)    # bank frame B6: 4 leaves in its top: width, root to post centre, nominal press on the bank
+BANK_LEAF_X = 20.0               # ... x of the leaf centre lines (on the flat top of the bank, clear of its rounded edges)
+DECK_POCKET = 1.5                # pockets in the deck underside over the leaf ends (room for the leaves to bend up)
+SHELF_BUMP = 0.2    # SP16T shelf: 1-layer bumps on 2 spring tongues press up on the lid pillars (pillar end 0.1 over the plate)
+SHELF_LIP_BUMP = 0.4    # ... and 2-layer bumps on 2 tongues under the lips (lip underside 0.25 over the plate, on the grid)
+BOARD_PAD = 0.2     # SP16T board: 1-layer pads on the 4 corner posts lift it to the snap edges of the clips
+TIE_COIL = (54.0, 5.0)                      # tie point in the front strip for the coiled slack of the motor cable
 # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, seller picture 2026-12-02): 70 x 109 x 28 mm, ports on a
 # 70 mm end facing the battery door. A printed sleeve (B6) holds it at the door end of the bay.
 BANK = (70.0, 109.0, 28.0)
@@ -246,7 +312,7 @@ PIG_Y = (-61.5, -71.5)                      # chain A, chain B
 PIG_BLOCK = (-65.5, -44.0, -76.5, -55.8, 16.0)       # x0, x1, y0, y1, top above the floor
 # 12-03: the lid holds the shelf down at its two screw points (pillars 0.2 mm over the plate), so the shelf needs no
 # screw and can be put in after the antenna cables are on the SP16T (N7 is no longer used)
-LID_PIN_R, LID_PIN_GAP = 3.5, 0.2
+LID_PIN_R, LID_PIN_GAP = 3.5, 0.1        # 12-19: 0.2 -> 0.1 (print z 27.0, on the grid); the shelf tongues press up on it
 # base front strip: PD trigger (parts list 14; seller text 12-03: board 11 x 28 mm, USB-C at one end, a 2-pole screw
 # terminal at the other) between two low walls, one cable tie over its middle through a floor channel; USB-C toward
 # the battery door, so that the straight plug of P1 and its bend fit before the deck boss; WAGO E in a pocket
@@ -430,11 +496,14 @@ def box_tray():
         ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
         add.append(B(SHELF_BLK[0], SHELF_BLK[1], ya, yb, SH_Z0 - 5.0, SH_Z0))
         add.append(YZ([(wall, SH_Z0 - 4.99), (wall + sgn * d, SH_Z0 - 4.99), (wall, SH_Z0 - 5.0 - d)], SHELF_BLK[0], SHELF_BLK[1]))
-    lz0, lz1 = SH_Z1 + 0.3, SH_Z1 + 2.3                  # lips 0.3 mm over the plate
+    lz0, lz1 = SH_Z1 + 0.25, SH_Z1 + 2.3                 # lips 0.25 mm over the plate (12-19: on the layer grid, was 0.3)
     lx0, lx1 = SH_X[0], SH_X[0] + 3.0
     add.append(B(lx0, lx1, yl - 0.01, yl + 3.0, lz0, lz1))                       # left lip (plate edge 0.3 from the wall)
     add.append(B(lx0, lx1, yr - 3.0, yr + 0.01, SH_Z0 - 0.01, lz1))             # right: post on the ledge + lip
     add.append(B(lx0, lx1, yr - 6.0, yr - 2.99, lz0, lz1))
+    # 12-19: 0.6 mm pockets in the ledges and rest blocks under the tips of the shelf's spring tongues
+    for b in ((19.5, 28.5, -74.6, -69.4), (19.5, 28.5, 67.2, 71.8), (-40.5, -37.0, -76.5, -73.0), (-40.5, -37.0, 70.0, 73.2)):
+        cut.append(B(b[0], b[1], b[2], b[3], SH_Z0 - 0.6, SH_Z0 + 0.01))
     # carrier (CM4-IO-BASE-A) standoffs, Pi 4 pattern 58 x 49, board 9 mm above the floor, M2.5 self-tapping
     for (x, y) in CARRIER_HOLES:
         add.append(C(3.0, (x, y, FLOOR - 0.1), (x, y, FLOOR + 9.0)))
@@ -560,11 +629,13 @@ def tmc_finger():
     return s
 
 
-def box_lid():
+def box_lid(press=True):
     """H2: lid; carries the column, the two rails, the three posts and the bundle hole.
     12-02 night: post feet held by plastic flat-head screws from under the lid (countersunk, nothing hangs down), rail
     tenons, and two pairs of guides underneath that take the Wilkinson splitters (slid in from the front before the lid
-    goes on, kept by a 0.45 mm bump at the open end)."""
+    goes on). 12-19 night: two crush ridges per rail (SPLIT_RIDGE) press each board onto the jaw of its groove; the
+    0.45 mm bump at the open end is gone (it only makes the board lift at its end; press=False keeps it for the clearance
+    sweeps)."""
     s = B(-BX, BX, -BY, BY, Z_RIM, Z_TOP, rz=6.0, rtop=2.0)        # 12-02 exterior: top edge R2
     add, cut = [], [C(6.15, (0, 0, Z_RIM - 1), (0, 0, Z_TOP + 1))]               # column tenon
     for y0, y1 in RAILS:
@@ -582,13 +653,19 @@ def box_lid():
         fx, fy = post_screws(i)[0]
         cut.append(csink(fx, fy, Z_RIM, down=False, depth=LID_T + 0.2))
     for (x, y) in soffit_pins():                                                 # 12-12: pins of the soffit strips (H22), blind
-        cut.append(C(SOF_PIN[2] + 0.2, (x, y, Z_TOP - 2.0), (x, y, Z_TOP + 1)))
+        if press:                                                                # 12-19: triangle, inradius SOF_TRI: the pin
+            ro = 2.0 * SOF_TRI                                                   # presses on its 3 faces (was a r 1.4 hole)
+            tri = [(x + ro * math.cos(math.radians(a)), y + ro * math.sin(math.radians(a))) for a in (0.0, 120.0, 240.0)]
+            cut.append(XY(tri, Z_TOP - 2.0, Z_TOP + 1))
+        else:
+            cut.append(C(SOF_PIN[2] + 0.2, (x, y, Z_TOP - 2.0), (x, y, Z_TOP + 1)))
     # splitter guides: walls along x hanging under the lid, a 2.2 mm groove at the board plane. 12-03: W2 5 mm toward -x,
     # grooves 0.9 mm deeper than the board edge, the stop 0.6 mm and the bump 1.05 mm past the nominal board ends
     # 12-15 (GC-07): the lid is printed upside down, so the jaw under each groove hung 1.9 mm in mid-air. A 45 deg fillet
     # fills the groove corner between the web and the jaw over the side-play zone (SPLIT_FILLET = SPLIT_SIDE); the jaw
     # still carries 1.0 mm of board edge and the groove is still 2.2 mm high there. A board wider than its drawing rides
     # up the two fillets: it fits up to +1.2 mm (was +1.8)
+    ridges = []
     for (ya, yb), (sx0, sx1) in zip(SPLIT_Y, SPLIT_XS):
         e, st, fl = SPLIT_SIDE, SPLIT_STOP, SPLIT_FILLET
         zj = SPLIT_Z - SPLIT_G                                                   # top of the jaw
@@ -596,19 +673,34 @@ def box_lid():
                                            (yb - 1.0, yb + e + 1.6, yb - 1.1, yb + e, yb + e, -1.0)):
             rail = B(sx0 - st - 1.0, sx1 + 1.5, r0, r1, SPLIT_Z - SPLIT_G - 1.6, Z_RIM + 0.01)
             rail = D(rail, B(sx0 - st, sx1 + 1.6, g0, g1, SPLIT_Z - SPLIT_G, SPLIT_Z + SPLIT_G))
-            rail = U(rail, B(sx1 + 0.45, sx1 + 1.5, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,
-                             SPLIT_Z - SPLIT_G + 0.45),
-                     YZ([(web - sgn * 0.01, zj - 0.01), (web + sgn * fl, zj - 0.01), (web + sgn * fl, zj),
-                         (web, zj + fl), (web - sgn * 0.01, zj + fl)], sx0 - st, sx1 + 1.5))
+            rail = U(rail, YZ([(web - sgn * 0.01, zj - 0.01), (web + sgn * fl, zj - 0.01), (web + sgn * fl, zj),
+                               (web, zj + fl), (web - sgn * 0.01, zj + fl)], sx0 - st, sx1 + 1.5))
+            if not press:                                                        # 12-19: the crush ridges hold the board; the
+                rail = U(rail, B(sx1 + 0.45, sx1 + 1.5, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,   # end bump would
+                                 SPLIT_Z - SPLIT_G + 0.45))                      # make the board lift 0.45 mm at its end
             add.append(rail)
-    # 12-03: two pillars hold the SP16T shelf down at its screw points (0.2 mm over the plate)
+            if press:
+                # 12-19: two ridges on the groove roof (the face nearer the lid) hang SPLIT_RIDGE (4 layers, on the grid)
+                # and press the board 0.2 mm onto the jaw; on the open side of the groove, so they reach the board edge
+                # wherever it lies in its 0.9 mm side play; 45 deg ends, the board slides in along x
+                zr0, zr1 = SPLIT_Z + SPLIT_G - SPLIT_RIDGE, SPLIT_Z + SPLIT_G + 0.01
+                ya_, yb_ = (ya + 0.5, ya + 1.1) if sgn > 0 else (yb - 1.1, yb - 0.5)
+                hl = SPLIT_RIDGE_L / 2.0
+                for xc in (sx0 + 12.0, sx1 - 12.0):
+                    ridges.append(XZ([(xc - hl - SPLIT_RIDGE, zr1), (xc - hl, zr0), (xc + hl, zr0),
+                                      (xc + hl + SPLIT_RIDGE, zr1)], ya_, yb_))
+    # 12-03: two pillars hold the SP16T shelf down at its screw points (12-19: 0.1 mm over the plate, on the layer grid;
+    # spring tongues of the shelf press up on them)
     for (x, y) in SHELF_SCREWS:
         add.append(C(LID_PIN_R, (x, y, SH_Z1 + LID_PIN_GAP), (x, y, Z_RIM + 0.01)))
+    if press:                                                                    # 12-19: crush ribs for the column tenon
+        ridges += col_ribs(6.15, Z_RIM, Z_TOP - 0.5)                             # (after the cuts: they stand in the hole)
     s = U(s, *add)
-    return D(s, *cut)
+    s = D(s, *cut)
+    return U(s, *ridges) if ridges else s
 
 
-def sp16t_bridge():
+def sp16t_bridge(press=True):
     """H3: shelf for the SP16T Core Board (60 x 100). 12-12: plate z -118.0..-116.0 (1.5 mm higher, open over the CM4
     heat sink between the ribs). 12-03: plate on four short ledges, the board 2.6 mm
     above it on 4 corner posts and 2 ribs (the SMA jacks hang 2.4 mm under the board, their legs and the through-hole
@@ -629,10 +721,26 @@ def sp16t_bridge():
     for sy in (-1, 1):                                                           # adapter nuts on the short edges
         ya, yb = sorted((sy * (SP_Y - 0.5), sy * (SP_Y + 16.0)))
         cut.append(B(SP_PORTS_S[0] - 5.5, SP_PORTS_S[-1] + 5.0, ya, yb, z0 - 1, z1 + 1, rz=2.0))
-    for (x, y) in SHELF_SCREWS:
-        cut.append(C(1.7, (x, y, z0 - 1), (x, y, z1 + 1)))
+    if press:
+        # 12-19: four spring tongues (slots 0.8 mm) with bumps on top: two at the +x end under the lid pillars (the old
+        # N7 holes are gone), two at the -x end under the lips. A tongue deflects into a 0.6 mm pocket of the ledge or
+        # rest block under its tip and pushes the plate down onto the rest: the shelf cannot lift (0.2 / 0.3 mm before)
+        for (y0, y1) in ((-74.25, -69.75), (67.5, 71.5)):                       # +x end, tongues along x (root x 14)
+            cut.append(B(14.0, SH_X[1] + 1, y0 - 0.8, y0, z0 - 1, z1 + 1))
+            cut.append(B(14.0, SH_X[1] + 1, y1, y1 + 0.8, z0 - 1, z1 + 1))
+        for (y0, y1) in ((yl - 1.0, -62.6), (59.6, yr + 1.0)):                  # -x end, tongues along y at the edge (12 mm arm)
+            cut.append(B(-37.4, -36.6, y0, y1, z0 - 1, z1 + 1))
+    else:
+        for (x, y) in SHELF_SCREWS:
+            cut.append(C(1.7, (x, y, z0 - 1), (x, y, z1 + 1)))
     s = D(s, *cut)
     add = []
+    if press:
+        for (x, y) in SHELF_SCREWS:                                              # bumps under the pillars (1 layer)
+            add.append(B(x - 1.5, x + 1.5, y - 1.5, y + 1.5, z1 - 0.01, z1 + SHELF_BUMP))
+        for (ya_, yb_) in ((-75.7, -73.5), (70.5, 72.7)):                       # bumps under the lips (2 layers, 45 deg
+            add.append(XZ([(-39.6, z1 - 0.01), (-37.6 + SHELF_LIP_BUMP, z1 - 0.01), (-37.6, z1 + SHELF_LIP_BUMP),
+                           (-39.6, z1 + SHELF_LIP_BUMP)], ya_, yb_))            # toward +x, the shelf slides in -x)
     zb = SP_Z0                                                                   # board underside
     for (xa, xb) in ((xb0, xb0 + 5.2), (xb1 - 5.2, xb1)):                        # corner posts
         for sy in (-1, 1):
@@ -640,6 +748,10 @@ def sp16t_bridge():
             add.append(B(xa, xb, ya, yb, z1 - 0.01, zb))
     for (xa, xb) in ((xb0 + 5.5, xb0 + 7.5), (xb1 - 15.0, xb1 - 13.0)):          # ribs under the middle of the board
         add.append(B(xa, xb, -42.0, 42.0, z1 - 0.01, zb))
+    if press:                                                                    # 12-19: 1-layer pads on the corner posts lift
+        for cx in (xb0 + 1.2, xb1 - 1.2):                                        # the board to the snap edges (CLIP_GAP)
+            for sy in (-1, 1):
+                add.append(C(0.9, (cx, sy * (SP_Y - 1.2), zb - 0.01), (cx, sy * (SP_Y - 1.2), zb + BOARD_PAD)))
     zt = zb + 1.6                                                                # board top
 
     def clip(xa, xb, ya, yb, lip):
@@ -666,10 +778,35 @@ def sp16t_bridge():
     return U(s, *add)
 
 
+def about_axis(shape, deg):
+    """Turn a shape about the nod axis (y through x 0, z ZP) so that a feature built at angle 0 (+x) lands at angle deg
+    (0 = +x, 90 = up, in the x-z plane seen with x to the right)."""
+    return shape.rotate(cq.Vector(0, 0, ZP), cq.Vector(0, 1, ZP), -deg)
+
+
+def sector(a0, a1, y0, y1, r=40.0):
+    """Pie slice about the nod axis from angle a0 to a1 (deg, a1 > a0), y0..y1: used to cut rings to an arc."""
+    n = max(2, int(math.ceil((a1 - a0) / 4.0)))
+    pts = [(0.0, ZP)] + [(r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), ZP + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)))
+                         for i in range(n + 1)]
+    return XZ(pts, y0, y1)
+
+
 def hub_right():
-    """H4: D-shaft hub on the right wall; 4 x M3 x 12 into the nuts of the wall pad; M3 set screw on the flat."""
-    s = U(C(20.0, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)))
+    """H4: D-shaft hub on the right wall; 4 x M3 x 12 into the nuts of the wall pad; two M3 set screws.
+    12-19: S2 on the flat is an M3 x 12 (the M3 x 10 ended exactly on the flat: 0 mm to spare, so it could not clamp and
+    the D could turn about +-4.5 deg in its 0.1 mm gaps); S2b, an M3 x 10 from the front a little low (HUB_S2B_DEG),
+    presses on the round part, so that the two together push the shaft into the back of the hole.
+    12-19 evening: a key rib for the drum ring H23 (KEY_DEG) and two through holes for M5 x 8 ball plungers (PLUNGER_*):
+    set from the back before the hub goes on the box, their balls press the tower wall, so the head is pushed toward -y
+    and the output shaft and the gearbox body rest against the wall without axial play."""
+    s = U(C(20.0, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)),
+          about_axis(B(12.8, KEY_R, BY + 4.0 - 0.01, HUB_FACE, ZP - KEY_W / 2.0, ZP + KEY_W / 2.0), KEY_DEG))
     cut = []
+    for a in PLUNGER_DEG:                                                        # M5 ball plungers, self-threading (4.3 mm)
+        x, z = PLUNGER_R * math.cos(math.radians(a)), ZP + PLUNGER_R * math.sin(math.radians(a))
+        cut.append(C(PLUNGER_HOLE, (x, BY - 0.1, z), (x, HUB_FACE + 0.1, z)))
+        cut.append(K(PLUNGER_HOLE + 0.4, PLUNGER_HOLE, (x, BY - 0.01, z), (x, BY + 0.4, z)))     # lead-in at the back
     for a in (45, 135, 225, 315):
         x, z = 17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, BY - 0.1, z), (x, BY + 4.1, z)))
@@ -678,8 +815,80 @@ def hub_right():
            B(-5, 5, HUB_FACE - 9.4, HUB_FACE + 0.2, ZP + 3.1, ZP + 5))
     cut.append(dh)
     ys = (BY + 4.0 + HUB_FACE) / 2.0
-    cut.append(C(1.3, (0, ys, ZP + 2.5), (0, ys, ZP + 13.1)))                    # M3 x 10 set screw, self-tapping (2.6 mm)
+    cut.append(C(1.3, (0, ys, ZP + 2.5), (0, ys, ZP + 13.1)))                    # S2: M3 x 12 set screw, self-tapping (2.6 mm)
+    a = math.radians(HUB_S2B_DEG)                                                # S2b: M3 x 10, self-tapping (2.6 mm)
+    cut.append(C(1.3, (3.5 * math.cos(a), ys, ZP + 3.5 * math.sin(a)), (13.1 * math.cos(a), ys, ZP + 13.1 * math.sin(a))))
     return D(s, *cut)
+
+
+def drum():
+    """H23 (12-19 evening): drum ring of the bias cord, slid onto the hub boss after S1 is tight and before the head goes
+    into the towers. A C ring (DRUM_ARC) keyed on the rib of the hub; loose pockets over three S1 pan heads; the cord
+    groove (floor r GROOVE_R, 45 deg roof on the +y side) ends at a block whose slit takes the cord, and the stopper knot
+    of the cord sits on the 112 deg face of the block in the opening. The cord pull presses the ring onto the boss and the
+    key, so it cannot rattle; along y it stays between the hub flange (0.1 mm) and the tower wall (0.9 mm)."""
+    r0, r1 = DRUM_R
+    y0, y1 = DRUM_Y
+    a0, a1 = DRUM_ARC
+    prof = [(r0, y0), (r1, y0), (r1, GROOVE_Y[0]), (GROOVE_R, GROOVE_Y[0]), (GROOVE_R, GROOVE_Y[1]),
+            (r1, GROOVE_Y[1] + (r1 - GROOVE_R)), (r1, y1), (r0, y1)]
+    ring = cq.Workplane("XY").polyline(prof).close().revolve(360.0, (0, 0, 0), (0, 1, 0)).val().translate(cq.Vector(0, 0, ZP))
+    full = D(C(r1, (0, y0, ZP), (0, y1, ZP)), C(r0, (0, y0 - 1.0, ZP), (0, y1 + 1.0, ZP)))
+    s = U(ring.intersect(sector(a0 + DRUM_END, a1, y0 - 1.0, y1 + 1.0)), full.intersect(sector(a0, a0 + DRUM_END + 0.01, y0 - 1.0, y1 + 1.0)))
+    cut = [about_axis(B(r0 - 0.3, KEY_R + 0.25, y0 - 0.1, y1 + 0.1, ZP - KEY_W / 2.0 - 0.15, ZP + KEY_W / 2.0 + 0.15), KEY_DEG)]
+    for a in (135, 225, 315):
+        x, z = 17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))
+        cut.append(C(S1_POCKET_R, (x, y0 - 0.1, z), (x, S1_POCKET_Y, z)))
+    slit = D(C(r1 + 1.0, (0, SLIT[1], ZP), (0, SLIT[2], ZP)), C(SLIT[0], (0, SLIT[1] - 0.1, ZP), (0, SLIT[2] + 0.1, ZP)))
+    cut.append(slit.intersect(sector(a0 - 2.0, a0 + DRUM_END + 0.5, SLIT[1] - 0.1, SLIT[2] + 0.1)))
+    return D(s, *cut)
+
+
+def cord_path(deg=0.0):
+    """Centre line of the bias cord at nod deg (design values): list of (name, points). On the drum from the end block to
+    the tangent point at 180 deg (world), straight down to pulley 1, a quarter round it, along -x to pulley 2, a quarter
+    round it, along -y to the near hook of the spring. Used by check_part_geometry.py and weight_torque_tipover.py."""
+    out = []
+    a_knot = DRUM_ARC[0] - deg                                                  # world angle of the knot face
+    n = 24
+    arc = [(CORD_R * math.cos(math.radians(a_knot + (180.0 - a_knot) * i / n)), CORD_Y,
+            ZP + CORD_R * math.sin(math.radians(a_knot + (180.0 - a_knot) * i / n))) for i in range(n + 1)]
+    out.append(("drum", arc))
+    out.append(("drop", [(-CORD_R, CORD_Y, ZP), (-CORD_R, PUL_Y, PUL1[2])]))
+    q1 = [(PUL1[0] + PUL_R * math.cos(math.radians(-90.0 * i / 8)), PUL_Y, PUL1[2] + PUL_R * math.sin(math.radians(-90.0 * i / 8)))
+          for i in range(9)]
+    out.append(("pulley 1", q1))
+    out.append(("run -x", [(PUL1[0], PUL_Y, CORD_Z), (PUL2[0], PUL_Y, CORD_Z)]))
+    q2 = [(PUL2[0] + PUL_R * math.cos(math.radians(90.0 + 90.0 * i / 8)), PUL2[1] + PUL_R * math.sin(math.radians(90.0 + 90.0 * i / 8)),
+           CORD_Z) for i in range(9)]
+    out.append(("pulley 2", q2))
+    out.append(("run -y", [(SPRING_X, PUL2[1], CORD_Z), (SPRING_X, spring_hook_y(deg), CORD_Z)]))
+    return out
+
+
+def spring_stretch(deg):
+    """Extension of the spring beyond its free length at nod deg (mm): zero at -NOD_MAX (the cord is tied so that the
+    spring just starts to pull there), CORD_R x angle above it."""
+    return CORD_R * math.radians(deg + NOD_MAX)
+
+
+def spring_hook_y(deg):
+    """y of the near hook of the spring (the cord end) at nod deg, with the far hook on the first anchor hole."""
+    return ANCHOR_Y[0] + SPRING[2] + spring_stretch(deg)
+
+
+def gap_gauge():
+    """T1 (tool, 12-19 evening): a GAUGE_T (0.8 mm) strip that stands between the hub face and the tower wall at x -11..-5 while S2
+    and S2b are tightened (assembly guide F8), with a handle above the tower top. Clear of the ball plungers and the S2
+    head. Not part of the receiver: kept out of all_world()."""
+    strip = B(-11.0, -5.0, HUB_FACE, HUB_FACE + GAUGE_T, ZP + 1.0, TOWER_R_TOP + 6.0)
+    handle = B(-20.0, 4.0, HUB_FACE - 2.0, HUB_FACE + GAUGE_T, TOWER_R_TOP + 6.0 - 0.01, TOWER_R_TOP + 20.0, rz=0.0)
+    s = U(strip, handle)
+    try:                                                                         # mark it, so that it is not taken for scrap
+        s = D(s, text(f"{GAUGE_T:.1f}", 6.0, 0.6, (-8.0, HUB_FACE - 2.0 + 0.5, TOWER_R_TOP + 13.0), plane="XZ"))
+    except Exception:
+        pass
+    return s
 
 
 def trunnion_left():
@@ -783,6 +992,21 @@ def _fin_slot(k):
     return place_ring(U(a, b), k)
 
 
+def _slot_ribs(ks, z0, z1):
+    """12-19: two ribs in each fin slot on the tab-side face (away from the film pocket), near the inner and the outer
+    edge of the fin, reaching SLOT_RIB into the 0.15 mm gap: the fin is pressed onto the film-side wall and cannot
+    rattle in its slot. Cut to the plate thickness."""
+    out = []
+    slab = C(PLATE_R + 1.0, (0, 0, z0), (0, 0, z1))
+    for k in ks:
+        sg = 1.0 if k % 2 == 0 else -1.0             # film on -t (upper fins) / +t (lower fins): ribs on the other face
+        t0 = sg * (FIN_T / 2 + 0.15 - SLOT_RIB)
+        t1 = sg * (FIN_T / 2 + 0.15 + 0.3)
+        for (u0, u1) in ((FIN_R0 + 0.6, FIN_R0 + 2.6), (FIN_R1 - 2.6, FIN_R1 - 0.6)):
+            out.append(place_ring(B(u0, u1, min(t0, t1), max(t0, t1), -FIN_Z - 20, FIN_Z + 10), k).intersect(slab))
+    return out
+
+
 def _common_holes(z0, z1, tenon=False):
     cut = [B(-48.5, -41.5, -14.5, -8.0, z0 - 1, z1 + 1)]                              # cable bundle
     for y0, y1 in RAILS:
@@ -806,7 +1030,7 @@ def _bosses(tier, z_plate_bottom):
     return add, cut
 
 
-def upper_plate():
+def upper_plate(press=True):
     """H9: upper ring plate r 70, z 36..39: slanted slots for the 8 upper fins (even k, +45 deg) with film-side relief,
     bundle hole, rail tenon slots, post screws (countersunk from the top), 3 bosses for the twist ring.
     Printed upside down (top face on the bed: smooth for the cables)."""
@@ -817,10 +1041,11 @@ def upper_plate():
     for i in range(len(POST_PTS)):
         tx, ty = post_screws(i)[2]
         cut.append(csink(tx, ty, UP_Z1, down=True, depth=4.0))
-    return D(s, *cut)
+    s = D(s, *cut)
+    return U(s, *_slot_ribs(range(0, 16, 2), UP_Z0, UP_Z1)) if press else s
 
 
-def lower_plate():
+def lower_plate(press=True):
     """H16: lower ring plate r 70, z -44..-41: slanted slots for the 8 lower fins (odd k, -45 deg) with film-side relief;
     the column passes its centre; it rests on the post shoulders and is screwed to them (countersunk from the top);
     3 bosses for the twist ring. Printed upside down."""
@@ -834,15 +1059,19 @@ def lower_plate():
         cut.append(B(b[0], b[1], b[2], b[3], LO_Z0 - 1, LO_Z1 + 1))
         sx, sy = post_screws(i)[1]
         cut.append(csink(sx, sy, LO_Z1, down=True, depth=4.0))
-    return D(s, *cut)
+    s = D(s, *cut)
+    return U(s, *_slot_ribs(range(1, 16, 2), LO_Z0, LO_Z1)) if press else s
 
 
-def lock_ring(tier, opened=False):
+def lock_ring(tier, opened=False, crush=True):
     """H17 (upper, tier 1) / H18 (lower, tier -1): twist ring under a ring plate. Each of its 8 tabs carries a diamond
     peg that enters the tangential hole of a fin tail when the ring is turned by TWIST (upper: clockwise seen from above,
     lower: counter-clockwise). Its 3 screw holes are arc slots: the plastic M3 x 10 (from below into the plate bosses)
     hold the ring loosely while the fins go in, then the ring is turned and the screws are tightened. The pegs stop the
-    fin both ways along its slanted axis; the ear on the plate top sets its height. opened=True: before the turn."""
+    fin both ways along its slanted axis; the ear on the plate top sets its height. opened=True: before the turn.
+    12-19: crush=True (as printed): the root of each peg is PEG_DZ high (the hole is r 1.5), so it presses 0.2 mm into
+    the top and the bottom of the fin hole and the fin cannot move along its axis (it could lift 0.57 mm). The tip keeps
+    PEG_D and a PEG_LEAD taper joins them. crush=False gives the old peg for the clearance sweep of the twist."""
     zt = RING_TOP[tier]
     s = D(C(RING_R[1], (0, 0, zt - RING_T), (0, 0, zt)), C(RING_R[0], (0, 0, zt - RING_T - 1), (0, 0, zt + 1)))
     ks = range(0, 16, 2) if tier > 0 else range(1, 16, 2)
@@ -860,7 +1089,16 @@ def lock_ring(tier, opened=False):
     tab = YZ([(yf0, z0), (yfar, z0), (yfar, z1), (yf1, z1)], LOCK_U - 3.0, LOCK_U + 3.0)
     yp = yface(zh)
     q = [(LOCK_U - PEG_D, zh), (LOCK_U, zh - PEG_D), (LOCK_U + PEG_D, zh), (LOCK_U, zh + PEG_D)]
-    peg = cq.Workplane("XZ").polyline(q).close().extrude(-PEG_L - 0.3).val()   # along +y from y = 0
+    if crush:
+        ln = PEG_L + 0.3
+
+        def dia(y, hz):
+            return [cq.Vector(LOCK_U - PEG_D, y, zh), cq.Vector(LOCK_U, y, zh - hz), cq.Vector(LOCK_U + PEG_D, y, zh),
+                    cq.Vector(LOCK_U, y, zh + hz)]
+        w0, w1, w2 = (cq.Wire.makePolygon(dia(y, hz), close=True) for y, hz in ((0.0, PEG_DZ), (ln - PEG_LEAD, PEG_DZ), (ln, PEG_D)))
+        peg = U(cq.Solid.makeLoft([w0, w1], True), cq.Solid.makeLoft([w1, w2], True))  # along +y from y = 0
+    else:
+        peg = cq.Workplane("XZ").polyline(q).close().extrude(-PEG_L - 0.3).val()   # along +y from y = 0
     if sg > 0:
         peg = peg.mirror("XZ").translate(cq.Vector(0, yp + 0.3, 0))           # toward -y from the tab face
     else:
@@ -878,14 +1116,22 @@ def lock_ring(tier, opened=False):
     return s
 
 
-def centre_strip():
+def centre_strip(press=True):
     """H15: centre strip z -4..-1 (where the old ring plate was): holds the centre fin on the column top; the
-    reference cable runs on it along the spine to the bundle."""
+    reference cable runs on it along the spine to the bundle. 12-19: 3 crush ribs in the r 8.15 hole (column r 8)."""
     x0, x1, y0, y1 = STRIP
     s = B(x0, x1, y0, y1, PLATE_Z0, PLATE_Z1, rz=4.0)
     cut = [C(8.15, (0, 0, PLATE_Z0 - 1), (0, 0, PLATE_Z1 + 1)),
            B(-1.05, 1.05, -7.15, 7.15, PLATE_Z0 - 1, PLATE_Z1 + 1)] + _common_holes(PLATE_Z0, PLATE_Z1)
-    return D(s, *cut)
+    s = D(s, *cut)
+    return U(s, *col_ribs(8.15, PLATE_Z0 + 0.5, PLATE_Z1)) if press else s
+
+
+def col_ribs(r_hole, z0, z1, rr=0.6):
+    """12-19: three vertical crush ribs (0, 120, 240 deg) that reach COL_RIB into a column hole of radius r_hole."""
+    rc = r_hole - COL_RIB + rr
+    return [C(rr, (rc * math.cos(math.radians(a)), rc * math.sin(math.radians(a)), z0),
+              (rc * math.cos(math.radians(a)), rc * math.sin(math.radians(a)), z1)) for a in (0.0, 120.0, 240.0)]
 
 
 def fin(k, lower=None):
@@ -1167,6 +1413,17 @@ def plinth_tray():
     cut.append(B(-25.2, 25.2, TOWER_R_Y1 - 0.1, PL_Y1 + 1, zf, DECK_Z0 + 0.1))   # end wall opening, closed by B3
     cut.append(B(PL_X - PL_WALL - 0.5, PL_X + 0.5, SW_Y - SW_CUT_Y / 2, SW_Y + SW_CUT_Y / 2,
                  SW_Z - SW_CUT_Z / 2, SW_Z + SW_CUT_Z / 2))                       # power switch (rocker up = on)
+    b_add, b_cut = bias_seats(zf)
+    add += b_add
+    cut += b_cut
+    # 12-19 evening: two cable-tie points on the floor, so that no wire of the base can rattle or wander toward the bias
+    # cord: the motor cable on its way from the motor to the front strip (tunnel along y), its coiled slack (along x)
+    for (x, y), along in ((TIE_P4, "y"), (TIE_COIL, "x")):
+        add.append(B(x - 4.5, x + 4.5, y - 4.5, y + 4.5, zf - 0.1, zf + 3.4))
+        if along == "y":
+            cut.append(B(x - 1.9, x + 1.9, y - 4.6, y + 4.6, zf + 0.6, zf + 2.2))
+        else:
+            cut.append(B(x - 4.6, x + 4.6, y - 1.9, y + 1.9, zf + 0.6, zf + 2.2))
     s = U(s, *add).intersect(env)                                                # nothing pokes out of the envelope
     s = D(s, *cut)
     s = U(s, *post_add)
@@ -1179,29 +1436,107 @@ def plinth_tray():
     return s
 
 
-def bank_sleeve():
-    """B6: frame that keeps the 70 x 109 x 28 mm power bank at the door end of the bay: side walls fill the gaps to the
-    bay walls, a bar stops the bank at its far end, two legs reach the bay end wall; the battery door's pegs stop it
-    toward the door. Loose in the bay (the door end of the side walls stays clear of the cable notches)."""
+def bias_seats(zf):
+    """12-19 evening: seats of the bias cord in the tray B1 (lists to add and to cut). Pulley 1 (623VV, axle along y)
+    between the bay end wall and a cheek: its M3 x 12 countersunk axle goes in from the bay side (a 1 mm boss on the
+    wall) and threads itself into the cheek; 4.6 mm collars touch only the inner ring. Pulley 2 (623VV, upright) on a
+    post with a collar; its M3 x 10 pan head + washer goes in from above (before the deck). The anchor block takes the
+    far hook of the spring on an M3 x 10 pan head + large washer, in one of three holes (ANCHOR_Y)."""
+    add, cut = [], []
+    x1, z1 = PUL1[0], PUL1[2]
+    yb0, yb1 = PUL_Y - PUL_B / 2.0, PUL_Y + PUL_B / 2.0                          # bearing faces 84.53, 88.53
+    yw = BAY_Y1 + 2.0                                                            # +y face of the bay end wall (84.0)
+    ch = (x1 - 8.5, x1 + 8.5)                                                    # cheek x -35..-18
+    add.append(B(ch[0], ch[1], yb1 + 0.3, PUL1_CHEEK_Y1, zf - 0.1, DECK_Z0 - 2.0))              # +y cheek
+    add.append(B(ch[0], ch[1], yw - 0.01, yb1 + 0.31, zf - 0.1, z1 - PUL_D / 2.0 - 1.3))       # block under the bearing
+    add.append(C(2.3, (x1, yw - 0.01, z1), (x1, yb0, z1)))                                     # collars on the inner ring
+    add.append(C(2.3, (x1, yb1, z1), (x1, yb1 + 0.31, z1)))
+    add.append(C(4.5, (x1, BAY_Y1 - PUL1_BOSS, z1), (x1, BAY_Y1 + 0.01, z1)))                  # boss on the bay side
+    yh = BAY_Y1 - PUL1_BOSS                                                      # head face of the axle screw (81.0)
+    cut.append(K(3.3, 1.7, (x1, yh - 0.01, z1), (x1, yh + 1.6, z1)))                           # countersink (as S6)
+    cut.append(C(1.7, (x1, yh - 0.1, z1), (x1, yb0 + 0.1, z1)))
+    cut.append(C(1.3, (x1, yb1 - 0.1, z1), (x1, yh + 13.0, z1)))                               # pilot; the screw ends at yh + 12
+    x2, y2 = PUL2
+    zc = CORD_Z - PUL_B / 2.0                                                    # underside of pulley 2
+    add.append(U(C(PUL2_POST_R, (x2, y2, zf - 0.1), (x2, y2, zc - 0.3)),
+                 K(PUL2_POST_R + 3.0, PUL2_POST_R, (x2, y2, zf - 0.1), (x2, y2, zf + 3.0)),
+                 C(2.3, (x2, y2, zc - 0.31), (x2, y2, zc))))
+    cut.append(C(1.3, (x2, y2, zc - 9.0), (x2, y2, zc + 0.1)))
+    ya, yz = ANCHOR_Y[0] + 4.0, ANCHOR_Y[-1] - 4.0
+    add.append(B(SPRING_X - 5.0, SPRING_X + 5.0, yz, ya, zf - 0.1, ANCHOR_TOP))
+    for y in ANCHOR_Y:
+        cut.append(C(1.3, (SPRING_X, y, ANCHOR_TOP - 11.0), (SPRING_X, y, ANCHOR_TOP + 0.1)))
+    return add, cut
+
+
+def bank_leaves():
+    """12-19 night: the four leaves in the top of B6: (x centre, root y, post centre y, direction) for each."""
+    lw, la, _ = BANK_LEAF
+    out = []
+    for sx in (-1, 1):
+        for (yr, sgn) in ((BANK_Y0 + 3.6, 1.0), (BANK_Y0 + BANK[1] - 1.4, -1.0)):     # roots on the end bars of the top
+            out.append((sx * BANK_LEAF_X, yr, yr + sgn * la, sgn))
+    return out
+
+
+def bank_sleeve(press=True):
+    """B6: frame round the 70 x 109 x 28 mm power bank at the door end of the bay. 12-19 night: it reaches from the bay
+    floor (0.2 mm over it) to the deck underside and is printed upside down (its top on the bed). The bank (about 350 g,
+    the heaviest loose part) is held by springs instead of gaps (before: 7 mm over its top, so it could jump): four
+    leaves in the top press a post each onto the bank top (BANK_LEAF[2] = 0.8 mm), so the bank is pressed onto the bay
+    floor and the frame is pressed up against the deck by the same force (it hangs 0.2 mm over the floor). The leaves
+    bend up into shallow pockets of the deck B2 (DECK_POCKET). The side walls keep 0.8 mm to the bank (it is held there
+    by the friction of the press). The posts have 45 deg ends along y, so the bank still slides in and out by the door.
+    press=False: the posts just touch the bank top (clearance checks)."""
     zf = PL_Z0 + PL_FLOOR
+    zt = DECK_Z0                                         # top of the frame = deck underside
     w, l, h = BANK
-    g = 0.8                                              # 12-03: 0.8 mm (was 0.3) so that a bank 1 mm over its drawing fits
+    g = 0.8
     xb, xw = w / 2.0 + g, BAY_X - 0.3                    # bank side + gap, bay wall - gap
     y0, yb = BANK_Y0 - g, BANK_Y0 + l + g                # bank port end, far end
     yend = BAY_Y1 - 0.3
-    parts_ = [B(sx * xb if sx > 0 else -xw, xw if sx > 0 else -xb, y0, 70.0, zf, zf + 20.0) for sx in (-1, 1)]
-    parts_.append(B(-xw, xw, yb, yb + 2.0, zf, zf + 20.0))                                 # stop bar
-    parts_ += [B(sx * 16.0 if sx > 0 else -20.0, 20.0 if sx > 0 else -16.0, yb + 1.9, yend - 1.9, zf, zf + 10.0)
-               for sx in (-1, 1)]                                                          # legs
-    parts_.append(B(-24.0, 24.0, yend - 2.0, yend, zf, zf + 20.0))                         # end bar
+    ft = 2.0                                             # thickness of the top
+    lw, la, dtop = BANK_LEAF
+    zb = zf + 0.2                                        # foot of the walls
+    xr = 27.6                                            # inner edge of the long bands of the top (over the bank's edge)
+    parts_ = [B(xr, xw, y0, yb + 2.0, zt - ft, zt), B(-xw, -xr, y0, yb + 2.0, zt - ft, zt),    # long bands
+              B(-xw, xw, y0, BANK_Y0 + 3.6, zt - ft, zt),                                    # door-end bar (leaf roots)
+              B(-xw, xw, BANK_Y0 + l - 1.4, yb + 2.0, zt - ft, zt),                          # far-end bar (leaf roots)
+              B(-xw, xw, -34.0, -30.0, zt - ft, zt)]                                         # middle bar
+    for sx in (-1, 1):
+        parts_.append(B(xb if sx > 0 else -xb - 1.6, xb + 1.6 if sx > 0 else -xb, y0, yb + 2.0, zb, zt))   # side walls
+        for yy in (y0 + 1.0, -32.0, yb - 2.0):                                   # ribs out to the bay wall
+            parts_.append(B(xb + 1.59 if sx > 0 else -xw, xw if sx > 0 else -xb - 1.59, yy - 1.0, yy + 1.0, zb, zt))
+        parts_.append(B(16.0 if sx > 0 else -24.0, 24.0 if sx > 0 else -16.0, yb + 1.9, yend, zt - ft, zt))   # top legs
+    parts_.append(B(-xw, xw, yb, yb + 2.0, zb, zt))                              # stop bar at the far end of the bank
+    parts_.append(B(-24.0, 24.0, yend - 2.0, yend, zt - ft, zt))                 # end bar on the bay end wall (top only)
     s = U(*parts_)
-    for sx in (-1, 1):                                                           # lighten the side walls
-        for k in range(5):
-            yc = y0 + 18.0 + 30.0 * k
-            if yc + 9.0 < 69.0:
-                s = D(s, B(sx * xb - 1 if sx > 0 else -xw - 1, xw + 1 if sx > 0 else -xb + 1, yc - 9.0, yc + 9.0,
-                           zf + 5.0, zf + 15.0))
+    # the four leaves: 2 mm strips in the top, root on an end bar, post near the free end
+    for (xc, yr, yp, sgn) in bank_leaves():
+        ye = yp + sgn * 3.0                                                      # free end (the post ends there)
+        ya_, yz_ = min(yr, ye), max(yr, ye)
+        s = U(s, B(xc - lw / 2.0, xc + lw / 2.0, ya_, yz_, zt - ft, zt))
+        zp = zf + h - (dtop if press else 0.0)                                   # bottom of the post
+        post = YZ([(yp - 3.0, zt - ft + 0.01), (yp + 3.0, zt - ft + 0.01), (yp + 3.0, zp + 2.0), (yp + 1.0, zp),
+                   (yp - 1.0, zp), (yp - 3.0, zp + 2.0)], xc - 3.0, xc + 3.0)     # 45 deg ends along y
+        s = U(s, post)
+        # slots round the leaf (0.8 mm), so that it hangs from its root only
+        for (x0_, x1_) in ((xc - lw / 2.0 - 0.8, xc - lw / 2.0), (xc + lw / 2.0, xc + lw / 2.0 + 0.8)):
+            s = D(s, B(x0_, x1_, min(yr + sgn * 0.01, ye + sgn * 0.8), max(yr + sgn * 0.01, ye + sgn * 0.8), zt - ft - 1.0, zt + 1.0))
+        s = D(s, B(xc - lw / 2.0 - 0.8, xc + lw / 2.0 + 0.8, min(ye, ye + sgn * 0.8), max(ye, ye + sgn * 0.8),
+                   zt - ft - 1.0, zt + 1.0))
     return s
+
+
+def deck_pockets():
+    """12-19 night: pockets in the deck underside over the outer half of each leaf of B6 (DECK_POCKET deep), so that the
+    leaf can bend up by its press and the tolerances (it lies flush with the deck underside)."""
+    lw, la, _ = BANK_LEAF
+    out = []
+    for (xc, yr, yp, sgn) in bank_leaves():
+        ya_, yz_ = sorted((yr + sgn * la * 0.45, yp + sgn * 4.5))
+        out.append(B(xc - lw / 2.0 - 1.5, xc + lw / 2.0 + 1.5, ya_, yz_, DECK_Z0 - 0.1, DECK_Z0 + DECK_POCKET))
+    return out
 
 
 def _flare(x_face, sgn, y0, y1, z_base=None, r=FLARE_R):
@@ -1251,7 +1586,11 @@ def deck_towers():
     # gearbox pocket (58 x 40 profile + 0.3), relief for the bosses on its mounting face, shaft hole
     cut.append(B(-GB_POCKET_X, GB_POCKET_X, GB_PLANE, TOWER_R_Y1 + 1, GB_BOT - 0.3, GB_TOP + GB_ROOF_GAP))   # roof is a 40 mm bridge: room for sag
     cut.append(B(-12.5, 12.5, GB_PLANE - 2.7, GB_PLANE + 0.1, ZP - 23.9, ZP + 6.3))
-    cut.append(C(5.0, (0, TOWER_R_Y0 - 1, ZP), (0, GB_PLANE + 0.1, ZP)))           # output shaft passes the wall
+    # 12-19: the output shaft rests in the wall (right bearing of the nod axis; it was a 10 mm hole that it hung in)
+    tp = SHAFT_BRG_R / math.sqrt(2.0)
+    cut.append(C(SHAFT_BRG_R, (0, TOWER_R_Y0 - 1, ZP), (0, GB_PLANE + 0.1, ZP)))
+    cut.append(XZ([(-tp, ZP + tp), (0.0, ZP + 2.0 * tp), (tp, ZP + tp), (0.0, ZP)], TOWER_R_Y0 - 1, GB_PLANE + 0.1))
+    cut.append(K(SHAFT_BRG_R, SHAFT_BRG_R + SHAFT_BRG_CH + 0.01, (0, GB_PLANE - 2.7 - SHAFT_BRG_CH, ZP), (0, GB_PLANE - 2.69, ZP)))
     # motor cavity (through the deck into the tray). 12-15 (GC-01): full width up to MOTOR_CAV_Z[0], then 45 deg in to
     # the pocket width beside the gearbox; full width up to MOTOR_CAV_Z[1] under the wall in front of the gearbox
     mz0, mz1 = MOTOR_CAV_Z
@@ -1262,8 +1601,15 @@ def deck_towers():
     # cover screws into the tower walls (nuts from the inside of the pocket walls)
     for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):   # M3 self-tapping
         cut.append(C(1.4, (x, TOWER_R_Y1 - 10.0, z), (x, TOWER_R_Y1 + 0.1, z)))
-    # left tower: lower half of the bearing, cap screws (nuts slid in from the front), wire channel into the front strip
-    cut.append(C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)))
+    # 12-19 evening: the bias cord drops through the cavity 1.24 mm from its -x wall; 1 mm more room there
+    cut.append(B(-24.0, MOTOR_CAV[0] + 0.01, MOTOR_CAV[2], TOWER_R_Y0 + 0.1, DECK_Z0 - 1, GB_BOT - 0.2))
+    # left tower: lower half of the bearing, cap screws (nuts slid in from the front), wire channel into the front strip.
+    # 12-19 evening: the lower half is a V of two flats at +-V_HALF from the bottom, tangent to r 9.0 (the trunnion r 9 rests
+    # on two lines; the ball plunger in the cap B5 presses it down), so the 0.2 mm of the 9.2 mm bore cannot rattle
+    tv = 9.0 / math.cos(math.radians(V_HALF))
+    vreg = XZ([(0.0, ZP - tv), (30.0, ZP - tv + 30.0 * math.tan(math.radians(V_HALF))), (30.0, ZP + 30.0), (-30.0, ZP + 30.0),
+               (-30.0, ZP - tv + 30.0 * math.tan(math.radians(V_HALF)))], TOWER_L_Y0 - 1, TOWER_L_Y1 + 1)
+    cut.append(C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)).intersect(vreg))
     for x in (-16.0, 16.0):
         cut.append(C(1.7, (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP - 14.0), (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP + 0.1)))
         cut.append(B(x - 2.85, x + 2.85, (TOWER_L_Y0 + TOWER_L_Y1) / 2 - 3.2, TOWER_L_Y1 + 0.1, ZP - 9.5, ZP - 6.8))   # 12-12: 3.2 (was 2.85)
@@ -1280,7 +1626,23 @@ def deck_towers():
     for (x, y) in BOSS_PTS:
         cut.append(C(1.7, (x, y, DECK_Z0 - 1), (x, y, DECK_Z1 + 1)))
         cut.append(K(1.7, 3.3, (x, y, DECK_Z1 - 1.6), (x, y, DECK_Z1 + 0.01)))
-    return D(s, *cut)
+    cut += deck_pockets()                                       # 12-19 night: room for the leaves of B6 to bend up
+    s = D(s, *cut)
+    # 12-19: crush ribs on the side walls of the gearbox pocket. A 0.6 mm flat top (on the 0.2 mm layers a pointed rib
+    # would touch the body with one layer only) and 45 deg flanks (they print on the vertical wall without support); the
+    # body is pushed in from the open side past a 4 mm lead-in and then stands without a gap
+    ribs = []
+    ya, yb, yc = GB_RIB_Y
+    for sx in (-1, 1):
+        w = sx * GB_POCKET_X
+        for z in GB_RIB_Z:
+            h = GB_RIB_FLAT / 2.0
+            r = XZ([(w + sx * 0.2, z - h - GB_RIB_H - 0.2), (w - sx * GB_RIB_H, z - h), (w - sx * GB_RIB_H, z + h),
+                    (w + sx * 0.2, z + h + GB_RIB_H + 0.2)], ya, yc)
+            lead = XY([(w - sx * (GB_RIB_H + 0.1), yb), (w - sx * GB_RIB_H, yb), (w, yc), (w, yc + 0.1),
+                       (w - sx * (GB_RIB_H + 0.1), yc + 0.1)], z - 1.0, z + 1.0)
+            ribs.append(D(r, lead))
+    return U(s, *ribs)
 
 
 def groove_cover():
@@ -1313,10 +1675,15 @@ def groove_cover():
 
 
 def tower_cap():
-    """B5: upper half of the left tower (pillow-block cap); 2 x M3 x 20 down into nuts in the lower half."""
+    """B5: upper half of the left tower (pillow-block cap); 2 x M3 x 20 down into nuts in the lower half.
+    12-19 evening: an M5 x 8 ball plunger, screwed in from the top at x 0, presses the trunnion into the V of the lower
+    half (B2), so the left bearing has no play; it can be set from above at any time (hex key)."""
     s = D(U(B(-22.0, 22.0, TOWER_L_Y0, TOWER_L_Y1, ZP, ZP + 8.0), C(22.0, (0, TOWER_L_Y0, ZP), (0, TOWER_L_Y1, ZP))),
           B(-30, 30, TOWER_L_Y0 - 1, TOWER_L_Y1 + 1, ZP - 30, ZP))
-    cut = [C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP))]
+    yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
+    cut = [C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)),
+           C(PLUNGER_HOLE, (0, yc, ZP + 8.0), (0, yc, ZP + 22.1)),
+           K(PLUNGER_HOLE + 0.4, PLUNGER_HOLE, (0, yc, ZP + 22.01), (0, yc, ZP + 21.6))]
     for x in (-16.0, 16.0):
         yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
         cut.append(C(1.7, (x, yc, ZP - 0.1), (x, yc, ZP + 22.0)))
@@ -1435,6 +1802,7 @@ PARTS = {
     "H2_box_lid": (box_lid, "head", ("x", 180), 1),
     "H3_sp16t_bridge": (sp16t_bridge, "head", None, 1),
     "H4_hub_right": (hub_right, "head", ("x", 90), 1),
+    "H23_drum": (drum, "head", ("x", 90), 1),                  # 12-19 evening: bias cord drum on the hub boss
     "H5_trunnion_left": (trunnion_left, "head", ("x", -90), 1),
     "H6_trunnion_clip": (trunnion_clip, "head", ("x", 90), 1),
     "H7_column": (column, "head", ("x", 180), 1),
@@ -1453,9 +1821,10 @@ PARTS = {
     "B3_tower_cover": (tower_cover, "base", ("x", -90), 1),
     "B5_tower_cap": (tower_cap, "base", ("x", 90), 1),
     "B4_battery_door": (battery_door, "base", ("x", 90), 1),
-    "B6_bank_sleeve": (bank_sleeve, "base", None, 1),
+    "B6_bank_sleeve": (bank_sleeve, "base", ("x", 180), 1),   # 12-19 night: printed on its top (leaves on the bed)
     "B8_groove_cover": (groove_cover, "base", ("x", 90), 1),
     "W1_wall_bracket": (wall_bracket, "wall", ("y", -90), 1),
+    "T1_gap_gauge": (gap_gauge, "tool", ("x", -90), 1),        # 12-19 evening: tool for F8, not part of the receiver
 }
 
 
@@ -1469,7 +1838,7 @@ def flat_for_print(shape, turn):
 
 def all_world():
     """Every printed part in the world frame at nod 0: {name: shape} (fins, rails, posts, spacers expanded)."""
-    out = {n: f() for n, (f, g, t, c) in PARTS.items()}
+    out = {n: f() for n, (f, g, t, c) in PARTS.items() if g != "tool"}
     out["H22_cover_soffit_back"] = cover_soffit(-1)
     for i, r in enumerate(rails()):
         out[f"H8_rail_{i + 1}"] = r

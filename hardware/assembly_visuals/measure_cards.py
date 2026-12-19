@@ -173,8 +173,8 @@ def sections(M):
         D((0.0, gy0, zp + 4.0), (0.0, 79.5, zp + 4.0), "③ 15", off=(0, 0, 9.0)),
         D((-20.0, gy1, gbot), (20.0, gy1, gbot), "④ 40", off=(0, 7.0, 0))],
         ["① 몸 두께 30.8 mm", "② 축 가운데 → 먼 끝 20.2 mm", "③ 출력축 길이 15 mm(지름 8 mm, D 평면까지 7 mm)",
-         "④ 몸 너비 40 mm(칸 40.5 mm)"],
-        "02판 구동 탑 칸(천장 틈 1.2 mm)과 허브(H4)", "칸 · 허브를 고쳐 02판을 다시 만든다",
+         "④ 몸 너비 40 mm(칸 40.5 mm, 옆벽 눌림 돌기 사이 39.7 mm. 39.8 ~ 40.2 mm면 그대로)"],
+        "02판 구동 탑 칸(천장 틈 1.2 mm, 옆벽 눌림 돌기), 탑 벽 축받이(8.2 mm)와 허브(H4)", "칸 · 허브를 고쳐 02판을 다시 만든다(몸 너비가 다르면 눌림 돌기 높이)",
         ctx=["B2_deck_towers"], frame=["gearbox", "dshaft"], az=230.0, el=18.0)]
     mlo, mhi = bb("motor")
     mb, mt = gbot - 48.0, gbot
@@ -187,6 +187,18 @@ def sections(M):
          "옆 커넥터는 축과 나란한 쪽(축 쪽이나 그 반대쪽)을 봐야 함(칸 옆 틈 2 mm). 플러그 13.9 × 4.5 × 6 mm. 라벨의 전류 · 토크를 적는다"],
         "02판 모터 칸(46 × 56.5 mm), 배선표의 Vref", "칸을 고쳐 02판을 다시 만든다. Vref는 라벨 전류로 정한다",
         ctx=["gearbox"], frame=["motor"], az=-50.0, el=24.0))
+    plo, phi = bb("BP1")                                        # 12-19 night: ball plunger BP1 in the hub (body along +y)
+    px_, pz_ = (plo[0] + phi[0]) / 2.0, (plo[2] + phi[2]) / 2.0
+    pb, pf = P.HUB_FACE - 8.0, P.HUB_FACE                       # body back / front end (flush with the hub face)
+    cards.append(C("plunger", "볼 플런저 (미스미 C-BPK M5, 3개)", ["BP1"], [
+        D((px_, pb, pz_ + 2.5), (px_, pf, pz_ + 2.5), "① 8", off=(0, 0, 4.0)),
+        D((px_, pf, pz_ - 1.5), (px_, pf + 1.0, pz_ - 1.5), "② 1.0", off=(0, 0, -5.0)),
+        D((px_, pb, pz_ - 2.5), (px_, pb, pz_ + 2.5), "③ M5", off=(0, -4.0, 0))],
+        ["① 몸 길이 8 mm(허브 · 뚜껑 구멍의 깊이)", "② 볼이 몸 끝에서 나온 길이 1.0 mm",
+         "③ M5 나사. 볼을 손끝으로 눌러 끝까지(1 mm) 들어가는지, 놓으면 다시 나오는지"],
+        "02판 허브(H4) · 축받이 뚜껑(B5)의 M5 구멍과 틈 게이지(T1, 0.8 mm)",
+        "나온 길이가 다르면 T1 두께를 (나온 길이 − 0.2) mm로 고쳐 T1만 다시 뽑는다(약 1 g). 허브 · 뚜껑은 그대로",
+        ctx=["H4_hub_right"], frame=["BP1"], az=15.0, el=12.0))
     out.append(("M4", "받으면 잴 것 ④ 02판(덮개판과 탑) 전에", TEXT, cards))
 
     # ---- M5: plate 01 (plinth tray: switch hole, WAGO E pocket, AR marker holders)
@@ -219,6 +231,26 @@ def sections(M):
          "종이에 뽑아 평평한 상자에 붙이고 0.3 · 0.5 · 1 m에서 정면과 30 ~ 45°로 찍어 각도기 값과 견준다(640 × 480과 고해상도)"],
         "01판 표식 받침의 자리와 크기", "잘 안 읽히면 표식 크기 · 간격을 바꿔 01판을 다시 만든다",
         ctx=["B1_plinth_tray"], frame=["marker_10", "marker_11"], az=0.0, el=8.0, sweep=40.0))
+    x1, y1_, z1 = P.PUL1                                         # 12-19 night: pulley 1 (623VV, axle along y)
+    cards.append(C("pulley", "V홈 베어링 623VV (2개)", ["pulley1"], [
+        D((x1, y1_ + 2.0, z1 - 6.0), (x1, y1_ + 2.0, z1 + 6.0), "① 12", off=(0, 5.0, 0)),
+        D((x1, y1_ - 2.0, z1 + 6.0), (x1, y1_ + 2.0, z1 + 6.0), "② 4", off=(0, 0, 4.0)),
+        D((x1, y1_, z1 - 4.5), (x1, y1_, z1 + 4.5), "③ 9", off=(0, -7.0, 0))],
+        ["① 바깥지름 12 mm", "② 너비 4 mm", "③ V홈 바닥 지름 약 9 mm(줄이 감기는 곳). 손으로 돌려 걸림 없이 도는지"],
+        "01판 받침 통의 도르래 자리(배터리 칸 끝 벽과 볼, 뒤쪽 띠 기둥)", "다르면 PUL_*를 고쳐 01판을 다시 뽑는다",
+        ctx=["S11"], frame=["pulley1"], az=15.0, el=15.0))
+    re_ = (P.SPRING[0] - P.SPRING[1]) / 2.0
+    sx_, sy0, sy1 = P.SPRING_X, P.ANCHOR_Y[0] - re_, P.spring_hook_y(-P.NOD_MAX)
+    sz_ = P.ANCHOR_TOP + P.SPRING[1] / 2.0
+    sm = (sy0 + sy1) / 2.0
+    cards.append(C("spring", "인장 스프링 (미스미 C-AWS10-75)", ["spring"], [
+        D((sx_ + re_, sy0, sz_), (sx_ + re_, sy1, sz_), "① 75", off=(9.0, 0, 0)),
+        D((sx_ - P.SPRING[0] / 2.0, sm, sz_), (sx_ + P.SPRING[0] / 2.0, sm, sz_), "② 10", off=(0, 0, 9.0))],
+        ["① 고리 포함 길이 75 mm", "② 바깥지름 10 mm(선 1.2 mm)",
+         "고리에 1 kg을 매달면 약 7 mm 늘어남(처음 힘 5.49 N, 0.60 N/mm로 셈)"],
+        "01판 받침 통 뒤쪽 띠의 스프링 자리와 고정 블록(구멍 3개), 배선표의 Vref",
+        "길이 · 지름이 다르면 SPRING · ANCHOR_*를 고쳐 01판을 다시 뽑는다. 힘이 다르면 Vref를 다시 셈한다",
+        frame=["spring"], az=35.0, el=40.0))
     out.append(("M5", "받으면 잴 것 ⑤ 01판(받침 통) 전에", TEXT, cards))
 
     # ---- M6: plate 11 (bank sleeve, tower cover, groove cover)

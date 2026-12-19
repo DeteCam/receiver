@@ -27,7 +27,12 @@ D  head cover H21 (12-08 exterior, 12-12 skirt): it touches the lid only and kee
 E  every STL is closed (watertight) and fits the 256 mm build volume.
 F  weight, centre of mass, nod torque against the motor, tip-over on the table, load on the wall bracket
    (hardware/cad/weight_torque_tipover.py; calculated from design values and seller data, nothing measured).
-Run: python3 hardware/cad/check_part_geometry.py [A] [B] [C] [D] [E] [F]   (no argument = all; prints a table; exits 1 if a check fails; WARN
+G  rattle (12-19 night, user request: nothing rattles when the receiver is shaken by hand with every screw tight, or
+   when the motor turns): the presses and springs that replace the fit gaps (twist-ring pegs, fin slot ribs, column
+   ribs, soffit pin triangles, splitter ridges, SP16T shelf tongues and board pads, rails, power bank leaves) press
+   by the planned amount on the 0.2 mm layer grid, with the force and the root stress of each spring (PLA E 3.5 GPa,
+   estimates). The bias cord, pulleys, spring, hub plungers and the left V bearing are checked in A (bias_checks).
+Run: python3 hardware/cad/check_part_geometry.py [A] [B] [C] [D] [E] [F] [G]   (no argument = all; prints a table; exits 1 if a check fails; WARN
 lines wait for a decision or a measurement and do not fail). B (the nod sweep) takes most of the time (about 25 min
 on 2 cloud cores)."""
 import math
@@ -268,7 +273,7 @@ def fit_checks(W):
     # 4. twist rings turn from open to locked without touching a fin (pegs slide into the tangential holes)
     hit = 0.0
     for tier in (1, -1):
-        rr = P.lock_ring(tier)
+        rr = P.lock_ring(tier, crush=False)            # 12-19 night: the crush of the pegs is checked in G
         fins = [W[f"H10_fin_{k:02d}"].fuse(films[k]) for k in (range(0, 16, 2) if tier > 0 else range(1, 16, 2))]
         for i in range(0, 9):
             ang = (1.0 if tier > 0 else -1.0) * P.TWIST * i / 8.0
@@ -350,7 +355,7 @@ def fit_checks(W):
         gaps.append(bbox(pin)[4] - P.SH_Z1)
         ring = P.D(P.C(P.LID_PIN_R, (x, y, P.SH_Z1 - 0.5), (x, y, P.SH_Z1)), P.C(1.7, (x, y, P.SH_Z1 - 1), (x, y, P.SH_Z1 + 1)))
         under_.append(shelf.intersect(ring).Volume() / ring.Volume())
-    ok(all(0.1 <= g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
+    ok(all(0.05 <= g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
        f"pillar ends {', '.join(f'{g:.2f}' for g in gaps)} mm over the plate; plate under the pillars {min(under_) * 100:.0f} %")
     layer_checks(W)
 
@@ -698,23 +703,509 @@ def base_fix_checks(W, zf):
        f"tray; nearest W1 to B1 over the shelf {gap:.2f} mm, tray floor over the slot at least 1.9 mm ({floor * 100:.0f} % filled)")
 
 
+def drive_checks(W):
+    """12-19: the nod drive must not rattle. The output shaft rests in the right bearing of the tower wall, the gearbox
+    body is held by four crush ribs, and two set screws clamp the D shaft in the hub H4 with thread to spare."""
+    b2, h4 = W["B2_deck_towers"], W["H4_hub_right"]
+    # (1) right bearing: nothing inside the bore, full material under the shaft over the bearing length, D flat on top
+    y1 = P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH
+    bore = b2.intersect(P.C(P.SHAFT_BRG_R - 0.01, (0, P.TOWER_R_Y0 - 0.1, P.ZP), (0, P.GB_PLANE + 0.1, P.ZP))).Volume()
+    under = b2.intersect(P.B(-1.0, 1.0, P.TOWER_R_Y0, y1, P.ZP - P.SHAFT_BRG_R - 0.4, P.ZP - P.SHAFT_BRG_R - 0.02)).Volume()
+    full = 2.0 * (y1 - P.TOWER_R_Y0) * 0.38
+    flat_edge = 90.0 - math.degrees(math.acos(3.0 / 4.0)) - P.NOD_MAX     # D8 with 7 mm across the flat
+    ok(bore < 0.001 and under > 0.999 * full and flat_edge > 0.0, "output shaft rests in the right bearing (tower wall)",
+       f"bore {2 * P.SHAFT_BRG_R:.1f} mm for the D8 shaft ({P.SHAFT_BRG_R - 4.0:.1f} mm on the radius), {y1 - P.TOWER_R_Y0:.1f} mm long "
+       f"(y {P.TOWER_R_Y0:.1f}..{y1:.1f}, {P.SHAFT_BRG_CH} mm entry chamfer), 45 deg pointed top; the flat stays {flat_edge:.1f} deg or more over "
+       f"the horizontal at +-{P.NOD_MAX:.0f} deg, so the round part carries the load. Before 12-19: a 10 mm hole, the gearbox and motor "
+       f"hung on the shaft and the head sagged about 1 mm")
+    # (2) the gearbox body (58 x 40 x 30.8) touches B2 only at the four ribs; elsewhere the side gap is kept
+    body = P.B(-20.0, 20.0, P.GB_PLANE, P.GB_PLANE + 30.8, P.GB_BOT, P.GB_TOP)
+    ov_all = b2.intersect(body).Volume()
+    ov_rib = sum(b2.intersect(body.intersect(P.B(-21.0, 21.0, P.GB_PLANE, P.GB_PLANE + 31.0, z - 1.0, z + 1.0))).Volume()
+                 for z in P.GB_RIB_Z)
+    inter = 20.0 - (P.GB_POCKET_X - P.GB_RIB_H)
+    want = 4 * (inter ** 2 + P.GB_RIB_FLAT * inter) * (P.GB_RIB_Y[1] - P.GB_RIB_Y[0])
+    gap = max(b2.intersect(P.B(min(sx * 20.001, sx * 20.24), max(sx * 20.001, sx * 20.24), 100.0, 120.0,
+                               P.ZP - 20.0, P.ZP + 5.0)).Volume() for sx in (-1, 1))       # between the ribs
+    ok(ov_all - ov_rib < 0.01 and 0.9 * want <= ov_rib <= 1.2 * want and gap < 0.001,
+       "gearbox body held by the pocket crush ribs", f"two ribs per side wall at z {P.GB_RIB_Z[0]:.1f} / {P.GB_RIB_Z[1]:.1f}, "
+       f"y {P.GB_RIB_Y[0]:.0f}..{P.GB_RIB_Y[1]:.0f} with a lead-in to {P.GB_RIB_Y[2]:.0f}, {P.GB_RIB_FLAT} mm flat top {inter:.2f} mm into the body "
+       f"({ov_rib:.2f} mm3 of designed overlap, {ov_all - ov_rib:.3f} mm3 anywhere else); between the ribs the walls keep "
+       f"{P.GB_POCKET_X - 20.0:.2f} mm, 0.3 mm under the body, {P.GB_ROOF_GAP} mm under the roof. Before 12-19: 0.25 mm each side, "
+       f"the body could turn about 0.4 deg on its shaft. Measure the body width on receipt (README section 8)")
+    # (3) hub set screws: S2 (M3 x 12, on the flat) and S2b (M3 x 10, round part) reach the shaft with thread to spare
+    ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
+    boss_r = bbox(h4.intersect(P.B(-0.2, 0.2, ys + 1.4, ys + 1.6, P.ZP, P.ZP + 30.0)))[5] - P.ZP     # beside the pilot hole
+    screws = {"S2": (90.0, 12.0, 3.0, 3.1), "S2b": (P.HUB_S2B_DEG, 10.0, 4.0, 4.1)}   # angle, length, shaft face r, hole face r
+    hk, hr = 2.1, 2.8                                                                # pan head M3: height, radius (ISO 7045 max)
+    heads, spare, grip, pilot = {}, {}, {}, 0.0
+    for n, (ang, ln, rs, rh) in screws.items():
+        a = math.radians(ang)
+        u = (math.cos(a), math.sin(a))
+        spare[n] = rs - (boss_r - ln)                                                # how far the screw could still go in
+        grip[n] = boss_r - rh                                                        # thread length in the plastic
+        r0 = rs + ln                                                                 # head underside when the tip sits on the shaft
+        heads[n] = P.C(hr, (r0 * u[0], ys, P.ZP + r0 * u[1]), ((r0 + hk) * u[0], ys, P.ZP + (r0 + hk) * u[1]))
+        pilot += h4.intersect(P.C(1.25, ((rh + 0.1) * u[0], ys, P.ZP + (rh + 0.1) * u[1]),
+                                  ((boss_r - 0.1) * u[0], ys, P.ZP + (boss_r - 0.1) * u[1]))).Volume()
+    s1 = [P.C(hr, (17.0 * math.cos(math.radians(a)), P.BY + 4.0, P.ZP + 17.0 * math.sin(math.radians(a))),
+              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + hk, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in (45, 135, 225, 315)]
+    d_s1 = min(h.distance(s) for h in heads.values() for s in s1)
+    base = [W[n] for n in ("B2_deck_towers", "B3_tower_cover", "B5_tower_cap", "B1_plinth_tray")]
+    d_base = min(nod(h, deg).distance(b) for h in heads.values() for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10) for b in base)
+    gauge = P.TOWER_R_Y0 - P.HUB_FACE                                                # hub face to the tower wall (gauge T1)
+    ok(min(spare.values()) >= 0.8 and min(grip.values()) >= 6.0 and pilot < 0.001 and d_s1 >= 1.0 and d_base >= gauge,
+       "hub set screws clamp the D shaft", "; ".join(f"{n} M3 x {screws[n][1]:.0f} at {screws[n][0]:.0f} deg: {spare[n]:.1f} mm to spare, "
+       f"{grip[n]:.1f} mm of thread in the hub" for n in screws) + f"; pilot holes clear; heads {d_s1:.1f} mm from the S1 heads and "
+       f"{d_base:.2f} mm or more from the base at every nod (the heads stay inside the hub face, which keeps {gauge:.1f} mm to the "
+       f"tower wall). Before 12-19: one M3 x 10 with 0 mm to spare, the D could turn about +-4.5 deg")
+    # (4) a screwdriver (5 mm) reaches S2b from the front at nod 0; S2 is reported (from above, between the box and the tower)
+    reach = {}
+    for n, (ang, ln, rs, rh) in screws.items():
+        a = math.radians(ang)
+        r0 = rs + ln + hk
+        tool = P.C(2.5, (r0 * math.cos(a), ys, P.ZP + r0 * math.sin(a)), (150.0 * math.cos(a), ys, P.ZP + 150.0 * math.sin(a)))
+        reach[n] = sorted((round(tool.intersect(s).Volume(), 1), k) for k, s in W.items()
+                          if k != "H4_hub_right" and tool.intersect(s).Volume() > 0.01)
+    ok(not reach["S2b"], "screwdriver path to S2b (front, straight)", "free over 150 mm at nod 0" if not reach["S2b"] else
+       f"hits {reach['S2b']}")
+    print(f"         S2 from straight above: " + ("free over 150 mm" if not reach["S2"] else
+          "in the way (mm3): " + ", ".join(f"{k} {v}" for v, k in reach["S2"]) + " (a slanted driver between the box and the tower "
+          "wall, as in the assembly guide F8)"))
+
+
+def _tube(points, r):
+    """Thin tube along a polyline: cylinders between the points (list of solids)."""
+    return [P.C(r, a, b) for a, b in zip(points[:-1], points[1:]) if math.dist(a, b) > 1e-6]
+
+
+def _dist(segs, solid):
+    return min(s.distance(solid) for s in segs)
+
+
+MOTOR_PLACES = (109.9, 118.65)          # motor centre y: centred on the gearbox (plug toward +y) / 8.75 mm toward +y (plug toward -y)
+MOTOR_HALF = 21.15                      # NEMA17 42.3 mm, taken with square corners (the real corners are chamfered)
+
+
+def motor_cable_rooms(zf):
+    """Room the motor cable P4 takes in the base for each motor place: the plug on the side face that looks toward the
+    free end of the cavity, the cable down to the tray floor, along the floor through the tie point TIE_P4 and on to the
+    front strip (x 41 and more), where the slack is coiled and tied (TIE_COIL). Boxes x0, x1, y0, y1, z0, z1."""
+    out = {}
+    for yc in MOTOR_PLACES:
+        if yc < 115.0:                                      # plug toward +y
+            y0 = yc + MOTOR_HALF
+            plug = (-7.5, 7.5, y0, y0 + 8.0, P.MOTOR_BOT, P.MOTOR_BOT + 18.0)
+            drop = (-5.0, 5.0, y0 + 2.0, min(y0 + 10.0, P.TOWER_R_Y1 - 0.2), zf, P.MOTOR_BOT)
+        else:                                               # plug toward -y
+            y0 = yc - MOTOR_HALF
+            plug = (-7.5, 7.5, y0 - 8.0, y0, P.MOTOR_BOT, P.MOTOR_BOT + 18.0)
+            drop = (-5.0, 5.0, y0 - 10.0, y0 - 2.0, zf, P.MOTOR_BOT)
+        yt = P.TIE_P4[1]
+        run = (-5.0, P.TIE_P4[0] + 4.0, min(drop[2], yt - 4.0), max(drop[3], yt + 4.0), zf, zf + 8.0)
+        out[yc] = {"plug": plug, "drop": drop, "floor run": run,
+                   "to the front strip": (P.TIE_P4[0] - 4.0, P.BAY_X + 12.0, yt - 6.0, yt + 6.0, zf, zf + 8.0)}
+    return out
+
+
+def bias_checks(W):
+    """12-19 evening: the bias cord that keeps the worm gear on one flank at every nod (drum ring H23 on the hub, pulley 1
+    and pulley 2 (623VV) under the deck, extension spring in the back strip of the tray). Its path is clear of every
+    printed part, of the motor at both of its places and of every wire of the base; the forces on the drum close on its
+    own material; the seats of the bearings, the plungers, the V bearing and the gap gauge are as designed."""
+    zf = P.PL_Z0 + P.PL_FLOOR
+    rc = P.CORD_D / 2.0
+    hn = [n for n in W if n.startswith("H")]
+    bn = [n for n in W if n.startswith("B")]
+    drum = W["H23_drum"]
+    # (1) the cord at every nod against every printed part (on the drum it lies in the groove: (2)). Under the drum the
+    # path does not move with the nod (only its end at the spring does), so the base parts are taken once with the
+    # longest path and the head parts that come near it at every 10 deg
+    def near(s, segs, grow=15.0):
+        a, b = bbox(s), None
+        for g in segs:
+            bb = bbox(g)
+            b = bb if b is None else (min(b[0], bb[0]), max(b[1], bb[1]), min(b[2], bb[2]), max(b[3], bb[3]), min(b[4], bb[4]), max(b[5], bb[5]))
+        return not (a[1] < b[0] - grow or a[0] > b[1] + grow or a[3] < b[2] - grow or a[2] > b[3] + grow or a[5] < b[4] - grow or a[4] > b[5] + grow)
+
+    def path_segs(deg):
+        segs = []
+        for name, pts_ in P.cord_path(deg):
+            if name == "drum":
+                continue
+            if name == "drop":
+                pts_ = [(pts_[0][0], pts_[0][1], P.ZP - 6.5), pts_[1]]      # the first 6.5 mm still run inside the groove
+            segs += _tube(pts_, rc)
+        return segs
+    worst = (1e9, "", 0)
+    low = path_segs(-40)
+    for n in bn:
+        if near(W[n], low):
+            d = _dist(low, W[n])
+            if d < worst[0]:
+                worst = (d, n, 0)
+    top = [s_ for s_ in low if bbox(s_)[5] > P.DECK_Z1]
+    for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10):
+        for n in hn:
+            if n == "H23_drum":                         # the cord leaves its groove at a tangent: overlap checked in (2)
+                continue
+            s_ = nod(W[n], deg)
+            if near(s_, top, 5.0):
+                d = _dist(top, s_)
+                if d < worst[0]:
+                    worst = (d, n, deg)
+    ok(worst[0] >= 1.5, "bias cord clear of every printed part (nod -40..+40 every 10 deg)",
+       f"from the groove of the drum H23 down to pulley 1, along the deck to pulley 2 and back to the spring: nearest part "
+       f"{worst[1]} {worst[0]:.2f} mm (" + (f"head part at {worst[2]:+d} deg" if worst[1].startswith("H") else "base part, longest path (-40 deg)")
+       + "; need 1.5)")
+    # (2) on the drum: in the corner of the floor and the 45 deg roof, the wrap and the knot
+    v_in = 0.0
+    for deg in (-40, 0, 40):
+        arc = dict(P.cord_path(deg))["drum"]
+        drop = dict(P.cord_path(deg))["drop"]          # the whole drop, from the tangent point down past the rim
+        for s in _tube(arc, rc - 0.01) + _tube(drop, rc - 0.01):
+            v_in += s.intersect(nod(drum, deg)).Volume()
+    wrap = {deg: 180.0 - (P.DRUM_ARC[0] - deg) for deg in (-40, 0, 40)}
+    knot = P.C(1.2, (P.CORD_R * math.cos(math.radians(P.DRUM_ARC[0] - 3.0)), P.CORD_Y - 0.0, P.ZP + P.CORD_R * math.sin(math.radians(P.DRUM_ARC[0] - 3.0))),
+               (P.CORD_R * math.cos(math.radians(P.DRUM_ARC[0] - 0.05)), P.CORD_Y, P.ZP + P.CORD_R * math.sin(math.radians(P.DRUM_ARC[0] - 0.05))))
+    d_knot = 1e9
+    for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10):
+        kk = nod(knot, deg)
+        for n in hn + bn:
+            if n == "H23_drum":
+                continue
+            s_ = nod(W[n], deg) if n in hn else W[n]
+            if near(s_, [kk], 5.0):
+                d_knot = min(d_knot, kk.distance(s_))
+    slit = drum.intersect(P.B(-30, 30, P.SLIT[1] + 0.05, P.SLIT[2] - 0.05, -150, -80)).intersect(
+        P.sector(P.DRUM_ARC[0] - 0.5, P.DRUM_ARC[0] + P.DRUM_END + 0.5, 80, 90)).intersect(
+        P.D(P.C(P.DRUM_R[1] + 1, (0, 80, P.ZP), (0, 90, P.ZP)), P.C(P.SLIT[0] + 0.05, (0, 79, P.ZP), (0, 91, P.ZP)))).Volume()
+    ok(v_in < 0.01 and min(wrap.values()) >= 20.0 and d_knot >= 1.0 and slit < 0.001,
+       "bias cord on the drum H23: groove, wrap, slit and knot",
+       f"the cord touches the groove floor r {P.GROOVE_R} and its 45 deg roof without entering the drum, and leaves it at a tangent "
+       f"without touching the rims ({v_in:.3f} mm3); wrap "
+       + ", ".join(f"{w:.0f} deg at {d:+d}" for d, w in wrap.items()) + f" (need 20); slit {P.SLIT[2] - P.SLIT[1]:.1f} mm "
+       f"from r {P.SLIT[0]} to the rim is open ({slit:.3f} mm3 left in it); the stopper knot (2.4 mm) on the {P.DRUM_ARC[0]:.0f} deg face keeps "
+       f"{d_knot:.1f} mm from every other part at every nod")
+    # (3) forces on the drum: cord pull T down at the tangent (world 180 deg), key force at KEY_DEG; the bore reaction
+    # must point into the ring's own arc (not into its opening), with margin
+    r_key = (13.0 + P.KEY_R) / 2.0
+    marg, fk = 1e9, P.CORD_R / r_key
+    for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 5):
+        pk = math.radians(P.KEY_DEG - deg)
+        rx, rz = -fk * math.sin(pk), 1.0 + fk * math.cos(pk)
+        a = (math.degrees(math.atan2(rz, rx)) + deg) % 360.0             # head frame
+        marg = min(marg, a - P.DRUM_ARC[0], P.DRUM_ARC[1] - a)
+    ok(marg >= 20.0, "bias forces close on the drum's own arc (no pull into the opening)",
+       f"key at {P.KEY_DEG:.0f} deg takes {fk:.2f} T; the reaction of the boss stays {marg:.0f} deg or more inside the arc "
+       f"{P.DRUM_ARC[0]:.0f}..{P.DRUM_ARC[1]:.0f} deg at every nod (need 20)")
+    # (4) the key, the S1 pockets and the set screws
+    h4 = W["H4_hub_right"]
+    s1 = [P.C(2.8, (17.0 * math.cos(math.radians(a)), P.BY + 4.0, P.ZP + 17.0 * math.sin(math.radians(a))),
+              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + 2.1, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in (45, 135, 225, 315)]
+    ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
+    s2 = [P.C(2.8, (r0 * math.cos(math.radians(a)), ys, P.ZP + r0 * math.sin(math.radians(a))),
+              ((r0 + 2.1) * math.cos(math.radians(a)), ys, P.ZP + (r0 + 2.1) * math.sin(math.radians(a))))
+          for a, r0 in ((90.0, 3.0 + 12.0), (P.HUB_S2B_DEG, 4.0 + 10.0))]
+    d_s1 = min(drum.distance(h) for h in s1)
+    d_s2 = min(drum.distance(h) for h in s2)
+    kb = P.about_axis(P.B(13.0, P.KEY_R, P.BY + 4.0, P.HUB_FACE, P.ZP - P.KEY_W / 2.0, P.ZP + P.KEY_W / 2.0), P.KEY_DEG)
+    ok(drum.intersect(h4).Volume() < 0.001 and 0.1 <= drum.distance(kb) <= 0.2 and d_s1 >= 0.2 and d_s2 >= 2.0,
+       "drum H23 on the hub: key, S1 pockets, set screws free",
+       f"bore r {P.DRUM_R[0]} on the r 13 boss, key notch {drum.distance(kb):.2f} mm from the rib at {P.KEY_DEG:.0f} deg on each side "
+       f"(the cord pull keeps it on one face); S1 pan heads {d_s1:.2f} mm from their pockets; S2 / S2b heads {d_s2:.1f} mm from the ring "
+       f"(they stay in its opening, the hex key reaches them as before)")
+    # (5) the motor at both places, the motor cable and the wires of the base
+    drop = _tube(dict(P.cord_path(0))["drop"], rc)
+    d_mot = {yc: _dist(drop, P.B(-MOTOR_HALF, MOTOR_HALF, yc - MOTOR_HALF, yc + MOTOR_HALF, P.MOTOR_BOT, P.GB_BOT)) for yc in MOTOR_PLACES}
+    system = []
+    for deg in (-40, 40):
+        for name, pts_ in P.cord_path(deg):
+            if name != "drum":
+                system += _tube(pts_, rc)
+    x1, y1_, z1 = P.PUL1
+    x2, y2_ = P.PUL2
+    brg1 = P.C(P.PUL_D / 2.0, (x1, P.PUL_Y - P.PUL_B / 2.0, z1), (x1, P.PUL_Y + P.PUL_B / 2.0, z1))
+    brg2 = P.C(P.PUL_D / 2.0, (x2, y2_, P.CORD_Z - P.PUL_B / 2.0), (x2, y2_, P.CORD_Z + P.PUL_B / 2.0))
+    od = P.SPRING[0] / 2.0
+    spring = {deg: P.C(od, (P.SPRING_X, P.ANCHOR_Y[0] + 4.0, P.CORD_Z), (P.SPRING_X, P.spring_hook_y(deg), P.CORD_Z)) for deg in (-40, 40)}
+    system += [brg1, brg2] + list(spring.values())
+    rooms = motor_cable_rooms(zf)
+    d_cab = {yc: min(_dist(system, P.B(*b)) for b in r.values()) for yc, r in rooms.items()}
+    strip = P.B(P.BAY_X + 1.6, P.PL_X - P.PL_WALL, P.PL_Y0 + P.PL_WALL, P.PL_Y1 - P.PL_WALL, zf, P.DECK_Z0)
+    d_strip = _dist(system, strip)
+    ok(min(d_mot.values()) >= 1.5 and min(d_cab.values()) >= 8.0 and d_strip >= 40.0,
+       "bias cord, pulleys and spring away from the motor and from every wire of the base",
+       "cord to the motor body (42.3 mm square, square corners taken) " + ", ".join(f"{d:.1f} mm (motor centre y {yc})" for yc, d in d_mot.items()) +
+       "; cord, bearings and spring to the room of the motor cable P4 (plug, drop, floor run through the tie point, on to the front strip) "
+       + ", ".join(f"{d:.1f} mm (y {yc})" for yc, d in d_cab.items()) + f" (need 8); to the front strip with P1, P2, P3, SW1, SW2, the PD trigger "
+       f"and WAGO E {d_strip:.0f} mm. Every wire of the base stays on the +x side, the bias parts on the -x side (back strip)")
+    # (6) spring and bearings in their seats
+    b1, b2 = W["B1_plinth_tray"], W["B2_deck_towers"]
+    d_spr = min(min(s.distance(W[n]) for n in bn if n != "B1_plinth_tray") for s in spring.values())
+    body = {deg: P.C(od, (P.SPRING_X, P.ANCHOR_Y[0] + 6.0, P.CORD_Z), (P.SPRING_X, P.spring_hook_y(deg), P.CORD_Z)) for deg in (-40, 40)}
+    d_spr1 = min(s.distance(b1) for s in body.values())
+    hook_gap = P.PUL2[1] - P.PUL2_POST_R - P.spring_hook_y(40)
+    ring1 = P.D(brg1, P.C(2.6, (x1, 80, z1), (x1, 95, z1)))
+    ring2 = P.D(brg2, P.C(2.6, (x2, y2_, -230), (x2, y2_, -200)))
+    v_b = sum(b.intersect(b1).Volume() + b.intersect(b2).Volume() for b in (brg1, brg2))
+    d_ring = min(ring1.distance(b1), ring2.distance(b1), brg1.distance(b2), brg2.distance(b2))
+    ok(v_b < 0.001 and brg1.distance(b1) < 0.001 and brg2.distance(b1) < 0.001 and d_ring >= 0.25 and d_spr1 >= 1.0 and d_spr >= 1.0
+       and hook_gap >= 3.0 and P.spring_stretch(40) <= 0.8 * 43.3,
+       "pulleys (623VV) and the spring in their seats",
+       f"both bearings rest on 4.6 mm collars (inner ring only), outer rings {d_ring:.2f} mm or more from B1 / B2; spring body "
+       f"(OD {P.SPRING[0]:.0f}) {d_spr1:.1f} mm from the tray and {d_spr:.1f} mm from the deck and the other base parts; its near hook "
+       f"stops {hook_gap:.1f} mm before the post of pulley 2 at +40 deg; stretch {P.spring_stretch(40):.1f} mm at +40 deg "
+       f"(80 % of the 43.3 mm limit of the reference spring: {0.8 * 43.3:.1f})")
+    # (7) screws of the bias seats: length in the plastic, and the way in for the driver with the deck off
+    yh = P.BAY_Y1 - P.PUL1_BOSS
+    grip1 = (yh + 12.0) - (P.PUL_Y + P.PUL_B / 2.0 + 0.3)
+    zc2 = P.CORD_Z - P.PUL_B / 2.0
+    grip2 = (zc2 - 0.3) - ((P.CORD_Z + P.PUL_B / 2.0 + 0.5) - 10.0)       # M3 x 10 pan (parts list 25: 3 of the 5 used)
+    grip3 = 10.0 - (0.8 + P.SPRING[1])
+    tool1 = P.C(2.5, (x1, yh - 0.5, z1), (x1, yh - 90.0, z1))
+    tool2 = P.C(3.0, (x2, y2_, P.CORD_Z + P.PUL_B / 2.0 + 3.0), (x2, y2_, P.DECK_Z0 + 60.0))
+    tool3 = P.C(3.0, (P.SPRING_X, P.ANCHOR_Y[0], P.ANCHOR_TOP + 4.0), (P.SPRING_X, P.ANCHOR_Y[0], P.DECK_Z0 + 60.0))
+    v_t = tool1.intersect(b1).Volume() + tool2.intersect(b1).Volume() + tool3.intersect(b1).Volume()
+    ok(min(grip1, grip2, grip3) >= 4.0 and v_t < 0.01, "screws of the pulleys and the spring anchor",
+       f"pulley 1: M3 x 12 countersunk from the bay side, {grip1:.1f} mm of thread in the cheek; pulley 2: M3 x 10 pan + washer from "
+       f"above, {grip2:.1f} mm in the post; anchor: M3 x 10 pan + large washer over the hook, {grip3:.1f} mm in the block; "
+       f"with the deck off a driver reaches all three straight (overlap {v_t:.2f} mm3)")
+    # (8) ball plungers in the hub: through holes, and a flat track for the balls on the tower wall
+    track = 0.0
+    for a in P.PLUNGER_DEG:
+        seg = P.D(P.C(P.PLUNGER_R + 1.25, (0, P.TOWER_R_Y0 + 0.01, P.ZP), (0, P.TOWER_R_Y0 + 0.2, P.ZP)),
+                  P.C(P.PLUNGER_R - 1.25, (0, P.TOWER_R_Y0 - 1, P.ZP), (0, P.TOWER_R_Y0 + 1, P.ZP))).intersect(
+            P.sector(a - P.NOD_MAX - 3.0, a + P.NOD_MAX + 3.0, P.TOWER_R_Y0 - 1, P.TOWER_R_Y0 + 1))
+        track += seg.intersect(b2).Volume() / seg.Volume()
+    hole = sum(h4.intersect(P.C(P.PLUNGER_HOLE - 0.05, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY - 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
+                                (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE + 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))))).Volume()
+               for a in P.PLUNGER_DEG)
+    wall_ = min(h4.intersect(P.D(P.C(P.PLUNGER_HOLE + 1.2, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY + 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
+                                     (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE - 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))),
+                                 P.C(P.PLUNGER_HOLE + 0.01, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
+                                     (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))))).Volume()
+                / (math.pi * ((P.PLUNGER_HOLE + 1.2) ** 2 - (P.PLUNGER_HOLE + 0.01) ** 2) * (P.HUB_FACE - P.BY - 1.0)) for a in P.PLUNGER_DEG)
+    ok(hole < 0.01 and wall_ > 0.98 and track / len(P.PLUNGER_DEG) > 0.999, "ball plungers in the hub (axial play)",
+       f"two M5 x 8 at r {P.PLUNGER_R}, {P.PLUNGER_DEG[0]:.0f} / {P.PLUNGER_DEG[1]:.0f} deg in {2 * P.PLUNGER_HOLE:.1f} mm through holes, "
+       f"1.2 mm of full wall round each ({wall_ * 100:.0f} %); their balls run on a flat, solid part of the tower wall over +-{P.NOD_MAX:.0f} deg "
+       f"({track / len(P.PLUNGER_DEG) * 100:.1f} %). Set from the back before the hub goes on the box (assembly guide C11)")
+    # (9) left V bearing and the plunger in the cap. The wire slot of the trunnion turns with the head, so on each flat the
+    # contact line (fixed, at r 9.0) runs over full material only beside the slot: measured with a thin probe 0.2 mm
+    # inside the surface (r 8.8, probe r 0.15), split at the middle of the bearing (y -87) into the end on the box side
+    # (-87..-83) and the outer end (-91..-87). Both ends must carry on both flats at every nod, so the axis cannot tip
+    h5, b5 = W["H5_trunnion_left"], W["B5_tower_cap"]
+    ym = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
+    rp = 0.15
+    contact, ends = {}, 1e9
+    for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10):
+        tr = nod(h5, deg)
+        lens = []
+        for sx in (-1, 1):
+            a = math.radians(-90.0 + sx * P.V_HALF)
+            px, pz = 8.8 * math.cos(a), P.ZP + 8.8 * math.sin(a)
+            part = [tr.intersect(P.C(rp, (px, y0, pz), (px, y1, pz))).Volume() / (math.pi * rp * rp)
+                    for y0, y1 in ((P.TOWER_L_Y0, ym), (ym, P.TOWER_L_Y1))]
+            lens.append(part)
+            ends = min(ends, *part)
+        contact[deg] = lens
+    v_v = h5.intersect(b2).Volume()
+    d_v = h5.distance(b2)
+    gx = abs(9.0 * math.cos(math.radians(-90.0 + P.V_HALF)))
+    capv = b5.intersect(P.C(P.PLUNGER_HOLE - 0.05, (0, ym, P.ZP + 9.3), (0, ym, P.ZP + 23.0))).Volume()
+    worst9 = min(contact.items(), key=lambda kv: min(sum(v) for v in kv[1]))
+    ok(v_v < 0.001 and d_v < 0.01 and gx >= P.TOWER_GROOVE_X + 1.0 and ends >= 0.4
+       and min(sum(v) for lens in contact.values() for v in lens) >= 1.5 and capv < 0.01,
+       "left bearing: trunnion in the V of B2, pressed by the plunger in the cap B5",
+       f"two flats at +-{P.V_HALF:.0f} deg tangent to r 9.0 (the trunnion touches them, {v_v:.3f} mm3 overlap), contact lines at x +-{gx:.1f} "
+       f"outside the wire groove (+-{P.TOWER_GROOVE_X}). The wire slot turns over the lines, so each flat carries on two pieces "
+       f"{P.TOWER_L_Y1 - P.TOWER_L_Y0 - 1.0:.0f} mm apart (box side / outer end); shortest piece {ends:.1f} mm (need 0.4, and 1.5 on each flat), "
+       f"least contact at {worst9[0]:+d} deg: " + " and ".join(f"{v[1]:.1f} + {v[0]:.1f} mm" for v in worst9[1])
+       + f", at 0 deg: " + " and ".join(f"{v[1]:.1f} + {v[0]:.1f} mm" for v in contact[0])
+       + ". The M5 hole in the cap is open from the top to the bore (the ball presses the trunnion top; set from above with a hex key)")
+    # (10) gap gauge T1 between the hub face and the tower wall (nod 0), clear of the balls and the S2 head, and it comes out upward
+    t1 = P.gap_gauge()
+    balls = [P.C(1.25, (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
+                 (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE + 1.3, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))) for a in P.PLUNGER_DEG]
+    v_g = sum(t1.intersect(W[n]).Volume() for n in W)
+    d_g = (t1.distance(h4), t1.distance(b2))
+    d_gb = min(t1.distance(b) for b in balls + s2)
+    v_up = sum(t1.translate(cq.Vector(0, 0, dz)).intersect(W[n]).Volume() for dz in (10.0, 30.0, 60.0) for n in W)
+    ok(v_g < 0.001 and max(d_g) < 0.001 and d_gb >= 1.0 and v_up < 0.001, "gap gauge T1 (tool for F8)",
+       f"{P.GAUGE_T} mm strip touches the hub face and the tower wall at x -11..-5 ({v_g:.3f} mm3 overlap), {d_gb:.1f} mm from the plunger balls "
+       f"and the S2 head, and comes out straight up")
+
+
+E_PLA = 3500.0      # MPa, modulus of PLA for the spring estimates of section G (design value, not measured)
+
+
+def _leaf(width, thick, arm, defl):
+    """Cantilever spring (rectangular section width x thick, load at 'arm' from the root): force (N) and root stress
+    (MPa) for a deflection 'defl' (mm) at the load."""
+    i = width * thick ** 3 / 12.0
+    f = 3.0 * E_PLA * i * defl / arm ** 3
+    return f, f * arm * (thick / 2.0) / i
+
+
+def clearance_world(W):
+    """The parts without their press features (12-19 night): crush ribs, crush pegs, ridges, bumps and posts that are
+    meant to touch a part with interference are left out or just touch, so that the clearance sweeps of sections A-D
+    see the gaps as before; section G checks the presses themselves."""
+    Wc = dict(W)
+    Wc["H2_box_lid"] = P.box_lid(press=False)
+    Wc["H3_sp16t_bridge"] = P.sp16t_bridge(press=False)
+    Wc["H9_plate_upper"] = P.upper_plate(press=False)
+    Wc["H16_plate_lower"] = P.lower_plate(press=False)
+    Wc["H15_centre_strip"] = P.centre_strip(press=False)
+    Wc["H17_lock_ring_upper"] = P.lock_ring(1, crush=False)
+    Wc["H18_lock_ring_lower"] = P.lock_ring(-1, crush=False)
+    Wc["B6_bank_sleeve"] = P.bank_sleeve(press=False)
+    return Wc
+
+
+def _depth(a, b, axis, step=0.01, limit=1.0):
+    """How far part a has to move along -axis (unit vector) until it no longer overlaps part b (interference depth)."""
+    ax = np.asarray(axis, float)
+    d = 0.0
+    while d <= limit + 1e-9:
+        if a.translate(cq.Vector(*(-ax * d))).intersect(b).Volume() < 1e-4:
+            return d
+        d += step
+    return float("nan")
+
+
+def rattle_checks(W, Wc):
+    """G (12-19 night, user request: nothing rattles when the receiver is shaken by hand with every screw tight, or when
+    the motor turns): every loose part is held by a press or a spring instead of a gap. Design values; the forces and
+    stresses are estimates with E = 3.5 GPa for PLA; the parts are not printed yet."""
+    print("G. presses and springs against rattle (design values, PLA E 3.5 GPa)")
+    grid = lambda z: abs(z / 0.2 - round(z / 0.2)) < 1e-6        # noqa: E731
+    # 1. twist-ring pegs: the root of the peg is 0.2 mm higher and lower than the r 1.5 fin hole; each fin is pressed
+    v = []
+    for tier, name in ((1, "H17_lock_ring_upper"), (-1, "H18_lock_ring_lower")):
+        for k in (range(0, 16, 2) if tier > 0 else range(1, 16, 2)):
+            v.append(W[name].intersect(W[f"H10_fin_{k:02d}"]).Volume())
+    other = sum(W[n].intersect(W[o]).Volume() for n in ("H17_lock_ring_upper", "H18_lock_ring_lower")
+                for o in ("H9_plate_upper", "H16_plate_lower", "H7_column", "H13_post_1", "H13_post_2", "H13_post_3"))
+    ok(min(v) > 0.005 and max(v) < 1.0 and other < 0.01 and P.PEG_DZ - P.LOCK_R >= 0.15,
+       "twist-ring pegs press into the fin holes (the fins cannot slide along their axis)",
+       f"peg root {2 * P.PEG_DZ:.1f} mm high in the {2 * P.LOCK_R:.1f} mm hole: {P.PEG_DZ - P.LOCK_R:.2f} mm into the top and the bottom; "
+       f"overlap per fin {min(v):.3f}..{max(v):.3f} mm3 (a knife edge, 16 fins); tip {2 * P.PEG_D:.1f} mm, {P.PEG_LEAD} mm taper, so the "
+       f"twist starts with {P.LOCK_R - P.PEG_D:.1f} mm clearance (sweep in C uses the old peg); rings clear of plates, column, posts "
+       f"({other:.3f} mm3)")
+    # 2. fin slots: two ribs on the tab side press each fin onto the film-side wall
+    v, vf = [], 0.0
+    for k in range(16):
+        pl = W["H9_plate_upper"] if k % 2 == 0 else W["H16_plate_lower"]
+        v.append(pl.intersect(W[f"H10_fin_{k:02d}"]).Volume())
+        vf += pl.intersect(film_sheet(k)).Volume()
+    ok(min(v) > 0.05 and vf < 1e-4, "fin slots: ribs press each fin onto the film-side wall",
+       f"rib {P.SLOT_RIB} mm into the 0.15 mm gap = {P.SLOT_RIB - 0.15:.2f} mm press, overlap per fin {min(v):.2f}..{max(v):.2f} mm3; "
+       f"films clear of the ribs ({vf:.4f} mm3)")
+    # 3. column tenons: three ribs in the lid hole (tenon r 6) and in the centre strip (tenon r 8)
+    col = W["H7_column"]
+    vl, vs = W["H2_box_lid"].intersect(col).Volume(), W["H15_centre_strip"].intersect(col).Volume()
+    rl = bbox(col.intersect(P.B(-20, 20, -20, 20, P.Z_TOP - 1.6, P.Z_TOP - 1.4)))
+    rs = bbox(col.intersect(P.B(-20, 20, -20, 20, P.PLATE_Z0 + 1.4, P.PLATE_Z0 + 1.6)))
+    pl_, ps_ = P.COL_RIB - (6.15 - (rl[1] - rl[0]) / 2.0), P.COL_RIB - (8.15 - (rs[1] - rs[0]) / 2.0)
+    ok(vl > 0.05 and vs > 0.05 and 0.05 <= pl_ <= 0.15 and 0.05 <= ps_ <= 0.15, "column tenons held by crush ribs (lid, centre strip)",
+       f"tenon r {(rl[1] - rl[0]) / 2.0:.2f} in r 6.15: {pl_:.2f} mm press ({vl:.2f} mm3); tenon r {(rs[1] - rs[0]) / 2.0:.2f} in r 8.15: "
+       f"{ps_:.2f} mm press ({vs:.2f} mm3); three ribs each, 120 deg apart")
+    # 4. soffit pins in triangular holes
+    vv = [W["H2_box_lid"].intersect(W[n]).Volume() for n in ("H22_cover_soffit", "H22_cover_soffit_back")]
+    ok(min(vv) > 0.01 and P.SOF_PIN[2] - P.SOF_TRI > 0.0, "soffit pins pressed into triangular holes",
+       f"pin r {P.SOF_PIN[2]} on 3 faces at {P.SOF_TRI} mm: {P.SOF_PIN[2] - P.SOF_TRI:.2f} mm press; overlap {vv[0]:.2f} / {vv[1]:.2f} mm3 "
+       f"(the cover foot holds them down)")
+    # 5. splitter boards: crush ridges on the groove roof press the board onto the jaw
+    lid = W["H2_box_lid"]
+    zj = P.SPLIT_Z - P.SPLIT_G
+    press = P.SPLIT_T + P.SPLIT_RIDGE - 2.0 * P.SPLIT_G
+    vv, hits = [], 0.0
+    for (ya, yb), (sx0, sx1) in zip(P.SPLIT_Y, P.SPLIT_XS):
+        board = P.B(sx0, sx1, ya, yb, zj, zj + P.SPLIT_T)
+        vv.append(lid.intersect(board).Volume())
+        hits += Wc["H2_box_lid"].intersect(board).Volume()
+    zr = P.Z_TOP - (P.SPLIT_Z + P.SPLIT_G - P.SPLIT_RIDGE)
+    ok(min(vv) > 0.1 and hits < 0.01 and grid(zr) and 0.1 <= press <= 0.3,
+       "splitter boards pressed onto the jaw by crush ridges",
+       f"ridges {P.SPLIT_RIDGE} mm under the roof of the {2 * P.SPLIT_G:.1f} mm groove: {press:.2f} mm on a {P.SPLIT_T} mm board "
+       f"({press - 0.16:.2f}..{press + 0.16:.2f} for +-0.16 mm), ridge face at print z {zr:.1f} (on the layers); overlap per board "
+       f"{min(vv):.2f}..{max(vv):.2f} mm3 (4 ridges, {P.SPLIT_RIDGE_L} mm flat); without the ridges the board is clear ({hits:.3f} mm3)")
+    # 6. SP16T shelf: bumps on spring tongues under the lid pillars and the lips
+    sh, tray = W["H3_sp16t_bridge"], W["H1_box_tray"]
+    vp, vlp = lid.intersect(sh).Volume(), tray.intersect(sh).Volume()
+    fpx, spx = _leaf(4.0, P.SH_Z1 - P.SH_Z0, 24.4 - 14.0, P.SHELF_BUMP - P.LID_PIN_GAP)
+    fmx, smx = _leaf(-37.4 - P.SH_X[0], P.SH_Z1 - P.SH_Z0, 74.6 - 62.6, P.SHELF_LIP_BUMP - 0.25)
+    pk = sum(tray.intersect(P.B(x0, x1, y0, y1, P.SH_Z0 - 0.59, P.SH_Z0 - 0.01)).Volume() for (x0, x1, y0, y1) in
+             ((22.0, 27.0, -74.25, -69.75), (22.0, 27.0, 67.5, 71.5), (-40.0, -37.4, -75.7, -73.5), (-40.0, -37.4, 70.5, 72.7)))
+    zp = P.Z_TOP - (P.SH_Z1 + P.LID_PIN_GAP)
+    ok(vp > 0.1 and vlp > 0.1 and pk < 0.01 and grid(zp) and max(spx, smx) < 25.0,
+       "SP16T shelf pressed down by four spring tongues (no lift)",
+       f"pillars {P.LID_PIN_GAP} mm over the plate (print z {zp:.1f}), bumps {P.SHELF_BUMP}: {P.SHELF_BUMP - P.LID_PIN_GAP:.2f} mm, "
+       f"{fpx:.1f} N per tongue, root {spx:.0f} MPa; lips 0.25 over the plate, bumps {P.SHELF_LIP_BUMP}: "
+       f"{P.SHELF_LIP_BUMP - 0.25:.2f} mm, {fmx:.1f} N, {smx:.0f} MPa; overlap pillars {vp:.2f}, lips {vlp:.2f} mm3; the tongues bend "
+       f"into 0.6 mm pockets of the ledges and rest blocks (free under the bumps: {pk:.3f} mm3)")
+    # 7. SP16T board: pads lift it to the snap edges of the clips
+    ok(abs(P.CLIP_GAP - P.BOARD_PAD) < 1e-6 and grid(P.SP_Z0 + P.BOARD_PAD - P.SH_Z0), "SP16T board on pads up to the snap edges",
+       f"pads {P.BOARD_PAD} mm (print z {P.SP_Z0 + P.BOARD_PAD - P.SH_Z0:.1f}), snap edge {P.CLIP_GAP} mm over a 1.6 mm board: "
+       f"{P.CLIP_GAP - P.BOARD_PAD:.2f} mm left (a thicker board bends the clips out, a thinner one is measured first: M3 card)")
+    # 8. rails: shoulders on the lid and under the upper plate without a gap
+    r = W["H8_rail_1"]
+    sh_top = bbox(r.intersect(P.B(P.RAIL_X[0], P.RAIL_X[1], -30, 0, P.Z_TOP, P.UP_Z0 + 0.5)).intersect(
+        P.B(P.RAIL_TEN[1] + 0.2, P.RAIL_X[1], -30, 0, P.Z_TOP, P.UP_Z0 + 0.5)))[5]
+    gaps = [W[n].distance(W["H9_plate_upper"]) for n in ("H8_rail_1", "H8_rail_2")]
+    ok(abs(sh_top - P.UP_Z0) < 1e-6 and max(gaps) < 1e-3, "rails caught between the lid and the upper plate",
+       f"shoulder top z {sh_top:.2f} = underside of the upper plate {P.UP_Z0:.2f} (was 0.2 mm under it); distance {max(gaps):.3f} mm")
+    # 9. power bank: four leaves in the top of B6 press it onto the bay floor; B6 hangs from the deck
+    b6, b6c = W["B6_bank_sleeve"], Wc["B6_bank_sleeve"]
+    zf = P.PL_Z0 + P.PL_FLOOR
+    w, l, h = P.BANK
+    bank = P.B(-w / 2.0, w / 2.0, P.BANK_Y0, P.BANK_Y0 + l, zf, zf + h)
+    vb = b6.intersect(bank).Volume()
+    lw, la, dt = P.BANK_LEAF
+    f0, s0 = _leaf(lw, 2.0, la, dt)
+    f1, s1 = _leaf(lw, 2.0, la, dt - 0.4)
+    f2, s2 = _leaf(lw, 2.0, la, dt + 0.4)
+    tip = (dt + 0.4) * (1.0 + 1.5 * 3.0 / la)
+    mass = 0.350                                         # kg, estimate (weight_torque_tipover.py)
+    fric = 0.3 * (2.0 * 4.0 * f1 + mass * 9.81)          # posts on the top and the floor under it, mu 0.3
+    hit = sum(b6.intersect(W[n]).Volume() for n in ("B1_plinth_tray", "B2_deck_towers", "B4_battery_door"))
+    bb6 = bbox(b6)
+    # the bank slides in by the door (door off) past the frame without its press (posts just touching)
+    path = 0.0
+    for dy in (110.0, 80.0, 50.0, 20.0, 5.0, 0.0):
+        mv = bank.translate(cq.Vector(0, -dy, 0))
+        path += sum(mv.intersect(o).Volume() for o in (b6c, W["B1_plinth_tray"], W["B2_deck_towers"]))
+    ok(vb > 1.0 and hit < 0.01 and abs(bb6[5] - P.DECK_Z0) < 1e-6 and abs(bb6[4] - (zf + 0.2)) < 1e-6 and tip <= P.DECK_POCKET
+       and s2 < 25.0 and path < 0.01 and fric > mass * 9.81,
+       "power bank pressed onto the bay floor by the leaves of B6 (B6 hangs from the deck)",
+       f"4 posts {dt} mm onto the bank top: {4 * f0:.1f} N in all ({4 * f1:.1f}..{4 * f2:.1f} N for +-0.4 mm of bank height and print), "
+       f"root {s0:.0f} MPa ({s2:.0f} at most); leaf end rises {tip:.2f} mm into the {P.DECK_POCKET} mm deck pocket; B6 top on the deck "
+       f"underside, feet {bb6[4] - zf:.1f} mm over the floor; overlap with tray, deck, door {hit:.3f} mm3; the bank slides in by the door "
+       f"({path:.3f} mm3 with the posts just touching); friction holds it sideways up to {fric / (mass * 9.81):.1f} g (mu 0.3, "
+       f"{mass * 1000:.0f} g bank, least press)")
+
+
 def main():
-    secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "D", "E", "F"}
+    secs = set(a.upper() for a in sys.argv[1:]) or {"A", "B", "C", "D", "E", "F", "G"}
     W = P.all_world()
+    Wc = clearance_world(W)
     films = film_grids()
     allfilm = np.concatenate(films)
     if "A" in secs:
-        section_a(W, films, allfilm)
+        section_a(Wc, films, allfilm)
     if "B" in secs:
-        section_b(W)
+        section_b(Wc)
     if "C" in secs:
-        fit_checks(W)
+        fit_checks(Wc)
     if "D" in secs:
-        section_d(W, films, allfilm)
+        section_d(Wc, films, allfilm)
     if "E" in secs:
         section_e()
     if "F" in secs:
         section_f()
+    if "G" in secs:
+        rattle_checks(W, Wc)
     print("WARN:", WARNS if WARNS else "none")
     print("FAILED:", FAILS if FAILS else "none")
     return 1 if FAILS else 0
@@ -849,9 +1340,9 @@ def section_a(W, films, allfilm):
        "power bank fits the bay with its sleeve (B6) and the door pegs",
        f"bank {P.BANK[0]:.0f} x {P.BANK[1]:.0f} x {P.BANK[2]:.0f} mm, bay inside {bay[1] - bay[0]:.1f} x {bay[3] - bay[2]:.1f} x "
        f"{bay[5] - bay[4]:.1f}; {bank[2] - bay[2]:.1f} mm for the USB-C plug at the door end, {bay[5] - bank[5]:.1f} mm over the top; "
-       f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); {bay[3] - bank[3]:.1f} mm behind the bank, filled by the stop bar, the "
-       f"legs and the end bar of B6 (B6 ends {bay[3] - sl[3]:.1f} mm from the bay end wall; play of the bank along y {play:.1f} mm); "
-       f"overlap bank {hit:.3f} mm3, sleeve {v6:.3f} mm3")
+       f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); {bay[3] - bank[3]:.1f} mm behind the bank, filled by the stop bar and the "
+       f"top legs of B6 (B6 ends {bay[3] - sl[3]:.1f} mm from the bay end wall; play of the bank along y {play:.1f} mm, held by the "
+       f"press of the leaves, section G); overlap bank {hit:.3f} mm3, frame {v6:.3f} mm3")
     # motor connector (NEMA17 side plug, about 16 x 8 x 10 mm): the worm axis position on the 5840 box is not on the
     # seller drawing we saw, so the motor centre may sit anywhere from y 109.9 (centred on the box) to 118.65
     room = []
@@ -917,8 +1408,8 @@ def section_a(W, films, allfilm):
     ok(max(win) < 0.01 and hb[4] >= P.PL_Z0 + P.GRIP_C and hb[5] <= P.DECK_Z0, "AR marker holders on the front face",
        f"2 cards {P.MARK_CARD:.0f} x {P.MARK_CARD:.0f} mm, {P.MARK_Y[1] - P.MARK_Y[0]:.0f} mm apart, z {hb[4]:.1f}..{hb[5]:.1f} "
        f"inside the flat band; nothing in front of the windows (also on the wall bracket)")
-    ok(gearbox[0] >= -20.25 and gearbox[1] <= 20.25 and gearbox[4] >= P.GB_BOT - 0.3 and gearbox[5] <= P.GB_TOP + 0.3,
-       "gearbox fits the tower pocket", "58 x 40 profile + 0.3 mm")
+    drive_checks(W)
+    bias_checks(W)
     # 12-15 (GC-01): the motor as a solid at both places it may have (centred on the gearbox / 8.75 mm toward +y) against
     # the printed parts round it. The old cavity top was a flat ledge that cut 18.3 mm3 into the top corners of the motor
     mot = [P.B(-21.0, 21.0, yc - 21.0, yc + 21.0, P.MOTOR_BOT, P.GB_BOT) for yc in (109.9, 118.65)]
@@ -961,15 +1452,21 @@ def section_b(W):
         head[f"fin{k}"] = W[f"H10_fin_{k:02d}"]
     head["bundle"] = P.C(3.0, (P.G[0], P.G[1], P.TIER_DZ), (P.G[0], P.G[1], P.Z_TOP))
     head["dome"] = W["H21_head_cover"]              # 12-08: head cover
+    head["drum"] = W["H23_drum"]                    # 12-19: drum ring of the bias cord on the hub boss
+    # 12-19 evening: the trunnion rests in the V of B2 (two flats tangent to its r 9.0, check G (9)), so it touches B2 by
+    # design. That pair is checked as no overlap at any nod, and the rest of the trunnion (the journal inside the tower,
+    # r 9.05, taken out) must keep the 0.1 mm of a sliding face
+    journal = P.C(9.05, (0, P.TOWER_L_Y0 - 0.5, P.ZP), (0, P.TOWER_L_Y1 + 0.5, P.ZP))
+    head["trunnion_rest"] = W["H5_trunnion_left"].cut(journal)
     base = {"deck_towers": W["B2_deck_towers"], "tray": W["B1_plinth_tray"], "cover": W["B3_tower_cover"],
             "door": W["B4_battery_door"], "bracket": W["W1_wall_bracket"], "cap": W["B5_tower_cap"],
             "groove_cover": W["B8_groove_cover"]}
     # 12-15: the groove cover B8 ends 0.6 mm under the trunnion shaft (designed gap, like a bearing). The clip H6 is in
     # the head list although it stays with the base: the tongue of B8 stands in its opening (section A), so it does not
     # turn with the head; turning it here with the head only makes the pairs with the tower and the cap stricter
-    iface = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("trunnion", "cap"), ("clip", "cap"),
+    iface = {("trunnion_rest", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("trunnion", "cap"), ("clip", "cap"),
              ("trunnion", "groove_cover")}
-    near = {("trunnion", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("box", "deck_towers"),
+    near = {("trunnion_rest", "deck_towers"), ("clip", "deck_towers"), ("hub", "deck_towers"), ("box", "deck_towers"),
             ("trunnion", "groove_cover"), ("box", "groove_cover"),
             ("trunnion", "cap"), ("clip", "cap"), ("box", "cap"), ("box", "tray"), ("box", "cover"), ("hub", "cover"),
             ("box", "bracket"), ("plate_up", "bracket"), ("plate_lo", "bracket"), ("bundle", "bracket"),
@@ -979,16 +1476,25 @@ def section_b(W):
     for k in range(16):
         near |= {(f"fin{k}", "bracket"), (f"fin{k}", "deck_towers"), (f"fin{k}", "cap"), (f"fin{k}", "cover")}
     near |= {("dome", "bracket"), ("dome", "deck_towers"), ("dome", "cap"), ("dome", "cover"), ("dome", "tray"), ("dome", "door")}
+    # 12-19: the drum turns in the 0.8 mm gap between the hub face and the right tower wall (the gauge T1 sets that gap;
+    # the drum's outer face stays 0.1 mm behind the hub face, so the hub face meets the wall first if the head is pushed)
+    near |= {("drum", "deck_towers"), ("drum", "cover"), ("drum", "tray")}
+    lims = {("drum", "deck_towers"): P.GAUGE_T}
     res = {}
+    v_seat = (0.0, 0)
     for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 2):
         moved = {n: nod(s, deg) for n, s in head.items()}
         for (hn, bn) in near:
             d = moved[hn].distance(base[bn])
             if (hn, bn) not in res or d < res[(hn, bn)][0]:
                 res[(hn, bn)] = (d, deg)
+        v = moved["trunnion"].intersect(base["deck_towers"]).Volume()
+        if v > v_seat[0]:
+            v_seat = (v, deg)
+    ok(v_seat[0] < 0.001, "trunnion in the V of deck_towers", f"touches the two flats, overlap at most {v_seat[0]:.4f} mm3 over the sweep (need < 0.001)")
     shown = 0
     for (hn, bn), (d, deg) in sorted(res.items(), key=lambda kv: kv[1][0]):
-        lim = 0.1 if (hn, bn) in iface else 3.0
+        lim = lims.get((hn, bn), 0.1 if (hn, bn) in iface else 3.0)
         if d < lim or shown < 12:
             ok(d >= lim, f"{hn} vs {bn}", f"min {d:.2f} mm at {deg:+d} deg (need {lim})")
             shown += 1
@@ -1117,11 +1623,22 @@ def section_e():
 def section_f():
     import weight_torque_tipover as PH
     r = PH.report(out=lambda s: print(s if s.startswith("F.") else "      " + s.strip()))
-    mv, jam = r["motor"][0.35]
-    ok(mv >= 3.0 * r["torque_max"], "nod motor against the weight of the head (driver at 0.35 A rms)",
-       f"about {mv:.2f} N m moving against {r['torque_max']:.3f} N m of gravity torque at the end stops ({mv / r['torque_max']:.1f} x; need 3 x); "
-       f"head {r['head_kg'] * 1000:.0f} g, its centre of mass {r['head_com'][2] - P.ZP:+.1f} mm above the axis. Whether the worm holds "
-       f"with the power off is a seller statement: bench test")
+    b = r["bias"]
+    need = b["need"]                     # 12-19 evening: gravity + bias spring, the friction with the bias and the 2 rad/s2 ramp
+    vref_doc = round(b["vref"], 2)       # the start value the documents give (wiring table 2.5), rounded to 0.01 V
+    mv, jam = PH.motor(vref_doc * 0.71)  # driver current = Vref x 0.71 (MKS TMC2209, sense 0.11 ohm)
+    ok(b["sign"] and b["e_min"] >= 0.25, "bias cord keeps the worm gear on one flank at every nod",
+       f"gravity + spring {b['e'][-40][0]:+.3f} N m at -40, {b['e'][0][0]:+.3f} at 0, {b['e'][40][0]:+.3f} at +40 (gravity alone "
+       f"{b['e'][-40][1]:+.3f} / {b['e'][0][1]:+.3f} / {b['e'][40][1]:+.3f}, it changes sign near 0); smallest {b['e_min']:.3f} N m (need 0.25): "
+       f"the head can be shaken sideways at about {b['e_min'] / b['per_g']:.1f} g before the gear could leave its flank; spring rate "
+       f"-20 %: {b['variants']['k -20 %'][1]:.3f} N m, still one sign")
+    ok(mv >= 0.99 * 3.0 * need and jam <= 2.45, "nod motor against gravity, the bias spring and the friction (driver at the start Vref)",
+       f"at Vref {vref_doc:.2f} V ({vref_doc * 0.71:.3f} A rms, a 0.42 N m / 1.5 A motor, wiring table 2.5) about {mv:.2f} N m moving "
+       f"against at most {b['e_max']:.3f} N m of gravity + spring, the bearing and plunger friction and {2.0 * r['inertia']:.3f} for the "
+       f"2 rad/s2 ramp = {need:.3f} N m ({mv / need:.2f} x; rule 3 x, met at {b['i_need']:.3f} A = {b['vref']:.3f} V, so the 0.01 V "
+       f"rounding of the setting is under 1 %; with 8.8 N plungers {b['variants']['plungers 8.8 N'][3]:.3f} N m); a jam then gives "
+       f"{jam:.2f} N m (seller 2.45); head {r['head_kg'] * 1000:.0f} g, its centre of mass {r['head_com'][2] - P.ZP:+.1f} mm above the "
+       f"axis. Whether the worm holds with the power off is a seller statement: bench test (G3)")
     worst = min(min(v[1] for v in r[f"tip_{d}"].values()) for d in (0, 40, -40))
     wv = min(v[2] for v in r["variants"].values())
     ok(worst >= 25.0 and wv >= 25.0, "stands without tipping (table, any nod)",

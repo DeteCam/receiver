@@ -23,7 +23,7 @@ FOOT_EDGE = 6.0             # the contact patch of a foot reaches about this far
 # slicer plates: name -> (parts on it, walls, infill fraction, sliced weight / model weight in the 12-03 slicing)
 PLATES = {
     1: (("B1_plinth_tray", "B3_tower_cover", "B4_battery_door"), 3, 0.20, 0.9021),
-    2: (("B2_deck_towers", "B5_tower_cap", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip"), 4, 0.40, 0.9223),
+    2: (("B2_deck_towers", "B5_tower_cap", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip", "H23_drum"), 4, 0.40, 0.9223),
     3: (("H1_box_tray", "H3_sp16t_bridge", "H20_tmc_finger"), 3, 0.20, 0.9713),
     4: (("H2_box_lid", "H8_rail_1", "H8_rail_2", "H15_centre_strip", "H12_rail_buttress"), 3, 0.20, 0.8820),
     5: (("H9_plate_upper", "H16_plate_lower"), 3, 0.20, 0.8702),
@@ -45,6 +45,7 @@ BOUGHT = {
     "PD trigger, switch, WAGO E, P1 cable, base wires": ("base", 45.0, (50.0, 20.0, P.PL_Z0 + 15.0), (10, 60, 8), "estimate"),
     "rubber feet x4": ("base", 12.0, (0.0, 22.0, P.PL_Z0 - 5.0), (45, 106, 5), "estimate"),
     "steel screws and nuts in the base": ("base", 22.0, (0.0, 30.0, P.DECK_Z0), (55, 100, 20), "estimate (S6-S9, about 1.2 g per M3 x 12 + nut)"),
+    "bias spring, 2 x 623VV, cord, their screws, cap plunger": ("base", 16.0, (-40.0, 40.0, P.CORD_Z), (15, 60, 5), "estimate (623VV about 2.5 g, spring about 4 g, M5 plunger about 1 g)"),
     # ---- head (nods)
     "CM4-IO-BASE-A + CM4 + heat sink": ("head", 67.0, ((P.CARRIER[0] + P.CARRIER[1]) / 2.0, (P.CARRIER[2] + P.CARRIER[3]) / 2.0, F + 14.0), (42, 28, 6), "carrier 34-45 g (Waveshare page 45 g, may include packing), CM4 about 12 g, heat sink about 15 g: estimate"),
     "AX210 + M.2 adapter": ("head", 6.0, (0.0, -48.0, F + 4.0), (25, 11, 2), "AX210 2.83 g (Intel brief), adapter about 3 g"),
@@ -57,6 +58,7 @@ BOUGHT = {
     "4 WAGO 221-415": ("head", 16.2, (-13.0, 2.0, F + 4.2), (48, 22, 4.2), "4.05 g each (WAGO data sheet)"),
     "dupont wires, USB cables, power wires in the box": ("head", 50.0, (5.0, 10.0, -122.0), (50, 60, 15), "estimate"),
     "screws and nuts of the head (steel S1-S5, nylon N1-N10)": ("head", 16.0, (0.0, 0.0, -115.0), (60, 75, 25), "estimate"),
+    "2 ball plungers M5 x 8 in the hub": ("head", 2.0, (0.0, 84.0, P.ZP), (9, 4, 9), "estimate (about 1 g each)"),
     "17 film antennas with cables": ("head", 18.0, (-10.0, -5.0, -25.0), (60, 60, 60), "1.06 g each (Molex 146153, 300 mm cable)"),
 }
 
@@ -166,6 +168,106 @@ def motor(i_rms, t_hold=0.42, i_rated=1.5, ratio=51.0, eta=0.30, usable=0.7):
     return t_m * usable * ratio * eta, t_m * ratio * eta
 
 
+def axis_loads(its, mu=0.35):
+    """Loads on the two nod bearings (N) and their friction torque (N m). The head rests on the left trunnion (r 9) and,
+    since 12-19, on the gearbox output shaft (r 4) in the right bearing of the tower wall; the gearbox and the motor hang
+    on that shaft, so all their weight goes to the right bearing (the crush ribs of the pocket may carry some: upper
+    bound). mu: dry PLA on steel / on PLA, assumed (not measured)."""
+    mh, ch = group(its, "head")
+    drive = [i for i in its if i[0].startswith(("worm gearbox", "NEMA17"))]
+    md = sum(i[2] for i in drive) / 1000.0
+    yd = sum(i[2] * i[3][1] for i in drive) / (md * 1000.0)
+    y_l = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
+    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH) / 2.0
+    w_h, w_d = mh * G0, md * G0
+    f_r = (w_h * (ch[1] - y_l) + w_d * (yd - y_l)) / (y_r - y_l)
+    f_l = w_h + w_d - f_r
+    return f_l, f_r, mu * (f_l * 9.0 + f_r * 4.0) * 1e-3
+
+
+# 12-19 evening: the bias cord (printed_parts.py: drum H23, pulleys, extension spring) pulls the head toward -theta at
+# every nod so that the worm gear always rests on the same flank; the ball plungers take out the axial play and the
+# play of the left bearing. They add friction that the motor has to move as well.
+PLUNGER_F = 7.2             # N, ball force of each M5 ball plunger at its working stroke: MISUMI C-BPK M5 (body 8, ball 3,
+                            # stroke 1, 4 N at rest .. 20 N fully in: 16 N/mm), 0.2 mm in (hub: flush bodies and the 0.8 mm gauge;
+                            # cap: in to the stop, then one turn back). +-0.1 mm gives 5.6 .. 8.8 N
+MU_BALL = 0.35              # steel ball sliding on PLA (assumed, as mu of the bearings)
+
+
+def spring_force(deg, fi=None, k=None, pre=0.0):
+    """Pull of the extension spring (N) at a nod: initial tension + rate x stretch; pre: extra stretch at -NOD_MAX set by
+    where the stopper knot is tied (assembly guide F4b)."""
+    fi = P.SPRING[4] if fi is None else fi
+    k = P.SPRING[3] if k is None else k
+    return fi + k * (P.spring_stretch(deg) + pre)
+
+
+def bias(its, deg, **kw):
+    """(E, gravity, spring) torque on the nod axis (N m, > 0 toward +x). E < 0 at every nod: the gear rests on one flank."""
+    g = state(its, deg)[2]
+    s = -spring_force(deg, **kw) * P.CORD_R * 1e-3
+    return g + s, g, s
+
+
+def friction(its, deg, f_p=PLUNGER_F, mu=0.35, **kw):
+    """Friction torque (N m) on the nod axis with the bias at a nod: left V (two flats at +-V_HALF, r 9) loaded by the
+    head and the cap plunger, the cap ball on the trunnion top (r 9), the right bearing (r 4) loaded by the head, the
+    drive and the cord pull, the two hub plungers on the tower wall (r PLUNGER_R). mu as axis_loads (assumed)."""
+    f_l, f_r, _ = axis_loads(its, mu)
+    t = spring_force(deg, **kw)
+    y_l = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
+    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH) / 2.0
+    t_r = t * (P.CORD_Y - y_l) / (y_r - y_l)
+    t_l = t - t_r
+    n_v = (f_l + t_l + f_p) / (2.0 * math.cos(math.radians(P.V_HALF)))
+    left = mu * 2.0 * n_v * 9.0 + MU_BALL * f_p * 9.0
+    right = mu * (f_r + t_r) * 4.0
+    hub = MU_BALL * 2.0 * f_p * P.PLUNGER_R
+    return (left + right + hub) * 1e-3, (left * 1e-3, right * 1e-3, hub * 1e-3)
+
+
+def bias_report(its, inert, out=print):
+    """Bias torque, friction, the motor need with the bias, how hard the receiver can be shaken before the gear could
+    leave its flank, and the driver current that keeps the 3 x rule."""
+    degs = range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1)
+    e = {d: bias(its, d) for d in degs}
+    fr = {d: friction(its, d) for d in degs}
+    need = max(abs(e[d][0]) + fr[d][0] for d in degs) + 2.0 * inert
+    mh, ch = group(its, "head")
+    per_g = mh * G0 * (ch[2] - P.ZP) * 1e-3                                 # N m per 1 g of sideways shaking (along x)
+    e_min = min(abs(v[0]) for v in e.values())
+    e_max = max(abs(v[0]) for v in e.values())
+    sign = all(v[0] < 0 for v in e.values())
+    # current for 3 x the need, as a share of the label (output torque grows with the current up to the rated one)
+    i_need = 3.0 * need / (0.42 * math.sqrt(2.0) / 1.5 * 0.7 * 51.0 * 0.30)
+    vref = i_need / 0.71
+    jam = motor(i_need)[1]
+    out(f"   bias cord (12-19 evening): spring {P.SPRING[0]:.0f} x {P.SPRING[1]} x {P.SPRING[2]:.0f} mm, rate {P.SPRING[3]} N/mm, initial "
+        f"tension {P.SPRING[4]} N, cord on r {P.CORD_R:.2f}; spring pull {spring_force(-40):.1f} N at -40, {spring_force(0):.1f} at 0, "
+        f"{spring_force(40):.1f} at +40 (stretch {P.spring_stretch(40):.1f} mm)")
+    out(f"   gravity + spring: {e[-40][0]:+.3f} N m at -40, {e[0][0]:+.3f} at 0, {e[40][0]:+.3f} at +40 (gravity alone {e[-40][1]:+.3f} / "
+        f"{e[0][1]:+.3f} / {e[40][1]:+.3f}); one sign at every nod: {'yes' if sign else 'NO'}, smallest {e_min:.3f} N m = sideways "
+        f"shaking of about {e_min / per_g:.1f} g before the gear could leave its flank ({per_g:.3f} N m per g)")
+    out(f"   friction with the bias (mu 0.35, plungers {PLUNGER_F:.1f} N): {fr[-40][0]:.3f} N m at -40, {fr[40][0]:.3f} at +40 (left V + cap "
+        f"ball {fr[40][1][0]:.3f}, right bearing {fr[40][1][1]:.3f}, hub plungers {fr[40][1][2]:.3f} at +40); the motor has to move "
+        f"bias + friction + 2 rad/s2 = {need:.3f} N m")
+    out(f"   3 x that needs {3 * need:.2f} N m: {i_need:.3f} A rms = Vref {vref:.2f} V for a 0.42 N m / 1.5 A motor (a jam then gives "
+        f"{jam:.2f} N m, seller limit 2.45)")
+    # what moves the answer: spring tolerances, standard plungers, a spring with less initial tension tied with pre-stretch
+    var = {}
+    for name, kw, fp in (("k -20 %", dict(k=P.SPRING[3] * 0.8), PLUNGER_F), ("k +20 %", dict(k=P.SPRING[3] * 1.2), PLUNGER_F),
+                         ("initial tension 3 N, tied 4 mm tighter", dict(fi=3.0, pre=4.0), PLUNGER_F),
+                         ("initial tension 8 N", dict(fi=8.0), PLUNGER_F), ("plungers 5.6 N", {}, 5.6),
+                         ("plungers 8.8 N", {}, 8.8)):
+        ev = [bias(its, d, **kw)[0] for d in degs]
+        nd = max(abs(bias(its, d, **kw)[0]) + friction(its, d, f_p=fp, **kw)[0] for d in degs) + 2.0 * inert
+        var[name] = (max(ev) < 0, min(abs(x) for x in ev), max(abs(x) for x in ev), nd)
+        out(f"   if {name}: one sign {'yes' if max(ev) < 0 else 'NO'}, |E| {min(abs(x) for x in ev):.3f}..{max(abs(x) for x in ev):.3f} N m, "
+            f"motor need {nd:.3f} N m")
+    return dict(e=e, friction=fr, need=need, e_min=e_min, e_max=e_max, sign=sign, per_g=per_g, i_need=i_need, vref=vref, jam=jam,
+                variants=var)
+
+
 def wall(its, m_bracket):
     """On the wall bracket (W1): the weight hangs 175 mm in front of the wall. Shear on the two suction cups and the
     pull on the upper one (the plate pivots about its lower edge). m_bracket in kg."""
@@ -199,12 +301,18 @@ def report(out=print):
         f"head inertia {inert:.4f} kg m2, so 2 rad/s2 adds {inert * 2.0:.3f} N m")
     res.update(head_kg=mh, head_com=ch, base_kg=mb, base_com=cb, total_kg=mh + mb, torque=tq, torque_max=abs(tq[worst]), inertia=inert,
                printed_g=sum(g for n, g in pm.items() if not n.startswith("W")), cover_g=cov, bracket_g=pm["W1_wall_bracket"])
+    f_l, f_r, t_f = axis_loads(its)
+    res["bearing"] = (f_l, f_r, t_f)
+    out(f"   nod bearings: left trunnion {f_l:.1f} N, right bearing (gearbox shaft in the tower wall) {f_r:.1f} N; friction about "
+        f"{t_f:.3f} N m at mu 0.35 (assumed). The motor has to move gravity + friction + 2 rad/s2: "
+        f"{abs(tq[worst]) + t_f + inert * 2.0:.3f} N m at the end stops")
     res["motor"] = {}
     for i in (0.2, 0.3, 0.35, 0.4, 0.6, 0.8):
         mv, st = motor(i)
         res["motor"][i] = (mv, st)
         out(f"   driver {i:.2f} A rms: output about {mv:.2f} N m moving ({mv / abs(tq[worst]):.1f} x the gravity torque), up to {st:.2f} N m at a jam "
             f"(seller table at 50:1: rated 0.98, instantaneous 2.45 N m)")
+    res["bias"] = bias_report(its, inert, out)
     for deg in (0, 40, -40):
         m, com, h, top, t = tip(its, deg)
         out(f"   nod {deg:+d}: centre of mass x {com[0]:+.1f}, y {com[1]:+.1f}, {h:.1f} mm above the table, top {top:.0f} mm; " +

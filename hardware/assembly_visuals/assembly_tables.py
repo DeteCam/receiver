@@ -8,7 +8,7 @@ import web_viewer_notes as I
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.normpath(os.path.join(HERE, ".."))
-SCREW_RE = re.compile(r"([NS]\d+)([cfshul]?)(n?)(?:_(\d+))?$")
+SCREW_RE = re.compile(r"((?:[NS]|BP)\d+b?)([cfshul]?)(n?)(?:_(\d+))?$")   # 12-19: S2b (second hub set screw), BP1..3 (ball plungers)
 VARIANT_RE = re.compile(r"_(park|up\d+|m\d+|lo|drop|tail|end)$")   # in-between shapes or parts of one wire: parked end, lifted
                                                                     # shelf or lid; the 6 base wires laid part by part (E/F)
 
@@ -58,7 +58,7 @@ def docs():
         if key in keys:                                 # 12-16: one file per plate (06판 too), all for the textured PEI sheet
             raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
         keys.add(key)
-        codes = re.findall(r"\b([HBW]\d+[a-c]?)\b", r["올리는 부품"])
+        codes = re.findall(r"\b([HBWT]\d+[a-c]?)\b", r["올리는 부품"])        # 12-19 night: T1 (gap gauge, a tool)
         plates.append(dict(key=key, name=r["판"], parts=codes, sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
                            what=r["올리는 부품"]))
     return parts, screws, ports, plates
@@ -80,7 +80,7 @@ def part_code(n):
     if m:
         k = int(m.group(1))
         return "H10c" if k == 16 else ("H10a" if k % 2 == 0 else "H10b")
-    m = re.match(r"([HBW]\d+)_", n)
+    m = re.match(r"([HBWT]\d+)_", n)
     return m.group(1) if m else None
 
 
@@ -102,16 +102,24 @@ def build_info(scene, parts, screws, ports, plates):
             else:
                 d["sd"] = dict(I.LATER).get(p["key"], "")
         info[code] = d
-    for sym, r in screws.items():
-        if not re.match(r"[NS]\d+$", sym):
-            continue
-        spec = r["나사"]
-        screw, _, nut = spec.partition(" + ")
-        tight = I.TIGHTEN.get(sym) or I.TIGHTEN["N" if sym.startswith("N") else "S"]
-        info[sym] = dict(name=f"{sym} 나사", kind="나사", spec=screw, count=r["수량"], note=r["쓰는 곳"], tight=tight)
-        if nut:
-            info[sym + "n"] = dict(name=f"{sym} 너트", kind="너트", spec=("M3 " + nut) if "M3" not in nut else nut,
-                                   note=f"{sym} 나사를 받는 너트. " + I.NUT_NOTE)
+    last = {}
+    for key, r in screws.items():
+        for sym in key.split(" · "):                  # 12-19 night: "BP1 · BP2" is one row for two ball plungers
+            if not re.match(r"(?:[NS]|BP)\d+b?$", sym):
+                continue
+            spec = r["나사"]
+            kind_ = re.match(r"[A-Z]+", sym).group(0)
+            if spec.startswith("같은") and kind_ in last:  # "같은 볼 플런저": the spec of the row before
+                spec = last[kind_]
+            last[kind_] = spec
+            screw, _, nut = spec.partition(" + ")
+            tight = I.TIGHTEN.get(sym) or I.TIGHTEN["N" if sym.startswith("N") else "S"]
+            name = f"{sym} 볼 플런저" if sym.startswith("BP") else f"{sym} 나사"
+            count = "1" if " · " in key else r["수량"]
+            info[sym] = dict(name=name, kind="나사", spec=screw, count=count, note=r["쓰는 곳"], tight=tight)
+            if nut and "와셔" not in nut:              # a washer is drawn and named as its own item (washer_s12, washer_s13)
+                info[sym + "n"] = dict(name=f"{sym} 너트", kind="너트", spec=("M3 " + nut) if "M3" not in nut else nut,
+                                       note=f"{sym} 나사를 받는 너트. " + I.NUT_NOTE)
     for n, it in scene.items():
         code = part_code(n)
         m = SCREW_RE.match(n)
@@ -148,10 +156,11 @@ def build_info(scene, parts, screws, ports, plates):
             of[n] = n
         else:
             base = base_name(n)
+            base = I.SAME.get(base, base)               # 12-19 night: the cord in its four shapes is one cord
             if base in I.WIRES:
                 lab, a, b, cable = I.WIRES[base]
                 if base not in info:
-                    info[base] = dict(name=f"{lab} 선", kind="선", label=lab, a=a, b=b, cable=cable,
+                    info[base] = dict(name=lab if lab.endswith("줄") else f"{lab} 선", kind="선", label=lab, a=a, b=b, cable=cable,
                                       note=f"{a} → {b}. {cable}.")
                 of[n] = base
             elif n in I.ITEMS:
@@ -212,7 +221,7 @@ def intro_cards(scene, info):
             if e["kind"] == IP.SCREW:
                 spec = d["spec"]
                 nut = info.get(key + "n", {}).get("spec")
-                c["name"] = f"{key} · {spec}" + (f" + {nut}" if nut else "")
+                c["name"] = e.get("name") or (f"{key} · {spec}" + (f" + {nut}" if nut else ""))
             else:
                 c["name"] = e.get("name") or d.get("name") or key
             c["count"] = e.get("count") or count_text(d.get("count", ""))

@@ -1,6 +1,6 @@
 # AGENTS.md (receiver)
 
-**작업 전에 [DeteCam/docs의 AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md)를 먼저 끝까지 읽는다.** 목표, 요구사항, 시뮬레이션 규칙, 검증 · 조사 · 구매 규칙은 그 파일이 기준이며 여기에 다시 적지 않는다. 지금 고른 설계는 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)에 있다.
+**작업 전에 [DeteCam/docs의 AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md)를 먼저 끝까지 읽는다.** 목표, 요구사항, 시뮬레이션 규칙, 검증 · 조사 · 구매 규칙은 그 파일이 기준이며 여기에 다시 적지 않는다. 지금 고른 설계는 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)에 있다. 처음이면 [docs/에이전트_길잡이.md](https://github.com/DeteCam/docs/blob/main/에이전트_길잡이.md)(읽는 순서, 무엇을 어디서 찾나, 자주 하는 실수, 낱말)와 [docs/지금_설계까지_온_길.md](https://github.com/DeteCam/docs/blob/main/지금_설계까지_온_길.md)(돌판 · 벽 패널 · v6 · 회전 팔을 거쳐 지금 수신기가 된 까닭, 버린 안과 근거 숫자)를 먼저 읽는다. 이 저장소의 하드웨어 · 시뮬레이션이 왜 이런 모양인지 답하거나 바꾸자고 하기 전에 특히 그렇다.
 
 이 저장소에만 해당하는 규칙:
 

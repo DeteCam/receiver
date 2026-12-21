@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "filename": "detecam_receiver.kicad_pro",
+    "version": 1
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "d38c38a0-90d3-5388-a65a-173d48240b3c",
+      ""
+    ],
+    [
+      "16aa910f-d944-5022-9293-34a51ec093cd",
+      "Power"
+    ],
+    [
+      "9d1a98c2-4585-5c1e-a8dc-5f08623b5226",
+      "Control"
+    ],
+    [
+      "b0af63be-3b5e-540a-823b-607012fced73",
+      "Radio"
+    ]
+  ],
+  "text_variables": {}
+}

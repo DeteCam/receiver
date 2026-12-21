@@ -1,14 +1,16 @@
 # 조립 영상 · 그림을 그리는 코드
 
-`hardware/조립_시뮬레이션.mp4` · `.gif`, 3D 조립 뷰어(`web_viewer/`)와 `hardware/images/`의 그림을 만든 코드다. **설계값으로 그린 그림이며 실물 사진이나 측정이 아니다.** 부품 소개 카드의 사진만 판매 페이지 사진이다(우리가 산 부품을 찍은 사진이 아님). 받으면 잴 것(M1~M6)의 치수선 숫자도 CAD에 넣은 설계값이다.
+`hardware/조립_시뮬레이션.mp4` · `.gif`, 3D 조립 뷰어(`web_viewer/`)와 `hardware/images/`의 그림을 만든 코드다. **설계값으로 그린 그림이며 실물 사진이나 측정이 아니다.** 사진은 세 군데에만 쓰고 모두 판매 페이지 사진이다(우리가 산 부품을 찍은 사진이 아님): 부품 소개 카드, 조립 단계의 "이번 단계 부품" 카드, CM4와 보조배터리의 윗면([아래 "선과 사진"](#선과-사진-2026-12-21)). 받으면 잴 것(M1~M6)의 치수선 숫자도 CAD에 넣은 설계값이다.
 
 | 파일 | 내용 |
 |---|---|
-| `make_assembly_video.py` | 조립 영상. 출력 부품은 `hardware/cad/printed_parts.py`에서 그대로 가져오고, 전자 부품 · 나사 · 선은 단순한 모양으로 그린다. SP16T · SMA 커넥터 · 감쇠기 · ㄱ자 플러그 · 와고는 `printed_parts.py`의 자리 상수(문서 · 판매 사진으로 잡은 치수)로 그린다. 단계 77개(0, 부품 소개 P1~P6, 받으면 잴 것 M1~M6, [조립 순서](../조립_순서.md)의 A~H)를 단계마다 mp4로 만든 뒤 잇는다. VTK로 그리고 PIL로 한글 자막, 부품 카드와 치수선을 넣는다 |
+| `make_assembly_video.py` | 조립 영상. 출력 부품은 `hardware/cad/printed_parts.py`에서 그대로 가져오고, 전자 부품 · 나사는 치수와 색을 맞춘 단순한 모양으로(보드 색, 핀 헤더, 커넥터, 방열판 핀), 선은 배선표의 색으로 끝 모양까지 그린다. SP16T · SMA 커넥터 · 감쇠기 · ㄱ자 플러그 · 와고는 `printed_parts.py`의 자리 상수(문서 · 판매 사진으로 잡은 치수)로 그린다. 단계 77개(0, 부품 소개 P1~P6, 받으면 잴 것 M1~M6, [조립 순서](../조립_순서.md)의 A~H)를 단계마다 mp4로 만든 뒤 잇는다. VTK로 그리고 PIL로 한글 자막, 부품 카드와 치수선을 넣는다 |
 | `parts_intro_cards.py` | 부품 소개(P1~P6)의 내용. 단계마다 카드 목록이고, 카드마다 보여 줄 부품, 용도 한 줄, 이름 · 수량(문서와 다를 때만), 흐리게 둘 주변 부품, 사진 번호, 나사를 너트에서 뽑아 보여 줄 길이, 카메라 방향을 적는다. 사진 번호를 파일 이름으로 바꾸는 표 `PHOTO`도 여기 있다 |
 | `measure_cards.py` | 받으면 잴 것(M1~M6)의 내용(2026-12-16). 판을 뽑는 차례(08 · 03 · 04 · 02 · 01 · 11판)로 단계를 나누고, 카드마다 보여 줄 부품, 흐리게 둘 자리, 치수선(잴 두 점, 선을 그릴 자리, 선 옆 글), 잴 곳 · 영향 받는 판 · 다르면 할 일, 카메라 방향을 적는다. 숫자는 [`cad/README.md`](../cad/README.md) 8절 · 4절 · 5절과 [출력 판 목록](../cad/print/README.md)의 "뽑기 전에"에서 왔다 |
 | `assembly_tables.py` | 장면의 부품마다 무엇인지(이름, 수량, 종류, 출력 판, 크기)를 [조립 순서](../조립_순서.md)의 표, [출력 판 목록](../cad/print/README.md), `web_viewer_notes.py`에서 모은다. `intro_cards()`가 카드 글(이름 · 수량 · 용도 · 출력 판 · 크기 · 사진 경로)을 만든다. 영상과 뷰어가 이 한 곳의 카드를 같이 쓴다 |
 | `web_viewer/images/parts/` | 부품 카드의 판매 페이지 사진 36장. 이름은 `17_라즈베리파이_CM4.jpg`처럼 번호_부품이다 |
+| `make_part_textures.py` | 판매 페이지 사진에서 부품의 평평한 윗면만 잘라 반듯하게 편다(네 모서리를 찍어 호모그래피). 결과는 `web_viewer/images/textures/번호_부품_윗면.jpg`. 원본 36장은 그대로 둔다 |
+| `web_viewer/images/textures/` | 3D 부품 윗면에 붙이는 사진 2장(CM4, 보조배터리). `make_part_textures.py`가 만든다 |
 | `make_exterior_stills.py` | 조립된 모습 그림(`hardware/images/수신기_외형_*.png`): 정면, 비스듬히, 뒤, 숙임, 덮개 없이, 벽, 투명 배경 |
 | `make_wiring_diagram.py` | 배선 그림(`hardware/images/배선도.png`) |
 | `make_circuit_diagram.py` | 전체 회로 그림(`hardware/images/전체_회로도.png`): 전원 · 제어 · 무선을 한 장에. 선 이름 · 핀은 [배선표](../배선표.md), 무선 길은 [조립 순서](../조립_순서.md) 3절, 손실은 [안테나 부착과 배선](../안테나_부착과_배선.md) 6절에서 옮겼다. 설명은 [회로 설계](../회로_설계.md) |
@@ -17,7 +19,7 @@
 | `web_viewer/` | 3D 조립 뷰어. `index.html`을 브라우저로 연다(three.js r128을 CDN에서 받으므로 인터넷이 필요하다) |
 
 ```bash
-pip install vtk pillow cadquery==2.8 trimesh matplotlib    # ffmpeg, xvfb, Noto Sans CJK 글꼴(fonts-noto-cjk)이 필요하다
+pip install vtk pillow cadquery==2.8 trimesh matplotlib opencv-python    # ffmpeg, xvfb, Noto Sans CJK 글꼴(fonts-noto-cjk)이 필요하다
 xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py test                  # 단계마다 마지막 장면 한 장씩: out/test_NN_코드.png (P1~P6 · M1~M6은 마지막 카드)
 xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py intro                 # 부품 소개 · 받으면 잴 것만, 카드마다 한 장씩: out/test_NN_P3_00.png ...
 xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py "snap:D7c@2.4,D11@5"  # 그 단계의 그 시각(초) 장면만: out/snap_NN_코드_시각.png
@@ -27,7 +29,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py G1,G2,G3  
 xvfb-run -a -s "-screen 0 1600x1200x24" python3 make_exterior_stills.py
 python3 make_wiring_diagram.py
 python3 make_circuit_diagram.py
-python3 export_web_viewer_data.py                  # web_viewer/assembly_data.js (약 1분, 화면 없이 돈다)
+python3 make_part_textures.py                      # web_viewer/images/textures/*_윗면.jpg
+python3 export_web_viewer_data.py                  # web_viewer/assembly_data.js (약 2분 15초, 화면 없이 돈다)
 ffmpeg -i out/s72_G1c.mp4 -i out/s73_G2.mp4 -i out/s74_G3.mp4 -filter_complex "[0:v]trim=1.5:9.5,setpts=PTS-STARTPTS[a];[1:v]trim=1.0:10.25,setpts=PTS-STARTPTS[b];[2:v]trim=1.0:7.0,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1,fps=8,scale=560:315:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4" -loop 0 ../조립_시뮬레이션.gif   # gif (G1c · G2 · G3 일부)
 ```
 
@@ -36,6 +39,31 @@ ffmpeg -i out/s72_G1c.mp4 -i out/s73_G2.mp4 -i out/s74_G3.mp4 -filter_complex "[
 - `snap:`은 부품 소개(P1~P6), 받으면 잴 것(M1~M6)과 조립 단계(A1~H2) 모두에 쓴다. 카드를 한 장씩 모두 보려면 `intro`를 쓴다.
 - 단계를 더하거나 빼면 뒤 단계의 번호(`sNN`)와 진행 막대가 모두 바뀌므로, `out/`의 단계 파일을 모두 지우고 다시 그린다.
 - `out/`은 저장소에 올리지 않는다(`.gitignore`). 다 이은 `out/assembly.mp4`를 `hardware/조립_시뮬레이션.mp4`로 복사하고, gif는 끄덕이기 · 덮개 씌우기 · 완성 장면만 잘라 만든다.
+
+## 선과 사진 (2026-12-21)
+
+선:
+
+- 전기선은 지나는 점을 부드러운 곡선(Catmull-Rom)으로 잇고, 굵기는 실제 치수에 가깝게 그린다(듀폰 선 반지름 0.65 mm, RG316 1.3 mm, 안테나 케이블 0.55 mm). 케이블 타이 · 줄 · 스프링은 곧은 토막 그대로다.
+- 색은 [배선표](../배선표.md) 0절을 따른다: 빨강 15 V · 5 V, 주황 3.3 V, 검정 GND, 그 밖의 색은 신호선, 진회색은 동축이다. 선을 놓는 단계마다 설명 위에 범례가 나온다. 모터 선 네 가닥의 색(검정 · 초록 · 빨강 · 파랑)은 가닥을 가리려고 고른 것이고 배선표에는 색이 없다.
+- 끝 모양은 `FITTINGS`에 있다: 듀폰 하우징(2.54 mm, 길이 14 mm), 와고에 넣는 벗긴 끝(구리색, 약 9 mm), XH 플러그, 모터 JST 플러그, U.FL 플러그. 카탈로그 치수이고 잰 값이 아니다.
+- 선을 꽂는 동안 지금 꽂는 선은 1.45배 굵게, 먼저 꽂은 선은 옅게 그리고, 제목 아래에 "지금 꽂는 선 · 이름 · 어디 → 어디"를 적는다. C7~C10 · C14(`WIRE_ENDS`)에서는 선의 두 끝에 핀 이름표가 붙고, 오른쪽에 꽂은 선이 색 띠와 함께 하나씩 쌓이며, 그림은 목록을 비켜 왼쪽에 선다(`WIRE_WIN`). 이름과 두 끝의 글은 `web_viewer_notes.WIRES`(배선표에서 옮긴 것)에서 온다.
+- C8 · C9 · C10 · C14의 끝에는 상자를 반투명하게 하고 카메라가 한 바퀴 돈다(`review()`). 그만큼 길어졌다: C8 12.6초, C9 14.8초, C10 13.4초, C14 11.4초(모두 합쳐 18.7초 늘어남).
+- C9의 전원선은 서로 엉키지 않게 다시 놓았다: 벅 선 네 가닥은 벅과 와고 사이 바닥에 나란히, TMC2209로 가는 VM · GND는 와고 D와 Pico 사이 골목으로, U2는 와고 줄 뒤로 돌아 C · D의 첫 구멍에. 꽂는 구멍은 [조립 순서](../조립_순서.md) · [배선표](../배선표.md)대로이고, 지나는 길은 부품을 뚫지 않게 그림에서 잡은 것이다(문서가 정한 길이 아님).
+
+사진과 그림:
+
+| 무엇 | 사진인가 | 출처 |
+|---|---|---|
+| 부품 소개 카드(P3~P6), "이번 단계 부품" 카드 | 사진 | `web_viewer/images/parts/`의 판매 페이지 사진 |
+| CM4 윗면, 보조배터리의 표시창이 있는 넓은 면 | 사진을 편 것 | `web_viewer/images/textures/`(판매 페이지 사진에서 잘라 폄) |
+| 그 밖의 모든 것(출력 부품, 보드, 커넥터, 선, 나사) | 설계값으로 그린 그림 | `printed_parts.py`의 치수, 배선표의 색 |
+
+- "이번 단계 부품" 카드는 사서 쓰는 부품이 처음 놓이는 단계에 그 부품의 사진과 이름을 보여 준다(한 단계에 셋까지). 어느 단계인지는 `step_parts()`가 단계를 한 번 돌려 보고 정한다. 카드는 이름표를 가리지 않는 구석에 선다.
+- 윗면 사진을 두 부품에만 붙인 까닭: 판매 사진이 평평한 면을 거의 똑바로 본 것은 CM4와 보조배터리뿐이다. CM4 IO 보드 · Pico · TMC2209 · ADXL345 · SP16T · PD 트리거 사진은 비스듬히 찍혀 커넥터와 핀이 보드 위로 번지고, Pico와 TMC2209는 뒤집어 다는 부품이라 사진의 면이 보이지 않으며, M.2 어댑터는 보드 밑에 가려지고, 벅은 몰딩된 상자다. 윌킨슨 분배기는 어느 면이 뚜껑을 보는지 문서에 없다. 이 부품들은 보드 색 · 핀 헤더 · 커넥터 모양을 다듬어 그렸다.
+- CM4 사진의 방향은 40핀 헤더 쪽이 사진의 위, RJ45 쪽이 오른쪽이 되게 붙였다. 실물로 맞춰 본 것이 아니므로, 보드를 받으면 방향을 확인한다(C2에서 방열판을 얹으면 가려진다).
+- 우리 부품을 찍은 사진으로 바꾸려면: 평평한 면을 똑바로 찍은 사진을 `web_viewer/images/parts/`에 넣고, `make_part_textures.py`의 `FACES`에 사진 이름과 면의 네 모서리 픽셀(왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래)을 적어 돌린다. 새 부품이면 `make_assembly_video.build()`에서 `photo_face(부품, 사진, 네 모서리의 3D 자리)`를 한 줄 더한다. 그 뒤 `test`로 방향을 보고 `export_web_viewer_data.py`를 다시 돌린다.
+- 2026-12-21 현재 `hardware/조립_시뮬레이션.mp4` · `.gif`는 이 바뀜 전에 그린 것이다. 전체를 다시 그려 바꾼 뒤 이 줄을 지운다.
 
 ## 부품 소개 (P1~P6)
 
@@ -59,10 +87,12 @@ ffmpeg -i out/s72_G1c.mp4 -i out/s73_G2.mp4 -i out/s74_G3.mp4 -filter_complex "[
 - D7 · D10(등뼈 배선): 안테나 케이블이 세 토막으로 자란다(필름 → 판 뒤 묶음 구멍 → 뚜껑 묶음 구멍 → SP16T 포트). 포트 이름표(B1~B8, R1~R4, L1~L4)는 그 포트가 카메라 쪽을 볼 때만 보이고, 꽂은 가닥은 체크 목록으로 하나씩 쌓인다.
 - D7 ②에서 선반을 들어 올리고 D11 · D12에서 뚜껑과 함께 내리는 동안, 상자에서 선반으로 올라온 제어선 · 전원선과 점퍼 J1 · J4는 꽂힌 끝이 따라 움직여 늘어난다. D11에서는 상자를 반투명하게 그린다.
 - 부품 사전에는 화면에만 있는 안내 표시(등뼈, 묶음 구멍, 묶음이 내려가는 길)를 넣지 않는다.
+- 선과 사진(2026-12-21): 영상과 같은 색 · 끝 모양으로 선을 그리고, 꽂는 동안 지금 꽂는 선은 굵게, 먼저 꽂은 선은 옅게 보인다. 선을 놓는 단계에는 장면 왼쪽 아래에 선 색 범례가, C7~C10 · C14에는 오른쪽 위에 꽂은 선 목록이 색 띠와 함께 쌓이고 장면은 목록 옆 빈 곳에 선다. C8 · C9 · C10 · C14 끝의 둘러보기도 영상과 같다. "이번 단계 부품"의 사진과 이름은 "이 단계" 탭 맨 위에 나온다(휴대폰에서는 범례도 여기에). CM4 · 보조배터리 윗면 사진은 `assembly_data.js` 안에 들어 있어 `index.html`을 파일로 열어도 보인다.
 
 ## 뷰어 자료 다시 만들기 (`web_viewer/assembly_data.js`)
 
 - `make_assembly_video.py`의 단계 · 부품 · 이름표나 `parts_intro_cards.py` · `measure_cards.py` · 문서의 표를 고치면 `python3 export_web_viewer_data.py`를 다시 돌려 `web_viewer/assembly_data.js`를 같이 올린다. 영상과 뷰어가 같은 장면을 쓰므로 둘이 어긋나지 않게 한다.
 - `export_web_viewer_data.py`는 `make_assembly_video.py`의 단계를 그대로 돌려(`apply`) 부품마다 보임 · 불투명도 · 자라난 길이 · 위치 · 돌림 · 늘어남을 1/24초마다 재고, 곧게 이어지는 구간은 빼서 넣는다. 이름표의 점(`("pt", 선, 번호)`, `("on", 부품, 자리)`)도 이때 3D 위치로 바꾸고, 움직이는 점은 시간에 따라 넣는다. 손으로 옮겨 적는 값은 없다.
 - 새 움직임(op)을 `make_assembly_video.py`에 더하면 `export_web_viewer_data.py`의 `actions()`에도 더한다(모르는 op이면 멈춘다). 케이블을 새 토막(`grow_seg`)으로 나누면 그 글을 `web_viewer_notes.SEG_TEXT`에 더한다(없으면 멈춘다).
-- `assembly_data.js`는 약 2.6 MB다: 모양 1.4 MB(base64로 1.9 MB), 움직임 약 0.30 MB, 부품 목록 · 설명 약 0.2 MB, 카드 · 동작 · 이름표 글 약 0.12 MB.
+- `assembly_data.js`는 약 2.9 MB다: 모양 1.45 MB(base64로 1.9 MB, 여러 색 부품의 점 색 포함), 윗면 사진 2장 약 0.09 MB, 움직임 약 0.30 MB, 부품 목록 · 설명 약 0.2 MB, 카드 · 동작 · 이름표 글 약 0.12 MB.
+- 뷰어를 인터넷 없이 시험하려면 `npm pack three@0.128.0`으로 받은 꾸러미의 `build/three.min.js`와 `examples/js/controls/OrbitControls.js`를 Playwright의 `route`로 CDN 주소에 대신 주고, `window.__asm`(`ui`, `steps`, `goStep`)으로 단계를 옮기며 콘솔 오류가 없는지 본다.

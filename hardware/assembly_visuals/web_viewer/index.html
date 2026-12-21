@@ -13,7 +13,7 @@
 <header class="top">
   <div class="top-in">
     <h1>DeteCam 수신기 조립 시뮬레이션</h1>
-    <p class="sub">설계값으로 그린 3D 그림입니다(실물 사진이 아님). 맨 앞 <b>P1~P6</b>에서는 부품을 하나씩 이름 · 수량 · 용도와 함께 소개합니다(사서 쓰는 부품은 판매 페이지 사진도 함께). <b>M1~M6</b>은 부품을 받으면 출력 전에 잴 곳을 치수선과 설계값으로 보여 줍니다. 부품을 누르면 설명이 나오고, <b>자세히</b>를 켜면 나사 하나, 선 하나씩 가까이 보여 줍니다.</p>
+    <p class="sub">설계값으로 그린 3D 그림입니다(실물 사진이 아님). 맨 앞 <b>P1~P6</b>에서는 부품을 하나씩 이름 · 수량 · 용도와 함께 소개합니다(사서 쓰는 부품은 판매 페이지 사진도 함께). <b>M1~M6</b>은 부품을 받으면 출력 전에 잴 곳을 치수선과 설계값으로 보여 줍니다. 선은 배선표의 색으로 그렸고, 꽂는 단계에서는 지금 꽂는 선이 굵게, 먼저 꽂은 선은 옅게 보입니다. 부품을 누르면 설명이 나오고, <b>자세히</b>를 켜면 나사 하나, 선 하나씩 가까이 보여 줍니다.</p>
   </div>
 </header>
 
@@ -35,6 +35,7 @@
       <div class="loading" id="loading">3D 장면을 만드는 중</div>
       <div class="notes" id="notes" aria-live="polite"></div>
       <div class="actnow" id="actnow" aria-live="polite" hidden></div>
+      <div class="extras" id="extras" hidden></div>
       <div class="icard" id="icard" role="group" hidden>
         <div class="ic-top"><span class="ic-kind" id="ickind"></span><span class="ic-n" id="icn"></span></div>
         <h3 class="ic-name" id="icname"></h3>
@@ -106,7 +107,7 @@
 </main>
 
 <footer class="foot">
-  <p>그림과 순서는 receiver 저장소의 <code>hardware/assembly_visuals/make_assembly_video.py</code>(조립 영상과 같은 장면), 설명은 <code>hardware/조립_순서.md</code> · <code>hardware/배선표.md</code> · <code>hardware/cad/print/README.md</code>에서 가져왔습니다. 숫자는 모두 계산값 · 설계값이고, 실물로 조립해 본 것이 아닙니다. 부품 소개(P1~P6)의 사진은 판매 페이지 사진이고, 우리가 산 부품을 찍은 사진이 아닙니다. 받으면 잴 것(M1~M6)의 숫자는 CAD에 넣은 설계값이고, 산 부품을 잰 값이 아닙니다. 끌어서 돌리기 · 휠로 확대 · 오른쪽 끌기로 옮기기. 키: ← → 단계, 스페이스 재생.</p>
+  <p>그림과 순서는 receiver 저장소의 <code>hardware/assembly_visuals/make_assembly_video.py</code>(조립 영상과 같은 장면), 설명은 <code>hardware/조립_순서.md</code> · <code>hardware/배선표.md</code> · <code>hardware/cad/print/README.md</code>에서 가져왔습니다. 숫자는 모두 계산값 · 설계값이고, 실물로 조립해 본 것이 아닙니다. 부품 소개(P1~P6)와 '이번 단계 부품'의 사진, CM4 · 보조배터리 윗면에 붙인 사진은 판매 페이지 사진이고, 우리가 산 부품을 찍은 사진이 아닙니다. 그 밖의 보드 · 선 · 커넥터는 치수와 색을 맞춰 그린 그림입니다. 받으면 잴 것(M1~M6)의 숫자는 CAD에 넣은 설계값이고, 산 부품을 잰 값이 아닙니다. 끌어서 돌리기 · 휠로 확대 · 오른쪽 끌기로 옮기기. 키: ← → 단계, 스페이스 재생.</p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

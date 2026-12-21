@@ -140,7 +140,59 @@ function cumLen(P) {
   for (let j = 1; j < P.length; j++) c.push(c[j - 1] + P[j].distanceTo(P[j - 1]));
   return c;
 }
+// 12-21: several shapes, each in one colour, as one shape with a colour on every point
+function mergeParts(parts) {
+  let nv = 0, ni = 0;
+  for (const [g] of parts) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0, k = 0;
+  for (const [g, c] of parts) {
+    const n = g.attributes.position.count;
+    pos.set(g.attributes.position.array.subarray(0, n * 3), v * 3);
+    nor.set(g.attributes.normal.array.subarray(0, n * 3), v * 3);
+    for (let j = v; j < v + n; j++) { col[3 * j] = c[0]; col[3 * j + 1] = c[1]; col[3 * j + 2] = c[2]; }
+    if (g.index) { const a = g.index.array; for (let j = 0; j < a.length; j++) idx[k++] = a[j] + v; }
+    else for (let j = 0; j < n; j++) idx[k++] = v + j;
+    v += n;
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+// an electric wire as make_assembly_video.wire_pd() draws it: the tube and what sits on its two ends (Dupont housing, stripped
+// end, XH / JST plug, U.FL plug).  look 1 = the wire being plugged now (thicker), 2 = a wire plugged before (paler), 0 = as it is
+const WIRES = D.wires || { fit: {}, dim: [0.8, 0.81, 0.84], hold: 0.6, legend: [] };
+function wireGeom(it, P, look) {
+  const dim = WIRES.dim;
+  const col = (c) => look === 2 ? [(c[0] + dim[0]) / 2, (c[1] + dim[1]) / 2, (c[2] + dim[2]) / 2] : c;
+  const parts = [[tubeGeom(P, it.d.r * (look === 1 ? 1.45 : 1)), col(it.d.c)]];
+  const n = P.length;
+  for (const [kind, tip, back] of [[it.d.en[0], P[0], P[Math.min(1, n - 1)]], [it.d.en[1], P[n - 1], P[Math.max(0, n - 2)]]]) {
+    if (!kind || !WIRES.fit[kind]) continue;
+    const d = tip.clone().sub(back);
+    if (d.lengthSq() < 1e-12) continue;
+    d.normalize();
+    if (kind === 'ufl') d.set(0, 0, -1);  // the plug snaps on from above, whatever way the cable comes
+    for (const [u0, u1, hw, sides, c] of WIRES.fit[kind]) {
+      const g = tubeGeom([tip.clone().addScaledVector(d, u0), tip.clone().addScaledVector(d, u1)], hw, sides);
+      if (sides > 6) { parts.push([g, col(c)]); continue; }
+      const flat = g.toNonIndexed();        // a housing with flat sides
+      flat.computeVertexNormals();
+      g.dispose();
+      parts.push([flat, col(c)]);
+    }
+  }
+  return mergeParts(parts);
+}
+const shapeOf = (it, P, look) => it.elec ? wireGeom(it, P, look) : tubeGeom(P, it.d.r);
+const css = (c) => `rgb(${c.map((v) => Math.round(255 * v)).join(',')})`;
 
+let faceLoaded = false;                   // a photo has come in: draw once more
 const items = D.items.map((d, i) => {
   const it = { d, i, k: d.k, group: d.g };
   const nf = info[d.k] || {};
@@ -152,10 +204,12 @@ const items = D.items.map((d, i) => {
     it.cum = cumLen(it.pts);
     it.sw = d.sw || null;                 // how much each point follows a lifted plugged end (make_assembly_video.stretch_w)
     it.sd = d.sd ? new THREE.Vector3(d.sd[0], d.sd[1], d.sd[2]) : new THREE.Vector3(0, 0, 1);   // 12-19: the way it moves (spring: +y)
-    geom = tubeGeom(it.pts, d.r);
-    it.full = geom;
+    it.elec = !!d.en;                     // 12-21: an electric wire (its ends carry plugs, its look follows the step)
+    geom = shapeOf(it, it.pts, 0);
+    it.fulls = [geom, null, null];        // the whole wire in its three looks (made when first needed)
     it.grown = 1;
     it.bent = 0;
+    it.look = 0;
   } else {
     const q = new Uint16Array(raw, d.po, d.nv * 3), pos = new Float32Array(d.nv * 3);
     const lo = d.lo, sp = [d.hi[0] - lo[0], d.hi[1] - lo[1], d.hi[2] - lo[2]];
@@ -165,17 +219,32 @@ const items = D.items.map((d, i) => {
     geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geom.setIndex(new THREE.BufferAttribute(ix, 1));
     geom.computeVertexNormals();
+    // 12-21: a part painted in several colours (chips and connectors on a board): one colour per point
+    if (d.co != null) geom.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(raw, d.co, d.nv * 3), 3, true));
   }
   geom.computeBoundingBox();
   it.box = geom.boundingBox.clone();
   const s = d.sp * 0.55;
-  it.mat = new THREE.MeshPhongMaterial({ color: new THREE.Color(d.c[0], d.c[1], d.c[2]), specular: new THREE.Color(s, s, s), shininess: 28,
-    side: THREE.DoubleSide, transparent: d.o < 0.999, opacity: d.o, depthWrite: d.o >= 0.999 });
+  const own = !!geom.attributes.color;    // its points carry their own colours
+  it.mat = new THREE.MeshPhongMaterial({ color: own ? new THREE.Color(1, 1, 1) : new THREE.Color(d.c[0], d.c[1], d.c[2]), vertexColors: own,
+    specular: new THREE.Color(s, s, s), shininess: 28, side: THREE.DoubleSide, transparent: d.o < 0.999, opacity: d.o, depthWrite: d.o >= 0.999 });
   it.mesh = new THREE.Mesh(geom, it.mat);
   it.mesh.matrixAutoUpdate = false;
   it.mesh.visible = false;
   it.mesh.userData.i = i;
   scene.add(it.mesh);
+  if (d.face) {                           // 12-21: a seller photo on a flat face (corners: top-left, top-right, bottom-right, bottom-left)
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.face.q.flat()), 3));
+    fg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), 2));
+    fg.setIndex([0, 3, 2, 0, 2, 1]);
+    fg.computeVertexNormals();
+    const tex = new THREE.TextureLoader().load(d.face.src, () => { faceLoaded = true; });
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    it.faceMat = new THREE.MeshPhongMaterial({ map: tex, specular: new THREE.Color(0.06, 0.06, 0.06), shininess: 12, side: THREE.FrontSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    it.mesh.add(new THREE.Mesh(fg, it.faceMat));
+  }
   if (d.ax) { it.ax = new THREE.Vector3(d.ax[0], d.ax[1], d.ax[2]); it.hd = new THREE.Vector3(d.hd[0], d.hd[1], d.hd[2]); }
   return it;
 });
@@ -199,20 +268,23 @@ function partialPts(P, L, f) {
   return P.slice(0, k).concat([P[k - 1].clone().lerp(P[k], t)]);
 }
 // grown part g (0..1 of its length) and lifted end h (mm): the shape make_assembly_video.apply() gives the tube
-function setShape(it, g, h) {
+// look (electric wires only): 1 = the wire being plugged now, 2 = a wire plugged before, 0 = as it is
+function setShape(it, g, h, look) {
   if (!it.pts) return;
+  look = it.elec ? look || 0 : 0;
   g = Math.round(g * 400) / 400;
   h = it.sw ? Math.round(h * 4) / 4 : 0;
-  if (g === it.grown && h === it.bent) return;
-  if (it.mesh.geometry !== it.full) it.mesh.geometry.dispose();
-  if (g >= 1 && !h) it.mesh.geometry = it.full;
+  if (g === it.grown && h === it.bent && look === it.look) return;
+  if (!it.fulls.includes(it.mesh.geometry)) it.mesh.geometry.dispose();
+  if (g >= 1 && !h) it.mesh.geometry = it.fulls[look] || (it.fulls[look] = shapeOf(it, it.pts, look));
   else {
     const P = bentPts(it, h);
-    it.mesh.geometry = tubeGeom(partialPts(P, h ? cumLen(P) : it.cum, g), it.d.r);
+    it.mesh.geometry = shapeOf(it, partialPts(P, h ? cumLen(P) : it.cum, g), look);
   }
   if (it.ghost) it.ghost.geometry = it.mesh.geometry;
   it.grown = g;
   it.bent = h;
+  it.look = look;
 }
 
 // ------------------------------------------------------------------ step states (snapshot at the start of every step)
@@ -253,7 +325,16 @@ function interp(tr, t, out, disc) {
     s.short = s.title.replace(/^[A-H]\d+[a-z]?\.\s*|^[A-H]\d+[a-z]?\s+(?=\S)|^[A-H]\.\s*/, '');
     s.sec = s.code === '0' ? '0' : s.code[0];
     if (s.intro) for (const c of s.cards) { c.showSet = new Set(c.show); c.ctxSet = new Set(c.ctx); }
+    if (s.wev) { s.w0 = Math.min(...s.wev.map((e) => e[0])); s.w1 = Math.max(...s.wev.map((e) => e[1])) + WIRES.hold; }
   }
+}
+// 12-21: the electric wires being plugged at time t of a step (make_assembly_video.wires_now()); null before the first and after
+// the last one: then every wire is drawn as it is
+function wiresNow(s, t) {
+  if (!s.wev || t < s.w0 || t >= s.w1) return null;
+  const now = new Set();
+  for (const e of s.wev) if (t >= e[0] && t < e[1] + WIRES.hold) now.add(e[2]);
+  return now;
 }
 const A1 = steps.findIndex((s) => s.code === 'A1');
 const FINAL = steps[A1 >= 0 ? A1 : 1].snap;          // everything in place (after step 0)
@@ -539,6 +620,13 @@ function timeline(si, detail) {
     lastFocus = focus ? i : -1;
     prevE = eI;
   });
+  if (s.rv && s.rv[0] >= prevE - 1e-6) {   // 12-21: the look around at the end of a wiring step is seen from the step's own view
+    const rv = s.rv[0];
+    if (rv > prevE + 1e-6) push(rv - prevE, prevE, rv, lastFocus < 0 ? { type: 'view' } : { type: 'act', i: lastFocus }, -1);
+    if (lastFocus >= 0) push(1.0, rv, rv, { type: 'toView', i: lastFocus }, -1);
+    push(s.dur - rv, rv, s.dur, { type: 'view' }, -1);
+    return { si, segs, total: d, acts, starts };
+  }
   if (s.dur > prevE + 1e-6) push(s.dur - prevE, prevE, s.dur, lastFocus < 0 ? { type: 'view' } : { type: 'act', i: lastFocus }, -1);
   if (lastFocus >= 0) push(1.0, s.dur, s.dur, { type: 'toView', i: lastFocus }, -1);
   return { si, segs, total: d, acts, starts };
@@ -571,6 +659,7 @@ function viewPose(si, t) {
   const foc = V(v[1]), off = V(v[0]).sub(foc);
   let orbit = s.orbit ? s.orbit * ease(t / s.dur) : 0;
   if (s.code === 'A1') orbit = 60 * t / s.dur;
+  if (s.rv && t > s.rv[0]) orbit += 360 * ease((t - s.rv[0]) / (s.rv[1] - s.rv[0]));   // 12-21: once round the wires of the step
   if (orbit) off.applyAxisAngle(new THREE.Vector3(0, 0, 1), orbit * DEG);
   return { pos: foc.clone().add(off.multiplyScalar(aspectK())), foc };
 }
@@ -833,6 +922,9 @@ function setLook(it, op, lit) {
   const tr = op < 0.999;
   if (it.mat.opacity !== op || it.mat.transparent !== tr) { it.mat.opacity = op; it.mat.transparent = tr; it.mat.depthWrite = !tr; it.mat.needsUpdate = true; }
   it.mat.emissive.setRGB(lit ? HL.r * 0.28 : 0, lit ? HL.g * 0.28 : 0, lit ? HL.b * 0.28 : 0);
+  if (it.faceMat && (it.faceMat.opacity !== op || it.faceMat.transparent !== tr)) {
+    it.faceMat.opacity = op; it.faceMat.transparent = tr; it.faceMat.depthWrite = !tr; it.faceMat.needsUpdate = true;
+  }
   if (lit) {
     const g = ghostOf(it);
     g.geometry = it.mesh.geometry;
@@ -878,7 +970,7 @@ function updateIntro(now, s, t) {
     const p = c.pull[i];
     it.mesh.matrix.makeTranslation(p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0);
     it.mesh.matrixWorldNeedsUpdate = true;
-    if (it.pts) setShape(it, 1, 0);
+    if (it.pts) setShape(it, 1, 0, 0);
     setLook(it, c.showSet.has(i) ? it.d.o : c.co, hl.has(i));
   }
   ghostMat.opacity = 0.26 + 0.14 * Math.sin(now / 180);
@@ -915,6 +1007,7 @@ function update(now) {
   }
   const cf = !isA1 && ui.follow ? camFocus(tl, ui.x) : null;
   const occ = cf && cf.f > 0.01 ? occluders(tl, cf.i) : null;
+  const wnow = isA1 ? null : wiresNow(s, t);   // 12-21: the wire being plugged thicker, the wires plugged before paler (as in the video)
   for (let i = 0; i < NI; i++) {
     const it = items[i];
     let st = S[i];
@@ -930,12 +1023,15 @@ function update(now) {
     if (!vis) { if (it.ghost) it.ghost.visible = false; continue; }
     worldMatrix(it, st, R, it.mesh.matrix);
     it.mesh.matrixWorldNeedsUpdate = true;
-    if (it.pts) setShape(it, st[2], st[7]);
-    setLook(it, op, focusSet.has(i) || hl.has(i) || (plateSet && plateSet.has(i)));
+    if (it.pts) setShape(it, st[2], st[7], wnow ? (wnow.has(i) ? 1 : 2) : 0);
+    // an electric wire keeps its own colour while it is plugged (its thickness marks it); other things glow
+    setLook(it, op, (focusSet.has(i) && !(it.elec && wnow)) || hl.has(i) || (plateSet && plateSet.has(i)));
   }
   ghostMat.opacity = 0.26 + 0.14 * Math.sin(now / 180);
 
-  // camera
+  // camera.  12-21: beside the list of wires (on the right of a wide stage) the picture stands in the free part, as in the video
+  const sw = stage.clientWidth, lw = s.wl && !isA1 && sw >= 700 ? $('#notes').offsetWidth : 0;
+  setViewOffset(lw ? { W: sw, H: stage.clientHeight, reg: { x: 0, y: 0, w: sw - lw - 12, h: stage.clientHeight }, narrow: true } : null);
   if (ui.follow) followCamera(now, poseAt(tl, ui.x));
   camera.updateMatrixWorld();
 
@@ -945,8 +1041,9 @@ function update(now) {
   const said = new Set();
   if (!isA1) {
     const hm = rigMatrix('head', R, new THREE.Matrix4()), cam = camera.position;
+    const round = s.rv && t >= s.rv[0] && t < s.rv[1];   // 12-21: no labels while the camera goes round the wires
     for (const lab of s.labels) {
-      if (t < lab.t0 || (lab.t1 != null && t >= lab.t1)) continue;
+      if (round || t < lab.t0 || (lab.t1 != null && t >= lab.t1)) continue;
       const p = lab.k ? V(interp(lab.k, t, [0, 0, 0], 0)) : V(lab.p);
       if (!lab.base) p.applyMatrix4(hm);
       if (lab.n && lab.n[0] * (cam.x - p.x) + lab.n[1] * (cam.y - p.y) + lab.n[2] * (cam.z - p.z) <= 0) continue;
@@ -1004,6 +1101,7 @@ function renderHead() {
   $('#stext').textContent = s.code === 'A1' ? A1_TEXT : s.text;
   $('#prev').disabled = ui.si === 0;
   $('#next').disabled = ui.si === steps.length - 1;
+  renderExtras();
   document.title = `${s.code} ${s.short} · DeteCam 수신기 조립`;
 }
 function renderTicks() {
@@ -1021,13 +1119,19 @@ function renderTicks() {
 // a check list: each line appears at its time (all of them at the end of the step)
 function renderNotes(t) {
   const s = steps[ui.si], box = $('#notes');
+  const rows = s.note.length ? s.note : s.wl || [];
   if (box.dataset.si !== String(ui.si)) {
     box.textContent = '';
     box.dataset.si = String(ui.si);
-    for (const n of s.note) box.append(el('div', 'n', n[1]));
-    box.classList.toggle('many', s.note.length > 6);
+    for (const n of rows) {
+      const e = el('div', n[2] ? 'n w' : 'n');
+      if (n[2]) { const sw = el('i', 'sw'); sw.style.background = css(n[2]); e.append(sw); }   // 12-21: a wire that is in, in its colour
+      e.append(document.createTextNode(n[1]));
+      box.append(e);
+    }
+    box.classList.toggle('many', rows.length > 6);
   }
-  [...box.children].forEach((c, i) => c.classList.toggle('on', t >= s.note[i][0] || t >= s.dur - 0.01));
+  [...box.children].forEach((c, i) => c.classList.toggle('on', t >= rows[i][0] || t >= s.dur - 0.01));
 }
 function renderAct(a, i) {
   const box = $('#actnow');
@@ -1036,9 +1140,49 @@ function renderAct(a, i) {
   box.textContent = '';
   const tl = ui.tl;
   box.append(el('div', 'k', `동작 ${i + 1} / ${tl.acts.length} · ${KIND_TAG[a.k] || ''}`));
-  box.append(el('div', 'm', a.text));
+  const m = el('div', 'm');
+  const first = a.items.length ? items[nameIndex[a.items[0]]] : null;
+  if (first && first.elec && (a.k === 'wire' || a.k === 'plug')) {   // 12-21: the wire being plugged, in its colour
+    const sw = el('i', 'sw');
+    sw.style.background = css(first.d.c);
+    m.append(sw);
+  }
+  m.append(document.createTextNode(a.text));
+  box.append(m);
   const sub = actSub(a);
   if (sub) box.append(el('div', 's', sub));
+}
+// 12-21: what the wire colours mean (hardware/배선표.md 0절), for every step that lays a wire
+function legendBox() {
+  const box = el('div', 'wlegend');
+  box.append(el('b', '', '선 색'));
+  for (const [text, cols] of WIRES.legend) {
+    const e = el('span', 'lg');
+    for (const c of cols) { const sw = el('i', 'sw'); sw.style.background = css(c); e.append(sw); }
+    e.append(document.createTextNode(text));
+    box.append(e);
+  }
+  return box;
+}
+// ... and the bought parts that come in first in this step: seller photo and name
+function partsBox(s) {
+  const box = el('div', 'sparts');
+  box.append(el('div', 'h', '이번 단계 부품'));
+  for (const [name, photo] of s.parts) {
+    const r = el('div', 'r'), im = el('img');
+    im.src = photo;
+    im.alt = '';
+    r.append(im, el('span', '', name));
+    box.append(r);
+  }
+  box.append(el('div', 'f', '사진: 판매 페이지 사진 (우리 부품 사진이 아님)'));
+  return box;
+}
+function renderExtras() {                 // on the stage: the legend only (the parts of the step stand on top of the '이 단계' list)
+  const s = steps[ui.si], box = $('#extras');
+  box.textContent = '';
+  if (s.wev && WIRES.legend.length) box.append(legendBox());
+  box.hidden = !box.childElementCount;
 }
 function actSub(a) {
   const first = a.items.length ? items[nameIndex[a.items[0]]] : null;
@@ -1109,6 +1253,8 @@ function renderActs() {
     p.append(el('p', 'hint', '이 단계에는 따로 움직이는 부품이 없습니다.'));
     return;
   }
+  if (s.parts && s.parts.length) p.append(partsBox(s));
+  if (s.wev && WIRES.legend.length) p.append(legendBox());
   p.append(el('p', 'hint', `동작 ${s.acts.length}개. 줄을 누르면 그 동작부터 다시 봅니다.`));
   const ol = el('ol', 'rows');
   ui.tl.acts.forEach((a, i) => {
@@ -1448,6 +1594,7 @@ function frame(now) {
     }
     ui.dirty = true;
   }
+  if (faceLoaded) { faceLoaded = false; ui.dirty = true; }
   if (ui.dirty || ui.entry || ui.hlKey || ui.plateHl || ui.act >= 0) {
     ui.dirty = false;
     update(now);

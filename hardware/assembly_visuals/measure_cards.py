@@ -243,7 +243,7 @@ def sections(M):
     sx_, sy0, sy1 = P.SPRING_X, P.ANCHOR_Y[0] - re_, P.spring_hook_y(-P.NOD_MAX)
     sz_ = P.ANCHOR_TOP + P.SPRING[1] / 2.0
     sm = (sy0 + sy1) / 2.0
-    cards.append(C("spring", "인장 스프링 (미스미 C-AWS10-75)", ["spring"], [
+    cards.append(C("spring", "인장 스프링 (미스미 C-AUS10-75)", ["spring"], [
         D((sx_ + re_, sy0, sz_), (sx_ + re_, sy1, sz_), "① 75", off=(9.0, 0, 0)),
         D((sx_ - P.SPRING[0] / 2.0, sm, sz_), (sx_ + P.SPRING[0] / 2.0, sm, sz_), "② 10", off=(0, 0, 9.0))],
         ["① 고리 포함 길이 75 mm", "② 바깥지름 10 mm(선 1.2 mm)",

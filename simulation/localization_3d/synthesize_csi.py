@@ -19,6 +19,8 @@ Risk models (all off by default):
   p_mis / mis_guard          packet labelled with the wrong switch port (neighbour port).  mis_guard: packets near a
                              switching edge are flagged and dropped (drop 20 %, residual mislabel rate / 10).
   agg ("mean"|"median"|"trim")  per-port aggregation over sweeps (trim keeps the 70 % closest to the median).
+                             "trim_weighted" (2026-12-22, agg_mode "conj" only): the packets trim keeps, then the
+                             conjugate mean weighted by the reference power (the branch "mean" takes).
   leak_db                    switch isolation: every port also carries all other elements at leak_db (fixed phases).
   alpha_err_deg / alpha_err_db   residual error of the anchor calibration (default 3 deg / 0.25 dB as the repository).
   iq_conj / iq_selftest      capture tool reads I/Q in the wrong order (= complex conjugate); self-test: sign of the
@@ -67,6 +69,42 @@ def _agg(r, mode, keep=None):
         else:
             raise ValueError(mode)
     return out
+
+
+def _trim_keep(r, keep=None):
+    """The packets the "trim" aggregation of _agg keeps, as a (T, N) mask (same selection; _agg itself is left as it is
+    so that its sums keep their order)."""
+    T, N, K = r.shape
+    if keep is None:
+        keep = np.ones((T, N), dtype=bool)
+    out = np.zeros((T, N), dtype=bool)
+    for m in range(N):
+        idx = np.nonzero(keep[:, m])[0]
+        if len(idx) == 0:
+            idx = np.arange(T)
+        if len(idx) >= 3:
+            rr = r[idx, m, :]
+            med = np.median(rr.real, axis=0) + 1j * np.median(rr.imag, axis=0)
+            d = np.sqrt(np.mean(np.abs(rr - med[None]) ** 2, axis=1))
+            idx = idx[np.argsort(d)[:max(2, int(np.ceil(0.7 * len(idx))))]]
+        out[idx, m] = True
+    return out
+
+
+def draw_cal(rng, n_elem, cal_phase_deg=4.5, cal_amp_db=0.4, alpha_err_deg=3.0, alpha_err_db=0.25):
+    """Calibration residuals of one receiver in the form of stats['cal_out'] (port gains, anchor error, reference row),
+    with the distributions of the draws inside synth_risk but from a generator of the caller: hand the result to
+    every synth_risk call of that receiver as cal_in."""
+    if cal_phase_deg > 0 or cal_amp_db > 0:
+        port_cal = (10.0 ** (rng.normal(0.0, cal_amp_db, n_elem) / 20.0)) * np.exp(1j * np.radians(rng.normal(0.0, cal_phase_deg, n_elem)))
+    else:
+        port_cal = np.ones(n_elem, dtype=np.complex128)
+    a_err = c_ref = 1.0 + 0j
+    if cal_phase_deg > 0:
+        z_a, z_p = rng.normal(0.0, 1.0), rng.normal(0.0, 1.0)
+        a_err = (10.0 ** (z_a * alpha_err_db / 20.0)) * np.exp(1j * np.radians(z_p * alpha_err_deg))
+        c_ref = (10.0 ** (rng.normal(0.0, 0.2) / 20.0)) * np.exp(1j * np.radians(rng.normal(0.0, 2.0)))
+    return dict(port_cal=port_cal, a_err=a_err, c_ref=c_ref)
 
 
 def packet_features(Y0, R_raw, ratios, metric, dE, P0, P1, df_hz, anchor_delay_ns):
@@ -398,8 +436,10 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
         if return_pkt:
             st_extra["pkt"] = dict(F=F.reshape(T * N, -1).astype(np.float32), y=bad.reshape(-1))
     st_extra["bad_frac"] = float(np.mean(bad))
-    if agg == "mean" and agg_mode == "conj":
+    if agg in ("mean", "trim_weighted") and agg_mode == "conj":
         conj_num = (s_hat * Y1 - alpha_cal[None, None, :] * Y0) * np.conj(Y0)
+        if agg == "trim_weighted":
+            keep = _trim_keep(ratios, keep)
         if keep.all():
             X_ring = np.mean(conj_num, axis=0) / (np.mean(ref_amps ** 2, axis=0) + 1e-30)
         else:

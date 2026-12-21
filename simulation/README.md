@@ -2,7 +2,7 @@
 
 **이 폴더의 숫자는 모두 시뮬레이션(계산값)이며 실측이 아니다.** 설계를 고르는 근거로만 쓰고 "성능"이나 "목표 달성"으로 쓰지 않는다. 규칙은 [docs/AGENTS.md](https://github.com/DeteCam/docs/blob/main/AGENTS.md) 5장이다. 계획서를 결과 전에 고정하고, 시드 3개 이상, 방마다 카메라 40곳 이상으로 돌리고, 결과를 본 뒤 더한 것은 "사후 추가"로 표시한다.
 
-마지막 수정: 2026-12-19
+마지막 수정: 2026-12-22
 
 ## 1. 무엇이 있나
 
@@ -25,6 +25,7 @@
 - [계획_2026-12-16_체인_B_잡음_민감도.md](계획_2026-12-16_체인_B_잡음_민감도.md): 체인 B의 잡음(감쇠기 2와 카메라 세기)이 위치 추정에 주는 영향. 계획서와 결과가 한 문서에 있다.
 - [계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md): 시험실(사람 착석)에서 진짜 책상이 의심 책상 3곳 안에 드는 비율(G4 지표)을 지금 머리로 다시 매긴 것과, 3차원 오차가 큰 까닭(사람 가림 · 반사 · 거리), 가구 위 자리, 평평한 고리와의 비교. 계획서와 결과가 한 문서에 있다.
 - [계획_2026-12-18_행_가르기_규칙과_U38_사다리.md](계획_2026-12-18_행_가르기_규칙과_U38_사다리.md): 시험실(사람 착석, 앞벽 두 자리)에서 CSI 두 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견준 것(지금 규칙을 그대로 둠)과, 현실 조건의 요소를 하나씩 설계 값으로 되돌려 지금 머리와 평평한 고리의 차이(docs 현재_방향 U38)가 어디서 나는지 본 사다리. 계획서와 결과가 한 문서에 있다.
+- [계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md](계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md): 바깥 종합 감사 보고서(2026-12-22)에서 맞다고 판정한 계산 코드 오류 네 가지(추정기가 끄덕임 고리 이동을 버림, 보정 오차를 자리마다 새로 뽑음, 숨김 상자가 가구 상자에 섞임, U38 사다리의 빈 두 칸)의 고침과 작은 확인 두 가지의 결과, 고친 뒤 다시 할 계산 네 가지의 판정 기준. 다시 할 계산은 아직 돌리지 않았고, 새 키의 기본값은 모두 옛 동작이다.
 - [results/hardware_risk_sweep_single_site.txt](results/hardware_risk_sweep_single_site.txt): 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 방 반사 없음, docs AGENTS.md 5.3절의 빠른 확인) 출력 원본. 읽는 법은 docs [research/핵심_위험_네_가지_점검.md](https://github.com/DeteCam/docs/blob/main/research/핵심_위험_네_가지_점검.md) 5절에 있다.
 
 지금 고른 설계와 결정 이력은 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)와 [docs/인수인계.md](https://github.com/DeteCam/docs/blob/main/인수인계.md)에 있다.
@@ -57,7 +58,9 @@
 | `계획_2026-12-16_체인_B_잡음_민감도.md` | 체인 B의 잡음(감쇠기 2와 카메라 세기)이 3차원 위치 추정에 주는 영향의 계획서와 결과 |
 | `계획_2026-12-16_시험실_책상_채점.md` | 시험실 의심 책상 채점을 지금 머리로 다시 한 계획서와 결과(사람 효과 진단, 가구 위 자리, 머리 비교) |
 | `계획_2026-12-18_행_가르기_규칙과_U38_사다리.md` | 시험실에서 체인 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견주고, 현실 조건의 요소를 하나씩 뺀 사다리로 지금 머리와 평평한 고리의 차이(U38)를 나눈 계획서와 결과 |
+| `계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md` | 확인된 계산 코드 오류 네 가지의 고침, 작은 확인의 결과, 다시 할 계산의 판정 기준 |
 | `results/hardware_risk_sweep_single_site.txt` | 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, `localization_3d/sweep_hardware_risks_single_site.py`)의 출력 |
+| `results/nod_shift_free_space_check.txt` | 작은 구면파 확인(빈 공간 한 자리, `localization_3d/compare_nod_shift_estimators.py`)의 출력 |
 | `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
 | `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
 
@@ -199,6 +202,48 @@ OMP_NUM_THREADS=1 python3 localization_3d/sweep_hardware_risks_single_site.py 12
 
 조건 이름은 `score_exam_room_ladder.py`의 `VARIANTS`에 있다. 파일 하나(머리 하나, 조건 하나, 방 하나, 시드 3개)가 클라우드 CPU 한 코어에서 지금 머리 약 5~12분, `P0r` 약 2~4분 걸린다. 오래 걸리면 `EXAM_SEEDS=0`처럼 시드를 나눠 돌리고 파일 이름 끝에 `_s0`을 붙여도 된다. 요약이 glob으로 합치며, 나눠 돌려도 값이 같다(2026-12-19 지금 머리 `real2` lecture_c 시드 0으로 비트 단위 확인).
 
+### 4.11 확인된 오류 네 가지의 고침과 다시 할 계산 (2026-12-22)
+
+계획과 판정 기준은 [계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md](계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md)에 있다. 새 키의 기본값은 모두 옛 동작이라, 4.3 ~ 4.10절의 명령은 고치기 전과 같은 값을 낸다(같은 입력으로 고치기 전 코드와 비트 단위로 견줌, 계획서 8.1절).
+
+| 키 | 주는 곳 | 켜면 |
+|---|---|---|
+| `look_disp` | 설정의 `est`(`head_config.py`의 `<머리>_near_disp` · `<머리>_near_full`) | 추정기가 자세마다 고리 중심(자리 추정값 + 끄덕임 이동)을 쓴다. 구면파 합성(`near`)과 실물에만 켠다. 평면파 자료에는 켜지 않는다 |
+| `cal_per_unit` | 환경 변수 `ENG_CAL_PER_UNIT=1` | 보정 오차를 장면 · 대역 · 시드마다 한 번만 뽑아 모든 자리 · 카메라에 쓴다(수신기 1기) |
+| `nocam`, `HOME_BOXES` | `make_object_boxes.py`의 둘째 인자, `run_move_closer.py`의 환경 변수 | 카메라를 숨긴 상자(`camcase` · `camglass`)를 뺀 물체 상자 `boxes_nop_nocam.npy`를 만들고 읽는다 |
+| `real2_no_pad`, `real2_trim_weighted` | `score_exam_room_ladder.py`의 조건 | 감쇠기 2만 설계 값으로 되돌림, 버린 평균과 같은 패킷을 남긴 뒤 가중 켤레곱 평균 |
+
+설정 이름: `<머리>_near`(구면파 신호 + 지금 추정기), `<머리>_near_disp`(+ `look_disp`), `<머리>_near_full`(+ 구면파 조향). 머리는 `XT40W40r_p2`와 비교용 `P0r`이다.
+
+```
+# 작은 구면파 확인: 빈 공간 한 자리, 광선 추적 없음. 끝의 4는 프로세스 수. 출력에 설명 줄을 붙인 것이 results/nod_shift_free_space_check.txt
+python3 localization_3d/compare_nod_shift_estimators.py XT40W40r_p2 0,1,2 4
+
+# ① 지금 머리의 구면파 확인: 4.4절과 같은 방 · 절차. 기준은 4.4절의 home_fin/XT40W40r_p2. 걸기 전에 계획서 8.4절(구면파 합성이 시차를 다 넣지 않음)을 먼저 정한다
+for C in XT40W40r_p2_near XT40W40r_p2_near_disp XT40W40r_p2_near_full; do
+  HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD design 2g4 0,1,2 $C home_near
+done
+python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD home_near/XT40W40r_p2_near_disp home_near/XT40W40r_p2_near home_near/XT40W40r_p2_near_full home_fin/XT40W40r_p2  # 첫 항목 − 나머지(짝)
+
+# ② 두 머리의 현실 조건 비교(docs 현재_방향 U38의 남은 계산): 사람 없는 방에 real2의 하드웨어 위험. 평평한 고리 표는 4.10절
+export NEC_FILES=localization_3d/nec_cab6_2g4_H4.npy,localization_3d/nec_cab8_2g4_H4.npy
+for C in XT40W40r_p2 P0r XT40W40r_p2_near_disp P0r_near_disp; do   # 뒤의 둘은 ①에서 look_disp를 고른 경우
+  HOME_DENSE_VAR=nop HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD real2 2g4 0,1,2 $C home_real2
+done
+python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD home_real2/XT40W40r_p2 home_real2/P0r
+python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD home_real2/XT40W40r_p2_near_disp home_real2/P0r_near_disp
+
+# 보정 오차를 수신기마다 한 번 뽑고 숨김 상자를 뺀 다가가 재기(③ U23의 준비. 가구 위 자리만 고르는 규칙은 아직 없다)
+python3 localization_3d/make_object_boxes.py nop nocam
+ENG_CAL_PER_UNIT=1 HOME_BOXES=boxes_nop_nocam.npy HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD design 2g4 0,1,2 XT40W40r_p2 home_unit_nocam
+
+# 사다리 두 칸: 4.10절과 같은 꼴로 두 머리 × 방 3개
+EXAM_SCENES=exam_s python3 localization_3d/score_exam_room_ladder.py XT40W40r_p2 real2_no_pad ladder/XT40W40r_p2__real2_no_pad__exam_s.npz
+EXAM_SCENES=exam_s python3 localization_3d/score_exam_room_ladder.py XT40W40r_p2 real2_trim_weighted ladder/XT40W40r_p2__real2_trim_weighted__exam_s.npz
+```
+
+①과 ②는 표준 광선 추적 자료(`data_real/nop` · `dense_nop` · `boxes_nop.npy`)가 있어야 한다. ③(가구 위 자리만)과 ④(한 칸씩 띄워 앉힌 시험실)는 자리 · 장면을 만드는 코드가 아직 없다(계획서 5절). 걸리는 시간 어림은 계획서 9절에 있다.
+
 ## 5. 장면
 
 - 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
@@ -226,6 +271,7 @@ OMP_NUM_THREADS=1 python3 localization_3d/sweep_hardware_risks_single_site.py 12
 | `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
 | `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
 | `score_exam_room_ladder.py`, `summarize_exam_room_ladder.py`, `sweep_hardware_risks_single_site.py` | 시험실 앞벽 두 자리만 합성해 행 가르기 규칙과 현실 조건 사다리를 두 머리로 채점, 그 표와 짝 부트스트랩, 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 결론 근거 아님) |
+| `compare_nod_shift_estimators.py` | 빈 공간 한 자리에서 구면파 신호를 만들어 끄덕임 고리 이동을 넣은 추정기와 안 넣은 추정기의 방향 · 위치 오차를 견주는 작은 확인(결론 근거 아님) |
 
 `head_cover/`:
 
@@ -282,7 +328,8 @@ OMP_NUM_THREADS=1 python3 localization_3d/sweep_hardware_risks_single_site.py 12
 - 부품 금속 모형은 스위치 기판, 컴퓨터 기판, 모터 덩어리를 가운데에 쌓은 가정이다. CAD의 실제 자리(구동 탑 안의 감속기와 모터, 받침 안의 보조배터리)와 다르다. PLA 뼈대와 상자도 안테나 표에 없다. 덮개 계산에서 뼈대만으로도 응답이 덮개의 두세 배 바뀌는 것으로 어림됐으므로([머리_덮개_결과.md](머리_덮개_결과.md)), 실물 보정표가 중요하다.
 - 이 머리의 안테나 표는 2.4 GHz뿐이다. `head_antenna_nec2.py`는 `5g`도 받지만 이 머리로는 돌려 확인하지 않았다.
 - 다가가 재기는 방마다 만든 자리 격자(높이 3층)에서 자리를 고른다. 그 자리에 가구가 있는지는 보지 않는다(삼각대가 있다고 둔 계산이다). 가구 위에만 놓는 운영은 따로 계산해야 한다.
-- 기본 신호 합성은 평면파다. 끄덕이는 자세 사이에 고리 중심이 움직이는 것(시차)은 평면파 신호에 없다. 구면파는 조건에 `near=True`를 넣는다(`estimator_engine.NearPat`).
+- 기본 신호 합성은 평면파다. 끄덕이는 자세 사이에 고리 중심이 움직이는 것(시차)은 평면파 신호에 없다. 구면파는 조건에 `near=True`를 넣는다(`estimator_engine.NearPat`). 추정기도 기본값에서는 세 자세가 같은 자리에 있다고 본다. 자세마다 고리 중심을 쓰게 하려면 추정기 키 `look_disp`를 켠다(4.11절). 이 문서의 숫자는 모두 평면파 신호와 기본 추정기로 낸 것이다.
+- 보정 오차는 기본값에서 카메라 · 자리 짝마다 새로 뽑는다. 수신기 1기는 어디서나 같은 오차이므로 `ENG_CAL_PER_UNIT=1`(4.11절)이 실물에 가깝다. 이 문서의 숫자는 기본값으로 낸 것이다.
 - 광선 추적은 돌릴 때마다 경로 값이 조금 달라진다(8절). 같은 숫자를 다시 내려면 같은 광선 추적 자료를 쓴다.
 - Sionna RT는 두께 6 mm 유리판 뒤에서 직접파를 아예 내지 않는다. 카메라에서 5 mm 안쪽에 면이 있어도 같다. 유리 뒤 카메라의 결과는 실제보다 불리하다.
 - NEC2에서 굵은 선(케이블 묶음, 반지름 1.5~2 mm)을 반지름의 2.5배보다 짧게 나누면 계산이 틀어진다. `head_antenna_nec2.py`의 `thin_fix`가 이를 막는다.

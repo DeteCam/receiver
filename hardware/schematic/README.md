@@ -30,6 +30,7 @@ sh export_schematic.sh          # kicad-cli 7, pdftoppm(poppler-utils), Noto San
 
 - 표준 기호(전원 기호, 콘덴서, 스위치, 스텝 모터, 안테나)는 설치된 KiCad 라이브러리에서 복사한다. 라이브러리 자리가 `/usr/share/kicad/symbols`가 아니면 환경 변수 `KICAD7_SYMBOL_DIR`로 준다.
 - 좌표 단위는 2.54 mm다. 다시 만들어도 파일이 같게 나오도록 UUID는 이름에서 만든다.
+- 바꾼 것 없이 다시 만들면 회로도 파일(`*.kicad_sch` · `*.kicad_sym` · `*.kicad_pro`)과 그림(PNG)은 그대로 나오고, 넷 목록의 날짜 줄과 PDF 안의 만든 시각만 달라진다(2026-12-22에 다시 돌려 확인). 이 두 파일만 바뀌었으면 커밋하지 않는다(PDF는 약 3 MB다).
 - 배선을 바꾸면 [배선표](../배선표.md)를 먼저 고치고, `check_netlist_against_wiring.py`의 표와 `build_schematic.py`를 같이 고친다. 대조 스크립트의 표는 생성 스크립트에서 가져오지 않고 배선표에서 따로 옮겨 적은 것이다.
 
 ## 넷 대조 결과 (2026-12-22)

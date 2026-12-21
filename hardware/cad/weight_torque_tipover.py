@@ -163,8 +163,11 @@ def tip(its, deg, feet=None, edge=FOOT_EDGE):
 
 def motor(i_rms, t_hold=0.42, i_rated=1.5, ratio=51.0, eta=0.30, usable=0.7):
     """Output torque (N m) of the worm stepper at a driver current (A rms): moving (usable share of the holding torque,
-    running efficiency) and at stall (full holding torque, the same efficiency: upper bound for a jam)."""
-    t_m = t_hold * min(1.0, i_rms * math.sqrt(2.0) / i_rated)
+    running efficiency) and at stall (full holding torque, the same efficiency: upper bound for a jam).
+    The rated current on a stepper label is an rms value per phase, the same basis as the driver's rms current, so the
+    motor torque is label holding torque x (rms current / rated current). Until 2026-12-22 this line also multiplied by
+    sqrt(2), which made every output torque 1.41 x too large."""
+    t_m = t_hold * min(1.0, i_rms / i_rated)
     return t_m * usable * ratio * eta, t_m * ratio * eta
 
 
@@ -238,8 +241,9 @@ def bias_report(its, inert, out=print):
     e_min = min(abs(v[0]) for v in e.values())
     e_max = max(abs(v[0]) for v in e.values())
     sign = all(v[0] < 0 for v in e.values())
-    # current for 3 x the need, as a share of the label (output torque grows with the current up to the rated one)
-    i_need = 3.0 * need / (0.42 * math.sqrt(2.0) / 1.5 * 0.7 * 51.0 * 0.30)
+    # current for 3 x the need, as a share of the label (output torque grows with the current up to the rated one;
+    # rms current / rated current without sqrt(2), as in motor(): the label current is an rms value)
+    i_need = 3.0 * need / (0.42 / 1.5 * 0.7 * 51.0 * 0.30)
     vref = i_need / 0.71
     jam = motor(i_need)[1]
     out(f"   bias cord (12-19 evening): spring {P.SPRING[0]:.0f} x {P.SPRING[1]} x {P.SPRING[2]:.0f} mm, rate {P.SPRING[3]} N/mm, initial "
@@ -307,7 +311,7 @@ def report(out=print):
         f"{t_f:.3f} N m at mu 0.35 (assumed). The motor has to move gravity + friction + 2 rad/s2: "
         f"{abs(tq[worst]) + t_f + inert * 2.0:.3f} N m at the end stops")
     res["motor"] = {}
-    for i in (0.2, 0.3, 0.35, 0.4, 0.6, 0.8):
+    for i in (0.3, 0.4, 0.5, 0.52, 0.55, 0.6):   # 0.52 .. 0.55 A is the band the documents give (Vref 0.73 .. 0.78 V)
         mv, st = motor(i)
         res["motor"][i] = (mv, st)
         out(f"   driver {i:.2f} A rms: output about {mv:.2f} N m moving ({mv / abs(tq[worst]):.1f} x the gravity torque), up to {st:.2f} N m at a jam "

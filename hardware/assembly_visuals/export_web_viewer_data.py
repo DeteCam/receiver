@@ -585,7 +585,7 @@ def main():
     video = dict(w=M.W, h=M.H, win=[num(x, 4) for x in M.WIN_C], card=M.CARD_X0,
                  kinds={k: "#%02x%02x%02x" % tuple(v) for k, v in M.KIND_COL.items()})
     wires = dict(fit={k: [[u0, u1, hw, sides, [num(x, 3) for x in c]] for u0, u1, hw, sides, c in v] for k, v in M.FITTINGS.items()},
-                 dim=[num(x, 3) for x in M.WIRE_DIM], hold=M.WIRE_HOLD,
+                 dim=[num(x, 3) for x in M.WIRE_DIM], dimf=M.WIRE_DIM_F, hold=M.WIRE_HOLD,
                  legend=[[txt, [[num(x, 3) for x in c] for c in cs]] for txt, cs in M.LEGEND])
     data = dict(made=datetime.date.today().isoformat(), rate=RATE, zp=num(M.ZP, 3), fov=30, video=video, wires=wires, items=items,
                 info=info, steps=steps, plates=plate_list, bin=base64.b64encode(blob).decode("ascii"))

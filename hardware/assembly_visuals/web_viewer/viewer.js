@@ -166,11 +166,12 @@ function mergeParts(parts) {
 }
 // an electric wire as make_assembly_video.wire_pd() draws it: the tube and what sits on its two ends (Dupont housing, stripped
 // end, XH / JST plug, U.FL plug).  look 1 = the wire being plugged now (thicker), 2 = a wire plugged before (paler), 0 = as it is
-const WIRES = D.wires || { fit: {}, dim: [0.8, 0.81, 0.84], hold: 0.6, legend: [] };
+const WIRES = D.wires || { fit: {}, dim: [0.8, 0.81, 0.84], dimf: 0.3, hold: 0.6, legend: [] };
 function wireGeom(it, P, look) {
-  const dim = WIRES.dim;
-  const col = (c) => look === 2 ? [(c[0] + dim[0]) / 2, (c[1] + dim[1]) / 2, (c[2] + dim[2]) / 2] : c;
-  const parts = [[tubeGeom(P, it.d.r * (look === 1 ? 1.45 : 1)), col(it.d.c)]];
+  const dim = WIRES.dim, f = WIRES.dimf, c0 = it.d.c;   // a wire plugged before: its insulation paler, the plugs keep their colour
+  const body = look === 2 ? [c0[0] + (dim[0] - c0[0]) * f, c0[1] + (dim[1] - c0[1]) * f, c0[2] + (dim[2] - c0[2]) * f] : c0;
+  const col = (c) => c;
+  const parts = [[tubeGeom(P, it.d.r * (look === 1 ? 1.45 : 1)), body]];
   const n = P.length;
   for (const [kind, tip, back] of [[it.d.en[0], P[0], P[Math.min(1, n - 1)]], [it.d.en[1], P[n - 1], P[Math.max(0, n - 2)]]]) {
     if (!kind || !WIRES.fit[kind]) continue;

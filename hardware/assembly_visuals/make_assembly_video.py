@@ -322,7 +322,8 @@ FITTINGS = {"dupont": [(-8.0, 6.0, 1.8, 4, HOUSING)],
             "xh": [(-6.0, 1.0, 1.75, 4, (0.93, 0.93, 0.90))],
             "jst": [(-5.0, 1.0, 1.0, 4, (0.93, 0.93, 0.90))],
             "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)]}
-WIRE_DIM = (0.80, 0.81, 0.84)                 # wires already plugged are mixed with this while another one is being plugged
+WIRE_DIM = (0.80, 0.81, 0.84)                 # wires already plugged are mixed with this (30 %) while another one is being plugged
+WIRE_DIM_F = 0.3
 
 
 def wire_pd(it, pts, mode=0):
@@ -333,9 +334,8 @@ def wire_pd(it, pts, mode=0):
     if it.wcol is None:
         return tube(pts, r)
 
-    def col(c):
-        return mix(c, WIRE_DIM, 0.5) if mode == 2 else c
-    parts = [(tube(pts, r), col(it.wcol))]
+    # a wire plugged before: its insulation paler; the plugs keep their colour (a black housing stays black)
+    parts = [(tube(pts, r), mix(it.wcol, WIRE_DIM, WIRE_DIM_F) if mode == 2 else it.wcol)]
     for kind, tip, back in ((it.ends[0], pts[0], pts[min(1, len(pts) - 1)]), (it.ends[1], pts[-1], pts[max(0, len(pts) - 2)])):
         d = tip - back
         if kind is None or np.linalg.norm(d) < 1e-9:
@@ -344,7 +344,7 @@ def wire_pd(it, pts, mode=0):
         if kind == "ufl":                                   # the plug snaps on from above, whatever way the cable comes
             d = np.array([0.0, 0.0, -1.0])
         for (u0, u1, hw, sides, c) in FITTINGS[kind]:
-            parts.append((cyl(tip + u0 * d, tip + u1 * d, hw, sides), col(c)))
+            parts.append((cyl(tip + u0 * d, tip + u1 * d, hw, sides), c))
     return painted(*parts)
 
 
@@ -1043,7 +1043,8 @@ def build():
         mid = (a + b) / 2.0
         pts = [a, a + up, [a[0] - 4, a[1], -104.0], [mid[0], mid[1], -96.5], b + up, b]
         add_wire(nm, pts, WIRE[c], r=0.65, group="head", ends=dd)
-        park = [a, a + up, a + [-4, -3, 20], a + [-13, -8, 31], a + [-25, -14, 35]]     # leaning over, its far plug free
+        f = (a[1] - 26.05) / 2.54                             # 12-21: standing up in a loose fan (a row of colours), the far plug free
+        park = [a, a + up, a + [-1.5, 0.5 * f, 23], a + [-3.5, 1.3 * f, 38]]
         add_wire(nm + "_park", park, WIRE[c], r=0.65, group="head", ends=dd)
     tmc_w = [("dup_en", 15, "EN", "yellow"), ("dup_step", 16, "STEP", "green"), ("dup_dir", 17, "DIR", "blue"),
              ("dup_tgnd", 18, "GND_L", "black")]

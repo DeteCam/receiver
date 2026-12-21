@@ -118,7 +118,7 @@ line([(71, 39.6), (71, 28.4)], "5V")
 lab(71.7, 34, "P6 5 V · GND", "5V", ha="left")
 
 # ------------------------------------------------------------------ head: motor driver, sensor, host
-blk(89, 60, 20, 28, "TMC2209", "MKS V2.0 · 1/8 스텝\nVref 0.51 V (상한 0.55)\nEN 풀업 20 kΩ\n(켤 때 모터 꺼짐)\n2B · 2A · 1A · 1B ← 모터",
+blk(89, 60, 20, 28, "TMC2209", "MKS V2.0 · 1/8 스텝\nVref 0.73 V (상한 0.78)\nEN 풀업 20 kΩ\n(켤 때 모터 꺼짐)\n2B · 2A · 1A · 1B ← 모터",
     fc="#f3ecfa", ec="#6a3d9a")
 blk(89, 38, 20, 13, "ADXL345", "GY-291 · I2C 0x53\n머리 기울기", fc="#f3ecfa", ec="#6a3d9a")
 blk(121, 56, 23, 32, "Pico H", "거꾸로 (핀이 위)\nGP2~GP10 → CTRL1~9\nGP11~13 → EN · STEP · DIR\nGP14 · 15 → SDA · SCL\n3.3 V (핀 36) → TMC · ADXL",

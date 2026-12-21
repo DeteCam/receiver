@@ -1644,9 +1644,9 @@ def section_f():
     ok(worst >= 25.0 and wv >= 25.0, "stands without tipping (table, any nod)",
        f"tips first at {worst:.1f} deg of table slope ({wv:.1f} deg in the least favourable variant; need 25; a 10 deg tilt is the usual "
        f"product test); a push of {min(min(v[2] for v in r[f'tip_{d}'].values()) for d in (0, 40, -40)):.1f} N at the very top starts to tip it")
-    jam40 = r["motor"][0.4][1]
-    ok(jam40 <= 2.45, "driver current limit keeps a jam below the gearbox rating", f"at 0.40 A rms a jam gives at most {jam40:.2f} N m "
-       f"(seller: 2.45 N m instantaneous); set the driver to 0.3..0.4 A rms", warn=True)
+    jam55 = r["motor"][0.55][1]          # 0.55 A rms = the upper Vref 0.78 V of the wiring table (2026-12-22: no sqrt(2) in motor())
+    ok(jam55 <= 2.45, "driver current limit keeps a jam below the gearbox rating", f"at 0.55 A rms (Vref 0.78 V) a jam gives at most "
+       f"{jam55:.2f} N m (seller: 2.45 N m instantaneous); set the driver to 0.52..0.55 A rms", warn=True)
     w, mom, pull = r["wall"]
     ok(pull <= 60.0, "wall bracket: pull on the upper suction cup", f"about {pull:.0f} N with {w / 2:.1f} N along the wall on each cup "
        f"(total {w / PH.G0:.2f} kg, moment {mom:.2f} N m); the cups' rating is not on the seller page, so the safety line stays", warn=True)

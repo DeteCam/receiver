@@ -1,0 +1,54 @@
+* DeteCam receiver, 15 V side: switch-on inrush (1 ms), motor current step (20-30 ms), full CM4 load (from 41 ms), both (50-58 ms)
+* Calculated model, not a measurement. Wire values are from hardware/배선표.md; values marked (assumed) are not in any document.
+* Run:  ngspice -b power_on_and_load.cir     (writes power_on_and_load.txt in the current folder)
+
+* --- source: power bank (USB PD 15 V, 3 A limit by the seller's text) + P1 cable + PD trigger
+Vsrc  src 0   DC 15
+Rsrc  src pd  0.15                 ; power bank + P1 + trigger output resistance (assumed)
+* --- power switch S1 (KCD-101A) and its leads SW2 + SW1 (22 AWG, about 25 cm, 0.053 ohm/m)
+Vctl  ctl 0   PWL(0 0 1m 0 1.001m 1)
+S1    pd  sw  ctl 0 SWMOD
+.model SWMOD SW(Ron=0.02 Roff=10Meg Vt=0.5 Vh=0.1)    ; contact 20 mohm (assumed)
+Rsw   sw  e   0.013
+* --- P2 red 22 AWG 65 cm (Wago E -> Wago A), P3 black 22 AWG 50 cm (PD trigger OUT- -> Wago B)
+Rp2   e   a1  0.0344
+Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed, about 1 uH per metre of pair)
+Rp3   b   0   0.0265
+* --- C1 100 uF 35 V electrolytic between Wago A and B
+Rc1   a   c1  0.3                  ; ESR (assumed, general-purpose part)
+Cc1   c1  b   100u IC=0
+* --- buck 15 -> 5 V 5 A: input leads P5, input capacitor, constant-power input once Vin > 8 V
+Rp5   a   bk  0.02                 ; both leads together (assumed)
+Rcb   bk  cb  0.1                  ; ESR (assumed)
+Ccb   cb  b   100u IC=0            ; input capacitor (assumed, not in the seller's text)
+Vpw   pw  0   PWL(0 0 2m 0 3m 2.8 40m 2.8 41m 14.4)   ; input power in W: 5 V x 0.5 A / 0.9, then (5 V x 2.5 A + 0.5 W) / 0.9
+Bbuck bk  b   I = u(V(bk,b) - 8) * V(pw) / max(V(bk,b), 6)
+* --- TMC2209 VM: L1 + L2 (dupont 28 AWG 20 cm each, 0.213 ohm/m), board capacitor, motor current step
+Rl1   a   vm1 0.0426
+Ll12  vm1 vm  0.2u                 ; loop inductance of L1 + L2 (assumed)
+Rl2   gm  b   0.0426
+Rcv   vm  cv  0.02
+Ccv   cv  gm  4.7u IC=0            ; capacitor on the driver board (assumed)
+Imot  vm  gm  PWL(0 0 20m 0 20.01m 1.03 30m 1.03 30.01m 0 50m 0 50.01m 1.03 58m 1.03 58.01m 0)   ; at most about 1.03 A at Vref 0.73 V
+
+.tran 1u 60m 0 2u uic
+.control
+run
+let v_wago_ab = v(a) - v(b)
+let v_tmc_vm = v(vm) - v(gm)
+let v_buck_in = v(bk) - v(b)
+let i_15v = -i(vsrc)
+meas tran i_inrush_peak max i_15v from=1m to=3m
+meas tran t_14v when v_wago_ab=14 rise=1
+meas tran vm_min_motor min v_tmc_vm from=20m to=30m
+meas tran v_ab_motor avg v_wago_ab from=28m to=30m
+meas tran v_ab_cm4 avg v_wago_ab from=46m to=49m
+meas tran i_cm4 avg i_15v from=46m to=49m
+meas tran v_ab_both avg v_wago_ab from=55m to=57m
+meas tran vm_min_both min v_tmc_vm from=50m to=58m
+meas tran i_both avg i_15v from=55m to=57m
+meas tran vm_max max v_tmc_vm from=0 to=60m
+set wr_singlescale
+wrdata power_on_and_load.txt v_wago_ab v_tmc_vm v_buck_in i_15v
+.endc
+.end

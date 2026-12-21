@@ -101,6 +101,8 @@ def geometry():
                 if eb:
                     d["eb"] = eb
             d["r"] = num(it.wire_r, 3)
+            if n.endswith("_loose"):                        # 12-21: its first end waits for a later step: the viewer says so
+                d["ea"] = M.loose_text("end", n)
             if it.wcol is not None:                         # 12-21: an electric wire: what sits on its two ends (FITTINGS)
                 d["en"] = [e or "" for e in it.ends]
             if n in M.STRETCH:
@@ -421,6 +423,8 @@ def action_text(a, info, of):
     if k == "wire":
         if n.endswith("_park"):
             return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 위로 빼 두기"
+        if n.endswith("_loose"):                            # 12-21: laid now, the plug on its first end in a later step
+            return M.loose_text("act", n)
         m = VARIANT_RE.search(n)
         if m and m.group(1) in I.VARIANT_TEXT:              # one part of a base wire (F1-F7)
             key = m.group(1) + ("_motor" if n.startswith("bmot") and m.group(1) + "_motor" in I.VARIANT_TEXT else "")

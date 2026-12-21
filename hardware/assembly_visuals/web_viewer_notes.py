@@ -49,6 +49,9 @@ ITEMS = {
     "usb_plug_micro": ("마이크로 USB 플러그(U1)", "전자", "Pico 기판 아래 단자(y 5 끝)에 꽂는다."),
     "usbc_plug": ("ㄱ자 USB-C 플러그(U2)", "전자", "CM4 보드 USB-C 전원 단자에 꽂는다. 단자에서 벽까지 24 mm라 곧은 플러그는 굽힐 자리가 없다."),
     "motor_plug_tmc": ("모터 선 4핀 커넥터", "전자", "C15 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 TMC2209의 2B · 2A · 1A · 1B에 꽂는다. 전원이 있을 때는 꽂거나 빼지 않는다."),
+    "motor_plug_tmc_loose": ("모터 선 4핀 커넥터(아직 안 꽂음)", "전자",
+                             "C14에서 모터 선을 속 빈 축으로 빼는 동안 TMC2209 쪽 커넥터는 핀에 꽂지 않고 옆에 내려 둔다(그림에서는 선반 끝 위). C15 첫 전원 시험을 끝내고 "
+                             "보조배터리를 뺀 뒤에 꽂는다."),
     "tie_bundle": ("케이블 타이(상자 안)", "전자", "상자 안 안테나 케이블 묶음을 느슨히 묶는다. U.FL이 당겨지지 않게 한다."),
     # ---- radio parts
     "wilk1": ("윌킨슨 분배기 1(기준용)", "안테나",
@@ -261,6 +264,16 @@ VARIANT_TEXT = {
     "tail": "{label} · 받침 앞 칸을 따라 {b}까지",
     "tail_motor": "{label} · 앞 칸 바닥을 따라 보내 모터 칸 앞 묶음 자리에 묶고, 남는 길이는 앞 칸 가운데 묶음 자리에 감아 묶기 (모터에는 F7에서 꽂음)",
     "end": "{label} · 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 커넥터에 꽂기",
+}
+# 12-21: a wire that is laid in one step while the plug on its first end waits for a later one (scene name + "_loose"):
+# the step where that plug is put on, and the words that say so.  The motor cable goes out through the hollow shaft in C14,
+# and its 4-pin plug goes onto the TMC2209 only after the first power test (C15).  {label} {a} {b}: the wire's own words
+LOOSE_STEP = {"xmot0": "C15", "xmot1": "C15", "xmot2": "C15", "xmot3": "C15"}
+LOOSE_TEXT = {
+    "row": "{label} → {b} · TMC에는 {step}에서",                       # the list on the right of the step
+    "chip": "{label} · {b}  (다른 끝 {a}: {step}에서)",                 # the wire being laid, under the title
+    "end": "{a} · 아직 안 꽂음 ({step}에서)",                           # the label on the end that waits
+    "act": "{label} · {b} ({a}에는 아직 꽂지 않음, {step}에서 꽂음)",    # the viewer's line for laying it
 }
 
 # 12-19 night: the cord is one cord drawn in four shapes (make_assembly_video.bias_items): the viewer names it once

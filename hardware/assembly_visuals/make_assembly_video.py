@@ -1156,7 +1156,26 @@ def build():
                               [-1 + 0.6 * i, -84.5, ZP - 3.5], out_end + [-1 + 0.6 * i, 0, 0.5]], WIRE[mcol[i]], 0.55, "head",
                  ends=(None, None))
     # 12-21: the 4-pin plug of the motor cable sits on 2B 2A 1A 1B (it was drawn two pins to the side, over VM and GND)
-    add("motor_plug_tmc", box(tmc_pin("2B")[0] - 1.4, tmc_pin("1B")[0] + 1.4, 58.3, 61.0, tmc_pin("2B")[2] - 6.0, tmc_pin("2B")[2] + 8.0),
+    # ... and four dark windows near its open end (where the latches of the pins show), so that the white housing is told
+    # from the white printed parts
+    mx, mzb, win = [tmc_pin(pn)[0] for pn in ("2B", "2A", "1A", "1B")], tmc_pin("2B")[2] - 6.0, (0.24, 0.24, 0.27)
+    add("motor_plug_tmc", painted((box(mx[0] - 1.4, mx[3] + 1.4, 58.3, 61.0, mzb, mzb + 14.0), WHITE_PLA),
+                                  *[(box(x - 0.65, x + 0.65, y0, y0 + 0.06, mzb + 2.0, mzb + 5.5), win) for x in mx for y0 in (58.24, 61.0)]),
+        WHITE_PLA, group="head")
+    # 12-21: C14 lays the motor cable out through the hollow shaft, but its plug goes onto the TMC2209 only after the first
+    # power test (C15).  Until then the plug lies flat on the +y end of the shelf plate, 12 mm beside the TMC2209 (not on the
+    # pins), and the four wires end in it (name_loose): from the plug they turn back over the Pico and take the same way to
+    # the shaft.  C15 takes these away and shows the wires and the plug on the pins.
+    lx0, lx1, ly0, lz0 = P.SH_X[1] - 13.5, P.SH_X[1] + 0.5, 54.8, P.SH_Z1
+    for i in range(4):
+        e = np.array([lx1, ly0 + 1.4 + 2.54 * i, lz0 + 1.35])
+        add_wire(f"xmot{i}_loose", [e - [6.0, 0, 0], e, e + [6.0, -0.5, 0.2], [42.5 + 0.6 * i, 57.0 - 0.8 * i, -115.3],
+                                    [47.5 + 0.4 * i, 50.5, -115.8], [43.0, 43.0 - 0.6 * i, -116.0], [-1.5 + i, -40, -116.5],
+                                    [-1.5 + i, -78, ZP + 1.5 - i], [-1 + 0.6 * i, -84.5, ZP - 3.5], out_end + [-1 + 0.6 * i, 0, 0.5]],
+                 WIRE[mcol[i]], 0.55, "head", ends=(None, None))
+    add("motor_plug_tmc_loose", painted((box(lx0, lx1, ly0, ly0 + 10.4, lz0, lz0 + 2.7), WHITE_PLA),
+                                        *[(box(lx0 + 2.0, lx0 + 5.5, ly0 + 1.4 + 2.54 * i - 0.65, ly0 + 1.4 + 2.54 * i + 0.65,
+                                               lz0 + 2.7, lz0 + 2.76), win) for i in range(4)]),
         WHITE_PLA, group="head")
     add_wire("tie_bundle", [(-48, -16, -100), (-41, -16, -100), (-41, -6, -100), (-48, -6, -100), (-48, -16, -100)], WHITE_PLA, 0.6, "head")
     # base: 12-16 each of the 6 wires is drawn in parts, so that the steps can lay them one part at a time (E/F order of
@@ -1480,7 +1499,9 @@ LO_SET = ["H16_plate_lower", "H18_lock_ring_lower"] + FINS_LO + FILMS_LO + N5L +
 SPW = [f"dup_sp{c}" for c in range(1, 10)] + ["dup_spgnd"]
 BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
           "adxl_pins", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
-XWIRES = ["x9v", "xgnd", "xmot0", "xmot1", "xmot2", "xmot3"]
+XMOT = [f"xmot{i}" for i in range(4)]                                   # the motor cable, its plug on the TMC2209 (from C15 on)
+XMOT_LOOSE = [n + "_loose" for n in XMOT]                               # ... while its plug lies beside the TMC2209 (C14, C15)
+XWIRES = ["x9v", "xgnd"] + XMOT_LOOSE                                   # the 6 wires laid through the hollow shaft in C14
 BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]            # the 6 wires from the head: their parts in the tower groove (F4)
 BW_LO = [n + "_lo" for n in BWIRES]                                     # ... from the head on the table to the deck's drop hole (F1-F3)
 BW_DROP = [n + "_drop" for n in BWIRES]                                 # ... through the drop hole into the front strip (F1)
@@ -1680,9 +1701,11 @@ STEPS = [
     S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
     S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 11.4, V_BOX,
-      ops=grow(XWIRES, 0.3, 6.5) + review(7.1, 4.1), labels=[("속 빈 축", (0, -86, ZP + 12))]),
+      ops=[("fly", "motor_plug_tmc_loose", (0, 0, 18), 1.6, 2.3)] + grow(XWIRES, 0.3, 6.5) + review(7.1, 4.1),
+      labels=[("속 빈 축", (0, -86, ZP + 12))]),
     S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 넣기 전에 책상 위에서 맞춰 둔 값(모터 라벨로 정함. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V)인지 15 V가 들어온 채로 확인하고, 고칠 때는 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
-      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("fly", "motor_plug_tmc", (0, 0, 25), 6.2, 7.4)],
+      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.2),
+           ("show_at", XMOT, 6.2), ("fly", "motor_plug_tmc", (0, 0, 10), 6.2, 7.0)],     # 12-21: the plug goes on after the test
       note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
             "→ 끄고 모터 선 꽂기"]),
     S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LIDLOW,
@@ -2192,7 +2215,7 @@ def apply(st, t, step, frames_t):
             st.whole = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float)
         elif k == "show_final":
             for n, it in SCENE.items():
-                if not n.endswith(("_park", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
+                if not n.endswith(("_park", "_loose", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
                         and not n.startswith(("tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
                     # N1_*: the lid screws before the cover goes on; the cord before it is tied, its pegs and the gap gauge
                     st.visible.add(n)
@@ -2406,10 +2429,17 @@ LEGEND = [("빨강 15 V · 5 V", [WIRE["red"]]), ("주황 3.3 V", [WIRE["orange"
 def wire_name(n):
     """(label, end a, end b) of an electric wire from web_viewer_notes.WIRES, or None (antenna cables and the parts of the
     6 wires that are only threaded or pressed in have their own labels in their steps)."""
-    w = NOTES.WIRES.get(re.sub(r"_(park|tail)$", "", n))
+    w = NOTES.WIRES.get(re.sub(r"_(park|loose|tail)$", "", n))
     if w is None or n.endswith(("_lo", "_drop", "_end")) or SCENE[n].wcol is None:
         return None
     return w[0], w[1], w[2]
+
+
+def loose_text(kind, n):
+    """12-21: the words for a wire whose first end waits for a later step (name_loose, web_viewer_notes.LOOSE_TEXT)."""
+    base = n[:-len("_loose")]
+    lab, a, b = NOTES.WIRES[base][:3]
+    return NOTES.LOOSE_TEXT[kind].format(label=lab, a=a, b=b, step=NOTES.LOOSE_STEP[base])
 
 
 def wire_list(step):
@@ -2420,6 +2450,9 @@ def wire_list(step):
             for t0, t1, n in wire_events(step):
                 w = wire_name(n)
                 if w is None:
+                    continue
+                if n.endswith("_loose"):                      # laid in this step, the plug on its first end in a later one
+                    rows.append((t1, "✓ " + loose_text("row", n), SCENE[n].wcol))
                     continue
                 if n.endswith("_park"):                       # only its first end is plugged in this step
                     s = f"✓ {w[0]} · {w[1]}"
@@ -2463,6 +2496,8 @@ def wire_overlay(d, step, t, head_pos, st, avoid=()):
     lab, a, b = wire_name(n)
     fb, fc = font(20, True), font(15, True)
     txt = f"{lab} · {a} → {b}" if not n.endswith("_park") else f"{lab} · {a}  (다른 끝 {b}: 나중에)"
+    if n.endswith("_loose"):
+        txt = loose_text("chip", n)
     cw = d.textlength("지금 꽂는 선", font=fc)
     tw = d.textlength(txt, font=fb)
     d.rounded_rectangle((24, 84, 24 + cw + tw + 78, 120), 10, fill=(255, 255, 255, 238), outline=(205, 120, 20, 255), width=2)
@@ -2473,6 +2508,8 @@ def wire_overlay(d, step, t, head_pos, st, avoid=()):
     if step["code"] not in WIRE_ENDS:
         return
     ends = [(a, it.curve[0], 0), (b, it.curve[-1], 1)]
+    if n.endswith("_loose"):                                  # its first end is not plugged yet: say when it will be
+        ends[0] = (loose_text("end", n), it.curve[0], 0)
     if n.endswith("_park"):
         ends = ends[:1]
     elif any(op[0] == "swap" and op[2] == n for op in step["ops"]):
@@ -2524,7 +2561,7 @@ def step_parts():
         apply(st, step["dur"] + 1.0, step, None)
         st.nod = 0.0
         for n in SCENE:
-            c = owner.get(n) or owner.get(re.sub(r"_(park|lo|drop|tail|end)$", "", n))
+            c = owner.get(n) or owner.get(re.sub(r"_(park|loose|lo|drop|tail|end)$", "", n))
             if n in st.visible and n not in seen and c is not None and id(c) not in done:
                 done.add(id(c))
                 out.setdefault(step["code"], []).append((c["name"], c["photo"][0], c["kind"]))

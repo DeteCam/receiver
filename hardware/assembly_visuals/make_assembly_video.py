@@ -33,6 +33,13 @@ PCB = (0.10, 0.45, 0.27)
 PCB_BLUE = (0.10, 0.25, 0.55)
 PCB_RED = (0.75, 0.16, 0.14)
 PCB_PURPLE = (0.42, 0.16, 0.55)
+PCB_LIGHT = (0.14, 0.56, 0.30)                # 12-21: colours after the seller photos: Raspberry Pi green, Waveshare / GY-291 blue,
+BOARD_BLUE = (0.10, 0.24, 0.58)               # the black TMC2209 board with green header strips, the cream splitter board,
+BOARD_BLACK = (0.09, 0.09, 0.11)              # metal connector shells, white connector housings
+BOARD_CREAM = (0.90, 0.85, 0.66)
+HDR_GREEN = (0.16, 0.55, 0.26)
+SHELL = (0.78, 0.79, 0.81)
+CONN_W = (0.92, 0.92, 0.88)
 BLACK = (0.13, 0.13, 0.15)
 GOLD = (0.86, 0.69, 0.26)
 STEEL = (0.62, 0.64, 0.67)
@@ -40,7 +47,7 @@ DARK = (0.22, 0.22, 0.25)
 FILM = (0.95, 0.58, 0.10)
 NYLON = (0.97, 0.97, 0.95)
 ORANGE_W = (0.95, 0.45, 0.10)
-WAGO = (0.75, 0.77, 0.80)
+WAGO = (0.86, 0.88, 0.90)
 CORD = (0.45, 0.85, 0.15)                  # 12-19 night: PE braided line #4 of the bias (drawn bright green, real colour varies)
 TOOL = (0.96, 0.80, 0.22)                  # the gap gauge T1 (a printed tool, not part of the receiver)
 PEG = (0.86, 0.22, 0.20)                   # a clothes peg that holds the cord end until it is tied (E8-G1)
@@ -291,6 +298,7 @@ class Item:
         self.wcol = None                       # ... colour of an electric wire (its plugs are drawn with it, FITTINGS)
         self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl"
         self.kids = []                         # ... actors that go with this item (the photo on a board's top face)
+        self.face = None                       # ... that photo: (picture path under web_viewer/, its four corners)
 
 
 SCENE = {}
@@ -338,6 +346,48 @@ def wire_pd(it, pts, mode=0):
         for (u0, u1, hw, sides, c) in FITTINGS[kind]:
             parts.append((cyl(tip + u0 * d, tip + u1 * d, hw, sides), col(c)))
     return painted(*parts)
+
+
+FACE_ITEMS = []             # items that carry a photo on a face (their extra actor follows them, grab())
+
+
+def photo_face(name, picture, quad):
+    """12-21: a seller photo straightened by make_part_textures.py on a flat face of an item.  quad: the corners of that
+    face (world) where the picture's top-left, top-right, bottom-right and bottom-left corners go, counter-clockwise as
+    seen from outside when read in the order TL, BL, BR, TR.  The photo is a seller-page photo, not our own part."""
+    it = SCENE[name]
+    pts = vtk.vtkPoints()
+    for q in quad:
+        pts.InsertNextPoint(*map(float, q))
+    tc = vtk.vtkFloatArray()
+    tc.SetNumberOfComponents(2)
+    for uv in ((0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)):
+        tc.InsertNextTuple2(*uv)
+    cells = vtk.vtkCellArray()
+    cells.InsertNextCell(4, [0, 3, 2, 1])
+    pd = vtk.vtkPolyData()
+    pd.SetPoints(pts)
+    pd.SetPolys(cells)
+    pd.GetPointData().SetTCoords(tc)
+    rd = vtk.vtkJPEGReader()
+    rd.SetFileName(os.path.join(HERE, "web_viewer", "images", "textures", picture))
+    tex = vtk.vtkTexture()
+    tex.SetInputConnection(rd.GetOutputPort())
+    tex.InterpolateOn()
+    mp = vtk.vtkPolyDataMapper()
+    mp.SetInputData(pd)
+    ac = vtk.vtkActor()
+    ac.SetMapper(mp)
+    ac.SetTexture(tex)
+    pr = ac.GetProperty()
+    pr.SetAmbient(0.35)
+    pr.SetDiffuse(0.75)
+    pr.SetSpecular(0.05)
+    ac.VisibilityOff()
+    REN.AddActor(ac)
+    it.kids.append(ac)
+    it.face = ("images/textures/" + picture, [tuple(map(float, q)) for q in quad])
+    FACE_ITEMS.append(it)
 
 
 def add_wire(name, pts, color, r=0.7, group="", k=None, ends=None):
@@ -777,30 +827,38 @@ def build():
     # ---------- electronics in the box
     zc, zt_ = Z_CARRIER, Z_CTOP
     x0, y1 = CX0, CY1                                   # left edge (USB-C end) and the header edge of the carrier
-    add("carrier", merge(box(CX0, CX1, CY0, CY1, zc, zt_),
-                         box(x0 - 2.0, x0 + 6.0, y1 - 15.3, y1 - 6.2, zt_, zt_ + 3.3),                  # USB-C (power in)
-                         box(x0 + 67.8, x0 + 89.6, y1 - 18.4, y1 - 0.5, zt_, zt_ + 13.5),               # RJ45
-                         box(x0 + 70.0, x0 + 90.0, y1 - 35.8, y1 - 20.3, zt_, zt_ + 16.0),              # USB-A x 2 (stacked)
-                         box(x0 + 74.7, x0 + 89.0, CY0 + 0.5, CY0 + 17.5, zt_, zt_ + 6.5),              # HDMI
-                         box(x0 + 6.6, x0 + 29.6, CY0 + 0.5, CY0 + 6.0, zt_, zt_ + 2.5),                # CAM0
-                         box(x0 + 36.4, x0 + 58.6, CY0 + 0.5, CY0 + 6.0, zt_, zt_ + 2.5),               # CAM1
-                         box(x0 + 68.6, x0 + 73.2, CY0, CY0 + 9.0, zt_, zt_ + 3.5),                     # slide switch
-                         box(x0 + 6.6, x0 + 58.7, y1 - 5.5, y1 - 0.5, zt_, zt_ + 2.5)), PCB, group="head")   # header base
+    # 12-21: colours and shapes after the seller photos (web_viewer/images/parts/): the Waveshare carrier is blue with metal
+    # connector shells, the heat sink is black with pin fins, the CM4 carries its photo on the top face
+    add("carrier", painted((box(CX0, CX1, CY0, CY1, zc, zt_), BOARD_BLUE),
+                           (box(x0 - 2.0, x0 + 6.0, y1 - 15.3, y1 - 6.2, zt_, zt_ + 3.3), SHELL),                # USB-C (power in)
+                           (box(x0 + 67.8, x0 + 89.6, y1 - 18.4, y1 - 0.5, zt_, zt_ + 13.5), SHELL),             # RJ45
+                           (box(x0 + 70.0, x0 + 90.0, y1 - 35.8, y1 - 20.3, zt_, zt_ + 16.0), SHELL),            # USB-A x 2 (stacked)
+                           (box(x0 + 74.7, x0 + 89.0, CY0 + 0.5, CY0 + 17.5, zt_, zt_ + 6.5), SHELL),            # HDMI
+                           (box(x0 + 6.6, x0 + 29.6, CY0 + 0.5, CY0 + 6.0, zt_, zt_ + 2.5), CONN_W),             # CAM0
+                           (box(x0 + 36.4, x0 + 58.6, CY0 + 0.5, CY0 + 6.0, zt_, zt_ + 2.5), CONN_W),            # CAM1
+                           (box(x0 + 68.6, x0 + 73.2, CY0, CY0 + 9.0, zt_, zt_ + 3.5), BLACK),                   # slide switch
+                           (box(x0 + 6.6, x0 + 58.7, y1 - 5.5, y1 - 0.5, zt_, zt_ + 2.5), BLACK)), BOARD_BLUE, group="head")   # header base
     add("hdr40_pins", merge(*[cyl(hdr40_pin(n) - [0, 0, 6.0], hdr40_pin(n), 0.32, 4) for n in range(1, 41)]), GOLD, group="head")
     cm = (x0 + 7.8, x0 + 64.2, y1 - 47.3, y1 - 7.0)
-    add("cm4", merge(box(cm[0], cm[1], cm[2], cm[3], zt_ + 3.0, zt_ + 4.4), box(cm[0] + 16, cm[0] + 34, cm[2] + 10, cm[2] + 26,
-                                                                                   zt_ + 4.4, zt_ + 6.0)), PCB, group="head")
+    add("cm4", box(cm[0], cm[1], cm[2], cm[3], zt_ + 3.0, zt_ + 4.4), PCB_LIGHT, group="head")
+    # the photo reads upright when the 40-pin header is at the top and the RJ45 at the right (Waveshare's own pictures of
+    # the board with a CM4 on it; the two connectors under the module let it go on only one way)
+    zf_ = zt_ + 4.4 + 0.06
+    photo_face("cm4", "17_라즈베리파이_CM4_윗면.jpg", [(cm[0], cm[3], zf_), (cm[1], cm[3], zf_), (cm[1], cm[2], zf_), (cm[0], cm[2], zf_)])
+    nx_, ny_ = 11, 8                                     # pin fins (seller photo: 55 x 40 x 5 mm, black)
+    px_, py_ = (cm[1] - cm[0]) / nx_, (cm[3] - cm[2]) / ny_
     add("heatsink", merge(box(cm[0], cm[1], cm[2], cm[3], zt_ + 6.0, zt_ + 7.4),
-                          *[box(cm[0] + 2 + 7.6 * i, cm[0] + 4.5 + 7.6 * i, cm[2], cm[3], zt_ + 7.4, zt_ + 11.0) for i in range(7)]),
-        STEEL, group="head", spec=0.6)
+                          *[box(cm[0] + px_ * (i + 0.22), cm[0] + px_ * (i + 0.78), cm[2] + py_ * (j + 0.22), cm[2] + py_ * (j + 0.78),
+                                zt_ + 7.4, zt_ + 11.0) for i in range(nx_) for j in range(ny_)]),
+        (0.14, 0.14, 0.15), group="head", spec=0.45)
     # 12-03: M.2 adapter broken at 51 mm (tail on the floor post) with the AX210 hanging under it (drawn flat, 4.2 mm socket)
     u0, mv = P.M2_U0, P.M2_V
     ya_, yb_ = y1 - mv - P.M2_W / 2.0, y1 - mv + P.M2_W / 2.0
     zt_m = FLOOR + P.M2_POST[4]
-    add("ax210", merge(box(x0 + u0 - P.M2_LEN, x0 + u0, ya_, yb_, zt_m, zt_m + 0.8),                   # adapter
-                       box(x0 + u0 - 42.0, x0 + u0 - 11.5, ya_ + 0.25, yb_ - 0.25, zt_m - 2.8, zt_m - 2.0),   # AX210 card
-                       box(x0 + u0 - 39.0, x0 + u0 - 14.0, ya_ + 2.0, yb_ - 2.0, zt_m - 3.6, zt_m - 2.8)),  # its shield
-        PCB_BLUE, group="head")
+    add("ax210", painted((box(x0 + u0 - P.M2_LEN, x0 + u0, ya_, yb_, zt_m, zt_m + 0.8), (0.09, 0.09, 0.10)),      # adapter (black board)
+                         (box(x0 + u0 - 42.0, x0 + u0 - 11.5, ya_ + 0.25, yb_ - 0.25, zt_m - 2.8, zt_m - 2.0), PCB),   # AX210 card
+                         (box(x0 + u0 - 39.0, x0 + u0 - 14.0, ya_ + 2.0, yb_ - 2.0, zt_m - 3.6, zt_m - 2.8), SHELL)),  # its shield
+        (0.09, 0.09, 0.10), group="head")
     mhf = [(x0 + u0 - 41.0, y1 - mv + sg * 4.5, FLOOR + 1.5) for sg in (1, -1)]
     pig = []
     for (mx, my, mz), (yb, dy) in zip(mhf, ((P.PIG_Y[0], 0.0), (P.PIG_Y[1], -2.0))):
@@ -814,15 +872,25 @@ def build():
         psma += sma_parts((P.PIG_X, yb, FLOOR + gt), (0, 0, 1), [(0.0, 2.5, 4.6)], 6)
     add("pig_sma", merge(*psma), GOLD, group="head", spec=0.6)
     zp = Z_PICO
-    add("pico", merge(box(38, 59, 5, 56, zp, zp + 1.0), box(44.5, 52.5, 4, 9.5, zp - 3.0, zp),            # USB under (upside down)
-                      box(38.6, 40.6, 6, 56, zp + 1.0, zp + 3.5), box(56.4, 58.4, 6, 56, zp + 1.0, zp + 3.5)), PCB, group="head")
+    add("pico", painted((box(38, 59, 5, 56, zp, zp + 1.0), PCB_LIGHT), (box(44.5, 52.5, 4, 9.5, zp - 3.0, zp), SHELL),   # USB under (upside down)
+                        (box(38.3, 40.9, 5.7, 56, zp + 1.0, zp + 3.5), BLACK), (box(56.1, 58.7, 5.7, 56, zp + 1.0, zp + 3.5), BLACK),   # header strips
+                        (box(46.5, 50.5, 26, 34, zp + 1.0, zp + 1.15), (0.93, 0.93, 0.90))),             # white mark on the underside
+        PCB_LIGHT, group="head")
     add("pico_pins", merge(*[cyl(pico_pin(n) - [0, 0, 6.0], pico_pin(n), 0.32, 4) for n in range(1, 41)]), GOLD, group="head")
     zt = FLOOR + 10.0
     # 12-16: no heat sink (it does not fit the cradle); the trimmer under the board at the EN/VM end (turned from below)
-    add("tmc", merge(box(39.85, 60.15, 58.4, 73.6, zt, zt + 1.6), box(40.6, 44.1, 61.0, 64.5, zt - 1.5, zt)), PCB_PURPLE, group="head")
+    add("tmc", painted((box(39.85, 60.15, 58.4, 73.6, zt, zt + 1.6), BOARD_BLACK), (box(40.6, 44.1, 61.0, 64.5, zt - 1.5, zt), SHELL),
+                       (box(39.85, 60.15, 58.4, 60.9, zt + 1.6, zt + 4.1), HDR_GREEN), (box(39.85, 60.15, 71.1, 73.6, zt + 1.6, zt + 4.1), HDR_GREEN),
+                       (box(46.5, 53.5, 62.5, 69.5, zt + 1.6, zt + 1.75), (0.55, 0.45, 0.20))),               # pad under the chip
+        BOARD_BLACK, group="head")
     add("tmc_pins", merge(*[cyl(tmc_pin(nm) - [0, 0, 7.0], tmc_pin(nm), 0.32, 4) for nm in TMC_ROW1 + TMC_ROW2]), GOLD, group="head")
     za = Z_ADXL
-    add("adxl", box(*P.ADXL_BOARD, za, za + 1.6), PCB_PURPLE, group="head")
+    ax0, ax1, ay0, ay1 = P.ADXL_BOARD
+    add("adxl", painted((box(ax0, ax1, ay0, ay1, za, za + 1.6), BOARD_BLUE),
+                        (box(ax0 + 0.2, ax1 - 0.2, ay0 + 0.1, ay0 + 2.6, za + 1.6, za + 4.1), BLACK),          # header strip (pins up)
+                        (box(13.2, 18.2, 55.3, 58.3, za + 1.6, za + 2.6), BLACK),                              # the sensor
+                        (box(20.0, 23.2, 53.0, 54.8, za + 1.6, za + 3.0), (0.85, 0.68, 0.20))),                # tantalum capacitor
+        BOARD_BLUE, group="head")
     add("adxl_pins", merge(*[cyl(adxl_pin(nm) - [0, 0, 7.0], adxl_pin(nm), 0.32, 4) for nm in ADXL_PINS]), GOLD, group="head")
     add("adxl_arrow", merge(box(8, 20, 55.5, 57, za + 1.6, za + 1.8), cyl((20, 56.25, za + 1.7), (23, 56.25, za + 1.7), 1.6, 3)),
         WHITE_PLA, group="head")
@@ -831,16 +899,18 @@ def build():
     L_, W_b, H_b, Lb_, sp_ = P.BUCK
     by0 = bcy - W_b / 2.0
     zb_ = FLOOR + P.BUCK_PAD
-    add("buck", merge(box(bcx - Lb_ / 2, bcx + Lb_ / 2, bcy - W_b / 2, bcy + W_b / 2, zb_, zb_ + H_b),
-                      box(bcx - L_ / 2, bcx - Lb_ / 2, bcy - 7, bcy + 7, zb_, zb_ + P.BUCK_EAR_T),
-                      box(bcx + Lb_ / 2, bcx + L_ / 2, bcy - 7, bcy + 7, zb_, zb_ + P.BUCK_EAR_T)), BLACK, group="head")
-    for w, (wx, wy, sg) in P.WAGO_POS.items():
-        add(f"wago_{w}", merge(box(wx, wx + WAGO_W, wy, wy + WAGO_D, FLOOR, FLOOR + WAGO_H - 2.0),
-                               *[box(wx + 0.6 + 6.0 * k, wx + 5.4 + 6.0 * k, wy + 1.0, wy + WAGO_D - 1.0, FLOOR + WAGO_H - 2.0,
-                                     FLOOR + WAGO_H) for k in range(5)]),
+    add("buck", painted((box(bcx - Lb_ / 2, bcx + Lb_ / 2, bcy - W_b / 2, bcy + W_b / 2, zb_, zb_ + H_b), BLACK),
+                        (box(bcx - L_ / 2, bcx - Lb_ / 2, bcy - 7, bcy + 7, zb_, zb_ + P.BUCK_EAR_T), BLACK),
+                        (box(bcx + Lb_ / 2, bcx + L_ / 2, bcy - 7, bcy + 7, zb_, zb_ + P.BUCK_EAR_T), BLACK),
+                        (box(bcx - 17, bcx + 17, bcy - 9, bcy + 9, zb_ + H_b, zb_ + H_b + 0.15), (0.80, 0.80, 0.78))),   # its label
+        BLACK, group="head")
+    for w, (wx, wy, sg) in P.WAGO_POS.items():           # 12-21: clear body, orange levers (seller photo of the 221-415)
+        add(f"wago_{w}", painted((box(wx, wx + WAGO_W, wy, wy + WAGO_D, FLOOR, FLOOR + WAGO_H - 2.0), WAGO),
+                                 *[(box(wx + 0.6 + 6.0 * k, wx + 5.4 + 6.0 * k, wy + 1.0, wy + WAGO_D - 1.0, FLOOR + WAGO_H - 2.0,
+                                        FLOOR + WAGO_H), ORANGE_W) for k in range(5)]),
             WAGO, group="head")
     cap0 = cap_axis()                                   # 12-16: C1 lies in front of the facing end ports of WAGO A and B
-    add("cap", cyl(cap0, cap0 + [0, CAP_L, 0], CAP_R, 20), (0.10, 0.20, 0.55), group="head")
+    add("cap", cyl(cap0, cap0 + [0, CAP_L, 0], CAP_R, 20), (0.10, 0.12, 0.22), group="head")
     add("cap_stripe", box(cap0[0] + CAP_R - 0.3, cap0[0] + CAP_R + 0.12, cap0[1] + 0.8, cap0[1] + CAP_L - 0.8, cap0[2] - 1.3,
                           cap0[2] + 1.3), (0.80, 0.82, 0.88), group="head")    # the - stripe, on the side of the - leg (WAGO B)
     # Wilkinson splitters in the guide rails under the lid (12-02 night), board 65 x 36 mm, 3 SMA
@@ -848,12 +918,12 @@ def build():
     for i, ((ya, yb), (sx0, sx1)) in enumerate(zip(P.SPLIT_Y, P.SPLIT_XS)):
         zs_ = P.SPLIT_Z
         ym = (ya + yb) / 2.0
-        it = add(f"wilk{i + 1}", merge(box(sx0, sx1, ya, yb, zs_ - 0.8, zs_ + 0.8),
-                                       box(sx0 + 12.5, sx1 - 12.5, ya + 6, yb - 6, zs_ + 0.8, zs_ + 1.4),
-                                       cyl((sx1 - 2, ym, zs_), (sx1 + 9, ym, zs_), 3.1, 10),
-                                       cyl((sx0 + 2, ya + 9, zs_), (sx0 - 9, ya + 9, zs_), 3.1, 10),
-                                       cyl((sx0 + 2, yb - 9, zs_), (sx0 - 9, yb - 9, zs_), 3.1, 10)),
-                 PCB_BLUE, group="head")
+        it = add(f"wilk{i + 1}", painted((box(sx0, sx1, ya, yb, zs_ - 0.8, zs_ + 0.8), BOARD_CREAM),      # 12-21: cream board, gold SMA
+                                         (box(sx0 + 12.5, sx1 - 12.5, ya + 6, yb - 6, zs_ + 0.8, zs_ + 1.4), BOARD_CREAM),
+                                         (cyl((sx1 - 2, ym, zs_), (sx1 + 9, ym, zs_), 3.1, 10), GOLD),
+                                         (cyl((sx0 + 2, ya + 9, zs_), (sx0 - 9, ya + 9, zs_), 3.1, 10), GOLD),
+                                         (cyl((sx0 + 2, yb - 9, zs_), (sx0 - 9, yb - 9, zs_), 3.1, 10), GOLD)),
+                 BOARD_CREAM, group="head")
         wk.append(it)
     w1y, w2y = P.SPLIT_Y[0], P.SPLIT_Y[1]
     (x10, x11), (x20, x21) = P.SPLIT_XS
@@ -873,7 +943,7 @@ def build():
     sma = []
     for (p, d) in ports + [((xb1, 0.0), (1.0, 0.0))]:
         sma += sma_parts((p[0], p[1], zm), (d[0], d[1], 0.0), [(-2.0, P.SMA_JACK[1], P.SMA_JACK[2])], 10)
-    add("sp16t", merge(*sp), PCB, group="head")
+    add("sp16t", painted((sp[0], PCB_LIGHT), (sp[1], BLACK), (sp[2], CONN_W)), PCB_LIGHT, group="head")   # header base, XH socket
     add("sp16t_sma", merge(*sma), GOLD, group="head", spec=0.6)
     add("sp_pins", merge(*[cyl(sp_pin(r, s) - [0, 0, 6.0], sp_pin(r, s), 0.32, 4) for r in range(1, 9) for s in "LR"]), GOLD, group="head")
     ad = []
@@ -991,8 +1061,10 @@ def build():
     ua = np.array([CX1 + 5.0, (CY1 - 35.8 + CY1 - 20.3) / 2.0, Z_CTOP + 4.0])
     add_wire("usb_pico", [(48.5, 4.0, Z_PICO - 1.4), (48.5, -8.0, Z_PICO - 1.4), (56, -16, FLOOR + 8), (58, -26, Z_CTOP + 4.0),
                           ua + [6.0, 0, 0], ua + [6.0, 0, 0]], WIRE["black"], 1.6, "head", ends=(None, None))
-    add("usb_plug_a", box(ua[0], ua[0] + 11.0, ua[1] - 6.5, ua[1] + 6.5, ua[2] - 3.0, ua[2] + 3.0), BLACK, group="head")
-    add("usb_plug_micro", box(44.5, 52.5, -10.0, 4.0, Z_PICO - 4.2, Z_PICO + 1.2 - 2.6), BLACK, group="head")
+    add("usb_plug_a", painted((box(ua[0], ua[0] + 11.0, ua[1] - 6.5, ua[1] + 6.5, ua[2] - 3.0, ua[2] + 3.0), BLACK),
+                              (box(ua[0] - 4.0, ua[0], ua[1] - 6.0, ua[1] + 6.0, ua[2] - 2.2, ua[2] + 2.2), SHELL)), BLACK, group="head")
+    add("usb_plug_micro", painted((box(44.5, 52.5, -10.0, 1.5, Z_PICO - 4.2, Z_PICO + 1.2 - 2.6), BLACK),
+                                  (box(45.2, 51.8, 1.5, 4.0, Z_PICO - 3.6, Z_PICO - 1.9), SHELL)), BLACK, group="head")
 
     # power
     def wp(w, k):
@@ -1144,15 +1216,16 @@ def build():
     # ---------- base: PD trigger, power bank, motor + gearbox, feet, AR markers
     zf = zf0
     px0, px1, py0, py1 = P.PD_ROOM                    # 12-03: 11 x 28 mm board between two walls, USB-C toward the door end
-    add("pdtrig", merge(box(px0 + 0.5, px1 - 0.5, py0 + 0.5, py1 - 0.5, zf + 1.5, zf + 3.1),
-                        box(px0 + 1.0, px1 - 1.0, py0, py0 + 7.5, zf + 3.1, zf + 6.3),                         # USB-C (door end)
-                        box(px0 + 1.0, px1 - 1.0, py1 - 8.0, py1 - 0.5, zf + 3.1, zf + 13.1)), (0.15, 0.30, 0.75))   # terminal
+    add("pdtrig", painted((box(px0 + 0.5, px1 - 0.5, py0 + 0.5, py1 - 0.5, zf + 1.5, zf + 3.1), BOARD_BLUE),
+                          (box(px0 + 1.0, px1 - 1.0, py0, py0 + 7.5, zf + 3.1, zf + 6.3), SHELL),                # USB-C (door end)
+                          (box(px0 + 1.0, px1 - 1.0, py1 - 8.0, py1 - 0.5, zf + 3.1, zf + 13.1), (0.18, 0.58, 0.28))),   # green screw terminal
+        BOARD_BLUE)
     add("dip", box(px0 + 2, px1 - 2, P.PD_C[1] - 4.5, P.PD_C[1] + 4.5, zf + 3.1, zf + 6.6), (0.85, 0.15, 0.20))
     add_wire("tie_pd", [(px0 - 2.3, P.PD_TIE_Y, zf - 0.8), (px0 - 2.3, P.PD_TIE_Y, zf + 7.2), (px1 + 2.3, P.PD_TIE_Y, zf + 7.2),
                         (px1 + 2.3, P.PD_TIE_Y, zf - 0.8), (px0 - 2.3, P.PD_TIE_Y, zf - 0.8)], WHITE_PLA, 0.7)
-    add("wago_E", merge(box(P.WAGO_E[0], P.WAGO_E[1], P.WAGO_E[2], P.WAGO_E[3], zf, zf + 6.4),
-                        *[box(P.WAGO_E[0] + 0.6 + 6.5 * k, P.WAGO_E[0] + 6.0 + 6.5 * k, P.WAGO_E[2] + 1.0, P.WAGO_E[3] - 1.0,
-                              zf + 6.4, zf + 8.4) for k in range(2)]), WAGO)
+    add("wago_E", painted((box(P.WAGO_E[0], P.WAGO_E[1], P.WAGO_E[2], P.WAGO_E[3], zf, zf + 6.4), WAGO),
+                          *[(box(P.WAGO_E[0] + 0.6 + 6.5 * k, P.WAGO_E[0] + 6.0 + 6.5 * k, P.WAGO_E[2] + 1.0, P.WAGO_E[3] - 1.0,
+                                 zf + 6.4, zf + 8.4), ORANGE_W) for k in range(2)]), WAGO)
     xs, ys, zs = P.PL_X, P.SW_Y, P.SW_Z
     add("pswitch", merge(box(xs - 0.2, xs + 2.0, ys - 7.5, ys + 7.5, zs - 10.5, zs + 10.5),
                          box(xs + 2.0, xs + 5.5, ys - 5.5, ys + 5.5, zs - 1.0, zs + 8.5),
@@ -1164,7 +1237,12 @@ def build():
                             tube([(P.PD_C[0], py0 - 24.0, zf + 4.8), (P.PD_C[0], py0 - 30.0, zf + 6.0), (46, -82, zf + 8),
                                   (40, -86, zf + 9), (0, -88, zf + 12), (-8, by0_ - 6, zf + 14), (0, by0_ - 1.5, zf + 14)], 1.6)),
         WIRE["black"])
-    add("bank", box(-P.BANK[0] / 2, P.BANK[0] / 2, by0_, by0_ + P.BANK[1], zf, zf + P.BANK[2]), (0.20, 0.22, 0.26), spec=0.4)
+    add("bank", box(-P.BANK[0] / 2, P.BANK[0] / 2, by0_, by0_ + P.BANK[1], zf, zf + P.BANK[2]), (0.10, 0.10, 0.11), spec=0.4)
+    # the seller photo of its front face on the top face: the end with the sockets (the photo's top) is the door end, where P1
+    # is plugged.  Which face lies up in the bay is free; the picture only shows what the part looks like
+    zb2 = zf + P.BANK[2] + 0.5
+    photo_face("bank", "21_보조배터리_20000mAh_윗면.jpg", [(P.BANK[0] / 2, by0_, zb2), (-P.BANK[0] / 2, by0_, zb2),
+                                                    (-P.BANK[0] / 2, by0_ + P.BANK[1], zb2), (P.BANK[0] / 2, by0_ + P.BANK[1], zb2)])
     add("bank_label", box(-20, 20, by0_ + 30, by0_ + 80, zf + P.BANK[2], zf + P.BANK[2] + 0.2), (0.35, 0.65, 0.95))
     gb = merge(box(-20, 20, P.GB_PLANE, P.GB_PLANE + 30.8, P.GB_BOT, P.GB_TOP),
                box(-12, 12, P.GB_PLANE - 2.6, P.GB_PLANE, ZP - 23.0, ZP + 6.0))
@@ -2484,6 +2562,11 @@ def set_cam(view, prev_view, t, step, extra_az=0.0):
 
 
 def grab():
+    for it in FACE_ITEMS:                           # 12-21: the photo on a face goes where its item goes
+        for ac in it.kids:
+            ac.SetVisibility(it.actor.GetVisibility())
+            ac.SetUserTransform(it.actor.GetUserTransform())
+            ac.GetProperty().SetOpacity(it.actor.GetProperty().GetOpacity())
     RW.Render()
     w2i = vtk.vtkWindowToImageFilter()
     w2i.SetInput(RW)

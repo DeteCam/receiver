@@ -24,7 +24,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
-          re='^(feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(\([a-z0-9-]+\))?!?: .{1,72}$'
+          # 제목은 72자까지. squash 병합 때 GitHub이 끝에 붙이는 " (#번호)"는 세지 않는다
+          re='^(feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(\([a-z0-9-]+\))?!?: .{1,72}( \(#[0-9]+\))?$'
           bad=0
           check() { if ! printf '%s' "$1" | grep -Eq "$re"; then echo "::error::규칙에 맞지 않는 제목: $1"; bad=1; fi; }
           if [ "$EVENT" = "pull_request" ]; then

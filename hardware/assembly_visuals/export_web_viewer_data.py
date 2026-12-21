@@ -50,7 +50,7 @@ TOL_RIG = (0.1, 0.1, 0.1, 0.1, 0.1, 0.1)
 TOL_POINT = (0.1, 0.1, 0.1)
 # ops that only change the state (no action of their own in the list of the step)
 STATE_OPS = {"ring_set", "show", "hide", "hide_all", "hide_at", "drive_set", "opacity", "opacity_at", "lift", "away_head",
-             "orbit", "show_final", "print_bed", "show_at"}
+             "orbit", "review", "show_final", "print_bed", "show_at"}
 
 
 def num(x, nd=2):
@@ -86,7 +86,7 @@ def geometry():
             d["hd"] = [num(x, 3) for x in it.head]
             d["len"] = num(it.length, 3)
         if it.wire is not None:
-            d["w"] = [[num(x) for x in p] for p in it.wire]
+            d["w"] = [[num(x) for x in p] for p in it.curve]        # 12-21: the smooth curve the video draws
             if base_name(n) in I.BASE_WIRES:                # 12-16: one part of a base wire: what its two ends are
                 m = VARIANT_RE.search(n)
                 v = m.group(1) if m else ""
@@ -97,7 +97,7 @@ def geometry():
             d["r"] = num(it.wire_r, 3)
             if n in M.STRETCH:
                 part, at_end = M.STRETCH[n]
-                w = it.sw if it.sw is not None else M.stretch_w(it.wire, at_end)   # 12-19 night: own weights (spring, cord)
+                w = it.sw if it.sw is not None else M.stretch_w(it.curve, at_end)   # 12-19 night: own weights (spring, cord)
                 d["sw"] = [num(x, 4) for x in w]
                 if it.sdir is not None:                     # ... and the way the moving end goes (else +z)
                     d["sd"] = [num(x, 4) for x in it.sdir]

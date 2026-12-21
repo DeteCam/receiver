@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "cad"))
 import printed_parts as P  # noqa: E402
+import web_viewer_notes as NOTES  # noqa: E402  (names of the wires and their two ends: one table for the video and the viewer)
 
 OUT = os.path.join(HERE, "out")
 W, H, FPS = 1280, 720, 30
@@ -76,7 +77,55 @@ def cyl(p0, p1, r, n=18):
     return t.GetOutput()
 
 
-def tube(pts, r=0.7, n=8):
+def smooth_pts(pts, k=0.9, step=1.5):
+    """12-21: a wire through the given points as a smooth curve, the way a real wire bends (centripetal Catmull-Rom spline,
+    tangents scaled by k: 0 = the straight polyline).  Returns the dense points and, for each given point, its index among
+    them (grow_seg and the labels name the given points by their index)."""
+    q = np.asarray(pts, float)
+    n = len(q)
+    if n < 3 or k <= 0.0:
+        return q.copy(), list(range(n))
+    d = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    dt = np.maximum(d, 1e-6) ** 0.5
+    m = np.zeros_like(q)
+    m[0], m[-1] = (q[1] - q[0]) / dt[0], (q[-1] - q[-2]) / dt[-1]
+    for i in range(1, n - 1):
+        m[i] = (q[i] - q[i - 1]) / dt[i - 1] - (q[i + 1] - q[i - 1]) / (dt[i - 1] + dt[i]) + (q[i + 1] - q[i]) / dt[i]
+    out, knots = [q[0]], [0]
+    for i in range(n - 1):
+        if d[i] > 1e-6:
+            ns = int(min(40, max(1, math.ceil(d[i] / step))))
+            for j in range(1, ns + 1):
+                u = j / ns
+                out.append((2 * u ** 3 - 3 * u ** 2 + 1) * q[i] + (u ** 3 - 2 * u ** 2 + u) * dt[i] * k * m[i]
+                           + (-2 * u ** 3 + 3 * u ** 2) * q[i + 1] + (u ** 3 - u ** 2) * dt[i] * k * m[i + 1])
+        knots.append(len(out) - 1)
+    return np.array(out), knots
+
+
+def paint(pd, rgb):
+    """A copy of pd whose points all carry one colour (unsigned char point scalars 'rgb'): parts of several colours can then be
+    merged into one item (12-21: chips and connectors on the boards, the plugs on the wire ends)."""
+    from vtk.util.numpy_support import numpy_to_vtk
+    out = vtk.vtkPolyData()
+    out.DeepCopy(pd)
+    c = np.clip(np.round(255.0 * np.asarray(rgb, float)), 0, 255).astype(np.uint8)
+    a = numpy_to_vtk(np.tile(c, (out.GetNumberOfPoints(), 1)), deep=True, array_type=vtk.VTK_UNSIGNED_CHAR)
+    a.SetName("rgb")
+    out.GetPointData().SetScalars(a)
+    return out
+
+
+def painted(*pairs):
+    """merge() of (polydata, colour) pairs, each in its own colour."""
+    return merge(*[paint(pd, c) for pd, c in pairs])
+
+
+def mix(c0, c1, f):
+    return tuple((1.0 - f) * np.asarray(c0, float) + f * np.asarray(c1, float))
+
+
+def tube(pts, r=0.7, n=12):
     pts = np.asarray(pts, float)
     p = vtk.vtkPoints()
     for q in pts:
@@ -235,9 +284,13 @@ class Item:
         self.actor.VisibilityOff()
         self.wire = None                       # polyline (for growing wires)
         self.wire_r = 0.7
-        self.shown = (1.0, 0.0)                # (grown part, end lift) of the wire the mapper shows now
+        self.shown = (1.0, 0.0, 0)             # (grown part, end lift, look) of the wire the mapper shows now
         self.sw = None                         # 12-19 night: own weights of the moving end (else stretch_w) ...
         self.sdir = None                       # ... and the direction it moves in (else +z)
+        self.curve, self.knot = None, None     # 12-21: the wire as a smooth curve (dense points), index of each given point
+        self.wcol = None                       # ... colour of an electric wire (its plugs are drawn with it, FITTINGS)
+        self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl"
+        self.kids = []                         # ... actors that go with this item (the photo on a board's top face)
 
 
 SCENE = {}
@@ -251,9 +304,55 @@ def add(name, pd, color, opacity=1.0, group="", spec=0.25):
     return it
 
 
-def add_wire(name, pts, color, r=0.7, group=""):
+# 12-21: what sits on the end of a wire, as (from, to, half width, sides, colour) along the way the end points (mm from the
+# wire's end point, + = beyond it).  Sizes: Dupont housing 2.54 x 2.54 x 14 mm on a 6 mm pin, WAGO 221 strip length 11 mm,
+# JST XH housing about 5.8 mm high, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes, not measured)
+HOUSING = (0.11, 0.11, 0.12)
+COPPER = (0.82, 0.50, 0.24)
+FITTINGS = {"dupont": [(-8.0, 6.0, 1.8, 4, HOUSING)],
+            "strip": [(-0.3, 9.0, 0.42, 8, COPPER)],
+            "xh": [(-6.0, 1.0, 1.75, 4, (0.93, 0.93, 0.90))],
+            "jst": [(-5.0, 1.0, 1.0, 4, (0.93, 0.93, 0.90))],
+            "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)]}
+WIRE_DIM = (0.80, 0.81, 0.84)                 # wires already plugged are mixed with this while another one is being plugged
+
+
+def wire_pd(it, pts, mode=0):
+    """The wire item as it is drawn: the tube along pts and what sits on its two ends.  mode 1 = the wire being plugged now
+    (thicker), 2 = a wire plugged before (paler), 0 = as it is."""
+    pts = np.asarray(pts, float)
+    r = it.wire_r * (1.45 if mode == 1 else 1.0)
+    if it.wcol is None:
+        return tube(pts, r)
+
+    def col(c):
+        return mix(c, WIRE_DIM, 0.5) if mode == 2 else c
+    parts = [(tube(pts, r), col(it.wcol))]
+    for kind, tip, back in ((it.ends[0], pts[0], pts[min(1, len(pts) - 1)]), (it.ends[1], pts[-1], pts[max(0, len(pts) - 2)])):
+        d = tip - back
+        if kind is None or np.linalg.norm(d) < 1e-9:
+            continue
+        d = unit(d)
+        if kind == "ufl":                                   # the plug snaps on from above, whatever way the cable comes
+            d = np.array([0.0, 0.0, -1.0])
+        for (u0, u1, hw, sides, c) in FITTINGS[kind]:
+            parts.append((cyl(tip + u0 * d, tip + u1 * d, hw, sides), col(c)))
+    return painted(*parts)
+
+
+def add_wire(name, pts, color, r=0.7, group="", k=None, ends=None):
+    """A wire through pts.  ends: what its two ends carry (FITTINGS); giving it makes this an electric wire, drawn as a smooth
+    curve and paler while another wire is being plugged.  k: how round (0 = straight pieces, the default for ties, the cord
+    and the spring; 0.9 for electric wires)."""
+    pts = np.asarray(pts, float)
     it = add(name, tube(pts, r), color, group=group, spec=0.1)
-    it.wire, it.wire_r = np.asarray(pts, float), r
+    it.wire, it.wire_r = pts, r
+    it.curve, it.knot = smooth_pts(pts, (0.9 if ends is not None else 0.0) if k is None else k)
+    if ends is not None:
+        it.wcol, it.ends = tuple(color), tuple(ends)
+    it.pd = wire_pd(it, it.curve)
+    it.mapper.SetInputData(it.pd)
+    it.shown = (1.0, 0.0, 0)
     return it
 
 
@@ -838,7 +937,7 @@ def build():
           (-46, -62, -103), ends["w2b"] + [0, -5, 0], ends["w2b"]],
          [ends["att2"], ends["att2"] + [0, -6, -2], (50, -64, -100), (0, -67, -104), (-38, -70, -112), ends["pigB"] + [4, 0, 6], ends["pigB"]]]
     for i, pts in enumerate(J):
-        add_wire(f"jumper{i + 1}", pts, WIRE["cable"], r=1.3, group="head")
+        add_wire(f"jumper{i + 1}", pts, WIRE["cable"], r=1.3, group="head", ends=(None, None))
     # ---------- antenna cables: film -> spine in its tier plane -> bundle -> box -> SP16T port (sim layout "back2")
     node = {k: spine_x(k) for k in range(16)}
     pmap = PMAP
@@ -856,38 +955,42 @@ def build():
             pts += [(tip[0] * 0.6 + G[0] * 0.4, tip[1] * 0.6 + YS * 0.4, -106.0), tuple(tip)]
         else:
             pts += [(-40, 20, -100), (30, 26, -97), (P.SPLIT_X[1] + P.SMA_UFL[1] + 0.5, (w1y[0] + w1y[1]) / 2, zs_)]
-        add_wire(f"ufl_{k:02d}", pts, WIRE["cable"], r=0.55, group="head")
+        add_wire(f"ufl_{k:02d}", pts, WIRE["cable"], r=0.55, group="head", k=0.55, ends=(None, "ufl"))
     # ---------- dupont wires (Pico -> SP16T, TMC, ADXL), power wires, USB
     dup = []
-    cols = ["yellow", "green", "blue", "purple", "white", "grey", "brown", "orange", "red", "black"]
+    # 12-21: signal wires are never red, orange or black (hardware/배선표.md 0절: red = 15 V or 5 V, orange = 3.3 V, black = GND);
+    # every Dupont end leaves its 14 mm housing 8 mm above the pin top, so the wire goes straight up that far
+    cols = ["yellow", "green", "blue", "purple", "white", "grey", "brown"]
+    up = np.array([0.0, 0.0, 9.0])
+    dd = ("dupont", "dupont")
     pico_sp = [(4, 1), (5, 2), (6, 3), (7, 4), (9, 5), (10, 6), (11, 7), (12, 8), (14, 9)]
     for i, (pn, ct) in enumerate(pico_sp):
         a = pico_pin(pn)
         b = sp_pin(*SP_CTRL[ct])
-        dup.append((f"dup_sp{ct}", a, b, cols[i % 8]))
+        dup.append((f"dup_sp{ct}", a, b, cols[i % 7]))
     dup.append(("dup_spgnd", pico_pin(3), sp_pin(8, "L"), "black"))
     for nm, a, b, c in dup:
         mid = (a + b) / 2.0
-        pts = [a, a + [0, 0, 6], [a[0] - 4, a[1], -104.0], [mid[0], mid[1], -97.0], b + [0, 0, 4], b]
-        add_wire(nm, pts, WIRE[c], r=0.65, group="head")
-        park = [a, a + [0, 0, 6], a + [-6, -3, 22], a + [-8, -4, 30]]
-        add_wire(nm + "_park", park, WIRE[c], r=0.65, group="head")
+        pts = [a, a + up, [a[0] - 4, a[1], -104.0], [mid[0], mid[1], -96.5], b + up, b]
+        add_wire(nm, pts, WIRE[c], r=0.65, group="head", ends=dd)
+        park = [a, a + up, a + [-4, -3, 20], a + [-13, -8, 31], a + [-25, -14, 35]]     # leaning over, its far plug free
+        add_wire(nm + "_park", park, WIRE[c], r=0.65, group="head", ends=dd)
     tmc_w = [("dup_en", 15, "EN", "yellow"), ("dup_step", 16, "STEP", "green"), ("dup_dir", 17, "DIR", "blue"),
              ("dup_tgnd", 18, "GND_L", "black")]
     for nm, pn, tp, c in tmc_w:
         a, b = pico_pin(pn), tmc_pin(tp)
-        add_wire(nm, [a, a + [0, 0, 5], [(a[0] + b[0]) / 2 - 3, (a[1] + b[1]) / 2, a[2] + 12], b + [0, 0, 5], b], WIRE[c], 0.65, "head")
+        add_wire(nm, [a, a + up, [(a[0] + b[0]) / 2 - 3, (a[1] + b[1]) / 2, b[2] + 12.5], b + up, b], WIRE[c], 0.65, "head", ends=dd)
     a, b1, b2 = pico_pin(36), tmc_pin("VDD"), adxl_pin("VCC")
-    y = a + [-4, 0, 14]
-    add_wire("dup_3v3", [a, a + [0, 0, 6], y, b1 + [0, 0, 6], b1], WIRE["orange"], 0.65, "head")
-    add_wire("dup_3v3b", [y, y + [-14, -2, 0], b2 + [0, 0, 8], b2], WIRE["orange"], 0.65, "head")
+    y = a + [-4, 0, 15]
+    add_wire("dup_3v3", [a, a + up, y, b1 + up, b1], WIRE["orange"], 0.65, "head", ends=dd)
+    add_wire("dup_3v3b", [y, y + [-14, -2, 0], b2 + up, b2], WIRE["orange"], 0.65, "head", ends=(None, "dupont"))
     for nm, pn, ap, c in [("dup_sda", 19, "SDA", "green"), ("dup_scl", 20, "SCL", "yellow"), ("dup_agnd", 38, "GND", "black")]:
         a, b = pico_pin(pn), adxl_pin(ap)
-        add_wire(nm, [a, a + [0, 0, 6], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + 10], b + [0, 0, 6], b], WIRE[c], 0.65, "head")
+        add_wire(nm, [a, a + up, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + 13.5], b + up, b], WIRE[c], 0.65, "head", ends=dd)
     # U1: angled USB-A at the carrier's room-side edge -> micro-USB under the Pico (y 5 end)
     ua = np.array([CX1 + 5.0, (CY1 - 35.8 + CY1 - 20.3) / 2.0, Z_CTOP + 4.0])
     add_wire("usb_pico", [(48.5, 4.0, Z_PICO - 1.4), (48.5, -8.0, Z_PICO - 1.4), (56, -16, FLOOR + 8), (58, -26, Z_CTOP + 4.0),
-                          ua + [6.0, 0, 0], ua + [6.0, 0, 0]], WIRE["black"], 1.6, "head")
+                          ua + [6.0, 0, 0], ua + [6.0, 0, 0]], WIRE["black"], 1.6, "head", ends=(None, None))
     add("usb_plug_a", box(ua[0], ua[0] + 11.0, ua[1] - 6.5, ua[1] + 6.5, ua[2] - 3.0, ua[2] + 3.0), BLACK, group="head")
     add("usb_plug_micro", box(44.5, 52.5, -10.0, 4.0, Z_PICO - 4.2, Z_PICO + 1.2 - 2.6), BLACK, group="head")
 
@@ -898,53 +1001,80 @@ def build():
     def we(w, k):
         return wago_entry(w, k)
 
-    def lead(p0, up, w, k):          # a lead from p0 over to the entry of WAGO w, port k
+    # 12-21: the power wires of the box are laid so that they do not tangle (hardware/배선표.md 2.4절 says which port, not which
+    # way; these ways are a suggestion): the four buck leads lie on the floor of the alley between the WAGO row and the
+    # buck, side by side without crossing; the two wires to the TMC2209 run 9 mm above them along the WAGO row and then
+    # between WAGO D and the Pico; U2 runs behind the WAGO row (between it and the carrier) and comes through the gap
+    # between WAGO B and C.  fz(x, y, dz): a point dz above the floor
+    def fz(x, y, dz):
+        return np.array([x, y, FLOOR + dz])
+
+    def into(w, k):                  # the last two points of a wire that ends in port k of WAGO w (it enters level)
         e = we(w, k)
-        sg = P.WAGO_POS[w][2]
-        return [p0, (p0[0], p0[1], FLOOR + up), (e[0], e[1] + 6.0 * sg, FLOOR + up), e + [0, 3.0 * sg, 0], e]
-    add_wire("buck_in", lead((bcx - 8, by0 + 0.5, FLOOR + 6), 12, "A", 1), WIRE["red"], 0.9, "head")
-    add_wire("buck_in_g", lead((bcx - 4, by0 + 0.5, FLOOR + 6), 13, "B", 1), WIRE["black"], 0.9, "head")
-    add_wire("buck_out", lead((bcx + 4, by0 + 0.5, FLOOR + 6), 11, "C", 0), WIRE["red"], 0.9, "head")
-    add_wire("buck_out_g", lead((bcx + 8, by0 + 0.5, FLOOR + 6), 12, "D", 0), WIRE["black"], 0.9, "head")
-    for nm, w, k, b, c in [("pw_vm", "A", 2, tmc_pin("VM"), "red"), ("pw_vmg", "B", 2, tmc_pin("GND_M"), "black")]:
-        e = we(w, k)
-        add_wire(nm, [e, e + [0, 6, 0], e + [0, 10, 10], [30, 45, -118], b + [0, 0, 8], b], WIRE[c], 0.7, "head")
+        return [e + [0, 3.0 * P.WAGO_POS[w][2], 0.3], e]
+    red, blk, bare = WIRE["red"], WIRE["black"], (None, "strip")
+    add_wire("buck_in", [fz(bcx - 8, by0 + 0.5, 6), fz(bcx - 8.3, 25.0, 6.5), fz(-47.0, 16.0, 6.5), fz(-53.5, 9.5, 5.0)] + into("A", 1),
+             red, 0.9, "head", ends=bare)
+    add_wire("buck_in_g", [fz(bcx - 4, by0 + 0.5, 6), fz(-35.0, 26.0, 8.5), fz(-29.5, 25.0, 10.0), fz(-24.5, 19.0, 9.0),
+                           fz(-21.0, 10.5, 5.5)] + into("B", 1), blk, 0.9, "head", ends=bare)
+    add_wire("buck_out", [fz(bcx + 4, by0 + 0.5, 6), fz(-26.6, 26.0, 5.0), fz(-20.0, 22.5, 4.5), fz(-2.0, 19.5, 4.5), fz(4.5, 15.5, 4.5),
+                          fz(6.1, 9.5, 4.0)] + into("C", 0), red, 0.9, "head", ends=bare)
+    add_wire("buck_out_g", [fz(bcx + 8, by0 + 0.5, 6), fz(-22.5, 26.2, 5.5), fz(-12.0, 24.0, 5.0), fz(1.0, 22.8, 4.5), fz(5.5, 22.6, 4.0)]
+             + into("D", 0), blk, 0.9, "head", ends=bare)
+    bv, bg = tmc_pin("VM"), tmc_pin("GND_M")
+    e = we("A", 2)
+    add_wire("pw_vm", [e, e + [0, 3, 0.5], fz(-45.5, 11.0, 9.0), fz(-38.0, 13.8, 12.5), fz(-10.0, 13.8, 12.5), fz(22.0, 13.8, 12.5),
+                       fz(32.3, 14.8, 12.5), fz(35.2, 19.5, 12.0), fz(35.2, 42.0, 12.0), fz(35.8, 53.0, 15.0), fz(37.8, 58.6, 24.0),
+                       bv + up, bv], red, 0.7, "head", ends=("strip", "dupont"))
+    e = we("B", 2)
+    add_wire("pw_vmg", [e, e + [0, 3, 0.5], fz(-13.0, 9.8, 8.5), fz(-7.0, 11.0, 12.5), fz(22.0, 11.0, 12.5), fz(33.8, 11.8, 12.5),
+                        fz(36.9, 16.0, 12.0), fz(36.9, 42.0, 12.0), fz(37.3, 51.0, 14.5), fz(40.0, 56.0, 23.0), bg + up, bg],
+             blk, 0.7, "head", ends=("strip", "dupont"))
     # U2: USB-C power cable from the carrier's USB-C (back wall end) to WAGO C / D
     uc = np.array([CX0 - 2.0, CY1 - 10.75, Z_CTOP + 1.6])
-    add("usbc_plug", box(uc[0] - 16.0, uc[0], uc[1] - 4.0, uc[1] + 4.0, uc[2] - 3.0, uc[2] + 3.0), BLACK, group="head")
-    for nm, w, k, c, dy in [("pw_usbc", "C", 1, "red", -0.8), ("pw_usbcg", "D", 1, "black", 0.8)]:
-        e = we(w, k)
-        add_wire(nm, [uc + [-16.0, dy, 0], uc + [-21.0, dy, 0], (-62, uc[1] + 8 + dy, FLOOR + 12), (-62, 6 + dy, FLOOR + 12),
-                      (e[0] - 4, e[1] + 6.0 * P.WAGO_POS[w][2], FLOOR + 12), e + [0, 3.0 * P.WAGO_POS[w][2], 0], e],
-                 WIRE[c], 0.8, "head")
+    add("usbc_plug", painted((box(uc[0] - 16.0, uc[0] - 5.0, uc[1] - 5.0, uc[1] + 5.0, uc[2] - 3.4, uc[2] + 3.4), BLACK),
+                             (box(uc[0] - 5.0, uc[0] + 1.5, uc[1] - 4.2, uc[1] + 4.2, uc[2] - 1.3, uc[2] + 1.3), STEEL)),
+        BLACK, group="head")
+    add_wire("pw_usbc", [uc + [-16.0, -0.8, 0], fz(-59.8, -28.8, 11.5), fz(-60.6, -23.0, 9.0), fz(-57.0, -17.4, 7.4), fz(-30.0, -17.2, 7.4),
+                         fz(-4.0, -17.2, 7.4), fz(0.7, -16.2, 7.3), fz(1.7, -12.5, 7.2), fz(1.7, 1.5, 7.2), fz(2.3, 7.2, 7.6),
+                         fz(6.8, 10.4, 8.4), fz(10.9, 9.6, 6.8)] + into("C", 1), red, 0.8, "head", ends=bare)
+    add_wire("pw_usbcg", [uc + [-16.0, 0.8, 0], fz(-59.0, -26.8, 10.5), fz(-59.3, -22.5, 7.5), fz(-56.0, -17.4, 5.6), fz(-30.0, -17.2, 5.6),
+                          fz(-4.0, -17.2, 5.6), fz(0.7, -16.2, 5.6), fz(1.7, -12.5, 5.6), fz(1.7, 1.5, 5.6), fz(2.8, 8.5, 7.6),
+                          fz(7.6, 13.6, 9.0), fz(11.6, 18.2, 8.0), fz(13.0, 22.5, 5.0)] + into("D", 1), blk, 0.8, "head", ends=bare)
     # 12-16: C1's legs in their sleeves (1.6 mm, from the leftover black 22 AWG wire) from the can straight into the facing
     # end ports: + to WAGO A port 4 (B-side end), - (stripe) to WAGO B port 0 (A-side end)
     for nm, sg, (w, k) in zip(("pw_cap", "pw_capg"), (-1.0, 1.0), CAP_PORTS):
         e = we(w, k)
         lx = cap0[0] + sg * CAP_PITCH / 2.0
-        add_wire(nm, [(lx, cap0[1] + 0.5, cap0[2]), (lx, cap0[1] - 1.5, cap0[2]), (e[0], e[1] + 1.5, e[2]), e], WIRE["black"], 0.8, "head")
+        add_wire(nm, [(lx, cap0[1] + 0.5, cap0[2]), (lx, cap0[1] - 1.5, cap0[2]), (e[0], e[1] + 1.5, e[2]), e], WIRE["black"], 0.8, "head",
+                 k=0.5, ends=bare)
     xh = np.array([P.SP_X[1] - 8.0, 36.0, zs + 4.0])
-    for nm, w, k, c, dx in [("pw_xh", "C", 3, "red", 0.0), ("pw_xhg", "D", 3, "black", 2.0)]:
+    for nm, w, k, c, dx, low in [("pw_xh", "C", 3, "red", 0.0, [fz(24.1, 15.0, 5.5), fz(25.5, 21.5, 11.0), fz(29.5, 30.0, 19.0)]),
+                                 ("pw_xhg", "D", 3, "black", 2.0, [fz(26.3, 21.8, 6.5), fz(28.6, 22.5, 11.5), fz(31.0, 28.0, 17.5)])]:
         e = we(w, k)
         sg = P.WAGO_POS[w][2]
-        add_wire(nm, [e, e + [0, 3 * sg, 0], e + [0, 6 * sg, 10], [30 + dx, 44, -114], xh + [dx, 2, 6], xh + [dx, 0, 0]], WIRE[c], 0.7, "head")
-        add_wire(nm + "_park", [e, e + [0, 3 * sg, 0], e + [0, 6 * sg, 10], [30 + dx, 44, -104]], WIRE[c], 0.7, "head")
+        low = [e, e + [0, 3 * sg, 0.3]] + low                 # up from the WAGO row, under the two wires to the TMC2209
+        add_wire(nm, low + [[30 + dx, 44, -114], xh + [dx, 0, 7], xh + [dx, 0, 0]], WIRE[c], 0.7, "head", ends=("strip", "xh"))
+        add_wire(nm + "_park", low + [[30 + dx, 40, -110], [30 + dx, 44, -103]], WIRE[c], 0.7, "head", ends=("strip", "xh"))
     # wires that cross the axis: inside the box (head) and in the base (static). 12-16: they leave the hollow trunnion
     # downward through the slot in its underside, inside the bearing (printed_parts.WIRE_SLOT_Y), straight into the tower
     # groove (before, the drawing took them out past the end of the trunnion, through the place of the groove cover B8)
     out_end = np.array([0.0, -86.5, ZP - 11.0])
 
-    def cross(e, dx):
-        return [e, e + [0, 4, 0], e + [0, 8, 8], [dx, 6, -115.5], [dx, -60, -115.5], [dx, -78, ZP - 1.0 + 0.3 * dx],
-                [dx * 0.4, -84.5, ZP - 3.5], out_end + [dx * 0.3, 0, 0]]
-    add_wire("x9v", cross(we("A", 0), -2.0), WIRE["red"], 0.9, "head")
-    add_wire("xgnd", cross(we("B", 3), 2.0), WIRE["black"], 0.9, "head")      # 12-16: port 0 is the capacitor's (C1 -)
+    def cross(e, dx):                # 12-21: up and back over its own WAGO (in front of the two wires to the TMC2209)
+        return [e, e + [0, 3, 0.3], e + [0.1, 4.3, 4.5], e + [1.5, 2.4, 9.5], [dx, -14, -115.5], [dx, -60, -115.5],
+                [dx, -78, ZP - 1.0 + 0.3 * dx], [dx * 0.4, -84.5, ZP - 3.5], out_end + [dx * 0.3, 0, 0]]
+    add_wire("x9v", cross(we("A", 0), -2.0), WIRE["red"], 0.9, "head", ends=("strip", None))
+    add_wire("xgnd", cross(we("B", 3), 2.0), WIRE["black"], 0.9, "head", ends=("strip", None))      # 12-16: port 0 is the capacitor's (C1 -)
     mcol = ["black", "green", "red", "blue"]
     for i, pn in enumerate(["2B", "2A", "1A", "1B"]):
         a = tmc_pin(pn)
         add_wire(f"xmot{i}", [a, a + [0, 0, 6], [48, 50, -116], [-1.5 + i, -40, -116.5], [-1.5 + i, -78, ZP + 1.5 - i],
-                              [-1 + 0.6 * i, -84.5, ZP - 3.5], out_end + [-1 + 0.6 * i, 0, 0.5]], WIRE[mcol[i]], 0.55, "head")
-    add("motor_plug_tmc", box(40.3, 49.0, 59.0, 63.0, tmc_pin("2B")[2] - 2, tmc_pin("2B")[2] + 7), WHITE_PLA, group="head")
+                              [-1 + 0.6 * i, -84.5, ZP - 3.5], out_end + [-1 + 0.6 * i, 0, 0.5]], WIRE[mcol[i]], 0.55, "head",
+                 ends=(None, None))
+    # 12-21: the 4-pin plug of the motor cable sits on 2B 2A 1A 1B (it was drawn two pins to the side, over VM and GND)
+    add("motor_plug_tmc", box(tmc_pin("2B")[0] - 1.4, tmc_pin("1B")[0] + 1.4, 58.3, 61.0, tmc_pin("2B")[2] - 6.0, tmc_pin("2B")[2] + 8.0),
+        WHITE_PLA, group="head")
     add_wire("tie_bundle", [(-48, -16, -100), (-41, -16, -100), (-41, -6, -100), (-48, -6, -100), (-48, -16, -100)], WHITE_PLA, 0.6, "head")
     # base: 12-16 each of the 6 wires is drawn in parts, so that the steps can lay them one part at a time (E/F order of
     # hardware/조립_순서.md): name = groove part (from the trunnion slot down the tower groove, along the run, into the
@@ -980,12 +1110,12 @@ def build():
         h = np.array([50 + dx, hy, hz0])
         return [h, h + 5.0 * slant, (47 + dx, -84, zt)]
 
-    def base_wire(name, tail, color, r):
+    def base_wire(name, tail, color, r, end=None):
         dx = gx[name]
-        add_wire(name, groove(name, dx), color, r)
-        add_wire(name + "_lo", loose(dx), color, r)
-        add_wire(name + "_drop", drop(dx), color, r)
-        add_wire(name + "_tail", [(47 + dx, -84, zt)] + tail, color, r)
+        add_wire(name, groove(name, dx), color, r, k=0.25, ends=(None, None))     # in the printed groove: straight runs
+        add_wire(name + "_lo", loose(dx), color, r, ends=(None, None))
+        add_wire(name + "_drop", drop(dx), color, r, k=0.4, ends=(None, None))
+        add_wire(name + "_tail", [(47 + dx, -84, zt)] + tail, color, r, k=0.5, ends=(None, end))
     # in the front strip: P2 (red) over the PD trigger to WAGO E (221-412 in its pocket, entries toward -y; it comes down
     # between the wall-bracket peg boss and WAGO E); switch lead A joins it there, switch lead B goes to the PD trigger +
     # screw; P3 (black) to the PD trigger - screw; the motor cable on the room side of the strip, past the bay end wall to
@@ -995,19 +1125,20 @@ def build():
     pd_in = [pdp + [k, 4.4, 0] for k in (-1.5, 1.5)]               # where the wires enter it (its +y face)
     sw_a, sw_b = (sx0 - 1.0, P.SW_Y + 2.6, P.SW_Z + 4.0), (sx0 - 1.0, P.SW_Y - 2.6, P.SW_Z - 4.0)
     base_wire("b9v", [(44, -60, zf0 + 18.5), (44, 60, zf0 + 16.5), e_port[0] + [0, -1, 9], e_port[0] + [0, -1, 2.5], e_port[0]],
-              WIRE["red"], 0.9)
+              WIRE["red"], 0.9, "strip")
     add_wire("bsw_a", [e_port[1], e_port[1] + [0, -1, 2.5], e_port[1] + [0, -1, 11], (52.8, 96, zf0 + 14.5), (55.6, 105, zf0 + 19.5), sw_a],
-             WIRE["red"], 0.8)
+             WIRE["red"], 0.8, k=0.5, ends=("strip", None))
     add_wire("b9v_sw", [sw_b, (51, 98, zf0 + 17.5), (50.5, 66, zf0 + 18), (50.5, -8, zf0 + 18), (48, -13, zf0 + 16), pd_in[0] + [0, 3, 1.5],
-                        pd_in[0]], WIRE["red"], 0.8)
+                        pd_in[0]], WIRE["red"], 0.8, k=0.5, ends=(None, "strip"))
     base_wire("bgnd", [(46, -52, zf0 + 16.5), (46, -30, zf0 + 15.5), (51, -13, zf0 + 15.5), pd_in[1] + [0, 3, 1.5], pd_in[1]],
-              WIRE["black"], 0.9)
+              WIRE["black"], 0.9, "strip")
     # 12-19 night: the motor cable on the floor, its slack coiled round TIE_COIL, tied there and at TIE_P4 (motor_tails)
     p4_wires, p4_ties = motor_tails(zf0, zt)
     for i in range(4):
         mx = -1.5 + i
         base_wire(f"bmot{i}", [tuple(q) for q in p4_wires[i]], WIRE[mcol[i]], 0.55)
-        add_wire(f"bmot{i}_end", [(2 * mx, 139.5, P.DECK_Z0 - 6.0), (2 * mx, 140.2, -201.0), (2 * mx, 137.9, -196.0)], WIRE[mcol[i]], 0.55)
+        add_wire(f"bmot{i}_end", [(2 * mx, 139.5, P.DECK_Z0 - 6.0), (2 * mx, 140.2, -201.0), (2 * mx, 137.9, -196.0)], WIRE[mcol[i]], 0.55,
+                 k=0.5, ends=(None, "jst"))
     for nm, pts in p4_ties.items():
         add_wire(nm, pts, WHITE_PLA, 0.6)
     # ---------- base: PD trigger, power bank, motor + gearbox, feet, AR markers
@@ -1146,11 +1277,11 @@ def build():
                               cyl((P.WALL_X + 9.0, yc, z), (P.WALL_X + 20.0, yc, z), 6.0, 16)), (0.55, 0.75, 0.95), opacity=0.85,
             group="wall")
     add_wire("lanyard", [(P.WALL_X + 7, yc, -118 + dz), (P.WALL_X + 9, yc, -95), (P.WALL_X + 2, yc, -40), (P.WALL_X + 1, yc + 10, 0)],
-             WIRE["blue"], 1.2, "wall")
+             WIRE["blue"], 1.2, "wall", k=0.9)
     # temporary power bank + PD trigger for the first power test (C15), outside the box
     add("test_bank", box(90, 160, -150, -41, FLOOR - 31, FLOOR - 3), (0.20, 0.22, 0.26))
     add("test_pd", box(95, 115, -175, -158, FLOOR - 3, FLOOR - 1.4), PCB_RED)
-    add_wire("test_9v", [(105, -175, FLOOR - 2), (60, -150, -150), (5, -100, -132), out_end], WIRE["red"], 0.9)
+    add_wire("test_9v", [(105, -175, FLOOR - 2), (60, -150, -150), (5, -100, -132), out_end], WIRE["red"], 0.9, ends=(None, None))
     # ---------- 12-15: marks for the wiring steps (spine band, bundle holes) - drawn only in D7 and D10
     def frame(x0, x1, y0, y1, z, w=1.3, h=0.7):
         return merge(box(x0 - w, x1 + w, y0 - w, y0, z, z + h), box(x0 - w, x1 + w, y1, y1 + w, z, z + h),
@@ -1184,6 +1315,7 @@ V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_CARRIER = cam((6, -46, -132), 125, 62, 270)
 V_PICO = cam((42, 40, -132), 205, 64, 250)
 V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # 12-02 night: from the room side (USB-C plug at the back)
+V_POWER = cam((-2, 17, -136), -90, 60, 292)                    # 12-21, C9: from the left wall side, the WAGO row across the picture
 V_SP = cam((0, 0, -114), 205, 58, 340)
 V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # 12-19: hub from the front, right and above (S2 from above, S2b from the front)
@@ -1232,6 +1364,12 @@ def nuts(prefix, n, t0, t1, off=(0, 0, 0)):
 def grow(names, t0, t1):
     dt = (t1 - t0) / max(1, len(names))
     return [("grow", n, t0 + i * dt, t0 + (i + 0.95) * dt) for i, n in enumerate(names)]
+
+
+def review(t0, sec=4.5, shell="H1_box_tray"):
+    """12-21: the end of a wiring step: the box turns translucent and the camera goes once round it, so that every wire of
+    the step is seen from all sides."""
+    return [("opacity_at", shell, 0.35, t0), ("review", t0, t0 + sec), ("opacity_at", shell, 1.0, t0 + sec)]
 
 
 FINS = [f"H10_fin_{k:02d}" for k in range(17)]
@@ -1422,20 +1560,19 @@ STEPS = [
       labels=[("A 15V", wago_port("A", 4) + [0, 4, 6]), ("B GND", wago_port("B", 2) + [0, 4, 6]), ("C 5V", wago_port("C", 4) + [0, 4, 6]),
               ("D GND", wago_port("D", 4) + [0, -4, 6]), ("벅 15→5 V(귀 나사 2개)", (-31.5, 44, FLOOR + 22))]),
     S("C7", "C7. 신호선 ① Pico → SP16T 제어선 10가닥", "GP2~GP10(핀 4·5·6·7·9·10·11·12·14) → CTRL1~9, 핀 3 → GND. SP16T가 아직 없으니 끝을 위로 빼 둡니다.", 7.0, V_PICO,
-      ops=grow([n + "_park" for n in SPW], 0.3, 6.5), labels=[("GP2 → CTRL1", pico_pin(4)), ("GND → GND", pico_pin(3))]),
-    S("C8", "C8. 신호선 ② TMC2209 · ADXL345", "핀 15 EN · 16 STEP · 17 DIR · 18 GND → TMC, 핀 36 3.3 V(Y 갈래) → TMC VDD · ADXL VCC, 19 SDA · 20 SCL · 38 GND → ADXL.", 8.0, V_PICO,
-      ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5),
-      labels=[("EN", tmc_pin("EN")), ("STEP", tmc_pin("STEP")), ("DIR", tmc_pin("DIR")), ("3.3 V(주황)", pico_pin(36)),
-              ("SDA", adxl_pin("SDA")), ("SCL", adxl_pin("SCL"))]),
-    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력, TMC VM · GND, CM4 보드 USB-C 전원선(U2) 빨강 → C · 검정 → D. 콘덴서는 다리마다 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다(선반 아래 높이가 모자람).", 9.5, V_WAGO,
+      ops=grow([n + "_park" for n in SPW], 0.3, 6.5)),
+    S("C8", "C8. 신호선 ② TMC2209 · ADXL345", "핀 15 EN · 16 STEP · 17 DIR · 18 GND → TMC, 핀 36 3.3 V(Y 갈래) → TMC VDD · ADXL VCC, 19 SDA · 20 SCL · 38 GND → ADXL.", 12.6, V_PICO,
+      ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5)
+      + review(8.0, 4.4)),
+    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력, TMC VM · GND, CM4 보드 USB-C 전원선(U2) 빨강 → C · 검정 → D. 콘덴서는 다리마다 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다(선반 아래 높이가 모자람).", 14.8, V_POWER,
       ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_usbc", "pw_usbcg",
-                                                              "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 9.0),
-      labels=[("USB-C 전원선(U2)", (CX0 - 10.0, CY1 - 10.75, Z_CTOP + 4.0)), ("40핀: 비워 둠", hdr40_pin(4)),
+                                                              "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 9.0) + review(9.9, 4.7),
+      labels=[("40핀: 비워 둠", hdr40_pin(4)),
               ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=6.2))]),
-    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽, 잭이 선반에 닿지 않게 2.6 mm 떠 있음). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 앞 끝은 뚜껑을 닫으면 뚜껑 기둥이 누릅니다. 빼 둔 선을 헤더와 XH 단자에.", 9.0, V_SP,
+    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽, 잭이 선반에 닿지 않게 2.6 mm 떠 있음). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 앞 끝은 뚜껑을 닫으면 뚜껑 기둥이 누릅니다. 빼 둔 선을 헤더와 XH 단자에.", 13.4, V_SP,
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
-      + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)],
+      + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
       labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (24, 36, -108))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
@@ -1453,8 +1590,8 @@ STEPS = [
               ("BP1 · BP2 (볼만 약 1 mm 나옴)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 1.0, ZP + P.PLUNGER_R * 0.5), dict(t0=0.3, t1=4.2))]),
     S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
-    S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 7.0, V_BOX,
-      ops=grow(XWIRES, 0.3, 6.5), labels=[("속 빈 축", (0, -86, ZP + 12))]),
+    S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 11.4, V_BOX,
+      ops=grow(XWIRES, 0.3, 6.5) + review(7.1, 4.1), labels=[("속 빈 축", (0, -86, ZP + 12))]),
     S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 넣기 전에 책상 위에서 맞춰 둔 값(모터 라벨로 정함. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V)인지 15 V가 들어온 채로 확인하고, 고칠 때는 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
       ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("fly", "motor_plug_tmc", (0, 0, 25), 6.2, 7.4)],
       note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
@@ -1869,8 +2006,8 @@ def apply(st, t, step, frames_t):
             _, n, v0, v1, t0, t1 = op
             if t >= t0:
                 st.visible.add(n)
-                L = polyline_len(SCENE[n].wire)
-                f0, f1 = L[v0] / L[-1], (1.0 if v1 == -1 else L[v1] / L[-1])
+                L, kn = polyline_len(SCENE[n].curve), SCENE[n].knot
+                f0, f1 = L[kn[v0]] / L[-1], (1.0 if v1 == -1 else L[kn[v1]] / L[-1])
                 st.grow[n] = f0 + (f1 - f0) * min(1.0, (t - t0) / max(1e-6, t1 - t0))
         elif k == "show":
             for n in op[1]:
@@ -1959,7 +2096,7 @@ def apply(st, t, step, frames_t):
             T = step["dur"]
             u = t / T
             st.nod = P.NOD_MAX * math.sin(2 * math.pi * u) if u < 1.0 else 0.0
-        elif k == "orbit":
+        elif k == "orbit" or k == "review":   # 12-21 review: the camera goes once round between t0 and t1 (render())
             pass
         elif k == "whole_fly":
             _, off, t0, t1 = op
@@ -1974,18 +2111,49 @@ def apply(st, t, step, frames_t):
             pass
     if "cord_wrap" in st.visible:                 # 12-19 night: the cord on the drum, from the knot to the tangent point at 180 + nod
         st.grow["cord_wrap"] = min(1.0, max(0.0, (180.0 + st.nod - WRAP[0]) / (WRAP[1] - WRAP[0])))
+    now = wires_now(step, t)                       # 12-21: the wires being plugged at t (None: no wire is being plugged)
     for n, it in SCENE.items():
         if n in st.visible:
             it.actor.VisibilityOn()
             place(it, st, extras.get(n, st.persist.get(n, (0, 0, 0))), spins.get(n, st.spin.get(n, 0.0)))
             if it.wire is not None:
-                shape = (round(st.grow.get(n, 1.0), 4), round(stretch_of(st, n), 3))
+                look = 0 if now is None or it.wcol is None else (1 if n in now else 2)
+                shape = (round(st.grow.get(n, 1.0), 4), round(stretch_of(st, n), 3), look)
                 if shape != it.shown:
-                    pts = stretch_pts(it.wire, shape[1], STRETCH[n][1], it.sw, it.sdir) if shape[1] else it.wire
-                    it.mapper.SetInputData(it.pd if shape == (1.0, 0.0) else tube(partial(pts, shape[0]), it.wire_r))
+                    pts = stretch_pts(it.curve, shape[1], STRETCH[n][1], it.sw, it.sdir) if shape[1] else it.curve
+                    it.mapper.SetInputData(it.pd if shape == (1.0, 0.0, 0) else wire_pd(it, partial(pts, shape[0]), look))
                     it.shown = shape
         else:
             it.actor.VisibilityOff()
+
+
+WIRE_HOLD = 0.6                                    # a wire stays "the wire being plugged" this long after it is in (s)
+
+
+def wire_events(step):
+    """12-21: when each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_seg / swap / press_in ops."""
+    if "_wev" not in step:
+        ev = []
+        for op in step["ops"]:
+            if op[0] == "grow":
+                ev.append((op[2], op[3], op[1]))
+            elif op[0] == "grow_seg":
+                ev.append((op[4], op[5], op[1]))
+            elif op[0] == "swap":
+                ev.append((op[3], op[3] + 0.3, op[2]))
+            elif op[0] == "press_in":
+                ev += [(op[3], op[4], n) for n in op[1]]
+        step["_wev"] = [e for e in ev if SCENE[e[2]].wcol is not None]
+    return step["_wev"]
+
+
+def wires_now(step, t):
+    """The electric wires being plugged at time t of a step; None before the first and after the last one (then every wire
+    is drawn as it is)."""
+    ev = wire_events(step)
+    if not ev or not min(e[0] for e in ev) <= t < max(e[1] for e in ev) + WIRE_HOLD:
+        return None
+    return {e[2] for e in ev if e[0] <= t < e[1] + WIRE_HOLD}
 
 
 def stretch_of(st, n):
@@ -2063,10 +2231,13 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
     f = (idx + min(1.0, t / step["dur"])) / n_steps
     d.rectangle((24, H - 22, W - 24, H - 16), fill=(210, 215, 225, 255))
     d.rectangle((24, H - 22, 24 + (W - 48) * f, H - 16), fill=(45, 110, 200, 255))
+    if st is not None and wire_events(step):                  # 12-21: what the wire colours mean, in every step that lays a wire
+        wire_legend(d, H - 40 - hh)
     # labels: (text, point[, "base" | options]); options t0 / t1 (when shown), tag (a small chip on the point), base
     fl, ftag = font(18, True), font(16, True)
     i = 0
-    for lab in step["labels"]:
+    rv = next((op for op in step["ops"] if op[0] == "review"), None)
+    for lab in ([] if rv is not None and t > rv[1] else step["labels"]):     # no labels while the camera goes round the box
         txt, p = lab[0], lab[1]
         opt = lab[2] if len(lab) > 2 else {}
         if isinstance(opt, str):
@@ -2094,6 +2265,7 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
         d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(30, 60, 120, 255))
         d.rounded_rectangle((lx - 6, ly, lx + lw + 8, ly + 26), 6, fill=(255, 250, 225, 238), outline=(30, 60, 120, 255), width=1)
         d.text((lx + 1, ly + 1), txt, font=fl, fill=(20, 25, 35, 255))
+    y_right = 100
     if step.get("note"):                                      # a check list on the right: strings one by one, or (time, text)
         fn = font(22, True)
         k = int(min(len(step["note"]), max(0, (t - 1.5) / 0.75)))
@@ -2103,7 +2275,193 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
             d.rounded_rectangle((W - 330, y0 + 40 * j, W - 30, y0 + 40 * j + 34), 8, fill=(255, 255, 255, 235),
                                 outline=(40, 140, 80, 255), width=2)
             d.text((W - 316, y0 + 40 * j + 3), s, font=fn, fill=(20, 90, 40, 255))
+        y_right = y0 + 40 * len(step["note"]) + 8
+    elif wire_list(step):                                     # 12-21: the wires of this step, each one added when it is in
+        fn = font(17, True)
+        rows = wire_list(step)
+        wd = max(d.textlength(s, font=fn) for _, s, _ in rows) + 46
+        for j, (t1, s, c) in enumerate(rows):
+            if t < t1:
+                continue
+            yy = 100 + 31 * j
+            d.rounded_rectangle((W - 30 - wd, yy, W - 30, yy + 27), 7, fill=(255, 255, 255, 236), outline=(40, 140, 80, 255), width=2)
+            d.rounded_rectangle((W - 30 - wd + 8, yy + 8, W - 30 - wd + 26, yy + 19), 3, fill=rgb255(c), outline=(60, 60, 60, 255))
+            d.text((W - 30 - wd + 34, yy + 1), s, font=fn, fill=(20, 90, 40, 255))
+        y_right = 100 + 31 * len(rows) + 8
+    if st is not None and wire_events(step):
+        wire_overlay(d, step, t, head_pos, st)
+    part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8))
     return img
+
+
+def rgb255(c, a=255):
+    return tuple(int(round(255 * v)) for v in c) + (a,)
+
+
+WIRE_ENDS = ("C7", "C8", "C9", "C10", "C14")     # steps whose wires get a label on both ends and a list on the right
+LEGEND = [("빨강 15 V · 5 V", [WIRE["red"]]), ("주황 3.3 V", [WIRE["orange"]]), ("검정 GND", [WIRE["black"]]),
+          ("그 밖의 색: 신호선", [WIRE["yellow"], WIRE["green"], WIRE["blue"]]), ("굵은 회색: 동축 RF", [WIRE["cable"]])]
+
+
+def wire_name(n):
+    """(label, end a, end b) of an electric wire from web_viewer_notes.WIRES, or None (antenna cables and the parts of the
+    6 wires that are only threaded or pressed in have their own labels in their steps)."""
+    w = NOTES.WIRES.get(re.sub(r"_(park|tail)$", "", n))
+    if w is None or n.endswith(("_lo", "_drop", "_end")) or SCENE[n].wcol is None:
+        return None
+    return w[0], w[1], w[2]
+
+
+def wire_list(step):
+    """Rows (time, text, colour) of the list on the right of a wiring step: one row for every wire, shown once it is in."""
+    if "_wlist" not in step:
+        rows = []
+        if step["code"] in WIRE_ENDS:
+            for t0, t1, n in wire_events(step):
+                w = wire_name(n)
+                if w is None:
+                    continue
+                if n.endswith("_park"):                       # only its first end is plugged in this step
+                    s = f"✓ {w[0]} · {w[1]}"
+                elif any(op[0] == "swap" and op[2] == n for op in step["ops"]):
+                    s = f"✓ {w[0]} → {w[2]}"
+                else:
+                    s = f"✓ {w[0]} · {w[1]} → {w[2]}"
+                if len(s) > 40:
+                    s = re.sub(r" \([^)]*\)", "", s)
+                rows.append((t1, s, SCENE[n].wcol))
+        step["_wlist"] = rows
+    return step["_wlist"]
+
+
+def wire_legend(d, y_cap):
+    """12-21: what the wire colours mean (hardware/배선표.md 0절), in a strip above the instruction."""
+    fl = font(15, True)
+    x = 24 + 12
+    wd = sum(d.textlength(s, font=fl) + 16 * len(cs) + 22 for s, cs in LEGEND) + 58
+    d.rounded_rectangle((24, y_cap - 36, 24 + wd, y_cap - 7), 8, fill=(255, 255, 255, 226), outline=(200, 205, 215, 255), width=1)
+    d.text((x, y_cap - 33), "선 색", font=fl, fill=(70, 80, 100, 255))
+    x += d.textlength("선 색", font=fl) + 14
+    for s, cs in LEGEND:
+        for c in cs:
+            d.rounded_rectangle((x, y_cap - 27, x + 13, y_cap - 16), 3, fill=rgb255(c), outline=(60, 60, 60, 255))
+            x += 16
+        d.text((x + 2, y_cap - 33), s, font=fl, fill=(25, 30, 40, 255))
+        x += d.textlength(s, font=fl) + 22
+
+
+def wire_overlay(d, step, t, head_pos, st):
+    """12-21: the name of the wire being plugged, under the title, and (in the steps of WIRE_ENDS) a label on each of its
+    two ends."""
+    ev = [e for e in wire_events(step) if e[0] <= t < e[1] + WIRE_HOLD and wire_name(e[2])]
+    if not ev:
+        return
+    n = max(ev, key=lambda e: e[0])[2]                        # the one that started last
+    it = SCENE[n]
+    lab, a, b = wire_name(n)
+    fb, fc = font(20, True), font(15, True)
+    txt = f"{lab} · {a} → {b}" if not n.endswith("_park") else f"{lab} · {a}  (다른 끝 {b}: 나중에)"
+    cw = d.textlength("지금 꽂는 선", font=fc)
+    tw = d.textlength(txt, font=fb)
+    d.rounded_rectangle((24, 84, 24 + cw + tw + 78, 120), 10, fill=(255, 255, 255, 238), outline=(205, 120, 20, 255), width=2)
+    d.rounded_rectangle((32, 90, 32 + cw + 16, 114), 6, fill=(205, 120, 20, 255))
+    d.text((40, 91), "지금 꽂는 선", font=fc, fill=(255, 255, 255, 255))
+    d.rounded_rectangle((32 + cw + 26, 95, 32 + cw + 48, 109), 4, fill=rgb255(it.wcol), outline=(60, 60, 60, 255))
+    d.text((32 + cw + 58, 87), txt, font=fb, fill=(20, 30, 50, 255))
+    if step["code"] not in WIRE_ENDS:
+        return
+    ends = [(a, it.curve[0], 0), (b, it.curve[-1], 1)]
+    if n.endswith("_park"):
+        ends = ends[:1]
+    elif any(op[0] == "swap" and op[2] == n for op in step["ops"]):
+        ends = ends[1:]
+    pts = []
+    for s, q, at in ends:
+        q = np.array(q, float) + [0.0, 0.0, st.lift.get(n, 0.0)]
+        if n in STRETCH and bool(at) == STRETCH[n][1]:
+            q = q + [0.0, 0.0, stretch_of(st, n)]
+        if head_pos is not None and it.group == "head":
+            q = head_pos(q)
+        pts.append((s, project(q)))
+    left = min(range(len(pts)), key=lambda i: pts[i][1][0]) if len(pts) > 1 else (0 if pts[0][1][0] < W / 2 else -1)
+    fe = font(17, True)
+    for i, (s, (x, y)) in enumerate(pts):
+        lw = d.textlength(s, font=fe)
+        lx = x - 34 - lw if i == left else x + 34
+        ly = y - 62 if i == left else y - 34
+        lx, ly = min(max(8, lx), W - lw - 16), max(126, ly)
+        d.line((x, y, lx + (lw if lx + lw < x else 0), ly + 13), fill=(205, 120, 20, 255), width=2)
+        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(205, 120, 20, 255), outline=(255, 255, 255, 255))
+        d.rounded_rectangle((lx - 7, ly, lx + lw + 8, ly + 27), 6, fill=(255, 244, 222, 244), outline=(205, 120, 20, 255), width=2)
+        d.text((lx, ly + 1), s, font=fe, fill=(60, 30, 0, 255))
+
+
+STEP_PARTS = {}             # code -> [(name, photo, kind)]: bought parts put in for the first time in that step (render())
+
+
+def step_parts():
+    """12-21: plays the steps once without drawing and notes, for every bought part that has a photo (the cards of P3..P6),
+    the step in which its first item comes into the picture."""
+    owner, done, seen, out = {}, set(), set(), {}
+    for v in INTRO.values():
+        for c in v["cards"]:
+            if c.get("photo") and not c.get("dims"):
+                for n in c["items"]:
+                    owner.setdefault(n, c)
+    saved = {n: it.actor.GetProperty().GetOpacity() for n, it in SCENE.items()}
+    st = State()
+    for step in STEPS:
+        if step.get("intro") or any(op[0] == "show_final" for op in step["ops"]):
+            continue
+        apply(st, step["dur"] + 1.0, step, None)
+        st.nod = 0.0
+        for n in SCENE:
+            c = owner.get(n) or owner.get(re.sub(r"_(park|lo|drop|tail|end)$", "", n))
+            if n in st.visible and n not in seen and c is not None and id(c) not in done:
+                done.add(id(c))
+                out.setdefault(step["code"], []).append((c["name"], c["photo"][0], c["kind"]))
+        seen |= st.visible
+    for n, it in SCENE.items():
+        it.actor.GetProperty().SetOpacity(saved[n])
+        it.actor.VisibilityOff()
+    return out
+
+
+def part_cards(img, d, step, t, y0, y_max):
+    """12-21: a small card with the photo and the name of each bought part that is put in for the first time in this step:
+    on the right under the check list, or on the left under the title when it does not fit there."""
+    parts = STEP_PARTS.get(step["code"], [])[:3]
+    if not parts or not 0.4 <= t:
+        return
+    fn, fh, fs = font(16, True), font(15, True), font(12)
+    wd, ph = 300, 66
+    rows = [(nm, wrap(nm, fn, wd - ph - 34, d)[:3], pth, kind) for nm, pth, kind in parts]
+    hgt = 34 + sum(ph + 10 for _ in rows) + 16
+    x0 = W - 30 - wd
+    if y0 + hgt > y_max:
+        x0, y0 = 24, 130 if wire_events(step) else 86
+    d.rounded_rectangle((x0, y0, x0 + wd, y0 + hgt), 10, fill=(255, 255, 255, 240), outline=(30, 135, 75, 255), width=2)
+    d.text((x0 + 12, y0 + 6), "이번 단계 부품", font=fh, fill=(30, 135, 75, 255))
+    y = y0 + 32
+    for nm, lines, pth, kind in rows:
+        im = photo(pth, ph)
+        img.paste(im, (int(x0 + 12), int(y)))
+        d.rectangle((x0 + 11, y - 1, x0 + 12 + im.width, y + im.height), outline=(200, 205, 215, 255))
+        for j, ln in enumerate(lines):
+            d.text((x0 + 12 + ph + 10, y + 1 + 21 * j + (10 if len(lines) == 1 else 0)), ln, font=fn, fill=(20, 30, 50, 255))
+        y += ph + 10
+    d.text((x0 + 12, y - 4), "사진: 판매 페이지 사진 (우리 부품 사진이 아님)", font=fs, fill=(120, 125, 140, 255))
+
+
+WIRE_WIN = (0.30, -0.05)      # 12-21: in the steps of WIRE_ENDS the picture stands this much to the left (window centre), the list of
+                              # wires on the right
+
+
+def win_centre(step, prev, t):
+    """Window centre of a step at time t: it glides from the centre of the step before (prev, None = a cut), like the camera."""
+    wc = np.array(WIRE_WIN if step["code"] in WIRE_ENDS else (0.0, 0.0))
+    f = ease(t / 1.2) if prev is not None else 1.0
+    return (1 - f) * np.asarray(prev if prev is not None else wc, float) + f * wc
 
 
 def set_cam(view, prev_view, t, step, extra_az=0.0):
@@ -2171,9 +2529,9 @@ def intro_scene(c):
             tr.Translate(*(-it.axis * c["pull"][n]))
         it.actor.SetUserTransform(tr)
         it.actor.GetProperty().SetOpacity(it.base_opacity if n in show else (0.45 if not show else 0.16))
-        if it.wire is not None and it.shown != (1.0, 0.0):
+        if it.wire is not None and it.shown != (1.0, 0.0, 0):
             it.mapper.SetInputData(it.pd)
-            it.shown = (1.0, 0.0)
+            it.shown = (1.0, 0.0, 0)
 
 
 def card_box(c):
@@ -2420,6 +2778,7 @@ def render(which):
     import assembly_tables
     INTRO.update(assembly_tables.intro_cards(SCENE, assembly_tables.build_info(SCENE, *assembly_tables.docs())[0]))
     INTRO.update(measure_intro())
+    STEP_PARTS.update(step_parts())
     st = State()
     prev = None
     files = []
@@ -2429,8 +2788,10 @@ def render(which):
         for it_ in which[5:].split(","):
             c_, t_ = it_.split("@")
             snaps.setdefault(c_, []).append(float(t_))
+    prev_wc = None
     for idx, step in enumerate(STEPS):
-        last_view = prev
+        last_view, last_wc = prev, prev_wc
+        prev_wc = None if step.get("intro") else win_centre(step, None, 9.0)
         run = which == "all" or which == "test" or step["code"] in which.split(",") or (which == "intro" and step.get("intro")) \
             or step["code"] in snaps
         nf = int(round(step["dur"] * FPS))
@@ -2494,8 +2855,12 @@ def render(which):
         for fi in frames:
             t = fi / FPS
             apply(st, t, step, None)
-            orbit = next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0)
-            set_cam(step["view"], last_view, t, step, extra_az=orbit * ease(t / step["dur"]))
+            orbit = next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0) * ease(t / step["dur"])
+            rv = next((op for op in step["ops"] if op[0] == "review"), None)
+            if rv is not None and t > rv[1]:                # 12-21: once round the box at the end of a wiring step
+                orbit += 360.0 * ease((t - rv[1]) / (rv[2] - rv[1]))
+            set_cam(step["view"], last_view, t, step, extra_az=orbit)
+            REN.GetActiveCamera().SetWindowCenter(*win_centre(step, last_wc if last_view is not None else None, t))
             img = grab()
             hp = None
             if st.nod or st.head_dz or st.head_dx:

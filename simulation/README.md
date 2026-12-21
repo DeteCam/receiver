@@ -26,6 +26,7 @@
 - [계획_2026-12-16_시험실_책상_채점.md](계획_2026-12-16_시험실_책상_채점.md): 시험실(사람 착석)에서 진짜 책상이 의심 책상 3곳 안에 드는 비율(G4 지표)을 지금 머리로 다시 매긴 것과, 3차원 오차가 큰 까닭(사람 가림 · 반사 · 거리), 가구 위 자리, 평평한 고리와의 비교. 계획서와 결과가 한 문서에 있다.
 - [계획_2026-12-18_행_가르기_규칙과_U38_사다리.md](계획_2026-12-18_행_가르기_규칙과_U38_사다리.md): 시험실(사람 착석, 앞벽 두 자리)에서 CSI 두 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견준 것(지금 규칙을 그대로 둠)과, 현실 조건의 요소를 하나씩 설계 값으로 되돌려 지금 머리와 평평한 고리의 차이(docs 현재_방향 U38)가 어디서 나는지 본 사다리. 계획서와 결과가 한 문서에 있다.
 - [계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md](계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md): 바깥 종합 감사 보고서(2026-12-22)에서 맞다고 판정한 계산 코드 오류 네 가지(추정기가 끄덕임 고리 이동을 버림, 보정 오차를 자리마다 새로 뽑음, 숨김 상자가 가구 상자에 섞임, U38 사다리의 빈 두 칸)의 고침과 작은 확인 두 가지의 결과, 고친 뒤 다시 할 계산 네 가지의 판정 기준. 다시 할 계산은 아직 돌리지 않았고, 새 키의 기본값은 모두 옛 동작이다.
+- [계획_2026-12-22_평평한_고리와_지금_머리_비교.md](계획_2026-12-22_평평한_고리와_지금_머리_비교.md): 지금 머리와 평평한 고리 가운데 어느 쪽이 3차원 위치를 더 잘 찾는지를 같은 방 · 같은 절차 · 같은 지표로 견주는 계획(옛 방식과 바로잡은 방식, 설계 조건과 현실 조건, 결과 전에 고정한 판정 기준)과, 그 전에 고친 구면파 합성의 확인. 결과는 아직 없다(계산은 팀 노트북에서 돌린다).
 - [results/hardware_risk_sweep_single_site.txt](results/hardware_risk_sweep_single_site.txt): 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 방 반사 없음, docs AGENTS.md 5.3절의 빠른 확인) 출력 원본. 읽는 법은 docs [research/핵심_위험_네_가지_점검.md](https://github.com/DeteCam/docs/blob/main/research/핵심_위험_네_가지_점검.md) 5절에 있다.
 
 지금 고른 설계와 결정 이력은 [docs/현재_방향.md](https://github.com/DeteCam/docs/blob/main/현재_방향.md)와 [docs/인수인계.md](https://github.com/DeteCam/docs/blob/main/인수인계.md)에 있다.
@@ -59,6 +60,7 @@
 | `계획_2026-12-16_시험실_책상_채점.md` | 시험실 의심 책상 채점을 지금 머리로 다시 한 계획서와 결과(사람 효과 진단, 가구 위 자리, 머리 비교) |
 | `계획_2026-12-18_행_가르기_규칙과_U38_사다리.md` | 시험실에서 체인 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견주고, 현실 조건의 요소를 하나씩 뺀 사다리로 지금 머리와 평평한 고리의 차이(U38)를 나눈 계획서와 결과 |
 | `계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md` | 확인된 계산 코드 오류 네 가지의 고침, 작은 확인의 결과, 다시 할 계산의 판정 기준 |
+| `계획_2026-12-22_평평한_고리와_지금_머리_비교.md` | 지금 머리와 평평한 고리의 3차원 위치 비교 계획(비교 설계, 판정 기준, 계산 순서, 돌리는 명령)과 구면파 합성 고침의 확인 |
 | `results/hardware_risk_sweep_single_site.txt` | 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, `localization_3d/sweep_hardware_risks_single_site.py`)의 출력 |
 | `results/nod_shift_free_space_check.txt` | 작은 구면파 확인(빈 공간 한 자리, `localization_3d/compare_nod_shift_estimators.py`)의 출력. 구면파 합성을 고치기 전과 뒤 두 묶음 |
 | `results/nod_parallax_synthesis_check.txt` | 구면파 합성의 끄덕임 시차 확인(`localization_3d/check_nod_parallax_synthesis.py`)의 출력 |
@@ -246,6 +248,16 @@ EXAM_SCENES=exam_s python3 localization_3d/score_exam_room_ladder.py XT40W40r_p2
 ```
 
 ①과 ②는 표준 광선 추적 자료(`data_real/nop` · `dense_nop` · `boxes_nop.npy`)가 있어야 한다. ③(가구 위 자리만)과 ④(한 칸씩 띄워 앉힌 시험실)는 자리 · 장면을 만드는 코드가 아직 없다(계획서 5절). 걸리는 시간 어림은 계획서 9절에 있다.
+
+### 4.12 평평한 고리와 지금 머리의 비교 (2026-12-22)
+
+계획 · 판정 기준 · 계산 순서와 묶음마다의 명령은 [계획_2026-12-22_평평한_고리와_지금_머리_비교.md](계획_2026-12-22_평평한_고리와_지금_머리_비교.md) 10절에 있다. 두 머리(`XT40W40r_p2`, `P0r`)를 따로 둔 방 8개의 다가가 재기와 시험실 3방에서, 옛 방식(평면파 + 지금 추정기)과 바로잡은 방식(구면파 + `look_disp`, `ENG_CAL_PER_UNIT=1`, `boxes_nop_nocam.npy`)으로 견준다. 평평한 고리 표는 4.10절의 명령으로 만든다. 결과 태그는 `head_compare_2026-12-22/<묶음>`이고, 설계 조건의 옛 방식은 4.4절의 `home_fin`을 그대로 쓴다.
+
+```
+export NEC_FILES=localization_3d/nec_cab6_2g4_H4.npy,localization_3d/nec_cab8_2g4_H4.npy
+ENG_CAL_PER_UNIT=1 HOME_BOXES=boxes_nop_nocam.npy HOME_DENSE_VAR=nop HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD design 2g4 0,1,2 XT40W40r_p2_near_disp,P0r_near_disp head_compare_2026-12-22/fix_design
+python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD head_compare_2026-12-22/fix_design/XT40W40r_p2_near_disp head_compare_2026-12-22/fix_design/P0r_near_disp
+```
 
 ## 5. 장면
 

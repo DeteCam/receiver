@@ -157,7 +157,7 @@ SECTIONS = [
         E("tie_pd", ["tie_pd", "tie_p4", "tie_coil"], "PD 트리거와 모터 선(바닥 묶음 자리 2곳)을 받침에 묶고, 상자 안 케이블 묶음을 느슨히 묶는다",
           name="케이블 타이 (100 mm)", count="4개", photo=["p37"], ctx=["pdtrig", "B1_plinth_tray"], el=55, size=False, kind=OTHER),
         E("spring", ["spring"], "숨긴 줄을 당겨 머리를 늘 한쪽으로 기울게 한다. 그래서 기어 틈이 한쪽에 붙어 덜컹거리지 않는다",
-          name="인장 스프링 (미스미 C-AWS10-75)", count="1개 + 예비 1", size="약 외경 10 mm · 길이 75 mm (선 1.2 mm)",
+          name="인장 스프링 (미스미 C-AUS10-75)", count="1개 + 예비 1", size="약 외경 10 mm · 길이 75 mm (선 1.2 mm)",
           ctx=["B1_plinth_tray"], az=20, el=45, kind=OTHER),
         E("pulley1", ["pulley1", "pulley2"], "숨긴 줄이 받침 안에서 방향을 바꾸는 도르래(가로축 1 · 세로축 1)",
           name="V홈 베어링 623VV", count="2개 + 예비", size="약 외경 12 · 안지름 3 · 폭 4 mm", ctx=["B1_plinth_tray"], az=20, el=45,

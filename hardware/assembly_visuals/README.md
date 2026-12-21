@@ -11,6 +11,7 @@
 | `web_viewer/images/parts/` | 부품 카드의 판매 페이지 사진 36장. 이름은 `17_라즈베리파이_CM4.jpg`처럼 번호_부품이다 |
 | `make_exterior_stills.py` | 조립된 모습 그림(`hardware/images/수신기_외형_*.png`): 정면, 비스듬히, 뒤, 숙임, 덮개 없이, 벽, 투명 배경 |
 | `make_wiring_diagram.py` | 배선 그림(`hardware/images/배선도.png`) |
+| `make_circuit_diagram.py` | 전체 회로 그림(`hardware/images/전체_회로도.png`): 전원 · 제어 · 무선을 한 장에. 선 이름 · 핀은 [배선표](../배선표.md), 무선 길은 [조립 순서](../조립_순서.md) 3절, 손실은 [안테나 부착과 배선](../안테나_부착과_배선.md) 6절에서 옮겼다. 설명은 [회로 설계](../회로_설계.md) |
 | `export_web_viewer_data.py` | 조립 영상의 부품 377개 · 단계 77개 · 움직임 · 이름표 · 카드 109장(받으면 잴 것 15장, 치수선 45개)을 3D 조립 뷰어 자료(`web_viewer/assembly_data.js`)로 뽑는다. 장면과 움직임은 `make_assembly_video.py`를 그대로 돌려서 얻고, 설명은 `assembly_tables.py` · `web_viewer_notes.py`에서 가져온다. 설명이 없는 부품이나 모르는 움직임이 있으면 멈춘다 |
 | `web_viewer_notes.py` | 뷰어에 넣는 전자 부품 · 선 설명(이름, 하는 일, 양 끝, 케이블 종류), 나사 조이는 정도, SD 카드 순서, 안테나 케이블 토막(D7 · D10)과 선반 들기 동작의 글 |
 | `web_viewer/` | 3D 조립 뷰어. `index.html`을 브라우저로 연다(three.js r128을 CDN에서 받으므로 인터넷이 필요하다) |
@@ -25,6 +26,7 @@ xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py C13       
 xvfb-run -a -s "-screen 0 1280x720x24" python3 make_assembly_video.py G1,G2,G3              # 몇 단계만(쉼표로)
 xvfb-run -a -s "-screen 0 1600x1200x24" python3 make_exterior_stills.py
 python3 make_wiring_diagram.py
+python3 make_circuit_diagram.py
 python3 export_web_viewer_data.py                  # web_viewer/assembly_data.js (약 1분, 화면 없이 돈다)
 ffmpeg -i out/s72_G1c.mp4 -i out/s73_G2.mp4 -i out/s74_G3.mp4 -filter_complex "[0:v]trim=1.5:9.5,setpts=PTS-STARTPTS[a];[1:v]trim=1.0:10.25,setpts=PTS-STARTPTS[b];[2:v]trim=1.0:7.0,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1,fps=8,scale=560:315:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4" -loop 0 ../조립_시뮬레이션.gif   # gif (G1c · G2 · G3 일부)
 ```

@@ -31,7 +31,6 @@ ITEMS = {
     "adxl": ("ADXL345 기울기 센서(GY-291)", "전자",
              "머리의 기울기를 잰다. 핀이 위로, x 화살표가 방 쪽을 보게 2 mm 기둥 2개에 얹어 N9 2개로 조인다. 켠 뒤 I2C 주소 0x53이 보이면 된다."),
     "adxl_pins": ("ADXL345 핀", "전자", "GND · VCC · SDA · SCL만 잇는다. CS · SDO · INT1 · INT2는 비워 둔다."),
-    "adxl_arrow": ("ADXL345 x 화살표", "전자", "판에 인쇄된 x축 화살표. 상자 앞(방 쪽)을 보게 놓는다."),
     "buck": ("벅 컨버터(15 V → 5 V)", "전자",
              "15 V를 CM4 · SP16T용 5 V로 낮춘다(63 × 32 × 18 mm). 받침 2개 위에 선 나오는 쪽이 와고 쪽을 보게 놓고, 양쪽 귀 홈을 N10으로 조인다."),
     "wago_A": ("와고 A(15 V)", "전자", "221-415 5구. P2 빨강, 벅 입력+, TMC2209 VM, 콘덴서 + 다리가 모인다. 콘덴서 다리는 B 쪽 끝 구멍에 꽂는다. "
@@ -230,7 +229,7 @@ LATER = []                                  # plates not on the SD card (plate k
 
 # parts drawn as details of another part (pins, printed marks, a sticker): left out of action names and of the
 # "준비물" list, still in the parts dictionary
-SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "adxl_arrow", "sp_pins", "sp16t_sma", "marker_10_ink",
+SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "sp_pins", "sp16t_sma", "marker_10_ink",
        "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps", "cap_stripe"}
 
 # D7, D10: an antenna cable is laid in three parts (make_assembly_video.wire_steps, op grow_seg): (first point, last point) ->

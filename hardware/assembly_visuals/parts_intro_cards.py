@@ -91,7 +91,7 @@ SECTIONS = [
           count="1개", photo=["p10"], el=40),
         E("tmc", ["tmc", "tmc_pins"], "스텝 모터를 조용히 돌리는 모터 드라이버. 딸린 방열판은 붙이지 않는다", name="TMC2209 모터 드라이버 (MKS V2.0)", count="1개",
           photo=["p12"], el=40),
-        E("adxl", ["adxl", "adxl_pins", "adxl_arrow"], "머리가 얼마나 기울었는지 재는 센서", name="ADXL345 기울기 센서 (GY-291)",
+        E("adxl", ["adxl", "adxl_pins"], "머리가 얼마나 기울었는지 재는 센서", name="ADXL345 기울기 센서 (GY-291)",
           count="1개", photo=["p13"], el=40),
         E("buck", ["buck"], "15 V를 5 V로 낮춰 CM4 · SP16T에 준다", name="벅 컨버터 (15 V → 5 V)", count="1개", photo=["p15"], el=35),
         E("wago_A", ["wago_A", "wago_B", "wago_C", "wago_D"], "레버를 올리고 선을 꽂아 전원선끼리 잇는다(A 15 V · B GND · C 5 V · D GND)",

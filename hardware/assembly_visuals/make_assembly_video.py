@@ -480,6 +480,8 @@ def tmc_pin(name):
 
 ADXL_PINS = ["GND", "VCC", "CS", "INT1", "INT2", "SDO", "SDA", "SCL"]
 Z_ADXL = FLOOR + P.ADXL_SO                 # bottom of the GY-291 board on its standoffs
+# 12-21: the X arrow printed on the GY-291, where the seller photo on the board shows it (photo_face("adxl") in build())
+ADXL_X_ARROW = (P.ADXL_BOARD[0] + 16.9, P.ADXL_BOARD[3] - 5.5, Z_ADXL + 1.7)
 
 
 def adxl_pin(name):
@@ -887,13 +889,16 @@ def build():
     za = Z_ADXL
     ax0, ax1, ay0, ay1 = P.ADXL_BOARD
     add("adxl", painted((box(ax0, ax1, ay0, ay1, za, za + 1.6), BOARD_BLUE),
-                        (box(ax0 + 0.2, ax1 - 0.2, ay0 + 0.1, ay0 + 2.6, za + 1.6, za + 4.1), BLACK),          # header strip (pins up)
-                        (box(13.2, 18.2, 55.3, 58.3, za + 1.6, za + 2.6), BLACK),                              # the sensor
-                        (box(20.0, 23.2, 53.0, 54.8, za + 1.6, za + 3.0), (0.85, 0.68, 0.20))),                # tantalum capacitor
+                        (box(ax0 + 0.2, ax1 - 0.2, ay0 + 0.1, ay0 + 2.6, za + 1.6, za + 4.1), BLACK)),         # header strip (pins up)
         BOARD_BLUE, group="head")
+    # 12-21: the seller photo on the top face instead of a drawn sensor and capacitor.  The picture has the header edge at
+    # the bottom and GND on the left, the model has the header at y = ay0 and GND at the -x end, so the picture's top-left
+    # corner is the corner beside the hole at the GND end.  The photo's two holes then fall on P.ADXL_HOLES within 0.5 mm
+    # and its printed X arrow points to +x (the room), as C5 says.  The large white arrow that used to be drawn on the board
+    # is gone: the photo shows the printed one (ADXL_X_ARROW, where the C5 label points).
+    zq = za + 1.6 + 0.06
+    photo_face("adxl", "13_ADXL345_기울기센서_윗면.jpg", [(ax0, ay1, zq), (ax1, ay1, zq), (ax1, ay0, zq), (ax0, ay0, zq)])
     add("adxl_pins", merge(*[cyl(adxl_pin(nm) - [0, 0, 7.0], adxl_pin(nm), 0.32, 4) for nm in ADXL_PINS]), GOLD, group="head")
-    add("adxl_arrow", merge(box(8, 20, 55.5, 57, za + 1.6, za + 1.8), cyl((20, 56.25, za + 1.7), (23, 56.25, za + 1.7), 1.6, 3)),
-        WHITE_PLA, group="head")
     # potted buck (12-03: seller drawing 63 x 32 x 18 mm over the ears, body 46 mm) on two pads, N10 through the ear slots
     bcx, bcy = P.BUCK_C
     L_, W_b, H_b, Lb_, sp_ = P.BUCK
@@ -919,12 +924,17 @@ def build():
         zs_ = P.SPLIT_Z
         ym = (ya + yb) / 2.0
         it = add(f"wilk{i + 1}", painted((box(sx0, sx1, ya, yb, zs_ - 0.8, zs_ + 0.8), BOARD_CREAM),      # 12-21: cream board, gold SMA
-                                         (box(sx0 + 12.5, sx1 - 12.5, ya + 6, yb - 6, zs_ + 0.8, zs_ + 1.4), BOARD_CREAM),
                                          (cyl((sx1 - 2, ym, zs_), (sx1 + 9, ym, zs_), 3.1, 10), GOLD),
                                          (cyl((sx0 + 2, ya + 9, zs_), (sx0 - 9, ya + 9, zs_), 3.1, 10), GOLD),
                                          (cyl((sx0 + 2, yb - 9, zs_), (sx0 - 9, yb - 9, zs_), 3.1, 10), GOLD)),
                  BOARD_CREAM, group="head")
         wk.append(it)
+        # 12-21: the seller photo of the side with the traces, on the face that looks down into the box (the face D5 shows
+        # when the lid is held upside down).  No document says which face of the board looks down: this is how the picture
+        # draws it (the raised slab that stood for the traces on the other face is gone).  One-port end at +x as in D5; seen
+        # from below the picture is not mirrored (its top edge is at -y).
+        zq = zs_ - 0.8 - 0.06
+        photo_face(f"wilk{i + 1}", "03_윌킨슨_2분배기_선로면.jpg", [(sx0, ya, zq), (sx1, ya, zq), (sx1, yb, zq), (sx0, yb, zq)])
     w1y, w2y = P.SPLIT_Y[0], P.SPLIT_Y[1]
     (x10, x11), (x20, x21) = P.SPLIT_XS
     zs_ = P.SPLIT_Z
@@ -1469,7 +1479,7 @@ UP_SET = ["H9_plate_upper", "H17_lock_ring_upper"] + FINS_UP + FILMS_UP + N5U + 
 LO_SET = ["H16_plate_lower", "H18_lock_ring_lower"] + FINS_LO + FILMS_LO + N5L + [f"N5ln_{i}" for i in range(3)]
 SPW = [f"dup_sp{c}" for c in range(1, 10)] + ["dup_spgnd"]
 BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
-          "adxl_pins", "adxl_arrow", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
+          "adxl_pins", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
 XWIRES = ["x9v", "xgnd", "xmot0", "xmot1", "xmot2", "xmot3"]
 BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]            # the 6 wires from the head: their parts in the tower groove (F4)
 BW_LO = [n + "_lo" for n in BWIRES]                                     # ... from the head on the table to the deck's drop hole (F1-F3)
@@ -1630,9 +1640,9 @@ STEPS = [
       labels=[("Pico 1번 핀", pico_pin(1)), ("ㄱ자 USB-A", (CX1 + 10.0, CY1 - 28.0, Z_CTOP + 8.0))]),
     S("C5", "C5. TMC2209 · 누름쇠 N8, ADXL345 · N9 (M3 × 6) 2개", "드라이버는 방열판 없이 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 살 두 줄에 얹고, 누름쇠(H20)를 대어 N8로 조입니다. 넣기 전에 책상 위에서 15 V를 넣고 Vref를 먼저 맞춥니다(배선표 2.5절). 센서는 핀이 위, x 화살표가 방 쪽을 보게 2 mm 기둥에 얹어 N9 2개로 조입니다.", 7.5, V_PICO,
       ops=[("fly", "tmc", (0, 0, 40), 0.3, 1.3), ("fly", "tmc_pins", (0, 0, 40), 0.3, 1.3), ("fly", "H20_tmc_finger", (0, 0, 30), 1.5, 2.3),
-           ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8),
-           ("fly", "adxl_arrow", (0, 0, 40), 3.8, 4.8)] + screws("N9", 2, 5.0, 7.0),
-      labels=[("TMC2209 + 누름쇠", (50, 66, FLOOR + 14)), ("ADXL345", (15, 57, Z_ADXL + 2)), ("x → 방 쪽", (23, 56, Z_ADXL + 2))]),
+           ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8)]
+      + screws("N9", 2, 5.0, 7.0),
+      labels=[("TMC2209 + 누름쇠", (50, 66, FLOOR + 14)), ("ADXL345", (15, 57, Z_ADXL + 2)), ("x → 방 쪽", ADXL_X_ARROW)]),
     S("C6", "C6. 와고 A~D 끼우기 · 벅 + N10 (M3 × 10 나일론) 2개 · 콘덴서", "와고를 바닥 홈 4개에 레버가 위로 눌러 끼웁니다(A · B · C는 선 구멍이 오른쪽 벽 쪽, D는 반대로). 벅은 받침 둘 위에 선 나오는 쪽이 와고 쪽을 보게 놓고, 귀 홈에 N10을 넣어 바닥 밑 너트에 조입니다. 콘덴서는 와고 A · B가 마주 보는 끝 구멍 앞에 눕혀 둡니다(다리는 C9에서 꽂음).", 7.5, V_WAGO,
       ops=[("fly", f"wago_{w}", (0, 0, 40), 0.3 + 0.6 * i, 1.0 + 0.6 * i) for i, w in enumerate("ABCD")]
       + [("fly", "buck", (0, 0, 40), 3.0, 4.0)] + screws("N10", 2, 4.2, 5.8) + [("fly", "cap", (0, 0, 40), 6.0, 6.8), ("fly", "cap_stripe", (0, 0, 40), 6.0, 6.8)],

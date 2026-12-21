@@ -142,7 +142,7 @@ python3 localization_3d/diagnose_by_camera_height.py $HELD home_fin/XT40W40r_p2 
 - `HOME_POL=pair:2`는 벽 쪽 두 자리에서 시작해 가까이 두 곳을 더 잰다는 뜻이다. `pair:4`는 네 곳까지 재서 멈춤 규칙을 채점할 때 쓴다. `stall:2`는 칸마다 한 번 재는 절차이고 `score_toilet_stall_procedure.py`로 채점한다.
 - `HOME_SEE=1`은 추정 위치가 보이는 자리를 먼저 고른다. `HOME_REFINE=1`은 0.25 m 격자 아래로 국소 정밀 추정을 한다.
 - `HOME_POSE=0.10,0.05,5,2`처럼 주면 놓은 자리와 자세 오차를 키운 민감도 계산이 된다.
-- 파일 하나(방 하나, 시드 하나)에 노트북 GPU로 1~2분이 걸린다. CPU 코어 하나(NumPy)로는 가장 작은 방(goshiwon_a)이 26분 걸렸다.
+- 파일 하나(방 하나, 시드 하나)에 노트북 GPU(4 GB)로 걸리는 시간은 머리와 방에 따라 다르다. `HOME_REFINE=1`을 켜면 평평한 고리(`P0r`)는 1 ~ 3분, 지금 머리는 4 ~ 9분쯤이다(2026-12-01 · 12-22 노트북 기록에서 잰 시간. 예전에 적은 "1~2분"은 지금 머리에는 맞지 않았다). 4 GB GPU에서는 `ENG_GPU_MEM`(카메라 한 묶음의 임시 메모리, 기본값 `1.0e9`)을 줄여야 한다: `XT40W40r_p2_near_disp`는 `6.0e8`에서 고운 격자 계산이 메모리가 모자라 멈췄고 `4.0e8`에서 돌았다(GPU 메모리 약 3.1 GB, 2026-12-22). CPU 코어 하나(NumPy)로는 가장 작은 방(goshiwon_a)이 26분 걸렸다.
 
 ### 4.5 줄 세워 돌리기
 
@@ -259,6 +259,13 @@ ENG_CAL_PER_UNIT=1 HOME_BOXES=boxes_nop_nocam.npy HOME_DENSE_VAR=nop HOME_SEE=1 
 python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD head_compare_2026-12-22/fix_design/XT40W40r_p2_near_disp head_compare_2026-12-22/fix_design/P0r_near_disp
 ```
 
+시험실 묶음(E)은 `score_exam_room_desks.py`로 머리 · 조건마다 채점 파일을 만든 뒤, 두 파일을 카메라마다 짝지어 견준다(첫 파일 − 둘째 파일, 구간은 2026-12-18 계획 3절의 부트스트랩):
+
+```
+E=$OUT_ROOT/head_compare_2026-12-22/exam
+python3 localization_3d/compare_exam_room_heads.py "fix_real2=$E/r_XT40W40r_p2_near_disp_real2.npz,$E/r_P0r_near_disp_real2.npz" "old_real2=$E/r_XT40W40r_p2_real2.npz,$E/r_P0r_real2.npz"
+```
+
 ## 5. 장면
 
 - 방은 `localization_3d/realistic_rooms.py`에 있다. 네모가 아닌 방(욕실이 딸린 숙박 방, ㄱ자 방, 칸막이 화장실), 추정기가 모르는 금속(조명, 에어컨, 라디에이터, 창틀, 가전), 손으로 정한 수신 자리(벽 고리 약 2 m, 가구 위, 탁자 높이, 욕실 안), 숨긴 카메라(작은 상자 안 35%, 얇은 유리 뒤 10%)가 들어 있다.
@@ -283,7 +290,7 @@ python3 localization_3d/score_move_closer.py --ref 1 --scenes $HELD head_compare
 | `head_config.py`, `run_room_localization.py`, `score_3d_error.py`, `diagnose_error_sources.py`, `compare_map_fusion_rules.py` | 설정 `XT40W40r_p2`, 벽 · 가구 위 네 자리 실행, 3차원 채점과 짝 부트스트랩, 오차 원인 진단, 자리별 지도를 합치는 규칙 비교 |
 | `run_move_closer.py`, `score_move_closer.py`, `direction_error_move_closer.py`, `score_toilet_stall_procedure.py`, `diagnose_by_elevation.py`, `diagnose_visible_spot.py`, `diagnose_by_camera_height.py` | 다가가 재기 실행, 채점, 방향 오차, 칸마다 한 번 절차 채점, 진단(고각별, 보이는 자리, 높이별) |
 | `cable_length_budget.py` | 안테나 케이블 길이 셈 |
-| `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
+| `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `compare_exam_room_heads.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 채점 결과 두 개를 카메라마다 짝지은 차이와 95% 구간(머리 비교), 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
 | `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
 | `score_exam_room_ladder.py`, `summarize_exam_room_ladder.py`, `sweep_hardware_risks_single_site.py` | 시험실 앞벽 두 자리만 합성해 행 가르기 규칙과 현실 조건 사다리를 두 머리로 채점, 그 표와 짝 부트스트랩, 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 결론 근거 아님) |
 | `compare_nod_shift_estimators.py`, `check_nod_parallax_synthesis.py` | 빈 공간 한 자리에서 구면파 신호를 만들어 끄덕임 고리 이동을 넣은 추정기와 안 넣은 추정기의 방향 · 위치 오차를 견주는 작은 확인, 구면파 합성이 끄덕임의 시차를 다 넣는지 보는 확인(둘 다 결론 근거 아님) |

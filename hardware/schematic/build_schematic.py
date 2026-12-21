@@ -6,8 +6,10 @@ is hardware/조립_순서.md section 3 and the antenna-to-port pairs are section
 Design values, not checked on the real parts.
 
     python3 build_schematic.py      # writes detecam_receiver.kicad_sch, power/control/radio.kicad_sch,
-                                    # detecam_modules.kicad_sym, detecam_receiver.kicad_pro, sym-lib-table
+                                    # detecam_modules.kicad_sym, detecam_title_block.kicad_wks,
+                                    # detecam_receiver.kicad_pro, sym-lib-table
 
+Voltages, currents and wire limits written on the sheets come from power_budget.py (same folder).
 Standard symbols (power, Device, Switch, Motor) are copied from the installed KiCad library
 (KICAD7_SYMBOL_DIR, default /usr/share/kicad/symbols). Coordinates below are in grid units of 2.54 mm.
 """
@@ -16,13 +18,16 @@ import os
 import re
 import uuid
 
+import power_budget as pb
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 STD_DIR = os.environ.get("KICAD7_SYMBOL_DIR", "/usr/share/kicad/symbols")
 PROJECT = "detecam_receiver"
 GU = 2.54
 NAMESPACE = uuid.UUID("6f0e7c1e-3b8e-4d0a-9a58-0d7e2c2c0001")
 _count = [0]
-DATE, REV = "2026-12-22", "1"
+DATE, REV = "2026-12-22", "2"
+TITLE_BLOCK = "detecam_title_block.kicad_wks"
 FACE = '(font (face "Noto Sans CJK KR") (size'      # the KiCad stroke font has no Hangul
 
 
@@ -54,17 +59,17 @@ def module(name, units, numbers=True, ref="A", fs=1.8):
     for k, u in enumerate(units, 1):
         left, right = u.get("left", []), u.get("right", [])
         bottom, top = u.get("bottom", []), u.get("top", [])
-        pitch, w = u.get("pitch", 2), u["w"]
+        pitch, w, plen = u.get("pitch", 2), u["w"], u.get("pin_len", 2)
         rows = max(len(left), len(right), 1)
         h = u.get("bh", rows * pitch)
         span = rows * pitch
         s = ['(symbol "%s_%d_1"' % (name, k),
              '(rectangle (start %s %s) (end %s %s) (stroke (width 0.3) (type default)) (fill (type background)))'
-             % (n(-w / 2), n(h / 2), n(w / 2), n(-h / 2))]
+             % (n(-w / 2), n(h / 2), n(w / 2), n(-h / 2))] + list(u.get("extra", []))
 
         def pin(num, nm, et, x, y, ang):
             s.append('(pin %s line (at %s %s %d) (length %s) (name %s (effects (font (size %s %s)))) '
-                     '(number %s (effects (font (size 1.5 1.5)))))' % (et, n(x), n(y), ang, n(2), q(nm), m(fs), m(fs), q(num)))
+                     '(number %s (effects (font (size 1.5 1.5)))))' % (et, n(x), n(y), ang, n(plen), q(nm), m(fs), m(fs), q(num)))
             pins[num] = (k, x * GU, y * GU)
 
         for i, p in enumerate(left):
@@ -75,9 +80,9 @@ def module(name, units, numbers=True, ref="A", fs=1.8):
                 pin(p[0], p[1], p[2], w / 2 + 2, span / 2 - pitch / 2 - i * pitch, 180)
         px = u.get("pin_pitch", 12)
         for i, p in enumerate(bottom):
-            pin(p[0], p[1], p[2], (i - (len(bottom) - 1) / 2) * px, -(h / 2 + 2), 90)
+            pin(p[0], p[1], p[2], (i - (len(bottom) - 1) / 2) * px, -(h / 2 + plen), 90)
         for i, p in enumerate(top):
-            pin(p[0], p[1], p[2], (i - (len(top) - 1) / 2) * px, h / 2 + 2, 270)
+            pin(p[0], p[1], p[2], (i - (len(top) - 1) / 2) * px, h / 2 + plen, 270)
         s.append(")")
         parts.append("\n".join(s))
         boxes[k] = (w, h)
@@ -124,14 +129,32 @@ def standard(lib, name):
 
 P, PI, PO, IN, OUT, BI = "passive", "power_in", "power_out", "input", "output", "bidirectional"
 
-BANK = module("Power_Bank_USB_C_PD", [dict(w=12, right=[("VBUS", "VBUS", PO), ("CC", "CC", BI), ("GND", "GND", P)])],
+BANK = module("Power_Bank_USB_C_PD", [dict(w=8, right=[("VBUS", "VBUS", PO), ("CC", "CC", BI), ("GND", "GND", P)])],
               numbers=False, ref="BT")
-TRIG = module("USB_PD_Trigger", [dict(w=12, left=[("VBUS", "VBUS", PI), ("CC", "CC", BI), ("GND", "GND", P)],
+TRIG = module("USB_PD_Trigger", [dict(w=8, left=[("VBUS", "VBUS", PI), ("CC", "CC", BI), ("GND", "GND", P)],
                                       right=[("OUT+", "OUT+", PO), None, ("OUT-", "OUT−", P)])], numbers=False)
-WAGO2 = module("Wago_221_412", [dict(w=8, bh=4, pin_pitch=4, bottom=[("1", "~", P), ("2", "~", P)])], numbers=False, ref="TB")
-WAGO5 = module("Wago_221_415", [dict(w=52, bh=4, bottom=[(str(i), "~", P) for i in range(1, 6)])], numbers=False, ref="TB")
-WAGO5T = module("Wago_221_415_pins_up", [dict(w=52, bh=4, top=[(str(i), "~", P) for i in range(1, 6)])], numbers=False, ref="TB")
-BUCK = module("Buck_5V_5A", [dict(w=12, left=[("IN+", "IN+", PI), None, ("IN-", "IN−", P)],
+
+def wago(name, holes, up):
+    """Lever splicing connector drawn as a small terminal block: numbered holes on one side, the common conductor inside."""
+    k = 1 if up else -1
+    xs = [(i - (len(holes) - 1) / 2) * 2 for i in range(len(holes))]
+    extra = ['(polyline (pts (xy %s %s) (xy %s %s)) (stroke (width 0.6) (type default)) (fill (type none)))'
+             % (n(xs[0]), n(0.75 * k), n(xs[-1]), n(0.75 * k))]
+    for x, hole in zip(xs, holes):
+        extra.append('(polyline (pts (xy %s %s) (xy %s %s)) (stroke (width 0.25) (type default)) (fill (type none)))'
+                     % (n(x), n(1.5 * k), n(x), n(0.75 * k)))
+        extra.append('(circle (center %s %s) (radius 0.45) (stroke (width 0.25) (type default)) (fill (type outline)))'
+                     % (n(x), n(0.75 * k)))
+        extra.append('(text %s (at %s %s 0) (effects (font (size 1.6 1.6))))' % (q(hole), n(x), n(-0.55 * k)))
+    pins = [(hole, "~", P) for hole in holes]
+    return module(name, [dict(w=len(holes) * 2 + 1, bh=3, pin_pitch=2, pin_len=1, extra=extra, **{"top" if up else "bottom": pins})],
+                  numbers=False, ref="TB")
+
+
+WAGO2 = wago("Wago_221_412", ["2", "1"], True)
+WAGO5 = wago("Wago_221_415", ["1", "2", "3", "4", "5"], True)
+WAGO5T = wago("Wago_221_415_holes_down", ["1", "2", "3", "4", "5"], False)
+BUCK = module("Buck_5V_5A", [dict(w=8, left=[("IN+", "IN+", PI), None, ("IN-", "IN−", P)],
                                   right=[("OUT+", "OUT+", PO), None, ("OUT-", "OUT−", P)])], numbers=False)
 TMC = module("MKS_TMC2209_V2", [
     dict(w=8, left=[("VM", "VM", PI), None, ("GND_M", "GND", P)]),
@@ -153,7 +176,7 @@ PICO = module("RaspberryPi_Pico_H", [
     dict(w=18, left=PICO_LEFT, right=PICO_RIGHT),
     dict(w=12, left=[("B1", "VBUS", PI), ("B2", "D−", BI), ("B3", "D+", BI), ("B5", "GND", P)])])
 CM4 = module("CM4_IO_BASE_A_with_CM4", [
-    dict(w=8, left=[("C_VBUS", "VBUS", PI), None, ("C_GND", "GND", P)]),
+    dict(w=6, left=[("C_VBUS", "VBUS", PI), None, ("C_GND", "GND", P)]),
     dict(w=12, right=[("A_VBUS", "VBUS", PO), ("A_D-", "D−", BI), ("A_D+", "D+", BI), ("A_GND", "GND", P)]),
     dict(w=14, bh=2.4, right=[("M2", "M.2 (M-key)", BI)])], numbers=False)
 SP_HDR_L = [("2L", "CTRL1", IN), ("4R", "CTRL2", IN), ("3R", "CTRL3", IN), ("3L", "CTRL4", IN), ("2R", "CTRL5", IN),
@@ -161,7 +184,7 @@ SP_HDR_L = [("2L", "CTRL1", IN), ("4R", "CTRL2", IN), ("3R", "CTRL3", IN), ("3L"
 SP_HDR_R = [("1L", "+5V", P), ("1R", "+3.3V", P), ("6L", "NC", P), ("7L", "NC", P), ("7R", "NC", P), ("8R", "GND", P)]
 SP_PORTS = ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "R1", "R2", "R3", "R4", "L1", "L2", "L3", "L4"]
 SP16T = module("SP16T_Core_Board", [
-    dict(w=8, left=[("XH+", "+5V", PI), None, ("XH-", "GND", P)]),
+    dict(w=6, left=[("XH+", "+5V", PI), None, ("XH-", "GND", P)]),
     dict(w=16, left=SP_HDR_L, right=SP_HDR_R),
     dict(w=14, pitch=3, left=[(p, "~", P) for p in SP_PORTS], right=[None] * 7 + [("COM", "~", P)])])
 ADAPTER = module("Adapter_UFL_SMA", [dict(w=8, bh=1.6, left=[("1", "~", P)], right=[("2", "~", P)])], numbers=False, ref="CP")
@@ -209,7 +232,8 @@ class Sheet:
                 return v
         raise KeyError((ref, pin))
 
-    def sym(self, lid, ref, value, at=None, pin=None, unit=1, rot=0, text="above2", fs=1.8, tx=None, note=None):
+    def sym(self, lid, ref, value, at=None, pin=None, unit=1, rot=0, text="above2", fs=1.8, tx=None, note=None,
+            hide_value=False):
         """Place a symbol. pin=(number, (x, y)) puts that pin's tip at (x, y)."""
         if lid not in self.used:
             self.used.append(lid)
@@ -242,7 +266,7 @@ class Sheet:
             '  (property "Datasheet" "" (at %s %s 0) (effects (font (size 1.27 1.27)) hide))\n'
             '  (instances (project %s (path %s (reference %s) (unit %d))))\n)'
             % (q(lid), n(x), n(y), rot, unit, uid(ref), q(ref), n(rp[0]), n(rp[1]), m(fs), m(fs), just, hide_ref,
-               q(value), n(vp[0]), n(vp[1]), m(fs), m(fs), just, " hide" if value == "" else "",
+               q(value), n(vp[0]), n(vp[1]), m(fs), m(fs), just, " hide" if value == "" or hide_value else "",
                n(x), n(y), n(x), n(y), q(PROJECT), q(self.path), q(ref), unit))
         self.items[-1] = self.items[-1].replace("FANG", "90" if rot in (90, 270) else "0")     # fields of a turned symbol stay level
 
@@ -256,7 +280,7 @@ class Sheet:
             tx = ((x, y + 3), (x + 0.8, y + 1.5))
         else:
             tx = ((x, y - 3), (x + 0.5, y - 1.2))
-        self.sym(lid, ref, name, at=(x, y), text="xy", tx=tx, fs=1.5)
+        self.sym(lid, ref, name, at=(x, y), text="xy", tx=tx, fs=1.5, hide_value=(name == "PWR_FLAG"))
 
     def wire(self, *pts):
         for a, b in zip(pts, pts[1:]):
@@ -274,9 +298,29 @@ class Sheet:
         self.items.append('(label %s (at %s %s 0) (effects (font (size 1.6 1.6)) (justify left bottom)) (uuid %s))'
                           % (q(name), n(x), n(y), uid("l")))
 
-    def text(self, s, x, y, size=1.8, bold=False):
-        self.items.append('(text %s (at %s %s 0) (effects (font (size %s %s)%s) (justify left bottom)) (uuid %s))'
-                          % (q(s), n(x), n(y), m(size), m(size), " bold" if bold else "", uid("t")))
+    def text(self, s, x, y, size=1.8, bold=False, just="left"):
+        self.items.append('(text %s (at %s %s 0) (effects (font (size %s %s)%s) (justify %s bottom)) (uuid %s))'
+                          % (q(s), n(x), n(y), m(size), m(size), " bold" if bold else "", just, uid("t")))
+
+    def line(self, a, b, width=0.15):
+        self.items.append('(polyline (pts (xy %s %s) (xy %s %s)) (stroke (width %s) (type solid)) (uuid %s))'
+                          % (n(a[0]), n(a[1]), n(b[0]), n(b[1]), m(width), uid("p")))
+
+    def table(self, x, y, widths, rows, size=1.5, rh=1.5):
+        """Ruled table, one text per cell, the first row bold. Returns the y of its bottom edge."""
+        total, bottom = sum(widths), y + len(rows) * rh
+        for k in range(len(rows) + 1):
+            self.line((x, y + k * rh), (x + total, y + k * rh), 0.3 if k in (0, 1, len(rows)) else 0.1)
+        xx = x
+        for k in range(len(widths) + 1):
+            self.line((xx, y), (xx, bottom), 0.3 if k in (0, len(widths)) else 0.1)
+            xx += widths[k] if k < len(widths) else 0
+        for r, row in enumerate(rows):
+            xx = x
+            for c, cell in enumerate(row):
+                self.text(cell, xx + 0.4, y + (r + 1) * rh + 0.05, size, bold=(r == 0))    # KiCad leaves room under the glyphs
+                xx += widths[c]
+        return bottom
 
     def dash(self, *pts):
         self.items.append('(polyline (pts %s) (stroke (width 0.3) (type dash)) (uuid %s))'
@@ -294,8 +338,8 @@ class Sheet:
     def write(self):
         libs = "\n".join(LIB[lid]["text"].replace("%NAME%", lid) for lid in self.used)
         out = ('(kicad_sch (version 20230121) (generator eeschema)\n(uuid %s)\n(paper %s)\n'
-               '(title_block (title "DeteCam Receiver Schematic (module level)") (date %s) (rev %s) (company "DeteCam")\n'
-               ' (comment 1 %s) (comment 2 "Design values, not checked on the real parts. Pins and wire names: hardware/wiring table"))\n'
+               '(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date %s) (rev %s) (company "DeteCam")\n'
+               ' (comment 1 %s) (comment 2 "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))\n'
                '(lib_symbols\n%s\n)\n%s\n%s)\n'
                % (self.uuid, q(self.paper), q(DATE), q(REV), q(self.comment), libs, "\n".join(self.items).replace("(font (size", FACE),
                   '(sheet_instances (path "/" (page "1")))\n' if self.key == "root" else ""))
@@ -305,109 +349,169 @@ class Sheet:
 
 
 # ------------------------------------------------------------------ sheet 1: power
+def amps(a):
+    return "%.0f mA" % (1000 * a) if a < 0.0095 else "%.2f A" % a
+
+
+def va(volts, typical, top):
+    """Text beside a wire: voltage, typical current / maximum current."""
+    return "%s · %s / %s" % ("GND" if volts == 0 else "%g V" % volts, "%.2f" % typical if typical >= 0.0095 else amps(typical),
+                             amps(top))
+
+
+WIRE = {w[0]: w for w in pb.WIRES}
+
+
+def wire_va(name):
+    w = WIRE[name]
+    return va(w[2], w[3], w[4])
+
+
 def build_power():
-    s = Sheet("power", "Power", "Sheet 2/4  Power: power bank PD 15 V, Wago A-B, buck 5 V, Wago C-D", 2)
+    s = Sheet("power", "전원", "2/4 전원: 보조배터리 PD 15 V → 전원 스위치 → 와고 A–B → 벅 5 V → 와고 C–D", 2)
     s.text("1 전원  ·  보조배터리 하나로 모터(15 V)와 컴퓨터(5 V)를 함께 돌린다", 8, 9, 3, True)
-    # base
-    s.sym(BANK, "BT1", "보조배터리", pin=("VBUS", (22, 20)), note="USB-C PD 45 W")
-    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (30, 20)), note="딥 스위치 15 V")
-    for y in (20, 22, 24):
-        s.wire((22, y), (30, y))
-    s.text("P1", 25, 19.6)
-    s.sym(SWITCH, "S1", "KCD-101A", at=(52, 20), text="xy", tx=((50.5, 17.2), (49.5, 22.6)))
-    s.wire((46, 20), (50, 20))
-    s.text("SW2", 46.4, 19.6, 1.5)
-    s.sym(WAGO2, "TB1", "와고 E", pin=("1", (58, 20)), text="above2", note="221-412")
-    s.wire((54, 20), (58, 20), (62, 20), (65, 20), (72, 20))
-    s.text("SW1", 54.4, 19.6, 1.5)
-    s.text("P2 빨강 22 AWG 65 cm", 62.6, 21.6, 1.5)
-    s.power(FLAG, 65, 20)
-    s.wire((46, 24), (48, 24), (48, 40), (60, 40), (72, 40))
-    s.text("P3 검정 22 AWG 50 cm", 49, 39.6, 1.5)
-    s.power(FLAG, 60, 40)
-    s.junction(65, 20)
-    s.junction(60, 40)
-    s.dash((67.5, 11), (67.5, 92))
-    s.text("받침 (끄덕이지 않음)", 28, 12.5, 2.2, True)
-    s.text("머리 상자 (±40° 끄덕임)", 70, 12.5, 2.2, True)
-    s.text("속 빈 축\n(P2 · P3와\n모터 선 P4\n4가닥이 지남)", 56.5, 34, 1.5)
-    # 15 V ladder
-    xs = [72, 84, 96, 108, 120]
-    s.sym(WAGO5, "TB2", "와고 A 221-415 (15 V)", pin=("1", (72, 20)), text="xy", tx=((84, 13.4), (88, 13.4)))
-    s.sym(WAGO5T, "TB3", "와고 B 221-415 (GND)", pin=("1", (72, 40)), text="xy", tx=((84, 48.2), (88, 48.2)))
-    for y in (20, 40):
-        s.wire(*[(x, y) for x in xs])
-    s.wire((120, 20), (124, 20))
-    s.power(V15, 124, 20)
-    s.wire((120, 40), (124, 40))
-    s.power(GND, 124, 40)
-    s.sym(CAP, "C1", "100 µF 35 V", at=(84, 30), text="xy", tx=((85.2, 29.4), (85.2, 31.4)))
-    s.wire((84, 20), (84, 28.5))
-    s.wire((84, 31.5), (84, 40))
-    s.sym(TMC, "A4", "MKS TMC2209 V2.0", pin=("VM", (96, 28)), unit=1, text="xy", tx=((98, 24.6), (98, 26.2)))
-    s.text("모터 전원", 98, 35.4, 1.5)
-    s.wire((96, 20), (96, 28))
-    s.wire((96, 32), (96, 40))
-    s.text("L1", 96.4, 24.5, 1.5)
-    s.text("L2", 96.4, 37, 1.5)
-    s.sym(BUCK, "A2", "벅 15 → 5 V 5 A", pin=("IN+", (108, 28)), text="xy", tx=((110, 24.6), (110, 26.2)))
-    s.wire((108, 20), (108, 28))
-    s.wire((108, 32), (108, 40))
-    s.text("P5", 108.4, 24.5, 1.5)
-    s.text("P5", 108.4, 37, 1.5)
-    for x in (84, 96, 108):
-        s.junction(x, 20)
-        s.junction(x, 40)
-    s.junction(120, 20)
-    s.junction(120, 40)
-    # 5 V ladder
-    s.sym(WAGO5, "TB4", "와고 C 221-415 (5 V)", pin=("1", (72, 62)), text="xy", tx=((84, 55.4), (88, 55.4)))
-    s.sym(WAGO5T, "TB5", "와고 D 221-415 (GND)", pin=("1", (72, 82)), text="xy", tx=((84, 90.2), (88, 90.2)))
-    for y in (62, 82):
-        s.wire(*[(x, y) for x in xs])
-    s.wire((124, 28), (126, 28), (126, 62), (120, 62))
-    s.wire((124, 32), (128, 32), (128, 82), (120, 82))
-    s.text("P6 5 V", 126.4, 50, 1.5)
-    s.text("P6 GND", 128.4, 70, 1.5)
-    s.wire((72, 62), (68, 62))
-    s.power(V5, 68, 62)
-    s.wire((72, 82), (68, 82))
-    s.power(GND, 68, 82)
-    s.sym(SP16T, "A7", "SP16T Core Board", pin=("XH+", (84, 70)), unit=1, text="xy", tx=((86, 66.6), (86, 68.2)))
-    s.text("XH2.54 전원 단자", 86, 77.4, 1.5)
-    s.wire((84, 62), (84, 70))
-    s.wire((84, 74), (84, 82))
-    s.text("X1", 84.4, 66.5, 1.5)
-    s.text("X1", 84.4, 79, 1.5)
-    s.sym(CM4, "A6", "CM4-IO-BASE-A + CM4", pin=("C_VBUS", (108, 70)), unit=1, text="xy", tx=((110, 66.6), (110, 68.2)))
-    s.text("USB-C 전원 단자", 110, 77.4, 1.5)
-    s.wire((108, 62), (108, 70))
-    s.wire((108, 74), (108, 82))
-    s.text("U2", 108.4, 66.5, 1.5)
-    s.text("U2", 108.4, 79, 1.5)
-    for x in (84, 108):
-        s.junction(x, 62)
-        s.junction(x, 82)
-    s.junction(72, 62)
-    s.junction(72, 82)
-    s.text("전압 · 전류 (계산값 · 판매 표기, 실물로 잰 값 아님)\n"
-           "· 보조배터리: USB PD 15 V × 3 A (45 W)까지 (판매 표기)\n"
-           "· +15V: 14.3~15.7 V면 맞다. TMC2209 VM은 Vref 0.73 V에서 많아야 약 1.03 A\n"
-           "· +5V: 5.0~5.3 V면 맞다. CM4 보드 5 V 2.5 A, 벅은 5 A까지\n"
-           "· Pico의 5 V는 CM4 보드 USB-A에서(2장), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다(3장)", 8, 60, 1.8)
-    s.text("주의\n"
+    s.text("선 옆 숫자 = 전압 · 보통 전류 / 최대 전류 (보통 = 캡처만, 최대 = 모터가 돌며 캡처).  "
+           "모두 계산값 · 판매 표기 · 데이터시트 값이고 실물로 잰 값이 아니다.", 8, 11.6, 1.8)
+    top, gnd = 26, 54
+    typ, worst = pb.TYPICAL, pb.WORST
+    # ---- base: power bank, PD trigger, switch, Wago E
+    s.sym(BANK, "BT1", "보조배터리", pin=("VBUS", (15, top)), note="USB-C PD")
+    s.text("15 V × 3 A = 45 W까지\n(판매 표기)", 5, 33.6, 1.4)
+    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (25, top)), note="딥 스위치 15 V")
+    s.text("정격 전류 미확인\n단자 번호: 받은 뒤 확인", 27, 33.6, 1.4)
+    for y in (top, top + 2, top + 4):
+        s.wire((15, y), (25, y))
+    s.text("P1 · " + wire_va("P1"), 15.3, 25.5, 1.4)
+    s.text("USB-C 케이블 0.3 m\n굵기 · 정격 미확인", 15.3, 33.6, 1.4)
+    s.wire((37, top), (43, top))
+    s.sym(SWITCH, "S1", "KCD-101A", at=(45, top), text="xy", tx=((42.6, 23.4), (45, 23.4)))
+    s.wire((47, top), (51, top))
+    s.text("SW2", 38.6, 25.5, 1.4)
+    s.text("SW1", 47.5, 25.5, 1.4)
+    s.text("SW2 · SW1 (스위치에 달린 선)\n" + wire_va("SW2 · SW1") + "\n스위치 · 선 정격 미확인", 40, 37.6, 1.4)
+    s.sym(WAGO2, "TB1", "와고 E (221-412)", pin=("2", (51, top)), text="xy", tx=((49.5, 31.8), (52.4, 31.8)))
+    s.wire((51, top), (53, top), (64, top), (66, top))
+    s.junction(51, top)
+    s.junction(53, top)
+    s.power(FLAG, 64, top)
+    s.junction(64, top)
+    s.text("P2 빨강 22 AWG 65 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P2"), pb.wire_drop("P2")), 53.6, 25.5, 1.4)
+    s.wire((37, top + 4), (39, top + 4), (39, gnd), (64, gnd), (66, gnd))
+    s.power(FLAG, 64, gnd)
+    s.junction(64, gnd)
+    s.text("P3 검정 22 AWG 50 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P3"), pb.wire_drop("P3")), 40, 53.5, 1.4)
+    s.dash((62, 19.5), (62, 60))
+    s.text("속 빈 축", 62.4, 20.6, 1.5)
+    s.text("받침 (끄덕이지 않음)", 8, 15, 2.2, True)
+    s.text("머리 상자 (±40° 끄덕임)", 63, 15, 2.2, True)
+    # ---- 15 V: Wago A (top) and B (bottom), capacitor, motor driver, buck
+    holes = lambda x0: [x0 + 2 * k for k in range(5)]
+    s.sym(WAGO5, "TB2", "와고 A (+15 V)", pin=("1", (66, top)), text="xy", tx=((64.5, 31.8), (67.4, 31.8)))
+    s.text("221-415 · 32 A (데이터시트)", 64.5, 33, 1.4)
+    s.sym(WAGO5T, "TB3", "와고 B (GND)", pin=("1", (66, gnd)), text="xy", tx=((64.5, 49.4), (67.4, 49.4)))
+    for y in (top, gnd):
+        s.wire(*[(x, y) for x in holes(66)])
+        for x in holes(66):
+            s.junction(x, y)
+    s.sym(CAP, "C1", "100 µF 35 V", at=(78, 40), text="xy", tx=((79.2, 39.4), (79.2, 41.4)))
+    s.text("105 ℃ (판매 표기)\nESR 미확인", 79.2, 44.6, 1.3)
+    s.wire((74, top), (78, top), (78, 38.5))
+    s.wire((78, 41.5), (78, gnd), (74, gnd))
+    s.power(V15, 78, top)
+    s.power(GND, 78, gnd)
+    s.sym(TMC, "A4", "MKS TMC2209 V2.0", pin=("VM", (86, 38)), unit=1, text="xy", tx=((88, 35.4), (90.5, 35.4)))
+    s.text("모터 전원 VM %g~%g V (데이터시트)\n최대 %.2f A (Vref %.2f V, 계산값)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX, pb.I_VM_MAX, pb.VREF_START),
+           88, 46, 1.4)
+    s.wire((70, top), (70, 22), (86, 22), (86, 38))
+    s.wire((86, 42), (86, 58), (70, 58), (70, gnd))
+    s.text("L1 · L2 듀폰 선 (28 AWG로 봄, 허용 1.4 A)\n%s · 강하 %.2f V" % (wire_va("L1 · L2"), pb.wire_drop("L1 · L2")), 71, 21.5, 1.4)
+    s.text("L2", 71, 57.5, 1.4)
+    s.sym(BUCK, "A2", "벅 15 → 5 V 5 A", pin=("IN+", (102, 38)), text="xy", tx=((104, 35.4), (106.5, 35.4)))
+    s.text("입력 %g~%g V · 출력 5 V %g A까지\n(판매 표기) 효율 %d~%d %% 가정\n단자 번호: 받은 뒤 확인"
+           % (pb.BUCK_IN_MIN, pb.BUCK_IN_MAX, pb.BUCK_A, 100 * pb.EFF_WORST, 100 * pb.EFF_TYPICAL), 104, 47, 1.4)
+    s.wire((68, top), (68, 18), (102, 18), (102, 38))
+    s.wire((102, 42), (102, 62), (68, 62), (68, gnd))
+    s.text("P5 벅 입력선 (벅에 달린 선) · %s · 굵기 미확인" % wire_va("P5"), 73, 17.5, 1.4)
+    s.text("P5 (−)", 73, 61.5, 1.4)
+    # ---- 5 V: Wago C (top) and D (bottom), SP16T, CM4 board
+    s.wire((114, 38), (118, 38), (118, top), (128, top))
+    s.wire((114, 42), (118, 42), (118, gnd), (128, gnd))
+    s.power(V5, 118, top)
+    s.power(GND, 118, gnd)
+    s.text("P6 벅 출력선\n%s\n굵기 미확인 · 벅 5 A" % wire_va("P6"), 121, 25.5, 1.4)
+    s.text("P6 (−)", 121, 53.5, 1.4)
+    s.sym(WAGO5, "TB4", "와고 C (+5 V)", pin=("1", (128, top)), text="xy", tx=((126.5, 31.8), (129.4, 31.8)))
+    s.text("221-415", 126.5, 33, 1.4)
+    s.sym(WAGO5T, "TB5", "와고 D (GND)", pin=("1", (128, gnd)), text="xy", tx=((126.5, 49.4), (129.4, 49.4)))
+    for y in (top, gnd):
+        s.wire(*[(x, y) for x in holes(128)])
+        for x in holes(128)[:4]:
+            s.junction(x, y)
+    s.sym(SP16T, "A7", "SP16T Core Board", pin=("XH+", (140, 38)), unit=1, text="xy", tx=((141.2, 34), (141.2, 35.6)), fs=1.5)
+    s.text("XH 전원 단자 +5 V\n전류 미확인\n(0.1 / 0.3 A 가정)", 142, 47, 1.4)
+    s.wire((132, top), (132, 22), (140, 22), (140, 38))
+    s.wire((140, 42), (140, 58), (132, 58), (132, gnd))
+    s.text("X1 XH 2핀 하네스 20 cm · 굵기 미확인\n%s (가정) · XH 커넥터 3 A" % wire_va("X1"), 133, 21.5, 1.4)
+    s.text("X1 검정", 133, 57.5, 1.4)
+    s.sym(CM4, "A6", "CM4-IO-BASE-A + CM4", pin=("C_VBUS", (150, 38)), unit=1, text="xy", tx=((150.8, 34), (150.8, 35.6)), fs=1.5)
+    s.text("USB-C 전원 단자\n%g~%g V (데이터시트)\n5 V 2.5 A (보드 위키)" % (pb.CM4_MIN_V, pb.CM4_MAX_V), 150.8, 47, 1.3)
+    s.wire((130, top), (130, 18), (150, 18), (150, 38))
+    s.wire((150, 42), (150, 62), (130, 62), (130, gnd))
+    s.text("U2 ㄱ자 USB-C → 2핀 전원선 20 cm · %s · 판매 표기 2 A · 굵기 미확인" % wire_va("U2"), 131, 17.5, 1.4)
+    s.text("U2 검정", 133, 61.5, 1.4)
+    # ---- power budget
+    s.text("전력 예산 (계산값. 보조배터리 한도 15 V × 3 A = 45 W는 판매 표기)", 8, 68, 1.8, True)
+    rows = [["경우", "5 V 쪽 합계", "벅 입력 (효율 가정)", "드라이버 VM", "15 V 합계", "45 W 대비", "여유"]]
+    for k, case in enumerate(pb.CASES):
+        b = pb.budget(k)
+        rows.append([case + ("", " (보통)", " (최대)")[k], "%.2f A · %.1f W" % (b["i5"], b["p5"]),
+                     "%.1f W · %.2f A (%d %%)" % (b["p_buck_in"], b["i_buck_in"], round(100 * b["eff"])), "%.2f A" % b["i_vm"],
+                     "%.2f A · %.1f W" % (b["i15"], b["p15"]), "%d %%" % round(100 * b["used"]),
+                     "%.1f W · %.2f A" % (b["margin_w"], b["margin_a"])])
+    bottom = s.table(8, 68.8, [15, 10, 14, 8, 10, 7, 10], rows)
+    s.text("5 V 쪽 = CM4 보드(U2) + SP16T(X1). CM4 보통 0.4 · 1.4 A는 데이터시트 보통값, 최대 2.5 A는 보드 전원 규격(Waveshare 위키).\n"
+           "SP16T 전류는 미확인이라 0.1 · 0.3 A로 가정. 벅 효율은 판매 글에 없어 90 %% · 85 %%로 가정.\n"
+           "VM 최대 %.2f A = Vref %.2f V일 때 두 코일 전류의 합(이보다 클 수 없다). 와고 A–B가 %.1f V로 내려가면 15 V 합계는 %.2f A."
+           % (pb.I_VM_MAX, pb.VREF_START, pb.V_AB_MIN, pb.budget(2, pb.V_AB_MIN)["i15"]), 8, bottom + 3.4, 1.4)
+    # ---- wires
+    s.text("선마다 (보통 = 캡처만, 최대 = 모터가 돌며 캡처. 강하 = 최대 전류에서 선 저항만, 왕복)", 85, 68, 1.8, True)
+    rows = [["선", "무엇", "전압", "보통", "최대", "굵기", "허용 전류", "강하"]]
+    for name, what, volts, t, mx, awg, length, loop, limit, source in pb.WIRES:
+        drop = pb.wire_drop(name)
+        rows.append([name, what, "GND" if volts == 0 else "%g V" % volts, amps(t), amps(mx), "%d AWG" % awg if awg else "미확인",
+                     limit, "미확인" if drop is None else "%.2f V" % drop])
+    bottom2 = s.table(85, 68.8, [7, 25, 5, 6, 6, 7, 12, 6], rows)
+    s.text("허용 전류의 7 A · 1.4 A는 구리선 어림표(공기 중 한 가닥)이고 산 선의 정격이 아니다. P3 · P6 · U2 · X1의 GND 가닥에도 같은 전류가 흐른다.",
+           85, bottom2 + 1.3, 1.4)
+    v24, v28 = pb.cm4_input_voltage(5.0, 24, 2.5), pb.cm4_input_voltage(5.0, 28, 2.5)
+    s.text("전압 강하와 여유 (계산값, 접점 저항은 뺌)\n"
+           "· P2 + P3: 최대 %.2f A에서 %.2f V → 와고 A–B 약 %.1f V (맞는 범위 %.1f~%.1f V, 배선표 4절)\n"
+           "· L1 + L2: %.2f A에서 %.2f V. TMC2209 VM은 %g V까지 내려가도 된다 (데이터시트)\n"
+           "· U2 (굵기 미확인): 2.5 A에서 24 AWG면 %.2f V, 28 AWG면 %.2f V가 떨어진다\n"
+           "  CM4는 %.2f V 아래로 내려가면 안 된다 (데이터시트) → 벅 출력이 5.0 V면 여유 %.2f~%.2f V\n"
+           "· U2는 5 V 2 A로 팔린다. 최대 칸의 2.5 A(보드 전원 규격)는 이보다 0.5 A 크다\n"
+           "· 그래서 처음 켤 때 CM4가 바쁜 동안 와고 C–D 전압 · CM4 보드의 5 V · U2 전류를 잰다 (회로_설계.md 3.3절)"
+           % (worst["i15"], pb.wire_drop("P2") + pb.wire_drop("P3"), pb.V_PD - pb.wire_drop("P2") - pb.wire_drop("P3"),
+              pb.V_AB_MIN, pb.V_AB_MAX, pb.I_VM_MAX, pb.wire_drop("L1 · L2"), pb.TMC_VM_MIN, 5.0 - v24, 5.0 - v28,
+              pb.CM4_MIN_V, v28 - pb.CM4_MIN_V, v24 - pb.CM4_MIN_V), 85, 100, 1.5)
+    s.text("읽는 법 · 주의\n"
+           "· 와고 221은 구멍이 모두 한 도체다 (기호 안의 굵은 선). 구멍 번호는 이 그림에서 붙였고 어느 구멍이든 전기는 같다\n"
+           "· C1 다리만 자리가 정해져 있다: 피복 관을 씌워 와고 A · B가 마주 보는 끝 구멍(5번)에 꽂는다 (띠 무늬 = −)\n"
+           "· 빈 구멍: 와고 A · B의 4번, 와고 C · D의 4 · 5번\n"
            "· 전원 스위치 S1은 15 V(+)만 끊는다. 꺼도 A1과 SW2에는 15 V가 남는다\n"
-           "· C1 다리는 피복 관을 씌워 와고 A · B가 마주 보는 끝 구멍에 꽂는다 (띠 무늬 = −)\n"
-           "· 와고 221은 구멍이 모두 한 도체다. 그림의 가로선이 그 도체이고 구멍 자리는 뜻이 없다\n"
            "· 와고 B와 D는 선으로 잇지 않는다. 벅(입력− = 출력−, 추정) · TMC2209 판 · USB로 같은 GND가 된다\n"
-           "· P1은 USB-C 케이블의 VBUS · CC · GND만 그렸다 (PD 협상은 CC 선)", 8, 82, 1.8)
-    s.text("참조 번호: BT 배터리 · A 모듈 · S 스위치 · TB 와고 · C 콘덴서.  선 이름(P1 · SW1 · L1 · U2 · X1 …)은 배선표 3절의 이름이다.", 8, 100, 1.8)
+           "· P1은 USB-C 케이블의 VBUS · CC · GND만 그렸다 (PD 협상은 CC 선)\n"
+           "· 켤 때 C1과 벅 · 드라이버의 입력 콘덴서(합 150~590 µF, 가정)가 한꺼번에 충전된다.\n"
+           "  보조배터리 보호가 걸리는지는 계산으로 정할 수 없어 벤치에서 본다 (회로_설계.md 3.5절)\n"
+           "· Pico의 5 V는 CM4 보드 USB-A에서(2장), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다(3장)", 8, 92, 1.6)
+    s.text("참조 번호: BT 배터리 · A 모듈 · S 스위치 · TB 와고 · C 콘덴서.  선 이름(P1 · SW1 · L1 · U2 · X1 …)은 배선표 3절의 이름이다.\n"
+           "A1 · A2 · A4의 단자는 판에 인쇄된 이름만 적었다 (핀 번호 없음).", 8, 96.5, 1.6)
     return s
 
 
 # ------------------------------------------------------------------ sheet 2: control
 def build_control():
-    s = Sheet("control", "Control", "Sheet 3/4  Control: CM4 USB, Pico H, SP16T control, TMC2209, ADXL345, motor", 3)
+    s = Sheet("control", "제어", "3/4 제어: CM4 보드 USB → Pico H → SP16T 제어선 · TMC2209 · ADXL345 · 모터", 3)
     s.text("2 제어  ·  CM4가 순서를 정하고 Pico H가 스위치 · 모터 · 기울기 센서를 다룬다 (신호는 모두 3.3 V)", 8, 9, 3, True)
     row = lambda i: 35 + 2 * i
     s.sym(PICO, "A3", "Raspberry Pi Pico H", pin=("4", (72, row(0))), unit=1, note="거꾸로 놓음 · 핀 번호는 기판의 1~40")
@@ -423,7 +527,8 @@ def build_control():
     s.wire((35, 25), (35, 26))
     s.junction(35, 25)
     s.power(GND, 35, 26)
-    s.text("U1 ㄱ자 USB-A ↔ 마이크로 USB 25 cm (전원 5 V + 명령)", 13, 30.5, 1.5)
+    s.text("U1 ㄱ자 USB-A ↔ 마이크로 USB 25 cm (전원 + 명령)\n"
+           "VBUS %s (Pico 데이터시트 보통값) · 굵기 미확인" % wire_va("U1"), 13, 31.6, 1.5)
     # SP16T control header
     s.sym(SP16T, "A7", "SP16T Core Board", pin=("2L", (98, row(0))), unit=2, note="제어 헤더 2 × 8 · 핀 번호 = 줄, 왼쪽 L / 오른쪽 R")
     for i in range(10):
@@ -474,7 +579,9 @@ def build_control():
     s.wire((94, row(21)), (98, row(21)))
     s.power(V33, 94, row(21))
     s.nc(*[s.tip("A5", p) for p in ("CS", "SDO", "INT1", "INT2")])
-    s.text("D14는 Y 갈래 점퍼(암 1 → 암 2, 주황)다: Pico 핀 36 → A4 VDD(VIO)와 A5 VCC.\n그림에서는 +3V3 기호 둘로 나타냈다.", 100, 92.5, 1.5)
+    s.text("D14는 Y 갈래 점퍼(암 1 → 암 2, 주황)다: Pico 핀 36 → A4 VDD(VIO)와 A5 VCC. 그림에서는 +3V3 기호 둘로 나타냈다.\n"
+           "D14: %s (추정. ADXL345 0.14 mA는 데이터시트) · Pico 3V3(OUT)에서 꺼낼 수 있는 전류는 300 mA까지 (Pico 데이터시트)"
+           % wire_va("D14"), 100, 92.5, 1.5)
     s.text("전압 · 주의\n"
            "· Pico GP 핀 · SP16T CTRL · TMC2209 EN · STEP · DIR · ADXL345 SDA · SCL에는 3.3 V 신호만 간다\n"
            "· GP2~GP10 → CTRL1~9는 9선을 한 번에 바꾼다 (gpio_put_masked, 마스크 0x7FC)\n"
@@ -483,9 +590,22 @@ def build_control():
            "· MS1 · MS2 · PDN(UART) · CLK는 비워 둔다 → 1/8 마이크로스텝, 칩 안 시계\n"
            "· ADXL345의 CS · SDO · INT1 · INT2는 비워 둔다 (0x53이 안 보이면 CS를 3.3 V, SDO를 GND에)\n"
            "· 모터 선은 드라이버에 전원이 있을 때 빼거나 꽂지 않는다. 한 코일이 1A · 1B, 다른 코일이 2A · 2B\n"
-           "· CM4 보드 40핀 헤더는 쓰지 않는다 (위 선반까지 14.0 mm라 듀폰 커넥터가 들어가지 않음)", 8, 96, 1.8)
+           "· CM4 보드 40핀 헤더는 쓰지 않는다 (위 선반까지 14.0 mm라 듀폰 커넥터가 들어가지 않음)\n"
+           "· A4(TMC2209 판) · A5(GY-291)의 단자는 판에 인쇄된 이름만 적었다. 핀 번호는 받은 뒤 확인한다", 8, 95, 1.6)
+    s.text("신호 전압 (보내는 쪽과 받는 쪽이 맞는가. 데이터시트 값과 미확인을 나누어 적음)", 8, 97.4, 1.8, True)
+    s.table(8, 98, [17, 20, 37, 26], [
+        ["신호 (선)", "보내는 쪽", "받는 쪽: 문턱 · 견디는 전압", "풀업 · 풀다운 → 판정"],
+        ["CTRL1~9 (D1~D9)", "Pico GP2~GP10 · 3.3 V 출력", "SP16T: 문턱 · 견디는 전압 미확인 (3.3 V 제어로 씀)", "미확인 → 3.3 V로만, 5 V 금지"],
+        ["EN · STEP · DIR (D11~D13)", "Pico GP11~GP13 · 3.3 V 출력", "TMC2209: 문턱 약 0.44 · 0.56 × VIO = 1.5 · 1.8 V (VIO 3.3 V)",
+         "EN 판 풀업 20 kΩ · DIR 칩 풀다운 → 충분"],
+        ["SDA · SCL (D16 · D17)", "Pico GP14 · GP15 (I2C1)", "ADXL345: 높음 ≥ 2.31 V · 낮음 ≤ 0.99 V, 견디는 전압 3.9 V",
+         "풀업 필요 (판의 풀업 미확인) → 5 V 금지"],
+        ["VDD(VIO) · VCC (D14)", "Pico 3V3(OUT) · 300 mA까지", "TMC2209 VIO 3.3~5 V · ADXL345 VS 2.0~3.6 V", "3.3 V 전원 → 맞다"],
+        ["U1 VBUS", "CM4 보드 USB-A 5 V", "Pico VBUS 5 V ± 10 %", "5 V 전원 → 맞다"]])
+    s.text("5 V를 넣으면 안 되는 핀: Pico의 GP 핀 전부 · SP16T CTRL1~9 · ADXL345의 모든 핀 · TMC2209 EN · STEP · DIR (VIO가 3.3 V이므로).",
+           8, 108.7, 1.6, True)
     s.text("참조 번호: A3 Pico H · A4 TMC2209 · A5 ADXL345 · A6 CM4 보드 · A7 SP16T · M1 모터.  넷 이름 D1~D17 · P4 · U1은 배선표 3절의 선 이름이다.",
-           8, 110.5, 1.8)
+           8, 110.5, 1.6)
     return s
 
 
@@ -495,7 +615,7 @@ PORT_OF_ELEMENT = {0: "B3", 2: "B4", 14: "B2", 4: "B5", 12: "B1", 6: "B6", 1: "B
 
 
 def build_radio():
-    s = Sheet("radio", "Radio", "Sheet 4/4  Radio: 16 ring elements, SP16T, chain B; reference antenna, chain A", 4)
+    s = Sheet("radio", "무선", "4/4 무선: 고리 소자 16개 → SP16T → 체인 B, 기준 안테나 → 체인 A", 4)
     s.text("3 무선  ·  고리 소자 16개를 하나씩 골라, 같은 패킷에서 기준 안테나와 견준다 (50 Ω 동축 · SMA)", 8, 9, 3, True)
     element_of = {v: k for k, v in PORT_OF_ELEMENT.items()}
     s.sym(SP16T, "A7", "SP16T Core Board", pin=("B1", (60, 20)), unit=3, text="xy", tx=((62, 14.2), (62, 15.8)))
@@ -563,7 +683,7 @@ def build_radio():
 
 # ------------------------------------------------------------------ root
 def build_root(subs):
-    s = Sheet("root", "Top", "Sheet 1/4  Top: power, control and radio sheets", 1, paper="A4")
+    s = Sheet("root", "Top", "1/4 전체: 전원 · 제어 · 무선 세 장의 차례", 1, paper="A4")
     s.text("DeteCam 수신기 회로도  ·  모듈 수준 (납땜 · PCB 없이 기성 모듈을 선으로 꽂아 잇는다)", 8, 10, 3, True)
     for i, sub in enumerate(subs):
         s.subsheet(sub, 10 + 34 * i, 18, 28, 16)
@@ -578,16 +698,29 @@ def build_root(subs):
                        % (n(x), n(26), n(x + 6), n(26), uid("p")))
     s.text("전원 넷", 38.6, 25.4, 1.3)
     s.text("전원 넷", 72.6, 25.4, 1.3)
+    s.text("처음 보는 순서\n"
+           "① 이 장에서 세 장이 무엇을 그렸는지 본다\n"
+           "② 1 전원: 왼쪽 보조배터리에서 오른쪽으로 읽는다. 선 옆 숫자는 전압 · 보통 / 최대 전류, 아래 표는 전력 예산과 선마다의 전류\n"
+           "③ 2 제어: 가운데 Pico H에서 오른쪽으로 읽는다. 아래 표는 신호 전압      ④ 3 무선: 왼쪽 안테나에서 오른쪽 AX210으로 읽는다", 10, 44.5, 1.8)
     s.text("시트 사이 신호\n"
            "· 전원 넷 +15V · +5V · +3V3 · GND는 전원 기호로 세 장에 이어진다 (전역 넷)\n"
            "· 모듈 A4(TMC2209) · A6(CM4 보드) · A7(SP16T)은 여러 장에 나누어 그렸다:\n"
            "   A4: 1장 VM · GND, 2장 신호 · 모터      A6: 1장 USB-C 전원, 2장 USB-A, 3장 M.2\n"
            "   A7: 1장 XH 전원, 2장 제어 헤더, 3장 무선 포트\n"
-           "· 축(속 빈 축)을 건너는 선은 6가닥: P2(15 V) · P3(GND) · P4(모터 4가닥)", 10, 54, 1.8)
+           "· 축(속 빈 축)을 건너는 선은 6가닥: P2(15 V) · P3(GND) · P4(모터 4가닥)", 10, 54.5, 1.8)
     s.text("읽는 법\n"
            "· 모듈 하나가 기호 하나다. 모듈 안쪽 회로는 그리지 않았다\n"
            "· 핀 번호 · 핀 이름 · 선 이름은 hardware/배선표.md와 같다 (check_netlist_against_wiring.py로 대조)\n"
-           "· 설계값이며 실물로 잇고 확인한 것이 아니다", 10, 64.5, 1.8)
+           "· 설계값이며 실물로 잇고 확인한 것이 아니다", 10, 62.5, 1.8)
+    w, t = pb.WORST, pb.TYPICAL
+    s.text("전원 흐름 (전압 · 최대 전류, 계산값)\n"
+           "보조배터리 15 V · %.2f A (한도 3 A) → S1 → 와고 A–B\n"
+           "　→ TMC2209 VM 15 V · %.2f A → 모터 코일 %.2f A (RMS)\n"
+           "　→ 벅 15 V · %.2f A → 5 V · %.2f A (한도 5 A) → 와고 C–D\n"
+           "　　→ CM4 보드 5 V · %.2f A → Pico 5 V · 0.10 A → 3.3 V · 5 mA\n"
+           "　　→ SP16T 5 V · %.2f A (가정)\n"
+           "그림: hardware/images/전원_한눈에_보기.png · 표: hardware/회로_설계.md 3.3절"
+           % (w["i15"], pb.I_VM_MAX, pb.I_MOTOR_RMS, w["i_buck_in"], w["i5"], w["i_board"], w["i_sp16t"]), 10, 74.5, 1.6)
     return s
 
 
@@ -601,8 +734,24 @@ def main():
     with open(os.path.join(HERE, "sym-lib-table"), "w", encoding="utf-8") as f:
         f.write('(sym_lib_table\n  (lib (name "detecam_modules")(type "KiCad")(uri "${KIPRJMOD}/detecam_modules.kicad_sym")'
                 '(options "")(descr "DeteCam receiver module symbols"))\n)\n')
+    face = '(font (face "Noto Sans CJK KR") (size %s %s)%s)'
+    with open(os.path.join(HERE, TITLE_BLOCK), "w", encoding="utf-8") as f:      # frame and a title block with Korean labels
+        f.write('(kicad_wks (version 20220228) (generator pl_editor)\n'
+                '  (setup (textsize 1.5 1.5)(linewidth 0.15)(textlinewidth 0.15)\n'
+                '  (left_margin 10)(right_margin 10)(top_margin 10)(bottom_margin 10))\n'
+                '  (rect (name "") (start 0 0 ltcorner) (end 0 0) (repeat 2) (incrx 2) (incry 2))\n'
+                '  (rect (name "") (start 130 30) (end 2 2))\n'
+                '  (line (name "") (start 130 8) (end 2 8))\n  (line (name "") (start 130 14) (end 2 14))\n'
+                '  (line (name "") (start 130 20) (end 2 20))\n'
+                '  (tbtext "${COMMENT2}" (name "") (pos 128 25) %s)\n'
+                '  (tbtext "제목: ${TITLE}" (name "") (pos 128 17) %s)\n'
+                '  (tbtext "장: ${COMMENT1}" (name "") (pos 128 11) %s)\n'
+                '  (tbtext "날짜: ${ISSUE_DATE}    판: ${REVISION}    종이: ${PAPER}    쪽: ${#} / ${##}    그린 곳: ${COMPANY}"'
+                ' (name "") (pos 128 5) %s)\n)\n'
+                % (face % ("1.5", "1.5", ""), face % ("2", "2", " bold"), face % ("1.6", "1.6", ""), face % ("1.5", "1.5", "")))
     with open(os.path.join(HERE, PROJECT + ".kicad_pro"), "w", encoding="utf-8") as f:
-        json.dump({"meta": {"filename": PROJECT + ".kicad_pro", "version": 1}, "schematic": {"legacy_lib_dir": "", "legacy_lib_list": []},
+        json.dump({"meta": {"filename": PROJECT + ".kicad_pro", "version": 1},
+                   "schematic": {"legacy_lib_dir": "", "legacy_lib_list": [], "page_layout_descr_file": TITLE_BLOCK},
                    "sheets": [[ROOT_UUID, ""]] + [[s.sym_uuid, s.name] for s in subs], "text_variables": {}}, f, indent=2,
                   ensure_ascii=False)
         f.write("\n")

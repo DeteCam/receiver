@@ -5,7 +5,8 @@
   },
   "schematic": {
     "legacy_lib_dir": "",
-    "legacy_lib_list": []
+    "legacy_lib_list": [],
+    "page_layout_descr_file": "detecam_title_block.kicad_wks"
   },
   "sheets": [
     [
@@ -14,15 +15,15 @@
     ],
     [
       "16aa910f-d944-5022-9293-34a51ec093cd",
-      "Power"
+      "전원"
     ],
     [
       "9d1a98c2-4585-5c1e-a8dc-5f08623b5226",
-      "Control"
+      "제어"
     ],
     [
       "b0af63be-3b5e-540a-823b-607012fced73",
-      "Radio"
+      "무선"
     ]
   ],
   "text_variables": {}

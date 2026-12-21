@@ -123,7 +123,7 @@ SECTIONS = [
         E("adapters", ["adapters", "wilk1_adp"], "안테나 케이블의 U.FL을 SP16T · 분배기의 SMA 단자에 꽂게 한다",
           name="SMA–U.FL 어댑터", count="17개 (SP16T 16 + 윌킨슨 1)", photo=["p01"], el=40, size=False),
         E("wilk1", ["wilk1", "wilk2"], "기준 안테나 신호를 둘로 나누고(1번), 스위치 신호와 합친다(2번)", name="윌킨슨 분배기",
-          count="2개", photo=["p03"], el=45, size="wilk1"),
+          count="2개", photo=["p03"], el=-40, size="wilk1"),      # 12-21: from below, the face that carries the photo of the traces
         E("att2", ["att1", "att2"], "신호 세기를 6 dB 낮춘다(SP16T 공통 포트에 1개, 윌킨슨 2에 1개)", name="6 dB 감쇠기",
           count="2개", photo=["p05"], el=40, size="att1"),
         E("pigtails", ["pigtails", "pig_sma"], "AX210의 두 안테나 단자를 SMA로 꺼낸다(상자 구석 받침에 고정)",

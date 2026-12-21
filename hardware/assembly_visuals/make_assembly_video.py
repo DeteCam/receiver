@@ -2379,7 +2379,7 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
             d.text((W - 30 - wd + 34, yy + 1), s, font=fn, fill=(20, 90, 40, 255))
         y_right = 100 + 31 * len(rows) + 8
     if st is not None and wire_events(step):
-        wire_overlay(d, step, t, head_pos, st)
+        wire_overlay(d, step, t, head_pos, st, boxes)
     part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes)
     return img
 
@@ -2440,9 +2440,11 @@ def wire_legend(d, y_cap):
         x += d.textlength(s, font=fl) + 22
 
 
-def wire_overlay(d, step, t, head_pos, st):
+def wire_overlay(d, step, t, head_pos, st, avoid=()):
     """12-21: the name of the wire being plugged, under the title, and (in the steps of WIRE_ENDS) a label on each of its
-    two ends."""
+    two ends.  An end label moves a row up or down when it would stand on a label of the step (avoid: their boxes) or on
+    the label of the other end."""
+    avoid = list(avoid)
     ev = [e for e in wire_events(step) if e[0] <= t < e[1] + WIRE_HOLD and wire_name(e[2])]
     if not ev:
         return
@@ -2480,6 +2482,12 @@ def wire_overlay(d, step, t, head_pos, st):
         lx = x - 34 - lw if i == left else x + 34
         ly = y - 62 if i == left else y - 34
         lx, ly = min(max(8, lx), W - lw - 16), max(126, ly)
+        for dy in (0, -32, 32, -64, 64, -96, 96):
+            if ly + dy >= 126 and not any(lx - 7 < b[2] and lx + lw + 8 > b[0] and ly + dy < b[3] and ly + dy + 27 > b[1]
+                                          for b in avoid):
+                ly += dy
+                break
+        avoid.append((lx - 7, ly, lx + lw + 8, ly + 27))
         d.line((x, y, lx + (lw if lx + lw < x else 0), ly + 13), fill=(205, 120, 20, 255), width=2)
         d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(205, 120, 20, 255), outline=(255, 255, 255, 255))
         d.rounded_rectangle((lx - 7, ly, lx + lw + 8, ly + 27), 6, fill=(255, 244, 222, 244), outline=(205, 120, 20, 255), width=2)
@@ -2530,12 +2538,13 @@ def part_cards(img, d, step, t, y0, y_max, avoid=()):
     hgt = 34 + sum(ph + 10 for _ in rows) + 16
     if "_pcard" not in step:
         def covered(c):
-            if c[1] + hgt > y_max:
+            if c[1] + hgt > y_max or (c[0] > W / 2 and c[1] < y0):     # over the instruction, or on the list on the right
                 return 1e9
             return sum(max(0.0, min(c[0] + wd, b[2]) - max(c[0], b[0])) * max(0.0, min(c[1] + hgt, b[3]) - max(c[1], b[1]))
                        for b in avoid)
-        step["_pcard"] = min([(W - 30 - wd, y0), (24, 130 if wire_events(step) else 86), (W - 30 - wd, y_max - hgt),
-                              (24, y_max - hgt)], key=covered)
+        cands = [(W - 30 - wd, y0), (24, 130 if wire_events(step) else 86), (W - 30 - wd, y_max - hgt), (24, y_max - hgt)]
+        best = min(cands, key=covered)
+        step["_pcard"] = best if covered(best) < 1e9 else cands[1]
     x0, y0 = step["_pcard"]
     d.rounded_rectangle((x0, y0, x0 + wd, y0 + hgt), 10, fill=(255, 255, 255, 240), outline=(30, 135, 75, 255), width=2)
     d.text((x0 + 12, y0 + 6), "이번 단계 부품", font=fh, fill=(30, 135, 75, 255))

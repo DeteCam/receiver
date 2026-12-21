@@ -2314,6 +2314,8 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
     # labels: (text, point[, "base" | options]); options t0 / t1 (when shown), tag (a small chip on the point), base
     fl, ftag = font(18, True), font(16, True)
     i = 0
+    boxes = []                                                # where the labels stand (the card of this step's parts keeps off them)
+    placed = []
     rv = next((op for op in step["ops"] if op[0] == "review"), None)
     for lab in ([] if rv is not None and t > rv[1] else step["labels"]):     # no labels while the camera goes round the box
         txt, p = lab[0], lab[1]
@@ -2333,26 +2335,35 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
             d.ellipse((x - 2.5, y - 2.5, x + 2.5, y + 2.5), fill=(180, 30, 90, 255))
             d.rounded_rectangle((x - lw / 2 - 5, y - 27, x + lw / 2 + 5, y - 6), 5, fill=(255, 255, 255, 235), outline=(180, 30, 90, 255), width=1)
             d.text((x - lw / 2, y - 27), txt, font=ftag, fill=(120, 15, 60, 255))
+            boxes.append((x - lw / 2 - 5, y - 27, x + lw / 2 + 5, y + 4))
             continue
         lx, ly = x + 40, y - 46 - 26 * (i % 3)
         i += 1
         lw = d.textlength(txt, font=fl)
         if lx + lw + 12 > W or opt.get("side") == "left":    # keep the label on the screen
             lx = x - 40 - lw
+        for _ in range(4):                                    # 12-21: not on top of a label drawn before: one row higher
+            if not any(lx - 6 < b[2] and lx + lw + 8 > b[0] and ly < b[3] and ly + 26 > b[1] for b in placed):
+                break
+            ly -= 30
+        placed.append((lx - 6, ly, lx + lw + 8, ly + 26))
         d.line((x, y, lx, ly + 12), fill=(30, 60, 120, 230), width=2)
         d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(30, 60, 120, 255))
         d.rounded_rectangle((lx - 6, ly, lx + lw + 8, ly + 26), 6, fill=(255, 250, 225, 238), outline=(30, 60, 120, 255), width=1)
         d.text((lx + 1, ly + 1), txt, font=fl, fill=(20, 25, 35, 255))
+        boxes += [(lx - 6, ly, lx + lw + 8, ly + 26), (x - 12, y - 12, x + 12, y + 12)]
     y_right = 100
     if step.get("note"):                                      # a check list on the right: strings one by one, or (time, text)
         fn = font(22, True)
         k = int(min(len(step["note"]), max(0, (t - 1.5) / 0.75)))
         shown = [n[1] for n in step["note"] if t >= n[0]] if isinstance(step["note"][0], tuple) else step["note"][:k]
         y0 = 100
+        every = [n[1] if isinstance(n, tuple) else n for n in step["note"]]
+        wn = max(300.0, max(d.textlength(s, font=fn) for s in every) + 28)     # 12-21: as wide as the longest line
         for j, s in enumerate(shown):
-            d.rounded_rectangle((W - 330, y0 + 40 * j, W - 30, y0 + 40 * j + 34), 8, fill=(255, 255, 255, 235),
+            d.rounded_rectangle((W - 30 - wn, y0 + 40 * j, W - 30, y0 + 40 * j + 34), 8, fill=(255, 255, 255, 235),
                                 outline=(40, 140, 80, 255), width=2)
-            d.text((W - 316, y0 + 40 * j + 3), s, font=fn, fill=(20, 90, 40, 255))
+            d.text((W - 16 - wn, y0 + 40 * j + 3), s, font=fn, fill=(20, 90, 40, 255))
         y_right = y0 + 40 * len(step["note"]) + 8
     elif wire_list(step):                                     # 12-21: the wires of this step, each one added when it is in
         fn = font(17, True)
@@ -2368,7 +2379,7 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
         y_right = 100 + 31 * len(rows) + 8
     if st is not None and wire_events(step):
         wire_overlay(d, step, t, head_pos, st)
-    part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8))
+    part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes)
     return img
 
 
@@ -2378,7 +2389,7 @@ def rgb255(c, a=255):
 
 WIRE_ENDS = ("C7", "C8", "C9", "C10", "C14")     # steps whose wires get a label on both ends and a list on the right
 LEGEND = [("빨강 15 V · 5 V", [WIRE["red"]]), ("주황 3.3 V", [WIRE["orange"]]), ("검정 GND", [WIRE["black"]]),
-          ("그 밖의 색: 신호선", [WIRE["yellow"], WIRE["green"], WIRE["blue"]]), ("굵은 회색: 동축 RF", [WIRE["cable"]])]
+          ("그 밖의 색: 신호선", [WIRE["yellow"], WIRE["green"], WIRE["blue"]]), ("진회색: 동축 RF (안테나 케이블 · 점퍼)", [WIRE["cable"]])]
 
 
 def wire_name(n):
@@ -2505,19 +2516,26 @@ def step_parts():
     return out
 
 
-def part_cards(img, d, step, t, y0, y_max):
-    """12-21: a small card with the photo and the name of each bought part that is put in for the first time in this step:
-    on the right under the check list, or on the left under the title when it does not fit there."""
+def part_cards(img, d, step, t, y0, y_max, avoid=()):
+    """12-21: a small card with the photo and the name of each bought part that is put in for the first time in this step.
+    It comes once the camera has arrived (1.3 s) and then stays where it is: on the right under the check list, or, when it
+    does not fit there or would cover a label (avoid: their boxes), on the left under the title, else in a bottom corner."""
     parts = STEP_PARTS.get(step["code"], [])[:3]
-    if not parts or not 0.4 <= t:
+    if not parts or t < 1.3:
         return
     fn, fh, fs = font(16, True), font(15, True), font(12)
     wd, ph = 300, 66
     rows = [(nm, wrap(nm, fn, wd - ph - 34, d)[:3], pth, kind) for nm, pth, kind in parts]
     hgt = 34 + sum(ph + 10 for _ in rows) + 16
-    x0 = W - 30 - wd
-    if y0 + hgt > y_max:
-        x0, y0 = 24, 130 if wire_events(step) else 86
+    if "_pcard" not in step:
+        def covered(c):
+            if c[1] + hgt > y_max:
+                return 1e9
+            return sum(max(0.0, min(c[0] + wd, b[2]) - max(c[0], b[0])) * max(0.0, min(c[1] + hgt, b[3]) - max(c[1], b[1]))
+                       for b in avoid)
+        step["_pcard"] = min([(W - 30 - wd, y0), (24, 130 if wire_events(step) else 86), (W - 30 - wd, y_max - hgt),
+                              (24, y_max - hgt)], key=covered)
+    x0, y0 = step["_pcard"]
     d.rounded_rectangle((x0, y0, x0 + wd, y0 + hgt), 10, fill=(255, 255, 255, 240), outline=(30, 135, 75, 255), width=2)
     d.text((x0 + 12, y0 + 6), "이번 단계 부품", font=fh, fill=(30, 135, 75, 255))
     y = y0 + 32

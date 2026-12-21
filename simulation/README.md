@@ -60,7 +60,8 @@
 | `계획_2026-12-18_행_가르기_규칙과_U38_사다리.md` | 시험실에서 체인 행을 가르는 규칙 세 가지와 패킷 합치기 두 가지를 견주고, 현실 조건의 요소를 하나씩 뺀 사다리로 지금 머리와 평평한 고리의 차이(U38)를 나눈 계획서와 결과 |
 | `계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md` | 확인된 계산 코드 오류 네 가지의 고침, 작은 확인의 결과, 다시 할 계산의 판정 기준 |
 | `results/hardware_risk_sweep_single_site.txt` | 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, `localization_3d/sweep_hardware_risks_single_site.py`)의 출력 |
-| `results/nod_shift_free_space_check.txt` | 작은 구면파 확인(빈 공간 한 자리, `localization_3d/compare_nod_shift_estimators.py`)의 출력 |
+| `results/nod_shift_free_space_check.txt` | 작은 구면파 확인(빈 공간 한 자리, `localization_3d/compare_nod_shift_estimators.py`)의 출력. 구면파 합성을 고치기 전과 뒤 두 묶음 |
+| `results/nod_parallax_synthesis_check.txt` | 구면파 합성의 끄덕임 시차 확인(`localization_3d/check_nod_parallax_synthesis.py`)의 출력 |
 | `results/cable_length_budget_XT40W40.txt` | 안테나 케이블 길이 셈(`hardware/`의 조립 문서가 쓴다) |
 | `run_queue.sh`, `add_to_queue.sh`, `make_job_lines.sh`, `run_job_pool.sh` | 계산을 줄 세워 돌리는 도구 |
 
@@ -218,8 +219,10 @@ OMP_NUM_THREADS=1 python3 localization_3d/sweep_hardware_risks_single_site.py 12
 ```
 # 작은 구면파 확인: 빈 공간 한 자리, 광선 추적 없음. 끝의 4는 프로세스 수. 출력에 설명 줄을 붙인 것이 results/nod_shift_free_space_check.txt
 python3 localization_3d/compare_nod_shift_estimators.py XT40W40r_p2 0,1,2 4
+# 구면파 합성이 끄덕임의 시차를 다 넣는지(자세마다 고리 중심에서 본 방향). 출력에 설명 줄을 붙인 것이 results/nod_parallax_synthesis_check.txt
+python3 localization_3d/check_nod_parallax_synthesis.py XT40W40r_p2
 
-# ① 지금 머리의 구면파 확인: 4.4절과 같은 방 · 절차. 기준은 4.4절의 home_fin/XT40W40r_p2. 걸기 전에 계획서 8.4절(구면파 합성이 시차를 다 넣지 않음)을 먼저 정한다
+# ① 지금 머리의 구면파 확인: 4.4절과 같은 방 · 절차. 기준은 4.4절의 home_fin/XT40W40r_p2. 계획서 8.4절의 구면파 합성은 2026-12-22에 고쳤다(8.7절)
 for C in XT40W40r_p2_near XT40W40r_p2_near_disp XT40W40r_p2_near_full; do
   HOME_SEE=1 HOME_REFINE=1 HOME_POL=pair:2 python3 localization_3d/run_move_closer.py $HELD design 2g4 0,1,2 $C home_near
 done
@@ -271,7 +274,7 @@ EXAM_SCENES=exam_s python3 localization_3d/score_exam_room_ladder.py XT40W40r_p2
 | `score_exam_room_desks.py`, `summarize_exam_room_scores.py`, `count_blocked_direct_paths.py` | 시험실 3차원 오차와 의심 책상 채점(자리 묶음별), 그 표와 나눠 본 표, 앉은 사람이 직접파를 얼마나 가리는지(사람 있음 · 없음 광선 추적 비교) |
 | `run_snr_sensitivity.py`, `diagnose_calibration_polarization.py` | 체인 B 잡음 민감도 실행(감쇠기 2를 잡음에 넣고 안테나 출력 SNR을 ±10 dB 바꾼 변형), 보정 송신 편파(세로 · 가로 · ±45°)마다 기준 안테나 세기와 앵커 · 체인 가르기 여유 진단 |
 | `score_exam_room_ladder.py`, `summarize_exam_room_ladder.py`, `sweep_hardware_risks_single_site.py` | 시험실 앞벽 두 자리만 합성해 행 가르기 규칙과 현실 조건 사다리를 두 머리로 채점, 그 표와 짝 부트스트랩, 핵심 위험 네 가지의 빠른 어림(평면파 한 자리, 결론 근거 아님) |
-| `compare_nod_shift_estimators.py` | 빈 공간 한 자리에서 구면파 신호를 만들어 끄덕임 고리 이동을 넣은 추정기와 안 넣은 추정기의 방향 · 위치 오차를 견주는 작은 확인(결론 근거 아님) |
+| `compare_nod_shift_estimators.py`, `check_nod_parallax_synthesis.py` | 빈 공간 한 자리에서 구면파 신호를 만들어 끄덕임 고리 이동을 넣은 추정기와 안 넣은 추정기의 방향 · 위치 오차를 견주는 작은 확인, 구면파 합성이 끄덕임의 시차를 다 넣는지 보는 확인(둘 다 결론 근거 아님) |
 
 `head_cover/`:
 

@@ -500,7 +500,7 @@
 )
 (wire (pts (xy 76.2 165.1) (xy 91.44 165.1)) (stroke (width 0) (type default)) (uuid df7124f9-1246-5575-b5a4-6d05933bdf0a))
 (wire (pts (xy 121.92 165.1) (xy 152.4 165.1)) (stroke (width 0) (type default)) (uuid 95a7053c-76a0-59df-b7b0-4171f33ee08f))
-(text "필름 안테나 Molex 146153 (케이블 300 mm, U.FL)" (at 20.32 42.164 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid 7475ac4c-00ed-58f8-9fd9-665b56306e70))
+(text "필름 안테나 Molex 146153-9300 (케이블 300 mm, U.FL)" (at 20.32 42.164 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid 7475ac4c-00ed-58f8-9fd9-665b56306e70))
 (text "CP: U.FL–SMA 어댑터" (at 93.98 42.164 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid a031f24a-979a-558b-9c59-941b6be9395e))
 (text "감쇠기 1" (at 213.36 99.822 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid 344889a5-56f2-509e-8a37-af972faaeb7f))
 (symbol (lib_id "detecam_modules:Attenuator_SMA_6dB") (at 220.98 104.14 0) (unit 1) (in_bom yes) (on_board yes) (dnp no)

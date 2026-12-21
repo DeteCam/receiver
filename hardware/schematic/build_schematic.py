@@ -507,7 +507,7 @@ def build_radio():
         s.sym(ADAPTER, "CP%d" % (e + 1), "", pin=("1", (36, y)), text="xy", tx=((38, y - 0.95), (38, y)), fs=1.3)
         s.wire((30, y), (36, y))
         s.wire((48, y), (60, y))
-    s.text("필름 안테나 Molex 146153 (케이블 300 mm, U.FL)", 8, 16.6, 1.5)
+    s.text("필름 안테나 Molex 146153-9300 (케이블 300 mm, U.FL)", 8, 16.6, 1.5)
     s.text("CP: U.FL–SMA 어댑터", 37, 16.6, 1.5)
     # ring path
     com = s.tip("A7", "COM")

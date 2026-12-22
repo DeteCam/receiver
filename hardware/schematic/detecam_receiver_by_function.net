@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "detecam_receiver_by_function.kicad_sch")
-    (date "Tue Dec 22 09:14:26 2026")
+    (date "Tue Dec 22 18:44:12 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
@@ -513,7 +513,7 @@
       (property (name "Sheetname") (value "무선"))
       (property (name "Sheetfile") (value "radio.kicad_sch"))
       (sheetpath (names "/무선/") (tstamps "/b0af63be-3b5e-540a-823b-607012fced73/"))
-      (tstamps "d0541ee8-1d42-5e49-bb26-bfe0785edc3c")))
+      (tstamps "9fc9f8e1-ff78-5448-8938-72309b56650b")))
   (libparts
     (libpart (lib "Device") (part "Antenna")
       (description "Antenna")
@@ -804,7 +804,7 @@
         (pin (num "S") (name "S") (type "passive")))))
   (libraries
     (library (logical "detecam_modules")
-      (uri "/home/user/work/wt/receiver-schematic/hardware/schematic/detecam_modules.kicad_sym")))
+      (uri "/home/user/work/wt/receiver_ra/hardware/schematic/detecam_modules.kicad_sym")))
   (nets
     (net (code "1") (name "+3V3")
       (node (ref "A3") (pin "36") (pinfunction "3V3(OUT)") (pintype "power_out"))
@@ -841,8 +841,8 @@
       (node (ref "AT1") (pin "2") (pintype "passive"))
       (node (ref "PS2") (pin "1") (pinfunction "1") (pintype "passive")))
     (net (code "7") (name "/무선/J4")
-      (node (ref "AT2") (pin "2") (pintype "passive"))
-      (node (ref "W2") (pin "SMA") (pintype "passive")))
+      (node (ref "AT2") (pin "1") (pintype "passive"))
+      (node (ref "PS2") (pin "S") (pinfunction "S") (pintype "passive")))
     (net (code "8") (name "/무선/M2_AE")
       (node (ref "A8") (pin "M2") (pinfunction "M.2") (pintype "bidirectional"))
       (node (ref "A9") (pin "AE") (pinfunction "A+E-key") (pintype "bidirectional")))
@@ -1055,9 +1055,9 @@
     (net (code "70") (name "Net-(AE17-A)")
       (node (ref "AE17") (pin "1") (pinfunction "A") (pintype "input"))
       (node (ref "CP17") (pin "1") (pintype "passive")))
-    (net (code "71") (name "Net-(AT2-Pad1)")
-      (node (ref "AT2") (pin "1") (pintype "passive"))
-      (node (ref "PS2") (pin "S") (pinfunction "S") (pintype "passive")))
+    (net (code "71") (name "Net-(AT2-Pad2)")
+      (node (ref "AT2") (pin "2") (pintype "passive"))
+      (node (ref "W2") (pin "SMA") (pintype "passive")))
     (net (code "72") (name "Net-(CP17-Pad2)")
       (node (ref "CP17") (pin "2") (pintype "passive"))
       (node (ref "PS1") (pin "S") (pinfunction "S") (pintype "passive")))

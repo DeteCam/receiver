@@ -25,6 +25,7 @@ Run:  python3 hardware/cad/printed_parts.py   (writes hardware/cad/stl/*.stl)"""
 import math
 import os
 import cadquery as cq
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -86,6 +87,7 @@ SPLIT_Z = -101.6            # middle of the groove. 12-15 (GC-12): was -101.5; t
                             # 0.2 mm layers of the upside-down lid (print z 11.6 and 13.8)
 SPLIT_MID = SPLIT_Z - SPLIT_G + SPLIT_T / 2.0   # -102.375: board mid plane = axis of its SMA jacks (it lies on the jaw)
 SPLIT_Y = ((14.5, 50.5), (-52.5, -16.5))     # W1 (reference splitter), W2 (combiner)
+SPLIT_PORT = 9.0            # the two split ports of a board sit this far in from its long edges
 SPLIT_X = (-32.5, 32.5)
 # 12-03 fit re-check: the second 6 dB attenuator goes back onto the W2 sum port (with the right-angle plug of J4), and W2
 # moves 5 mm toward -x so that it keeps 6 mm from the front wall; at the pigtail end it made a 51 mm stack that did not
@@ -101,7 +103,10 @@ SPLIT_FILLET = 0.9          # 12-15 (GC-07): 45 deg fillet in the groove corner 
 # measure on arrival). 12-03: the board moves 7 mm toward -x so that the 6 dB attenuator + a right-angle jumper plug fit on
 # the common port, and it stands 2.6 mm over the shelf plate on 4 corner posts and 2 ribs, so that the jacks, their legs
 # and the through-hole pins clear the plate; the plate is open under the adapter nuts of the short edges.
-SP_X = (-37.0, 23.0)
+# 12-23: 6.5 mm further toward -x (was -37 .. 23). The attenuator and the right-angle plug on the common port are 47.25 mm
+# long together, not 40.6 (see ATT_LEN and RA_BODY below): the plug would have stood 5 mm deep in the front wall. Now it
+# ends 1.25 mm in front of that wall, and the U.FL plugs behind the back edge end 2.3 mm in front of the other one
+SP_X = (-43.5, 16.5)
 SP_Y = 50.0
 # 12-12: board and shelf 1.5 mm higher. The CM4 heat sink (55 x 40 x 5 mm plate, parts list 9) may reach 12.6 mm over
 # the carrier (CM4 on 3.0 mm stacking connectors + 1 mm pad; 10.1 mm on 1.5 mm connectors without a pad): its top then
@@ -112,24 +117,32 @@ SP_ZM = SP_Z0 + 0.8                             # board mid plane = axis of the 
 # 12-23: read again on the seller's photo taken straight from above (60 x 100 mm board as the scale, about +-0.4 mm):
 # 10.5 mm between the back-edge ports (was 11.2), the short-edge ports 14.8 / 25.2 / 35.6 / 46.0 mm from the back edge (was
 # 13.0 / 24.5 / 35.0 / 45.5), the header 16.3 mm. The +5 V XH socket sits on the common-port edge, 18 mm from the short edge
-# of RF1..RF4 (y -50, the side of the hollow trunnion), and takes its plug from the side. The opening of the shelf for the
-# adapter nuts keeps its size (SH_NUTS): it covers the new places
+# of RF1..RF4 (y -50, the side of the hollow trunnion), and takes its plug from the side.
 SP_PORTS_B = tuple(-36.75 + 10.5 * k for k in range(8))         # y of the 8 back-edge ports
 SP_PORTS_S = tuple(SP_X[0] + d for d in (14.8, 25.2, 35.6, 46.0))   # x of the 4 ports on each short edge
 SP_HDR_X = SP_X[0] + 16.0                       # x of the control header centre
 SP_PWR_Y = -31.8                                # y of the +5 V socket on the common-port edge
-SH_NUTS = (SP_X[0] + 7.5, SP_X[0] + 50.5)       # x range of the shelf openings under the nuts of the short edges
+SH_NUTS = (SP_X[0] + 9.0, SP_X[0] + 50.5)       # x range of the shelf openings under the nuts of the short edges
 SH_Z0, SH_Z1 = -118.0, -116.0                   # shelf plate (2.6 mm under the board)
-SH_X = (-40.0, 27.0)                            # shelf plate x range (lips at the -x end, screws near the +x end)
+SH_X = (-46.0, 27.0)                            # shelf plate x range; it lies on a rest block near each corner (SHELF_BLK)
 CLIP_GAP = 0.2                                  # 12-15 (MECH-03): underside of the clips' snap edge over the board top (was 0.05)
-# SMA chain lengths along the port axis from the board edge (u, mm): jack 0..9.5 (r 3.2), on it the SMA-U.FL adapter
-# (parts list 1, seller photos: 8 mm hex, about 12 mm long) hex 3.5..11.5 (r 4.6), back 11.5..15 (r 3.5), U.FL plug
-# 15..17.5 (r 2.5); the 6 dB attenuator (parts list 5, photo about 24.5 x 9 mm) hex 3.5..11.5, body 11.5..28 (r 3.6);
-# a right-angle SMA plug on its far end 21..30 with the cable leaving upward
-SMA_JACK, SMA_ADP_HEX, SMA_ADP_BACK, SMA_UFL = (0.0, 9.5, 3.2), (3.5, 11.5, 4.6), (11.5, 15.0, 3.5), (15.0, 17.5, 2.5)
-# 12-03: attenuator 25.6 mm long, 9.1 mm over the hex (seller drawing, Chrome 12-03; was 24.5 from a photo)
-ATT_HEX, ATT_BODY, RA_PLUG = (3.5, 11.5, 4.6), (11.5, 29.1, 3.6), (22.1, 31.1, 4.6)
-RA_AT = 26.6                                    # centre of the right-angle plug body on an attenuator
+# SMA chain lengths along the port axis from the board edge (u, mm). 12-23: read again on the seller photos with a camera
+# fitted to them (about +-0.3 mm), because three parts stood shorter in this file than they are: the right-angle plug
+# (parts list 7, SMAJJW; the letters of two makers' drawings of the same type agree within 5 %), the attenuator (parts
+# list 5) and the SMA-U.FL adapter (parts list 1). Every plug meets the end face of the jack (u = 9.5) and its nut covers
+# about 3 mm of the jack's thread. Pieces are (u0, u1, radius); an 8 mm hex nut is 4.62 mm from its centre to a corner
+SMA_JACK = (0.0, 9.5, 3.2)                      # edge-mount jack: legs, body, thread
+SMA_ADP_HEX, SMA_ADP_BACK = (7.1, 15.1, 4.62), (15.1, 16.7, 3.5)       # SMA-U.FL adapter: nut, back disc ...
+SMA_UFL = (16.7, 19.2, 2.5)                                            # ... and the U.FL plug on it (was up to 17.5)
+ATT_HEX, ATT_BODY, ATT_END = (6.9, 15.3, 4.62), (15.3, 24.2, 3.8), (24.2, 33.05, 3.2)     # 6 dB attenuator (was up to 29.1)
+ATT_LEN = 23.55                                 # from the end face of the jack it sits on to the end face of its own jack
+# right-angle plug, u from the end face of the jack it sits on: nut, neck, square body (width RA_W), axis of the cable, and
+# the shrink tube that leaves the body sideways (distance from the plug's axis, radius)
+RA_NUT, RA_NECK, RA_BODY, RA_W, RA_AT, RA_TUBE = (-3.1, 5.6, 4.62), (5.6, 8.1, 3.1), (8.1, 14.2), 6.5, 11.2, (13.0, 2.0)
+RG316_R = 1.25                                  # jumper cable
+# deg: these plugs are turned on their jacks, so that the cable leaves upward (+) or downward (-) of the way given in rf_plugs
+RA_TILT = {"J2a": 15.0, "J2b": 10.0, "J3b": -15.0, "J4a": 15.0}
+JUMPER_PLUGS = 26.0                             # an RA-RA jumper of nominal length L has L - 26 mm of cable between the tubes
 
 # ---------------------------------------------------------------- new exterior (11-27 exterior plan, kept in commit f446f4a)
 WALL_T, LID_T = 2.5, 3.0
@@ -281,8 +294,7 @@ SPLIT_PIL = (3.0, 1.05, 1.9)    # ... flat length of a tip along x (45 deg ends)
 BANK_LEAF = (12.0, 28.0, 0.8)    # bank frame B6: 4 leaves in its top: width, root to post centre, nominal press on the bank
 BANK_LEAF_X = 20.0               # ... x of the leaf centre lines (on the flat top of the bank, clear of its rounded edges)
 DECK_POCKET = 1.5                # pockets in the deck underside over the leaf ends (room for the leaves to bend up)
-SHELF_BUMP = 0.2    # SP16T shelf: 1-layer bumps on 2 spring tongues press up on the lid pillars (pillar end 0.1 over the plate)
-SHELF_LIP_BUMP = 0.4    # ... and 2-layer bumps on 2 tongues under the lips (lip underside 0.25 over the plate, on the grid)
+SHELF_BUMP = 0.2    # SP16T shelf: 1-layer bumps on 4 spring tongues press up on the lid pillars (pillar end 0.1 over the plate)
 BOARD_PAD = 0.2     # SP16T board: 1-layer pads on the 4 corner posts lift it to the snap edges of the clips
 TIE_COIL = (54.0, 5.0)                      # tie point in the front strip for the coiled slack of the motor cable
 # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, seller picture 2026-12-02): 70 x 109 x 28 mm, ports on a
@@ -302,16 +314,25 @@ PEG_PTS = ((-50.0, 60.0), (50.0, 60.0))
 # 18.6 mm deep along the wires, 8.4 mm high). A, B, C in a row with the wire entries toward +y, D across the wiring
 # band with its entries toward -y (four in one row do not fit the 130 mm box)
 WAGO_W, WAGO_D, WAGO_H = 30.0, 18.6, 8.4
-WAGO_POS = {"A": (-62.5, -15.0, 1), "B": (-29.7, -15.0, 1), "C": (3.1, -15.0, 1), "D": (4.0, 28.0, -1)}   # x0, y0, entries +y / -y
+# 12-23: A stands 3.5 mm further toward +y: the cable of pigtail B turns behind it (PIG_B)
+WAGO_POS = {"A": (-62.5, -11.5, 1), "B": (-29.7, -15.0, 1), "C": (3.1, -15.0, 1), "D": (4.0, 28.0, -1)}   # x0, y0, entries +y / -y
+WAGO_A_CUT = -50.0                          # its back wall starts at this x: the shrink tube of pigtail B turns in the gap
+# 12-23: the driver end of the bought motor cable is four bare wires (seller photo, confirmed by the user on the part). Each one
+# meets a cut dupont jumper in a WAGO 221-412 (13.2 mm wide, 18.6 deep, 8.4 high). Two stacks of two stand between the buck
+# and the right wall, both with the entries toward +x; the wires of the first stack turn up in front of the second one
+MWAGO = (13.3, 18.8, 8.4)                   # pocket width (0.2 mm crush ribs on both sides), depth, height of one connector
+MWAGO_Y0 = 59.8                             # y of the pocket side next to the buck
+MWAGO_X = (-64.9, -35.6)                    # closed (back) end of the two stacks
+MWAGO_H = 13.0                              # height of the pocket walls: the upper connector is held over 4.6 mm
 # potted 5 V buck (parts list 15). 12-03 fit re-check: the seller's drawing (RCNUN WG-1224S05xx, description images,
 # Chrome 12-03) gives 63 x 32 x 18 mm over the ears, a 46 mm body and two ears at the bottom with 4 mm slots 54 mm apart;
 # the four wires leave one long side at the bottom. The 12-02 room (63 x 32) had no clearance and its cable tie needed
 # about 160 mm, so the buck now stands on two 3 mm pads and two plastic M3 x 10 (N10) go through the ear slots into nuts
 # pressed into the pads from under the floor. Wires toward -y (the WAGO row).
 BUCK = (63.0, 32.0, 18.0, 46.0, 54.0)       # length over the ears, width, height, body length, slot spacing
-BUCK_C = (-31.5, 44.0)                      # centre (ears along x)
+BUCK_C = (-31.5, 41.0)                      # centre (ears along x); 12-23: 3 mm toward -y, room for MWAGO
 BUCK_EAR_T, BUCK_PAD = 4.5, 3.0             # ear thickness (drawing estimate, measure on arrival), pad height
-BUCK_ROOM = (-64.5, 1.5, 26.5, 61.5)        # x0, x1, y0, y1 kept free round the buck (0.75 mm or more on every side)
+BUCK_ROOM = (-64.5, 1.5, 23.5, 58.5)        # x0, x1, y0, y1 kept free round the buck (0.75 mm or more on every side)
 TIE_W, TIE_D = 3.6, 1.4                     # tie channel width and depth (ties up to 3.6 x 1.3 mm)
 ADXL_BOARD = (5.0, 25.4, 49.1, 64.9)        # GY-291 20.4 x 15.8 mm, holes 3 mm, 15 mm apart (seller text)
 ADXL_HOLES = ((7.7, 62.4), (22.7, 62.4))
@@ -321,7 +342,16 @@ ADXL_SO = 2.0                               # standoffs; plastic M3 x 6 into nut
 # angled USB-A plug to the Pico (14 mm to the wall at +x)
 CARRIER = (-39.0, 46.0, -74.0, -18.0)
 CARRIER_HOLES = ((-35.5, -70.5), (22.5, -70.5), (-35.5, -21.5), (22.5, -21.5))
-SHELF_BLK = (20.0, 28.0)                    # x of the shelf screw blocks (between CAM1 and the slide switch)
+SHELF_BLK = ((20.0, 28.0), (-46.0, -40.0))  # x of the rest blocks of the shelf on both side walls: between CAM1 and the slide
+                                            # switch, and (12-23) behind the carrier screw at x -35.5 (a driver of 9 mm fits)
+# the four spring tongues of the shelf: (x, y) where the lid pillar presses, x range, y range, side of the root. 12-23: one near
+# each corner. The two at the -y side stand clear of the wall: the jumpers J3 and J4 run along that wall and turn in the corner
+SHELF_SPRINGS = (((24.4, -62.0), (14.0, SH_X[1]), (-64.25, -59.75), "x0"),
+                 ((-40.4, -60.0), (-42.65, -38.15), (-70.25, -57.0), "y0"),
+                 ((24.4, 69.5), (14.0, SH_X[1]), (67.5, 71.5), "x0"),
+                 ((-43.4, 69.5), (SH_X[0], -34.0), (67.5, 71.5), "x1"))
+SHELF_PINS = tuple(q[0] for q in SHELF_SPRINGS)     # where the lid pillars press on the shelf
+SHELF_STOP = 0.3                            # gap between the shelf ends and the ridges on the blocks that keep it in place in x
 CM4_SINK = 12.6                             # 12-12: highest top of the CM4 heat sink over the carrier top (see SP_Z0)
 PICO_SO = 6.0                               # Pico H standoffs (board upside down, micro-USB plug under it)
 # 12-03 fit re-check: under the carrier. Waveshare M.2 M-key -> A-key adapter (parts list 19, Waveshare size drawing,
@@ -335,14 +365,63 @@ PICO_SO = 6.0                               # Pico H standoffs (board upside dow
 M2_U0, M2_V, M2_LEN, M2_W = 61.0, 26.0, 51.0, 22.5   # gold-finger edge u, axis v (u from the USB-C edge, v from the 40-pin edge)
 M2_POST = (-28.0, -24.0, -47.0, -41.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
 AX_POCKET = (-23.0, 14.0, -57.0, -31.0, 1.6)         # x0, x1, y0, y1, depth (0.9 mm floor left, the vents stay open)
-# 12-03: holder for the two MHF4 - SMA pigtail ends (parts list 6, SMA-K bulkheads) in the back-left corner of the box,
-# printed with the tray: each bulkhead slides in from +x (hex body in an 8.6 mm slot, thread in a 6.6 mm slot of the
-# 3 mm top) and its own nut clamps the top. The pigtails run from the AX210 under the carrier into the slots.
-PIG_X = -53.5
-PIG_Y = (-61.5, -71.5)                      # chain A, chain B
-PIG_BLOCK = (-65.5, -44.0, -76.5, -55.8, 16.0)       # x0, x1, y0, y1, top above the floor
-# 12-03: the lid holds the shelf down at its two screw points (pillars 0.2 mm over the plate), so the shelf needs no
-# screw and can be put in after the antenna cables are on the SP16T (N7 is no longer used)
+# the two MHF4 - SMA pigtail ends (parts list 6, SMA-K bulkheads). 12-23: they lie on the floor behind the carrier, their
+# jacks toward -y (before: upright in a block in the corner). Attenuator 2 now sits on the end of pigtail B, right in front
+# of chain B as the spec asks: with the real part lengths it does not fit on the sum port of splitter 2 any more, and
+# upright on the pigtail it would be 51 mm tall under a lid 50.75 mm over the floor. Each bulkhead drops from above into an
+# open slot of a 3 mm wall, hex flange on the +y side, washer and nut on the -y side. J1 (chain A), and attenuator 2 with J4
+# (chain B), are screwed on before that. The axis of B is so low because the power plug of the carrier (U2) reaches over it
+# (8.4 mm over the floor): a round trough 1 mm deep in the floor makes room for the hex nuts.
+PIG_A = (-49.8, 5.4, -51.3)                 # x of the axis, its height over the floor, y of the end face of the jack
+PIG_B = (-60.0, 3.9, -37.45)
+PIG_THREAD = 10.0                           # from the end face of the jack back to the hex flange (photo)
+PIG_BACK = ((0.0, 2.0, 4.62), (2.0, 3.8, 3.5), (3.8, 8.9, 1.35), (8.9, 19.6, 1.15))   # behind the flange face: flange, small
+                                            # hex, shrink tube over the crimp (stiff), shrink tube over the cable (bends)
+PIG_NUT = (0.6, 2.0, 4.62)                  # washer, nut, radius
+PIG_WALL, PIG_SLOT = 3.0, 3.35              # wall thickness, half width of its slot (thread r 3.18)
+PIG_WALL_A = (-54.9, -43.0, 9.5)            # x0, x1, top over the floor
+PIG_WALL_B = (-65.1, -52.5, 7.6)            # ... under U2
+PIG_TROUGH = (4.85, ((-75.8, -57.3), (-44.0, -23.4)))    # radius round the axis of B, y ranges (between them the body of the
+                                            # attenuator, r 3.8, lies on the floor)
+PIG_RIB = (-55.9, -54.9, -56.5, -44.8, 5.0)      # x0, x1, y0, y1, top: rib beside the body of the attenuator
+# the MHF4 plugs on the AX210 under the carrier: where the cable leaves the plug (toward -x), height over the floor
+PIG_MHF = {"A": (-19.6, -48.2, 0.9), "B": (-19.6, -52.75, 0.9)}
+PIG_CABLE_R = 0.41                          # 0.81 mm coax of the pigtails
+# 12-23: the six RF cables in the closed head box, so that their real lengths are checked too (until now they were not drawn):
+# name: (free length between the stiff ends, points (x, y, height over the floor) between its two ends at equal steps of the
+# length). The curve is the clamped cubic spline through them (rf_cable). One possible lay, found with elastic rods of these
+# lengths among all the parts (calculated, not measured): J3 and J4 follow the -y wall, J1 the back wall, J2 stores its spare
+# length in one loop between the splitters
+RF_CABLES = {
+    "J1": (124, ((-54.94, 2.59, 41.1), (-57.37, -4.3, 44.75), (-56.25, -11.52, 48.19), (-52.06, -18.44, 48.94),
+        (-48.97, -25.65, 46.73), (-49.64, -33.57, 45.28), (-54.11, -40.32, 45.69), (-60, -45.68, 47.63),
+        (-63.26, -52.94, 49.03), (-62.43, -60.95, 48.77), (-58.51, -67.21, 45.79), (-53.69, -69.93, 40.11),
+        (-50.07, -68.4, 33.18), (-49.1, -64.23, 26.28))),
+    "J2": (124, ((-54.57, 22.18, 45.9), (-57.46, 15.69, 47.54), (-59.55, 8.81, 48.58), (-59, 1.62, 49.01),
+        (-54.84, -4.24, 49.01), (-48.2, -6.96, 48.7), (-41.16, -5.71, 47.99), (-35.95, -0.87, 46.93),
+        (-34.22, 6.03, 45.89), (-36.51, 12.8, 45.02), (-42.1, 17.29, 44.44), (-49.23, 18.1, 44.12), (-55.69, 14.95, 43.8),
+        (-59.55, 8.87, 43.44), (-60.35, 1.67, 43.12), (-59.25, -5.53, 43.1))),
+    "J3": (174, ((60.91, -22.15, 30.25), (60.9, -31.29, 30.74), (59.93, -40.37, 31.29), (57.35, -49.13, 31.62),
+        (52.86, -57.08, 31.6), (46.49, -63.6, 31.19), (38.74, -68.42, 30.61), (30.17, -71.6, 30.46),
+        (21.26, -73.41, 31.46), (12.34, -74.27, 33.3), (3.32, -74.54, 34.89), (-5.81, -74.55, 35.51),
+        (-14.94, -74.54, 34.96), (-23.97, -74.55, 33.52), (-32.98, -74.55, 31.89), (-42.07, -74.1, 31.07),
+        (-50.58, -71.03, 31.82), (-56.43, -64.54, 34.2))),
+    "J4": (174, ((49.44, -55.97, 45.09), (49.01, -64.77, 43.13), (44.66, -71.52, 39.03), (37.12, -74.49, 35.07),
+        (28.31, -73.31, 33.41), (20.33, -69.22, 34.82), (13.27, -65.46, 39.2), (5.64, -64.91, 44.08),
+        (-2.29, -67.85, 47.4), (-10.19, -72.3, 48.37), (-19, -74.51, 48.05), (-27.96, -72.97, 48.04),
+        (-36.01, -68.72, 48.59), (-43.83, -64.05, 49.04), (-52.36, -61.96, 46.88), (-59.35, -63.07, 41.33),
+        (-62.55, -66.72, 33.74), (-61.53, -70.92, 25.75))),
+    "A": (70.3, ((-49.52, -27.39, 5.41), (-48.24, -22.55, 5.33), (-45.49, -18.41, 4.97), (-41.27, -15.92, 4.21),
+        (-36.45, -16.08, 3.13), (-32.65, -19.03, 2.03), (-31.06, -23.66, 1.23), (-31.44, -28.63, 0.85),
+        (-32.64, -33.5, 0.76), (-33.46, -38.44, 0.77), (-32.64, -43.35, 0.8), (-29.4, -47.07, 0.85), (-24.61, -48.36, 0.89))),
+    "B": (70.3, ((-58.81, -14.48, 3.33), (-55.39, -12.3, 2), (-51.21, -12.74, 1), (-47.35, -14.74, 0.75),
+        (-44.15, -17.73, 0.77), (-41.9, -21.48, 0.82), (-40.57, -25.66, 0.88), (-39.92, -29.99, 0.94), (-39.52, -34.37, 1),
+        (-38.88, -38.71, 1.03), (-37.6, -42.9, 1.05), (-35.36, -46.66, 1.03), (-32.17, -49.65, 0.99),
+        (-28.26, -51.6, 0.95), (-23.98, -52.55, 0.91))),
+}
+# 12-03: the lid holds the shelf down with pillars, so the shelf needs no screw and can be put in after the antenna cables are
+# on the SP16T (N7 is no longer used). 12-23: four pillars, one near each corner (SHELF_PINS); before, two pillars at the +x end
+# and two lips of the box at the -x end, under which the shelf had to slide by 3.5 mm. There is no room to slide any more
 LID_PIN_R, LID_PIN_GAP = 3.5, 0.1        # 12-19: 0.2 -> 0.1 (print z 27.0, on the grid); the shelf tongues press up on it
 # base front strip: PD trigger (parts list 14; seller text 12-03: board 11 x 28 mm, USB-C at one end, a 2-pole screw
 # terminal at the other) between two low walls, one cable tie over its middle through a floor channel; USB-C toward
@@ -472,12 +551,68 @@ def text(s, size, depth, at, plane="YZ", rot=0.0):
     return v.translate(cq.Vector(*at))
 
 
+def rf_plugs():
+    """12-23: the eight right-angle plugs of the RF jumpers as {name: (m, u, h)}: m the end face of the jack each one sits on,
+    u the direction out of that jack, h the way its cable leaves (unit vectors). J1: splitter 1 - pigtail A, J2: splitter 1 -
+    splitter 2, J3: attenuator 1 (common port of the SP16T) - splitter 2, J4: splitter 2 - attenuator 2 on pigtail B; "a" is the
+    first end named, "b" the second. RA_TILT turns a plug up or down: the J2 plug on splitter 1 must point up, because its
+    cable passes over the J1 plug, whose port is only 18 mm away."""
+    (w1a, w1b), (w2a, w2b) = SPLIT_Y
+    (x10, _), (x20, x21) = SPLIT_XS
+    j, z = SMA_JACK[1], SPLIT_MID
+    mx, px, up = (-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+
+    def side(name, sgn):
+        q = math.radians(RA_TILT.get(name, 0.0))
+        return (0.0, sgn * math.cos(q), math.sin(q))
+    return {"J1a": ((x10 - j, w1a + SPLIT_PORT, z), mx, side("J1a", -1.0)),
+            "J1b": ((PIG_A[0], PIG_A[2], FLOOR + PIG_A[1]), (0.0, -1.0, 0.0), up),
+            "J2a": ((x10 - j, w1b - SPLIT_PORT, z), mx, side("J2a", -1.0)),
+            "J2b": ((x20 - j, w2b - SPLIT_PORT, z), mx, side("J2b", 1.0)),
+            "J3a": ((SP_X[1] + j + ATT_LEN, 0.0, SP_ZM), px, side("J3a", -1.0)),
+            "J3b": ((x20 - j, w2a + SPLIT_PORT, z), mx, side("J3b", -1.0)),
+            "J4a": ((x21 + j, (w2a + w2b) / 2.0, z), px, side("J4a", -1.0)),
+            "J4b": ((PIG_B[0], PIG_B[2] - ATT_LEN, FLOOR + PIG_B[1]), (0.0, -1.0, 0.0), up)}
+
+
+def rf_cable(name, step=0.5):
+    """12-23: points along an RF cable of RF_CABLES (jumpers "J1".."J4", pigtails "A", "B"), about every step mm, as an array
+    (n, 3): the clamped cubic spline through its points, tangent to the plugs at both ends."""
+    length, mid = RF_CABLES[name]
+    if name in PIG_MHF:
+        ax, h, jy = PIG_A if name == "A" else PIG_B
+        ends = (((ax, jy + PIG_THREAD + PIG_BACK[2][1], FLOOR + h), (0.0, 1.0, 0.0)),
+                ((PIG_MHF[name][0], PIG_MHF[name][1], FLOOR + PIG_MHF[name][2]), (-1.0, 0.0, 0.0)))
+    else:
+        ends = []
+        for k in ("a", "b"):
+            m, u, h = (np.array(v) for v in rf_plugs()[name + k])
+            ends.append((m + u * RA_AT + h * RA_TUBE[0], h))
+    p = np.array([ends[0][0]] + [(x, y, FLOOR + h) for (x, y, h) in mid] + [ends[1][0]], float)
+    n = len(p)
+    d = 1.0 / (n - 1)
+    a = 4.0 * np.eye(n) + np.eye(n, k=1) + np.eye(n, k=-1)                       # second derivatives of the spline
+    a[0, 0] = a[-1, -1] = 2.0
+    r = np.empty_like(p)
+    r[1:-1] = 6.0 * (p[2:] - 2.0 * p[1:-1] + p[:-2]) / d ** 2
+    r[0] = 6.0 * ((p[1] - p[0]) / d - length * np.array(ends[0][1])) / d
+    r[-1] = 6.0 * (-length * np.array(ends[1][1]) - (p[-1] - p[-2]) / d) / d
+    m2 = np.linalg.solve(a, r)
+    t = np.linspace(0.0, n - 1.0, int(round(length / step)) + 1)
+    i = np.minimum(t.astype(int), n - 2)
+    v = (t - i)[:, None]
+    w = 1.0 - v
+    return w * p[i] + v * p[i + 1] + ((w ** 3 - w) * m2[i] + (v ** 3 - v) * m2[i + 1]) * d ** 2 / 6.0
+
+
 # ================================================================ head (nods)
 def box_tray():
     """H1: the electronics box without its lid. Same outside as the simulated box.
     12-02 night: printed seats for every loose part (no tape): WAGO pockets with crush ribs, ribs + a cable-tie channel
     for the buck, ADXL345 standoffs (nuts from under the floor), a lug for the TMC2209 hold-down finger, rest blocks
-    and lips for the SP16T shelf; the CM4 carrier 6 mm further to -x (angled plugs at both ends)."""
+    for the SP16T shelf; the CM4 carrier 6 mm further to -x (angled plugs at both ends).
+    12-23: the shelf is lowered straight down onto four rest blocks (no lips, no sliding), the two pigtail ends lie on the
+    floor in two slotted walls (attenuator 2 on pigtail B), pockets for the four WAGO 221-412 of the motor cable."""
     outer = B(-BX, BX, -BY, BY, Z_BOT, Z_RIM, rz=6.0, rbot=4.5)   # 12-02 exterior: bottom edges R4.5 (was 3)
     inner = B(-BX + WALL_T, BX - WALL_T, -BY + WALL_T, BY - WALL_T, FLOOR, Z_RIM + 1.0, rz=3.5)
     s = D(outer, inner)
@@ -509,32 +644,35 @@ def box_tray():
     for a in (90, 210, 330):
         x, z = 15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, -BY - 0.1, z), (x, -BY + WALL_T + 0.1, z)))
-    # ledges for the SP16T shelf (12-03: four short ledges at the shelf corners, under the lowered plate; the long ledges
-    # of 12-02 met the trunnion flange nuts on the left wall). 45 deg below, so they print without support.
+    # seats of the SP16T shelf: a rest block near each corner with a 45 deg support to the wall, and short ledges beside the
+    # +x blocks (12-03: the long ledges of 12-02 met the trunnion flange nuts on the left wall). 12-15 (GC-08): the blocks
+    # are solid. 12-23: blocks at the -x end too, in place of the ledges and lips there. One of those ledges stood over the
+    # carrier screw at (-35.5, -70.5), so that no driver could reach it
     yl = -BY + WALL_T                                    # left wall inside face
     yr = BY - WALL_T                                     # right wall inside face (the pad stands 3 mm out of it)
-    for (xa, xb) in ((SH_X[0], SH_X[0] + 10.0), (17.0, SH_X[1])):
-        add.append(B(xa, xb, yl - 0.01, yl + 3.0, SH_Z0 - 2.0, SH_Z0))
-        add.append(YZ([(yl - 0.01, SH_Z0 - 2.0), (yl + 3.0, SH_Z0 - 2.0), (yl - 0.01, SH_Z0 - 5.0)], xa, xb))
-        add.append(B(xa, xb, yr - 6.0, yr + 0.01, SH_Z0 - 2.0, SH_Z0))
-        add.append(YZ([(yr + 0.01, SH_Z0 - 2.0), (yr - 6.0, SH_Z0 - 2.0), (yr + 0.01, SH_Z0 - 8.0)], xa, xb))
-    # rest blocks near the +x end of both walls, with a 45 deg support to the wall, placed between the carrier's CAM1
-    # socket and its slide switch: the +x end of the shelf lies on them and the two lid pillars press it down there.
-    # Lips at the -x end (the shelf is lowered 3.5 mm toward +x and slid under them). 12-15 (GC-08): the blocks are
-    # solid; the hole and the nut slot of the shelf screws N7 (not used since 12-03) are gone
-    for (wall, sgn) in ((yl, 1.0), (yr, -1.0)):
-        d = 8.0 if sgn > 0 else 10.0
-        ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
-        add.append(B(SHELF_BLK[0], SHELF_BLK[1], ya, yb, SH_Z0 - 5.0, SH_Z0))
-        add.append(YZ([(wall, SH_Z0 - 4.99), (wall + sgn * d, SH_Z0 - 4.99), (wall, SH_Z0 - 5.0 - d)], SHELF_BLK[0], SHELF_BLK[1]))
-    lz0, lz1 = SH_Z1 + 0.25, SH_Z1 + 2.3                 # lips 0.25 mm over the plate (12-19: on the layer grid, was 0.3)
-    lx0, lx1 = SH_X[0], SH_X[0] + 3.0
-    add.append(B(lx0, lx1, yl - 0.01, yl + 3.0, lz0, lz1))                       # left lip (plate edge 0.3 from the wall)
-    add.append(B(lx0, lx1, yr - 3.0, yr + 0.01, SH_Z0 - 0.01, lz1))             # right: post on the ledge + lip
-    add.append(B(lx0, lx1, yr - 6.0, yr - 2.99, lz0, lz1))
-    # 12-19: 0.6 mm pockets in the ledges and rest blocks under the tips of the shelf's spring tongues
-    for b in ((19.5, 28.5, -74.6, -69.4), (19.5, 28.5, 67.2, 71.8), (-40.5, -37.0, -76.5, -73.0), (-40.5, -37.0, 70.0, 73.2)):
-        cut.append(B(b[0], b[1], b[2], b[3], SH_Z0 - 0.6, SH_Z0 + 0.01))
+    add.append(B(17.0, SH_X[1], yl - 0.01, yl + 3.0, SH_Z0 - 2.0, SH_Z0))
+    add.append(YZ([(yl - 0.01, SH_Z0 - 2.0), (yl + 3.0, SH_Z0 - 2.0), (yl - 0.01, SH_Z0 - 5.0)], 17.0, SH_X[1]))
+    add.append(B(17.0, SH_X[1], yr - 6.0, yr + 0.01, SH_Z0 - 2.0, SH_Z0))
+    add.append(YZ([(yr + 0.01, SH_Z0 - 2.0), (yr - 6.0, SH_Z0 - 2.0), (yr + 0.01, SH_Z0 - 8.0)], 17.0, SH_X[1]))
+    for (xa, xb) in SHELF_BLK:
+        for (wall, sgn) in ((yl, 1.0), (yr, -1.0)):
+            d = (8.0 if xa > 0 else 6.0) if sgn > 0 else 10.0
+            ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
+            add.append(B(xa, xb, ya, yb, SH_Z0 - 5.0, SH_Z0))
+            add.append(YZ([(wall, SH_Z0 - 4.99), (wall + sgn * d, SH_Z0 - 4.99), (wall, SH_Z0 - 5.0 - d)], xa, xb))
+            # 12-23: ridge at the end of the shelf, so that it cannot creep along x (0.3 mm of play, 45 deg lead-in)
+            e, o = (SH_X[1], 1.0) if xa > 0 else (SH_X[0], -1.0)          # end of the plate, direction out of it
+            face, back = (xb, max(xb, e + 1.6)) if o > 0 else (xa, e - SHELF_STOP - 1.1)
+            over = abs(back - face)
+            ya, yb = (wall - 0.01, wall + 6.0) if sgn > 0 else (wall - 6.0, wall + 0.01)
+            add.append(XZ([(face - o * 0.01, SH_Z0 - over - 0.01), (back, SH_Z0), (back, SH_Z1 - 0.2), (e + o * (SHELF_STOP + 0.6), SH_Z1 - 0.2),
+                           (e + o * SHELF_STOP, SH_Z1 - 0.8), (e + o * SHELF_STOP, SH_Z0 - 0.01), (face - o * 0.01, SH_Z0 - 0.01)], ya, yb))
+            # 12-19: 0.6 mm pockets in the rest blocks under the tips of the shelf's spring tongues (12-23: right wall only; the
+            # tongues at the left wall reach past their blocks)
+            if sgn < 0:
+                ty0, ty1 = SHELF_SPRINGS[2][2]
+                tx = (xa - 0.5, SH_X[1] + SHELF_STOP - 0.01) if o > 0 else (SH_X[0] - SHELF_STOP + 0.01, xb + 0.5)
+                cut.append(B(tx[0], tx[1], ty0 - 0.35, ty1 + 0.35, SH_Z0 - 0.6, SH_Z0 + 0.01))
     # carrier (CM4-IO-BASE-A) standoffs, Pi 4 pattern 58 x 49, board 9 mm above the floor, M2.5 self-tapping
     for (x, y) in CARRIER_HOLES:
         add.append(C(3.0, (x, y, FLOOR - 0.1), (x, y, FLOOR + 9.0)))
@@ -602,13 +740,33 @@ def box_tray():
     cut.append(B(ax0, ax1, ay0, ay1, FLOOR - adp, FLOOR + 0.1))
     mx0, mx1, my0, my1, mtop = M2_POST
     post_add.append(B(mx0, mx1, my0, my1, FLOOR - 0.01, FLOOR + mtop))
-    # 12-03: pigtail holder in the back-left corner (two SMA bulkheads, slid in from +x, nuts on the 3 mm top)
-    gx0, gx1, gy0, gy1, gtop = PIG_BLOCK
-    add.append(B(gx0, gx1, gy0, gy1, FLOOR - 0.1, FLOOR + gtop))
-    for yb in PIG_Y:
-        cut.append(B(PIG_X - 4.3 * 1.15, gx1 + 1.0, yb - 4.3, yb + 4.3, FLOOR, FLOOR + gtop - 3.0))   # hex body + cable
-        cut.append(B(PIG_X, gx1 + 1.0, yb - 3.3, yb + 3.3, FLOOR + gtop - 3.1, FLOOR + gtop + 1.0))  # thread slot
-        cut.append(C(3.3, (PIG_X, yb, FLOOR + gtop - 3.1), (PIG_X, yb, FLOOR + gtop + 1.0)))
+    # 12-23: the two pigtail ends on the floor (see PIG_A, PIG_B): the trough in the floor first, then the slotted walls
+    (axb, hzb, jyb), (trr, spans) = PIG_B, PIG_TROUGH
+    for (ya, yb) in spans:
+        cut.append(C(trr, (axb, ya, FLOOR + hzb), (axb, yb, FLOOR + hzb)).intersect(B(-BX, 0.0, -BY, BY, Z_BOT, FLOOR + 0.02)))
+    for (ax_, hz_, jy_), (xa, xb, top) in ((PIG_A, PIG_WALL_A), (PIG_B, PIG_WALL_B)):
+        y1 = jy_ + PIG_THREAD                                                      # the flange lies on this face
+        post_add.append(D(B(xa, xb, y1 - PIG_WALL, y1, FLOOR - 0.1, FLOOR + top),
+                          C(PIG_SLOT, (ax_, y1 - 9.0, FLOOR + hz_), (ax_, y1 + 9.0, FLOOR + hz_)),
+                          B(ax_ - PIG_SLOT, ax_ + PIG_SLOT, y1 - 9.0, y1 + 9.0, FLOOR + hz_, FLOOR + 20.0)))
+    rx0, rx1, ry0, ry1, rtop = PIG_RIB
+    post_add.append(B(rx0, rx1, ry0, ry1, FLOOR - 0.1, FLOOR + rtop))
+    ax0_, ay0_ = WAGO_POS["A"][0], WAGO_POS["A"][1]
+    cut.append(B(ax0_ - 2.0, WAGO_A_CUT, ay0_ - 1.3, ay0_ - 0.01, FLOOR, FLOOR + 5.0))
+    # 12-23: two pockets for the stacked WAGO 221-412 of the motor cable. The connectors go in from above, two over each
+    # other; the ends of the side walls turn in by 0.9 mm in front of them, so that they cannot slide out along x
+    mw, md, mh = MWAGO
+    for i, x0 in enumerate(MWAGO_X):
+        x1, y0, y1 = x0 + md, MWAGO_Y0, MWAGO_Y0 + mw
+        post_add.append(B(x0 - 1.2, x1 + 1.2, y0 - 1.2, y0, FLOOR - 0.1, FLOOR + MWAGO_H))                # beside the buck
+        post_add.append(B(x0 - 1.2, x1 + 1.2, y1, yr + 0.01, FLOOR - 0.1, FLOOR + MWAGO_H))               # up to the box wall
+        if i:
+            post_add.append(B(x0 - 1.2, x0, y0 - 1.2, yr + 0.01, FLOOR - 0.1, FLOOR + MWAGO_H))           # back wall
+        for (ya, yb) in ((y0 - 0.01, y0 + 0.9), (y1 - 0.9, y1 + 0.01)):
+            post_add.append(B(x1, x1 + 1.2, ya, yb, FLOOR - 0.1, FLOOR + MWAGO_H))
+        for xx in (x0 + 4.0, x1 - 4.0):                                             # crush ribs, 0.2 mm into the pocket
+            for yy in (y0 - 0.4, y1 + 0.4):
+                post_add.append(C(0.6, (xx, yy, FLOOR), (xx, yy, FLOOR + MWAGO_H)))
     # vents: bottom under the CM4, back wall low
     for k in range(6):
         y = -62.0 + 6.0 * k
@@ -646,7 +804,6 @@ TMC_LUG = (30.5, 67.5)                      # x0 of the lug, y of the hold-down 
 # column of VM and EN, three and four steps from the motor row
 TMC_SINGLE = ((41.11, 67.27), (41.11, 69.81))
 TMC_SPACER_TOP = 14.1                       # top of the pin spacers over the floor: ribs 10.0 + board 1.6 + spacer 2.5
-SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # where the lid pillars press on the shelf (12-02: shelf screws N7, no longer used)
 
 
 def tmc_finger():
@@ -738,9 +895,9 @@ def box_lid(press=True):
             for xc in (sx0 + 12.0, sx1 - 12.0):
                 ridges += [XZ([(xc - hw, zr1 + 0.01), (xc - hl, zt_), (xc + hl, zt_), (xc + hw, zr1 + 0.01)], ya_, yb_),
                            B(xc - hw, xc + hw, yc_, yd_, zr1, Z_RIM + 0.01)]
-    # 12-03: two pillars hold the SP16T shelf down at its screw points (12-19: 0.1 mm over the plate, on the layer grid;
-    # spring tongues of the shelf press up on them)
-    for (x, y) in SHELF_SCREWS:
+    # 12-03: pillars hold the SP16T shelf down (12-19: 0.1 mm over the plate, on the layer grid; spring tongues of the shelf
+    # press up on them). 12-23: four, one near each corner; the two at the -x end replace the lips of the box
+    for (x, y) in SHELF_PINS:
         add.append(C(LID_PIN_R, (x, y, SH_Z1 + LID_PIN_GAP), (x, y, Z_RIM + 0.01)))
     if press:                                                                    # 12-19: crush ribs for the column tenon
         ridges += col_ribs(6.15, Z_RIM, Z_TOP - 0.5)                             # (after the cuts: they stand in the hole)
@@ -751,46 +908,48 @@ def box_lid(press=True):
 
 def sp16t_bridge(press=True):
     """H3: shelf for the SP16T Core Board (60 x 100). 12-12: plate z -118.0..-116.0 (1.5 mm higher, open over the CM4
-    heat sink between the ribs). 12-03: plate on four short ledges, the board 2.6 mm
-    above it on 4 corner posts and 2 ribs (the SMA jacks hang 2.4 mm under the board, their legs and the through-hole
-    pins less), held by 4 corner clips with a 0.3 mm snap edge (12-15: with a 45 deg lead-in, 0.2 mm over the board).
-    The plate is open under the adapter nuts of the short edges, under the common jack and behind the back edge; a big
-    window under the middle lets the CM4 breathe. Lowered 3.5 mm toward +x, slid toward -x under the two lips; its +x
-    end then lies on the two rest blocks and the lid pillars hold it down (12-03: no shelf screws)."""
+    heat sink between the ribs). 12-03: the board 2.6 mm above the plate on 4 corner posts and 2 ribs (the SMA jacks hang
+    2.4 mm under the board, their legs and the through-hole pins less), held by 4 corner clips with a 0.3 mm snap edge
+    (12-15: with a 45 deg lead-in, 0.2 mm over the board). The plate is open under the adapter nuts of the short edges,
+    under the common jack and behind the back edge; big windows let the CM4 breathe.
+    12-23: lowered straight down onto four rest blocks of the box; ridges on the blocks keep it in place along x, the side
+    walls along y, and the four lid pillars hold it down (12-03: no shelf screws). It used to slide under two lips; with the
+    real lengths of the plugs only 3.5 mm of play is left between the front wall and the back wall, all chains counted."""
     z0, z1 = SH_Z0, SH_Z1
     yl, yr = -BY + WALL_T, BY - WALL_T
     xb0, xb1 = SP_X
     s = B(SH_X[0], SH_X[1], yl + 0.3, yr - 3.3, z0, z1, rz=2.0)
     cut = [B(xb0 + 8.0, xb1 - 15.0, -40.0, 40.0, z0 - 1, z1 + 1, rz=3.0),        # air window between the ribs
            B(xb0 + 8.0, xb1 - 15.0, -52.0, -38.0, z0 - 1, z1 + 1),               # 12-12: joined to the nut opening over the CM4 heat sink
+           B(xb1 - 11.0, 21.0, -44.0, -8.0, z0 - 1, z1 + 1, rz=2.0),             # 12-23: second window over the heat sink (the board and
+                                                                                 # its first window moved off its +x part)
            B(SH_X[0] - 1, xb0 + 0.5, -45.0, 45.0, z0 - 1, z1 + 1),               # behind the back edge (8 jacks)
-           B(xb1 - 0.5, SH_X[1] + 1, -5.0, 5.0, z0 - 1, z1 + 1),                  # under the common jack
+           B(xb1 - 0.5, SH_X[1] + 1, -5.5, 5.5, z0 - 1, z1 + 1),                  # under the common jack and the attenuator's nut
            B(-9.5, 9.5, yl - 1.0, yl + 5.0, z0 - 1, z1 + 1),                      # wires at the trunnion
            B(25.0, SH_X[1] + 1, -38.0, -17.0, z0 - 1, z1 + 1),                    # RJ45 while the shelf is lowered
            B(25.4, SH_X[1] + 1, -55.0, -37.0, z0 - 1, z1 + 1)]                    # 12-23: USB-A too (x 29.7 in the maker's STEP)
-    for sy in (-1, 1):                                                           # adapter nuts on the short edges
-        ya, yb = sorted((sy * (SP_Y - 0.5), sy * (SP_Y + 16.0)))
+    for sy in (-1, 1):                                                           # adapter nuts and back discs on the short edges
+        ya, yb = sorted((sy * (SP_Y - 0.5), sy * (SP_Y + SMA_ADP_BACK[1] + 0.8)))
         cut.append(B(SH_NUTS[0], SH_NUTS[1], ya, yb, z0 - 1, z1 + 1, rz=2.0))
     if press:
-        # 12-19: four spring tongues (slots 0.8 mm) with bumps on top: two at the +x end under the lid pillars (the old
-        # N7 holes are gone), two at the -x end under the lips. A tongue deflects into a 0.6 mm pocket of the ledge or
-        # rest block under its tip and pushes the plate down onto the rest: the shelf cannot lift (0.2 / 0.3 mm before)
-        for (y0, y1) in ((-74.25, -69.75), (67.5, 71.5)):                       # +x end, tongues along x (root x 14)
-            cut.append(B(14.0, SH_X[1] + 1, y0 - 0.8, y0, z0 - 1, z1 + 1))
-            cut.append(B(14.0, SH_X[1] + 1, y1, y1 + 0.8, z0 - 1, z1 + 1))
-        for (y0, y1) in ((yl - 1.0, -62.6), (59.6, yr + 1.0)):                  # -x end, tongues along y at the edge (12 mm arm)
-            cut.append(B(-37.4, -36.6, y0, y1, z0 - 1, z1 + 1))
+        # 12-19: spring tongues (slots 0.8 mm) with bumps on top under the lid pillars. A tongue bends down (into a 0.6 mm
+        # pocket of the rest block, or past the block) and pushes the plate onto the blocks: the shelf cannot lift. 12-23: one
+        # near each corner (at the -x end there were two across the edge, under the lips)
+        for (_, (x0, x1), (y0, y1), root) in SHELF_SPRINGS:
+            if root == "y0":                                                     # inside the plate: slots on three sides
+                cut += [B(x0 - 0.8, x0, y0, y1 + 0.8, z0 - 1, z1 + 1), B(x1, x1 + 0.8, y0, y1 + 0.8, z0 - 1, z1 + 1),
+                        B(x0 - 0.8, x1 + 0.8, y1, y1 + 0.8, z0 - 1, z1 + 1)]
+            else:                                                                # open at the edge of the plate
+                xa, xb = (x0, x1 + 1) if root == "x0" else (x0 - 1, x1)
+                cut += [B(xa, xb, y0 - 0.8, y0, z0 - 1, z1 + 1), B(xa, xb, y1, y1 + 0.8, z0 - 1, z1 + 1)]
     else:
-        for (x, y) in SHELF_SCREWS:
+        for (x, y) in SHELF_PINS:
             cut.append(C(1.7, (x, y, z0 - 1), (x, y, z1 + 1)))
     s = D(s, *cut)
     add = []
     if press:
-        for (x, y) in SHELF_SCREWS:                                              # bumps under the pillars (1 layer)
+        for (x, y) in SHELF_PINS:                                                # bumps under the pillars (1 layer)
             add.append(B(x - 1.5, x + 1.5, y - 1.5, y + 1.5, z1 - 0.01, z1 + SHELF_BUMP))
-        for (ya_, yb_) in ((-75.7, -73.5), (70.5, 72.7)):                       # bumps under the lips (2 layers, 45 deg
-            add.append(XZ([(-39.6, z1 - 0.01), (-37.6 + SHELF_LIP_BUMP, z1 - 0.01), (-37.6, z1 + SHELF_LIP_BUMP),
-                           (-39.6, z1 + SHELF_LIP_BUMP)], ya_, yb_))            # toward +x, the shelf slides in -x)
     zb = SP_Z0                                                                   # board underside
     for (xa, xb) in ((xb0, xb0 + 5.2), (xb1 - 5.2, xb1)):                        # corner posts
         for sy in (-1, 1):

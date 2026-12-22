@@ -3,17 +3,21 @@ Element cable = run inside its tier plane (film -> slanted rib -> spine -> bundl
 inside the box to the U.FL plug point of its SP16T port (straight distance + 30 mm for the drop to the board, the plug
 and slack).  Elements alternately 40 mm above (even k) / below (odd k) the centre plane; the bundle runs from the upper
 tier past the centre plane and the lower tier to the box top.
-SP16T as placed in hardware/cad/printed_parts.py (SP_*): PCB 60 x 100 mm, back edge 37 mm behind the axis, port positions from the
-seller photos (8 at y -39.2..39.2 on the back edge, 4 per short edge 13..45.5 mm from the back edge), U.FL plug points
-18 mm out from the board edge (jack 9.5 + adapter + plug, seller photos).
+SP16T as placed in hardware/cad/printed_parts.py (SP_*): PCB 60 x 100 mm, back edge 43.5 mm behind the axis (2026-12-23, was 37),
+port positions from the seller photos (8 at y -36.75..36.75 on the back edge, 4 per short edge 14.8..46.0 mm from the back
+edge), U.FL plug points 19.2 mm out from the board edge (jack 9.5 + adapter 7.2 + U.FL 2.5, read on the photos 2026-12-23).
 Run: python3 localization_3d/cable_length_budget.py [layout, default xt2] [box top in mm below the centre plane, default 88.9]
-Output of 2026-12-03: simulation/results/cable_length_budget_XT40W40.txt"""
+Output of 2026-12-23: simulation/results/cable_length_budget_XT40W40.txt"""
 import sys
 import numpy as np
 
 YS = -11.25
+PLUG = 19.2               # board edge -> U.FL plug point (jack, adapter, plug)
+PORT_B = (5.25, 15.75, 26.25, 36.75)      # 8-port edge, +-y
+PORT_S = (14.8, 25.2, 35.6, 46.0)         # short edges, from the back edge
+HALF_Y = 50.0             # half length of the board
 # layout: (bundle x, plug line of the 8-port edge behind the bundle [mm])
-LAYOUTS = {"xt2": (-45.0, 10.0)}
+LAYOUTS = {"xt2": (-45.0, 43.5 + PLUG - 45.0)}
 TIER = 40.0               # tier height (even k up, odd k down)
 
 
@@ -33,12 +37,12 @@ def in_plane(k, node, gx):
 
 
 def ports(gx, back, slack=30.0):
-    """Run from the bundle entry (gx, YS) to the U.FL plug point of every SP16T port (plug points 18 mm out from the edge)."""
+    """Run from the bundle entry (gx, YS) to the U.FL plug point of every SP16T port (plug points PLUG out from the edge)."""
     xp = gx - back                     # plug line of the 8-port edge
-    xb = xp + 18.0
-    pts = [(xp, -39.2 + 11.2 * k) for k in range(8)]
-    for x in (13.0, 24.5, 35.0, 45.5):
-        pts += [(xb + x, -68.0), (xb + x, 68.0)]
+    xb = xp + PLUG
+    pts = [(xp, y) for y in sorted([-v for v in PORT_B] + list(PORT_B))]
+    for x in PORT_S:
+        pts += [(xb + x, -HALF_Y - PLUG), (xb + x, HALF_Y + PLUG)]
     return [float(np.hypot(px - gx, py - YS)) + slack for px, py in pts]
 
 

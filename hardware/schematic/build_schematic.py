@@ -701,7 +701,7 @@ def build_control():
         s.label("P4_" + k, 120, t[k][1])
     s.dash((131, row(9.5)), (131, row(16)))
     s.text("속 빈 축", 128.6, row(9.5) - 0.6, 1.5)
-    s.text("P4 모터 선 4가닥 (판매 케이블, 약 72 cm 씀)\nM1은 받침의 구동 탑 밑에 있다", 133, row(19) + 0.5, 1.5)
+    s.text("P4 모터 선 4가닥 (판매 케이블). 드라이버 쪽 맨 끝은 머리 상자 안에서\n와고 221-412 4개로 듀폰 점퍼 D19~D22와 이어 드라이버에 꽂는다\nM1은 받침의 구동 탑 밑에 있다", 133, row(19) + 0.5, 1.5)
     s.text("D14는 Y 갈래 점퍼(암 1 → 암 2, 주황)다: Pico 핀 36 → A4 VDD(VIO)와 A5 VCC. 그림에서는 +3V3 기호 둘로 나타냈다.\n"
            "D14: %s (추정. ADXL345 0.14 mA는 데이터시트) · Pico 3V3(OUT)에서 꺼내는 전류는 300 mA 아래를 권장 (Pico 데이터시트)"
            % wire_va("D14"), 100, row(24) + 6.5, 1.5)
@@ -759,7 +759,7 @@ def build_radio():
         s.wire((21, y), (23, y))
     s.text("필름 안테나 Molex 146153-9300 (케이블 300 mm, U.FL)", 7, 18.2, 1.5)
     s.text("CP: U.FL–SMA 어댑터", 14, 19.9, 1.5)
-    # ---- ring path (chain B): common port -> attenuator 1 -> J3 -> Wilkinson 2 -> attenuator 2 -> J4 -> pigtail -> AX210
+    # ---- ring path (chain B): common port -> attenuator 1 -> J3 -> Wilkinson 2 -> J4 -> attenuator 2 -> pigtail -> AX210
     com, xp, xw = s.tip("A7", "COM"), 68, 97
     s.sym(ATT, "AT1", "6 dB", pin=("1", (com[0] + 2, com[1])), note="감쇠기 1")
     s.wire(com, (com[0] + 2, com[1]))
@@ -767,11 +767,11 @@ def build_radio():
     s.wire((com[0] + 12, com[1]), (xp, com[1]))
     s.label("J3", xp - 10, com[1])
     y2 = com[1] - 2
-    s.sym(ATT, "AT2", "6 dB", pin=("1", (xp + 14, y2)), note="감쇠기 2")
-    s.wire((xp + 12, y2), (xp + 14, y2))
+    s.sym(ATT, "AT2", "6 dB", pin=("1", (xw - 12, y2)), note="감쇠기 2")
+    s.wire((xp + 12, y2), (xw - 12, y2))
+    s.label("J4", xp + 14, y2)
     s.sym(PIGTAIL, "W2", "피그테일 10 cm", pin=("SMA", (xw, y2)), text="above1")
-    s.wire((xp + 24, y2), (xw, y2))
-    s.label("J4", xp + 26, y2)
+    s.wire((xw - 2, y2), (xw, y2))
     s.sym(AX210, "A8", "Intel AX210NGW", pin=("ANT_B", (xw + 12, y2)), note="M.2 2230")
     s.wire((xw + 10, y2), (xw + 12, y2))
     # ---- reference path (chain A): Wilkinson 1 sits above and to the left of Wilkinson 2, so J2 is a short step down
@@ -804,11 +804,11 @@ def build_radio():
     s.text("경로 손실 (계산값 · 추정, 안테나_부착과_배선.md 6절)\n"
            "· 고리 소자 → 체인 B: 21.5 dB (2.4 GHz) · 26.2 dB (5 GHz)\n"
            "· 기준 안테나 → 체인 A: 5.8 dB (2.4 GHz) · 8.5 dB (5 GHz)\n"
-           "· 앵커 (기준 안테나 → PS1 → J2 → PS2 → AT2 → 체인 B): 15.8 dB (2.4 GHz) · 20.1 dB (5 GHz)\n"
+           "· 앵커 (기준 안테나 → PS1 → J2 → PS2 → J4 → AT2 → 체인 B): 15.8 dB (2.4 GHz) · 20.1 dB (5 GHz)\n"
            "· A8의 ANT A = 체인 A (기준), ANT B = 체인 B (고리 소자 하나 + 앵커)", 41, 70, 1.8)
     s.text("읽는 법 · 주의\n"
-           "· AT1은 SP16T 공통 포트에, AT2는 윌킨슨 2의 합친 단자에 바로 끼운다. 수신 쪽 증폭기는 없다\n"
-           "· J1 · J2는 RG316 ㄱ자–ㄱ자 15 cm, J3 · J4는 20 cm (반지름 15 mm보다 급하게 굽히지 않는다)\n"
+           "· AT1은 SP16T 공통 포트에, AT2는 피그테일 W2의 끝(체인 B 바로 앞)에 끼운다. 수신 쪽 증폭기는 없다\n"
+           "· J1 · J2는 RG316 ㄱ자–ㄱ자 15 cm, J3 · J4는 20 cm (반지름 15 mm보다 급하게 굽히지 않는다. 자리가 좁은 J1 · J2는 12~14 mm)\n"
            "· 체인 A · B를 AX210의 어느 MHF4 단자에 달지는 벤치에서 두 단자를 견준 뒤 정한다\n"
            "· 소자와 포트의 짝은 조립_순서.md 4절의 표다. 포트 이름 B1~B8 · R1~R4 · L1~L4는 기판 위 자리이고,\n"
            "  기판에 인쇄된 채널 번호(CH1~16)와의 짝은 받은 뒤에 확인한다 (미확인)", 99, 71.2, 1.8)
@@ -927,11 +927,11 @@ def build_full():
     s.wire((85, com[1]), (91, com[1]))
     s.label("J3", 86.6, com[1], 1.4)
     y2, ya = com[1] - 2, com[1] - 6
-    s.sym(ATT, "AT2", "6 dB", pin=("1", (105, y2)), text="above1", fs=1.5)
-    s.wire((103, y2), (105, y2))
+    s.sym(ATT, "AT2", "6 dB", pin=("1", (109, y2)), text="above1", fs=1.5)
+    s.wire((103, y2), (109, y2))
+    s.label("J4", 104.6, y2, 1.4)
     s.sym(PIGTAIL, "W2", "피그테일 10 cm", pin=("SMA", (121, y2)), text="above1", fs=1.4)
-    s.wire((115, y2), (121, y2))
-    s.label("J4", 116.6, y2, 1.4)
+    s.wire((119, y2), (121, y2))
     s.sym(AX210_1, "A8", "Intel AX210NGW", at=(135, y2 - 6), text="xy", tx=((139, y2 - 2.2), (139, y2 - 0.5)), fs=1.5)
     s.text("M.2 2230", 139, y2 + 1, 1.2)
     s.wire((131, y2), (133, y2))
@@ -1064,7 +1064,7 @@ def build_full():
            "· D16 · D17: I2C1 SDA · SCL → ADXL345 (기울기 센서)\n"
            "· D14 (3.3 V, Y 갈래 점퍼): Pico 핀 36 → A4 VDD(VIO)와 A5 VCC · %s\n"
            "· D18: Pico 핀 38 GND → A5 GND\n"
-           "· D1~D10은 듀폰 암–암 20 cm, D11~D18은 10 cm. P4는 모터 선 4가닥\n"
+           "· D1~D10은 듀폰 암–암 20 cm, D11~D18은 10 cm. P4는 모터 선 4가닥(와고 221-412 4개로 듀폰 점퍼 D19~D22와 이음)\n"
            "· Pico의 5 V는 CM4 보드 USB-A에서(U1), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다" % wire_va("D14"),
            7, sy + 39.6, 1.4)
 

@@ -51,7 +51,7 @@ WIRES = [
     ("P4 2B", ("A4", "2B"), ("M1", "2")), ("P4 2A", ("A4", "2A"), ("M1", "1")),
     ("P4 1A", ("A4", "1A"), ("M1", "3")), ("P4 1B", ("A4", "1B"), ("M1", "4")),
     ("SP16T common - attenuator 1", ("A7", "COM"), ("AT1", "1")), ("J3", ("AT1", "2"), ("PS2", "1")),
-    ("Wilkinson 2 sum - attenuator 2", ("PS2", "S"), ("AT2", "1")), ("J4", ("AT2", "2"), ("W2", "SMA")),
+    ("J4", ("PS2", "S"), ("AT2", "1")), ("attenuator 2 - pigtail of chain B", ("AT2", "2"), ("W2", "SMA")),
     ("pigtail - chain B", ("W2", "MHF4"), ("A8", "ANT_B")),
     ("reference antenna cable", ("AE17", "1"), ("CP17", "1")), ("adapter - Wilkinson 1", ("CP17", "2"), ("PS1", "S")),
     ("J1", ("PS1", "1"), ("W1", "SMA")), ("pigtail - chain A", ("W1", "MHF4"), ("A8", "ANT_A")),

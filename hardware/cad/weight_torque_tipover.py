@@ -37,13 +37,20 @@ PLATES = {
     11: (("B6_bank_sleeve", "B8_groove_cover"), 3, 0.20, 0.9107),
 }
 SOLID = ("H21_head_cover", "H22_cover_soffit", "H22_cover_soffit_back")  # thin shells: every line is wall, mass = volume x density
-# nod motor: label -> (rated current, A rms per phase; holding torque, N m; start Vref, V; upper Vref, V). Start: about 3 x the
-# torque that nodding needs. Upper: a jammed head stays below GEAR_MAX. The table in hardware/회로_설계.md 4.4 and
-# hardware/schematic/power_budget.py have the same values: change them together
-MOTORS = {"1.3A": (1.3, 0.52, 0.51, 0.545), "1.5A": (1.5, 0.42, 0.73, 0.78)}
+# nod motor: label -> (rated current, A rms per phase; holding torque, N m; start Vref, V; upper Vref, V). The efficiency of the
+# worm gearbox is not known, so the start value has to work over a range of it:
+#   start, 0.16 x current / torque: with EFF_LOW the motor still gives START_MARGIN x the torque that nodding needs, and with
+#   EFF_HIGH a jammed head still stays below GEAR_MAX
+#   upper, 0.203 x current / torque: a jam stays below GEAR_MAX with GEAR_EFF. Only for a head that slips at the start value
+# The rule before was 3 x the need with GEAR_EFF alone. Its start value (0.51 V for the 1.3 A motor) passes GEAR_MAX at a jam as
+# soon as the efficiency is over 33 %. The table in hardware/회로_설계.md 4.4 and hardware/schematic/power_budget.py have the same
+# values: change them together
+MOTORS = {"1.3A": (1.3, 0.52, 0.40, 0.51), "1.5A": (1.5, 0.42, 0.57, 0.73)}
 MOTOR = "1.3A"              # label of the bought motor; set "1.5A" if the motor in hand says 1.5 A
 RMS_PER_VREF = 0.71         # coil current per volt of Vref, A rms (MKS TMC2209 V2.0, 0.11 ohm sense resistors)
 GEAR_RATIO, GEAR_EFF = 51.0, 0.30       # worm gearbox 5840: ratio and running efficiency, estimates from the seller's data
+EFF_LOW, EFF_HIGH = 0.20, 0.40          # range of the efficiency that the start Vref is chosen for
+START_MARGIN = 1.5                      # moving torque over the need, at the start Vref with EFF_LOW
 RUN_SHARE = 0.7             # share of the holding torque that a moving stepper can use (assumed)
 GEAR_MAX = 2.45             # N m, instantaneous torque of the gearbox at 50:1 (seller table)
 F = P.FLOOR
@@ -174,13 +181,13 @@ def tip(its, deg, feet=None, edge=FOOT_EDGE):
     return m, com, h, top, out
 
 
-def motor(i_rms):
-    """Output torque (N m) of the worm stepper at a driver current (A rms): moving (usable share of the holding torque,
-    running efficiency) and at stall (full holding torque, the same efficiency: upper bound for a jam).
+def motor(i_rms, eff=GEAR_EFF):
+    """Output torque (N m) of the worm stepper at a driver current (A rms) with a gearbox efficiency: moving (usable share of
+    the holding torque) and at stall (full holding torque, the same efficiency: upper bound for a jam).
     The rated current on a stepper label is an rms value per phase, the same basis as the driver's rms current, so the
     motor torque is label holding torque x (rms current / rated current), without a factor sqrt(2)."""
     rated, hold = MOTORS[MOTOR][:2]
-    jam = hold * min(1.0, i_rms / rated) * GEAR_RATIO * GEAR_EFF
+    jam = hold * min(1.0, i_rms / rated) * GEAR_RATIO * eff
     return jam * RUN_SHARE, jam
 
 
@@ -244,7 +251,7 @@ def friction(its, deg, f_p=PLUNGER_F, mu=0.35, **kw):
 
 def bias_report(its, inert, out=print):
     """Bias torque, friction, the motor need with the bias, how hard the receiver can be shaken before the gear could
-    leave its flank, and the driver current that keeps the 3 x rule."""
+    leave its flank, and the driver current that the start rule asks for (START_MARGIN with EFF_LOW)."""
     degs = range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1)
     e = {d: bias(its, d) for d in degs}
     fr = {d: friction(its, d) for d in degs}
@@ -255,9 +262,9 @@ def bias_report(its, inert, out=print):
     e_max = max(abs(v[0]) for v in e.values())
     sign = all(v[0] < 0 for v in e.values())
     rated, hold = MOTORS[MOTOR][:2]
-    i_need = 3.0 * need / motor(rated)[0] * rated       # the output torque grows with the current up to the rated one
+    i_need = START_MARGIN * need / motor(rated, EFF_LOW)[0] * rated     # the torque grows with the current up to the rated one
     vref = i_need / RMS_PER_VREF
-    jam = motor(i_need)[1]
+    jam = motor(i_need, EFF_HIGH)[1]
     out(f"   bias cord: spring {P.SPRING[0]:.0f} x {P.SPRING[1]} x {P.SPRING[2]:.0f} mm, rate {P.SPRING[3]} N/mm, initial "
         f"tension {P.SPRING[4]} N, cord on r {P.CORD_R:.2f}; spring pull {spring_force(-40):.1f} N at -40, {spring_force(0):.1f} at 0, "
         f"{spring_force(40):.1f} at +40 (stretch {P.spring_stretch(40):.1f} mm)")
@@ -267,8 +274,8 @@ def bias_report(its, inert, out=print):
     out(f"   friction with the bias (mu 0.35, plungers {PLUNGER_F:.1f} N): {fr[-40][0]:.3f} N m at -40, {fr[40][0]:.3f} at +40 (left V + cap "
         f"ball {fr[40][1][0]:.3f}, right bearing {fr[40][1][1]:.3f}, hub plungers {fr[40][1][2]:.3f} at +40); the motor has to move "
         f"bias + friction + 2 rad/s2 = {need:.3f} N m")
-    out(f"   3 x that needs {3 * need:.2f} N m: {i_need:.3f} A rms = Vref {vref:.3f} V for a {hold:.2f} N m / {rated} A motor "
-        f"(a jam then gives {jam:.2f} N m, seller limit {GEAR_MAX})")
+    out(f"   {START_MARGIN} x that is {START_MARGIN * need:.2f} N m: with a gearbox efficiency of only {EFF_LOW:.0%} it takes {i_need:.3f} A rms = "
+        f"Vref {vref:.3f} V for a {hold:.2f} N m / {rated} A motor (with {EFF_HIGH:.0%} a jam then gives {jam:.2f} N m, seller limit {GEAR_MAX})")
     # what moves the answer: spring tolerances, standard plungers, a spring with less initial tension tied with pre-stretch
     var = {}
     for name, kw, fp in (("k -20 %", dict(k=P.SPRING[3] * 0.8), PLUNGER_F), ("k +20 %", dict(k=P.SPRING[3] * 1.2), PLUNGER_F),
@@ -325,13 +332,15 @@ def report(out=print):
     res["bias"] = b = bias_report(its, inert, out)
     rated, hold, v_start, v_max = MOTORS[MOTOR]
     out(f"   motor {hold:.2f} N m / {rated} A behind the {GEAR_RATIO:.0f}:1 gearbox (seller table at 50:1: rated 0.98, "
-        f"instantaneous {GEAR_MAX} N m):")
+        f"instantaneous {GEAR_MAX} N m), by the efficiency of the gearbox (not known):")
     res["motor"] = {}
-    for vref, use in ((0.8 * v_start, ""), (v_start, " (start)"), (v_max, " (upper limit)"), (1.2 * v_max, "")):
+    for vref, use in ((v_start, "start"), (v_max, "upper limit")):
         i = vref * RMS_PER_VREF
-        mv, st = res["motor"][vref] = motor(i)
-        out(f"   Vref {vref:.3f} V{use} = {i:.3f} A rms: output about {mv:.2f} N m moving ({mv / b['need']:.2f} x the need), "
-            f"up to {st:.2f} N m at a jam{'' if st <= GEAR_MAX else ', MORE THAN THE GEARBOX TAKES'}")
+        res["motor"][vref] = {eff: motor(i, eff) for eff in (EFF_LOW, GEAR_EFF, EFF_HIGH)}
+        for eff, (mv, st) in res["motor"][vref].items():
+            out(f"   Vref {vref:.2f} V ({use}) = {i:.3f} A rms, {eff:.0%}: output about {mv:.2f} N m moving ({mv / b['need']:.2f} x the need), "
+                f"up to {st:.2f} N m at a jam{'' if st <= GEAR_MAX else ', MORE THAN THE GEARBOX TAKES'}")
+        out(f"   Vref {vref:.2f} V ({use}): a jam passes {GEAR_MAX} N m when the efficiency is over {GEAR_MAX / motor(i, 1.0)[1]:.0%}")
     for deg in (0, 40, -40):
         m, com, h, top, t = tip(its, deg)
         out(f"   nod {deg:+d}: centre of mass x {com[0]:+.1f}, y {com[1]:+.1f}, {h:.1f} mm above the table, top {top:.0f} mm; " +

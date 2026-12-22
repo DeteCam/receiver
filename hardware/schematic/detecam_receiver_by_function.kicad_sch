@@ -1,7 +1,7 @@
 (kicad_sch (version 20230121) (generator eeschema)
 (uuid d38c38a0-90d3-5388-a65a-173d48240b3c)
 (paper "A4")
-(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-23") (rev "4") (company "DeteCam")
+(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-23") (rev "5") (company "DeteCam")
  (comment 1 "차례: 기능별로 나눈 세 장 (전원 · 제어 · 무선). 전체 회로도는 detecam_receiver.kicad_sch") (comment 2 "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
 (lib_symbols
 

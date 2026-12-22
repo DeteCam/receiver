@@ -1,13 +1,13 @@
 (export (version "E")
   (design
     (source "detecam_receiver_by_function.kicad_sch")
-    (date "Tue Dec 22 20:28:57 2026")
+    (date "Tue Dec 22 22:53:04 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "4")
+        (rev "5")
         (date "2026-12-23")
         (source "detecam_receiver_by_function.kicad_sch")
         (comment (number "1") (value "차례: 기능별로 나눈 세 장 (전원 · 제어 · 무선). 전체 회로도는 detecam_receiver.kicad_sch"))
@@ -23,7 +23,7 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "4")
+        (rev "5")
         (date "2026-12-23")
         (source "power.kicad_sch")
         (comment (number "1") (value "2/4 전원: 보조배터리 PD 15 V → 전원 스위치 → 와고 A–B → 벅 5 V → 와고 C–D"))
@@ -39,7 +39,7 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "4")
+        (rev "5")
         (date "2026-12-23")
         (source "control.kicad_sch")
         (comment (number "1") (value "3/4 제어: CM4 보드 USB → Pico H → SP16T 제어선 · TMC2209 · ADXL345 · 모터"))
@@ -55,7 +55,7 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "4")
+        (rev "5")
         (date "2026-12-23")
         (source "radio.kicad_sch")
         (comment (number "1") (value "4/4 무선: 고리 소자 16개 → SP16T → 체인 B, 기준 안테나 → 체인 A"))

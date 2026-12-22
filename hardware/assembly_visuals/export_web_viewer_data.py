@@ -283,7 +283,7 @@ def lift_text(op, info, of):
     """lift_to: the parts that were held up (all of them: None) go from one height to another."""
     _, ns, h0, h1, t0, t1 = op
     what = I.LIFT_ALL if ns is None else I.LIFT_NAME.get(ns[0]) or info[of[ns[0]]]["name"]
-    how = "들어 올리기" if h1 > h0 else ("내려 닫기" if h1 == 0 else "함께 내리기")
+    how = "들어 올리기" if h1 > h0 else ((I.LIFT_DOWN.get(ns[0], "내려 닫기") if ns else "내려 닫기") if h1 == 0 else "함께 내리기")
     return f"{what}: {num(h0 / 10.0, 1)} cm → {num(h1 / 10.0, 1)} cm 높이로 {how}"
 
 
@@ -339,7 +339,7 @@ def actions(step, info, of):
         elif k == "ring_turn":
             acts.append(dict(k="turn", items=[op[1]], t0=op[4], t1=op[5]))
         elif k == "swap":
-            acts.append(dict(k="plug", items=[op[2]], t0=op[3], t1=op[3] + 0.35))
+            acts.append(dict(k="plug", items=[op[2]], t0=op[3], t1=op[3] + 0.35, frm=op[1]))
         elif k == "head_down":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="머리를 받침 위로 내려놓기: 속 빈 축은 왼쪽 탑 축받이에, 허브는 오른쪽 탑 벽 앞에"))
         elif k == "slide_drive":
@@ -398,6 +398,7 @@ def actions(step, info, of):
             who = d["label"] if len(a["items"]) == 1 else f"안테나 케이블 {len(a['items'])}가닥 묶음"
             a["text"] = f"{who} · {I.SEG_TEXT[tuple(a['seg'])].format(**d)}"
         a["text"] = a.get("text") or action_text(a, info, of)
+        a.pop("frm", None)                                 # only action_text needs it
     same = {}
     for a in merged:
         if a["k"] == "part":
@@ -421,7 +422,12 @@ def action_text(a, info, of):
     if k == "nut":
         return f"{d['name']} {a['i']}/{a['of']} 넣기 · {d['spec']}"
     if k == "wire":
+        if "label" not in d:                                # 12-22: a wire drawn under a name of its own (X1 + while neither
+            return d["name"]                                # end is plugged, C9): its name says what is done
         if n.endswith("_park"):
+            if base_name(n) in I.TAPED_STEP:                # 12-22: its other end waits wrapped in tape (U2 +, C9)
+                where = re.sub(r" \([^)]*\)", "", d["b"])
+                return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 테이프로 감싸 빼 두기 ({where}에는 {I.TAPED_STEP[base_name(n)]}에서)"
             return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 위로 빼 두기"
         if n.endswith("_loose"):                            # 12-21: laid now, the plug on its first end in a later step
             return M.loose_text("act", n)
@@ -431,6 +437,12 @@ def action_text(a, info, of):
             return I.VARIANT_TEXT[key].format(**d)
         return f"{d['label']} · {d['a']} → {d['b']}"
     if k == "plug":
+        if n.endswith("_loose"):                            # 12-22: its second end is plugged now, the first one still waits (X1 +, C10)
+            return f"{d['label']} · 플러그를 {d['b']}에 꽂기 ({d['a']} 쪽 끝은 테이프로 감싼 채 {I.LOOSE_STEP[base_name(n)]}까지 둠)"
+        if a.get("frm", "").endswith("_loose"):             # ... and now the end that waited (X1 +, C15)
+            return f"{d['label']} · 테이프로 감싸 둔 끝을 {d['a']}에 꽂기"
+        if base_name(n) in I.TAPED_STEP:                    # ... or its second end (U2 +, C15)
+            return f"{d['label']} · 테이프로 감싸 둔 끝을 {d['b']}에 꽂기"
         return f"{d['label']} · 빼 둔 끝을 {d['b']}에 꽂기"
     if k == "turn":
         if n.startswith("H17"):

@@ -52,6 +52,10 @@ ITEMS = {
     "motor_plug_tmc_loose": ("모터 선 4핀 커넥터(아직 안 꽂음)", "전자",
                              "C14에서 모터 선을 속 빈 축으로 빼는 동안 TMC2209 쪽 커넥터는 핀에 꽂지 않고 옆에 내려 둔다(그림에서는 선반 끝 위). C15 첫 전원 시험을 끝내고 "
                              "보조배터리를 뺀 뒤에 꽂는다."),
+    # 12-22: X1(+) while neither end is plugged (C9): its plug is parked with X1(-), its stripped end waits in masking tape
+    "pw_xh_loose_park": ("X1(+) 선: 벗긴 끝을 테이프로 감싸 빼 두기", "전자",
+                         "SP16T로 가는 5 V 선(XH 하네스의 + 선). C9에서는 와고 C에 꽂지 않고, 벗긴 끝을 마스킹 테이프로 감싸 다른 곳에 닿지 않게 "
+                         "세워 둔다. C15 첫 전원 시험에서 벅 출력(와고 C–D)이 5.0~5.25 V인 것을 잰 뒤, 보조배터리를 빼고 와고 C에 꽂는다."),
     "tie_bundle": ("케이블 타이(상자 안)", "전자", "상자 안 안테나 케이블 묶음을 느슨히 묶는다. U.FL이 당겨지지 않게 한다."),
     # ---- radio parts
     "wilk1": ("윌킨슨 분배기 1(기준용)", "안테나",
@@ -155,13 +159,15 @@ WIRES = {
     "buck_out_g": ("P6(−)", "벅 출력− (검정)", "와고 D", "벅에 달린 선"),
     "pw_vm": ("L1", "와고 A", "TMC2209 VM", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 빨강"),
     "pw_vmg": ("L2", "와고 B", "TMC2209 GND (VM 옆)", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 검정"),
-    "pw_usbc": ("U2(+)", "CM4 보드 USB-C 전원 단자", "와고 C (빨강)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
+    "pw_usbc": ("U2(+)", "CM4 보드 USB-C 전원 단자", "와고 C (빨강)",
+                "ㄱ자 USB-C ↔ 나선 2가닥 20 cm. 빨강은 C9에서 끝을 테이프로 감싸 빼 두고, C15에서 벅 출력을 잰 뒤 와고 C에 꽂음"),
     "pw_usbcg": ("U2(−)", "CM4 보드 USB-C 전원 단자", "와고 D (검정)", "ㄱ자 USB-C ↔ 나선 2가닥 20 cm"),
     "pw_cap": ("C1(+)", "콘덴서 + 다리", "와고 A (B 쪽 끝 구멍)",
                "콘덴서 다리 그대로(자르지 않음). 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 와고에 들어가는 끝 11 mm만 드러냄"),
     "pw_capg": ("C1(−)", "콘덴서 − 다리 (띠 무늬)", "와고 B (A 쪽 끝 구멍)",
                 "콘덴서 다리 그대로(자르지 않음). + 다리와 같은 피복 관을 씌워 끝 11 mm만 드러냄"),
-    "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
+    "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)",
+              "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선. 와고 C 쪽 끝은 테이프로 감싸 빼 두고, C15에서 벅 출력을 잰 뒤 꽂음"),
     "pw_xhg": ("X1(−)", "와고 D", "SP16T XH 전원 단자 (검정)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "x9v": ("P2", "와고 A", "속 빈 축을 지나 받침으로", "빨강 실리콘선 22 AWG 65 cm, '15V' 이름표"),
     "xgnd": ("P3", "와고 B (남은 구멍)", "속 빈 축을 지나 받침으로", "검정 실리콘선 22 AWG 50 cm"),
@@ -246,6 +252,7 @@ SEG_TEXT = {
 LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
 LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기",   # lift_to of a group: named by its first part
              "B2_deck_towers": "덮개판(B2)"}
+LIFT_DOWN = {"H3_sp16t_bridge": "내려 다시 걸기"}                      # 12-22: ... and what going back down to 0 means for it
 # 12-16: the 6 wires from the head are laid part by part (make_assembly_video.build, base_wire): what laying each part means.
 # {label} {a} {b}: the wire's own words (assembly_tables.build_info)
 # ... and the ends of each part, named in the viewer while the part is laid (None: the wire's own end, WIRES above)
@@ -268,9 +275,13 @@ VARIANT_TEXT = {
 # 12-21: a wire that is laid in one step while the plug on its first end waits for a later one (scene name + "_loose"):
 # the step where that plug is put on, and the words that say so.  The motor cable goes out through the hollow shaft in C14,
 # and its 4-pin plug goes onto the TMC2209 only after the first power test (C15).  {label} {a} {b}: the wire's own words
-LOOSE_STEP = {"xmot0": "C15", "xmot1": "C15", "xmot2": "C15", "xmot3": "C15"}
+LOOSE_STEP = {"xmot0": "C15", "xmot1": "C15", "xmot2": "C15", "xmot3": "C15", "pw_xh": "C15"}
+# 12-22: ... and where that end will go, in a word (X1(+) waits for the buck output to be measured, hardware/조립_순서.md C9)
+LOOSE_AT = {"xmot0": "TMC", "xmot1": "TMC", "xmot2": "TMC", "xmot3": "TMC", "pw_xh": "와고 C"}
+# 12-22: a wire whose second end waits wrapped in tape (name_park: U2(+), C9): the step in which that end is plugged
+TAPED_STEP = {"pw_usbc": "C15"}
 LOOSE_TEXT = {
-    "row": "{label} → {b} · TMC에는 {step}에서",                       # the list on the right of the step
+    "row": "{label} → {b} · {at}에는 {step}에서",                      # the list on the right of the step
     "chip": "{label} · {b}  (다른 끝 {a}: {step}에서)",                 # the wire being laid, under the title
     "end": "{a} · 아직 안 꽂음 ({step}에서)",                           # the label on the end that waits
     "act": "{label} · {b} ({a}에는 아직 꽂지 않음, {step}에서 꽂음)",    # the viewer's line for laying it

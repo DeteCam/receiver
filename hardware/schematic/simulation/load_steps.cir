@@ -1,0 +1,55 @@
+* DeteCam receiver, 15 V side under load: capture only, then motor current step (20-30 ms), full CM4 board load (from 41 ms),
+* both together (50-58 ms, the worst case of the power budget).
+* Calculated model, not a measurement. Wire values are from hardware/배선표.md, loads from ../power_budget.py;
+* values marked (assumed) are not in any document. Switch-on is in switch_on_inrush.cir, not here.
+* Run:  ngspice -b load_steps.cir     (writes load_steps.txt in the current folder)
+
+* --- source: power bank (USB PD 15 V) + P1 cable + PD trigger, seen as 15 V behind a resistance
+Vsrc  src 0   DC 15
+Rsrc  src pd  0.15                 ; power bank + P1 + trigger output resistance (assumed)
+* --- power switch S1 (KCD-101A, closed) and its leads SW2 + SW1 (taken as 22 AWG, about 25 cm, 0.053 ohm/m)
+Rs1   pd  sw  0.02                 ; contact 20 mohm (assumed)
+Rsw   sw  e   0.013
+* --- P2 red 22 AWG 65 cm (Wago E -> Wago A), P3 black 22 AWG 50 cm (PD trigger OUT- -> Wago B)
+Rp2   e   a1  0.0344
+Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed, about 1 uH per metre of pair)
+Rp3   b   0   0.0265
+* --- C1 100 uF 35 V electrolytic between Wago A and B
+Rc1   a   c1  0.5                  ; ESR (assumed, general-purpose part)
+Cc1   c1  b   100u
+* --- buck 15 -> 5 V 5 A: input leads P5, input capacitor, constant-power input
+Rp5   a   bk  0.02                 ; both leads together (assumed)
+Rcb   bk  cb  0.15                 ; ESR (assumed)
+Ccb   cb  b   220u                 ; input capacitor (assumed, not in the seller's text)
+* input power in W: capture only (5 V x 1.59 A / 0.90 = 8.83 W), then the worst case (5 V x 2.80 A / 0.85 = 16.47 W)
+Vpw   pw  0   PWL(0 8.83 40m 8.83 41m 16.47)
+Bbuck bk  b   I = V(pw) / max(V(bk,b), 6)
+* --- TMC2209 VM: L1 + L2 (dupont, taken as 28 AWG, 20 cm each, 0.213 ohm/m), board capacitor, motor current step
+Rl1   a   vm1 0.0426
+Ll12  vm1 vm  0.2u                 ; loop inductance of L1 + L2 (assumed)
+Rl2   gm  b   0.0426
+Rcv   vm  cv  0.02
+Ccv   cv  gm  4.7u                 ; capacitor on the driver board (assumed)
+Imot  vm  gm  PWL(0 0.01 20m 0.01 20.01m 1.03 30m 1.03 30.01m 0.01 50m 0.01 50.01m 1.03 58m 1.03 58.01m 0.01)   ; at most about 1.03 A at Vref 0.73 V
+
+.tran 2u 60m 0 5u
+.control
+run
+let v_wago_ab = v(a) - v(b)
+let v_tmc_vm = v(vm) - v(gm)
+let v_buck_in = v(bk) - v(b)
+let i_15v = -i(vsrc)
+meas tran v_ab_capture avg v_wago_ab from=10m to=19m
+meas tran i_capture avg i_15v from=10m to=19m
+meas tran vm_min_motor min v_tmc_vm from=20m to=30m
+meas tran v_ab_motor avg v_wago_ab from=28m to=30m
+meas tran v_ab_cm4 avg v_wago_ab from=46m to=49m
+meas tran i_cm4 avg i_15v from=46m to=49m
+meas tran v_ab_both avg v_wago_ab from=55m to=57m
+meas tran vm_both avg v_tmc_vm from=55m to=57m
+meas tran vm_min_both min v_tmc_vm from=50m to=58m
+meas tran i_both avg i_15v from=55m to=57m
+set wr_singlescale
+wrdata load_steps.txt v_wago_ab v_tmc_vm v_buck_in i_15v
+.endc
+.end

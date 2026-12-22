@@ -1,0 +1,67 @@
+* DeteCam receiver: what happens in the first milliseconds after the power switch closes.
+* The power bank is a 15 V source that cannot give more than ilim, with an output capacitor csrc. The 15 V then goes through
+* the P1 cable and the PD trigger (rcable), the switch (rsw) and the wires into the empty capacitors of the head box.
+* Calculated model, not a measurement. None of the .param values below is known for the bought parts: they are assumptions,
+* and run_power_simulation.py runs this file for a mild, a middle and a harsh set of them. The values here are the middle set.
+* Run:  ngspice -b switch_on_inrush.cir     (writes switch_on_inrush.txt in the current folder)
+
+.param ilim=4          ; most current the power bank's converter gives (assumed; the seller's text says 15 V x 3 A)
+.param rreg=0.05       ; output resistance of the converter while it is not limiting (assumed)
+.param csrc=100u       ; output capacitor of the power bank (assumed)
+.param esrsrc=0.03     ; its ESR (assumed)
+.param rcable=0.2      ; P1 cable both ways + 4 plug contacts + PD trigger switch (assumed)
+.param rsw=0.03        ; contact of the rocker switch S1 (assumed)
+.param esrc1=0.5       ; ESR of C1, 100 uF 35 V general-purpose electrolytic (assumed)
+.param cbuck=220u      ; input capacitor of the buck module (assumed, not in the seller's text)
+.param esrbuck=0.15    ; its ESR (assumed)
+.param ctmc=4.7u       ; capacitor on the MKS TMC2209 board (assumed)
+
+* --- power bank: 15 V behind rreg, never more than ilim, output capacitor csrc
+Bsrc  0   vb0 I = min({ilim}, max(0, (15 - V(vb)) / {rreg}))
+Vib   vb0 vb  0                    ; 0 V source that measures the power bank's current
+Csrc  vb  cs  {csrc} IC=15
+Rcs   cs  0   {esrsrc}
+* --- P1 cable and PD trigger
+Rcab  vb  pd  {rcable}
+* --- power switch S1 closes at 1 ms; its leads SW2 + SW1 (taken as 22 AWG, about 25 cm)
+Vctl  ctl 0   PWL(0 0 1m 0 1.001m 1)
+S1    pd  sw  ctl 0 SWMOD
+.model SWMOD SW(Ron={rsw} Roff=10Meg Vt=0.5 Vh=0.1)
+Rsw   sw  e   0.013
+* --- P2 red 22 AWG 65 cm, P3 black 22 AWG 50 cm (hardware/배선표.md section 3)
+Rp2   e   a1  0.0344
+Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed)
+Rp3   b   0   0.0265
+* --- C1 100 uF between Wago A and B
+Rc1   a   c1  {esrc1}
+Cc1   c1  b   100u IC=0
+* --- buck input: leads P5 and the input capacitor (the converter itself is not started in this model)
+Rp5   a   bk  0.02
+Rcb   bk  cb  {esrbuck}
+Ccb   cb  b   {cbuck} IC=0
+* --- TMC2209 VM: L1 + L2 and the board capacitor
+Rl1   a   vm1 0.0426
+Ll12  vm1 vm  0.2u
+Rl2   gm  b   0.0426
+Rcv   vm  cv  0.02
+Ccv   cv  gm  {ctmc} IC=0
+
+.tran 0.5u 13m 0 1u uic
+.control
+run
+let v_bank = v(vb)
+let v_trigger = v(pd)
+let v_wago_ab = v(a) - v(b)
+let v_tmc_vm = v(vm) - v(gm)
+let i_switch = (v(sw) - v(e)) / 0.013
+let i_bank = i(vib)
+let slope_vm = deriv(v_tmc_vm) * 1e-6
+meas tran i_switch_peak max i_switch from=1m to=13m
+meas tran v_bank_min min v_bank from=1m to=13m
+meas tran v_trigger_min min v_trigger from=1m to=13m
+meas tran slope_vm_max max slope_vm from=1m to=13m
+meas tran t_ab_14v when v_wago_ab=14 rise=1
+set wr_singlescale
+wrdata switch_on_inrush.txt v_bank v_trigger v_wago_ab v_tmc_vm i_switch i_bank slope_vm
+.endc
+.end

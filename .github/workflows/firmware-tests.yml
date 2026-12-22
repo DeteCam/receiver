@@ -1,0 +1,62 @@
+name: firmware-tests
+# Pico 펌웨어를 빌드하고, 스위치 표가 배선표와 같은지와 안전 규칙을 에뮬레이터에서 시험한다. firmware/나 배선표가 바뀔 때만 돈다
+on:
+  pull_request:
+    paths: ['firmware/**', 'hardware/배선표.md', '.github/workflows/firmware-tests.yml']
+  push:
+    branches: [main]
+    paths: ['firmware/**', 'hardware/배선표.md', '.github/workflows/firmware-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04          # 컴파일러 판이 바뀌지 않게 정해 둔다(gcc-arm-none-eabi 13.2)
+    timeout-minutes: 30
+    env:
+      PICO_SDK_VERSION: 2.3.1
+      PICO_SDK_PATH: ${{ github.workspace }}/../pico-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: 컴파일러 설치
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends cmake ninja-build gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Pico SDK 받기
+        run: |
+          git clone -q --depth 1 --branch "$PICO_SDK_VERSION" https://github.com/raspberrypi/pico-sdk "$PICO_SDK_PATH"
+          git -C "$PICO_SDK_PATH" submodule update -q --init --depth 1 lib/tinyusb
+      - name: 펌웨어 빌드
+        working-directory: firmware
+        run: |
+          cmake -S pico_head -B pico_head/build -G Ninja
+          cmake --build pico_head/build
+          ls -l pico_head/build/detecam_head.uf2
+          md5sum pico_head/build/detecam_head.uf2
+      - name: 에뮬레이터 준비
+        working-directory: firmware/tests/emulator
+        run: |
+          npm install --no-audit --no-fund
+          version=$(node -p "JSON.parse(fs.readFileSync('package.json')).dependencies.rp2040js")
+          curl -fsSO "https://raw.githubusercontent.com/wokwi/rp2040js/v$version/demo/bootrom.ts"
+          echo "99f8a1f813ce3aa9415884de3fb6c5b962d3c6fa0394b05413ad3c7b3c39ec62  bootrom.ts" | sha256sum -c
+      - name: 에뮬레이터 시험
+        working-directory: firmware/tests/emulator
+        run: node --test
+      - name: 표와 통신 모듈 시험
+        working-directory: firmware
+        run: |
+          pip install -q pyserial==3.5
+          python -m unittest discover -v tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: detecam_head
+          path: firmware/pico_head/build/detecam_head.uf2

@@ -1480,6 +1480,8 @@ V_DONE = fit_view(ring((3.0, 25.0), 147.0, RX_LO[2], RX_HI[2]), 32, 20, (40, 92,
 V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX + 3.0, 100.0, Z_TOP + 4.0)), 10, 45,
                   (40, 92, 935, 490))                                       # C15: power bank, PD trigger and the open box in one picture
 V_RING = cam((0, 0, 0), 28, 26, 440)
+V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 553))   # 12-22, B1: all 17 fins over the caption of three lines
+V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # 12-22, B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_CARRIER = cam((6, -46, -132), 125, 62, 270)
@@ -1492,20 +1494,32 @@ V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # 12-19: hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)
+V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + 70.0), (P.LID_SX, P.LID_SY, Z_TOP + 70.0)) + ring((0.0, 0.0), 70.0, 85.0, 132.0), 30, 24)
+#          12-22, D9: the lifted lid up to the fins of the upper plate and the screws above it (before, the upper plate was behind the title)
 V_COVER = fit_view(corners((-74.5, -79.2, Z_TOP - 26.0), (74.5, 79.2, 61.2)), 30, 24, (40, 92, 1240, 560))
 #          12-22, G2: the head cover (bounds read from the scene) and the top of the box, so that the lid corners with N1 are over the caption
 V_TOPC = cam((-20, -10, 15), 25, 52, 390)
 V_TOPC2 = cam((-20, -10, 95), 20, 60, 380)
-V_BASE = cam((0, 25, -190), 35, 42, 560)
+V_TRAY = fit_view(corners((-80.0, -94.0, P.PL_Z0 - 12.0), (82.0, 143.5, P.PL_Z0 + 37.5)), 35, 42, (40, 92, 940, 585))
+#          12-22, E1: the whole tray and the feet under it, left of the card of the parts
+#          (before, with cam((0, 25, -190), 35, 42, 560) for E1 and E7, the caption hid the near corner and a foot)
+V_DECKON = fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, -93.6)), 35, 42)
+#          12-22, E7: the tray with the deck and its towers laid on it (before, the caption hid the near corner)
 V_BASEL = fit_view(corners((-45.0, -155.6, P.PL_Z0), (45.0, 29.4, P.PL_Z0 + 45.0)), -40, 30, (40, 100, 1240, 545))
 #          12-22, F10: the power bank in its place, the way in and the door taken off, all over the caption (before, the caption hid the bank)
 V_BASER = cam((0, 110, -150), 50, 26, 460)
+V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P.CORD_R, P.PUL_Y, -172.0)], 50, 26, (240, 92, 1240, 488))
+#          12-22, F7: the gearbox and the motor from where they start (140 mm out) to their place, over the legend of the wire colours
+#          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
+#          (before, with V_BASER, the lower end of the motor and its connector were behind the legend and the caption)
 V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # 12-02: front strip (PD trigger, switch, WAGO E)
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
 V_WALL = cam((-60, 25, -140), 38, 12, 1080)
 V_PRINT = cam((210, 150, 0), 30, 55, 900)
 V_RINGLOW = cam((20, 0, 14), 25, -32, 330)                   # 12-02 night: twist ring seen from below
 V_LIDLOW = cam((0, 0, -32), 30, -28, 440)                    # lid underside (lid group lifted 70 mm)
+V_LEGS = fit_view(corners((-67.5, -78.8, Z_TOP + 67.0), (67.5, 78.8, Z_TOP + 70.0)) + ring((0.0, 0.0), 32.0, Z_TOP + 40.0, 108.0), 30, -28)
+#          12-22, D1: from below as before, but the three legs up to their heads and the screws that come from below (before, the heads were out of the picture)
 V_MARK = cam((65, 12, -218), 0, 8, 340)                       # front face of the base, AR marker cards
 
 
@@ -1690,7 +1704,7 @@ STEPS = [
       ops=[("show_final", None)]),
     S("A1", "A. 출력 부품 (PLA)", "Bambu Studio에서 판별로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hardware/cad/stl). 판 12개 모두 텍스처 PEI 판에서 뽑습니다. 날개는 필름 붙일 면이 위로 오게 눕혀 그 윗면을 다림질합니다.", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
-    S("B1", "B1. 날개의 다림질한 윗면에 필름 17장 붙이기", "필름은 날개를 출력할 때 맨 위에 있던 면(다림질한 매끈한 면, 설치하면 위를 보는 면)에 붙입니다. 텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 필름 자리(작은 홈 네 곳 사이 9 × 35 mm)를 알코올(IPA)로 닦고 말린 뒤, 필름 모서리를 홈 네 곳에 맞추고 케이블은 고리 안쪽으로, 30초씩 눌러 줍니다.", 10.0, V_RING,
+    S("B1", "B1. 날개의 다림질한 윗면에 필름 17장 붙이기", "필름은 날개를 출력할 때 맨 위에 있던 면(다림질한 매끈한 면, 설치하면 위를 보는 면)에 붙입니다. 텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 필름 자리(작은 홈 네 곳 사이 9 × 35 mm)를 알코올(IPA)로 닦고 말린 뒤, 필름 모서리를 홈 네 곳에 맞추고 케이블은 고리 안쪽으로, 30초씩 눌러 줍니다.", 10.0, V_FINS,
       ops=[("show", FINS)] + [("fly", f, (0, 0, 25), 0.4 + 0.35 * i, 0.9 + 0.35 * i) for i, f in enumerate(FILMS)]),
     S("B2", "B2. 위 판에 잠금 고리 매달기 · N5 (M3 × 10 나일론) 3개", "위 판(H9) 아래 기둥 3개의 홈에 나일론 너트를 넣고, 잠금 고리(H17)를 아래에 대어 N5를 2~3바퀴만 넣습니다. 고리는 위에서 볼 때 반시계 방향 끝(연 자리)에 둡니다.", 8.0, V_RING,
       ops=[("hide", FINS + FILMS), ("fly", "H9_plate_upper", (0, 0, 60), 0.2, 1.4), ("ring_set", "H17_lock_ring_upper", TW),
@@ -1702,7 +1716,7 @@ STEPS = [
     S("B4", "B4. 위 고리 잠그기 (시계 방향) · N5 조이기", "판을 잡고 잠금 고리를 위에서 볼 때 시계 방향으로 끝까지 돌립니다(핀 자리에서 4.6 mm). 핀 8개가 날개 꼬리의 비스듬한 구멍에 들어갑니다. 판을 기울여 N5 3개를 조입니다.", 7.0, V_RINGLOW,
       ops=[("ring_turn", "H17_lock_ring_upper", TW, 0.0, 0.5, 3.0)] + [("screw_part", n, 3.4 + 1.1 * i, 4.3 + 1.1 * i, 1.0, 0.35) for i, n in enumerate(N5U)],
       labels=[("핀 → 날개 꼬리 구멍", (59.5, -16.0, 21.6))]),
-    S("B5", "B5. 아래 판도 같게 (반시계 방향으로 잠금)", "아래 판(H16)에 잠금 고리(H18)를 매달아 시계 방향 끝에 열어 두고, 아래 날개 8장(꼬리 모서리가 잘린 것)을 위에서 끼운 뒤 반시계 방향으로 돌려 잠그고 N5 3개를 조입니다.", 9.0, V_RING,
+    S("B5", "B5. 아래 판도 같게 (반시계 방향으로 잠금)", "아래 판(H16)에 잠금 고리(H18)를 매달아 시계 방향 끝에 열어 두고, 아래 날개 8장(꼬리 모서리가 잘린 것)을 위에서 끼운 뒤 반시계 방향으로 돌려 잠그고 N5 3개를 조입니다.", 9.0, V_RING5,
       ops=[("fly", "H16_plate_lower", (0, 0, -60), 0.2, 1.2), ("ring_set", "H18_lock_ring_lower", -TW),
            ("fly", "H18_lock_ring_lower", (0, 0, -50), 1.0, 2.0)] + nuts("N5ln", 3, 2.0, 2.6, (40, 0, 0))
       + [("screw_part", n, 2.6 + 0.3 * i, 3.0 + 0.3 * i, 0.35) for i, n in enumerate(N5L)] + fin_fly(FINS_LO, 3.6, 0.35)
@@ -1774,7 +1788,7 @@ STEPS = [
            ("show_at", XMOT, 6.2), ("fly", "motor_plug_tmc", (0, 0, 10), 6.2, 7.0)],     # 12-21: the plug goes on after the test
       note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
             "→ 끄고 모터 선 꽂기"]),
-    S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LIDLOW,
+    S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LEGS,
       ops=[("hide", ["test_bank", "test_pd", "test_9v"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], 70.0),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.2)] + [("fly", n, (0, 0, 120), 1.3 + 0.4 * i, 2.1 + 0.4 * i) for i, n in enumerate(POSTS)]
       + nuts("N4fn", 3, 2.9, 3.6, (12, 0, 0)) + screws("N4f", 3, 3.8, 6.6)),
@@ -1799,7 +1813,7 @@ STEPS = [
       ops=[("lift", ["H15_centre_strip", "H10_fin_16", "film_16", "ufl_16", "N6", "N6n"], 70.0),
            ("show_fly", ["H15_centre_strip"], (0, 0, 120), 0.3, 1.6), ("show_fly", ["H10_fin_16", "film_16"], (0, 0, 60), 1.8, 3.0),
            ("screw", "N6", 3.3, 4.8), ("fly", "N6n", (14, 0, 0), 4.9, 5.6)] + grow(["ufl_16"], 5.8, 7.3)),
-    S("D9", "D9. 위 고리 판(날개 · 고리 달린 것) 얹기 · N4 3개", "다리 머리의 홈에 나일론 너트를 넣고, B4에서 만든 위 판을 다리 윗끝과 레일 윗 돌기에 맞춰 얹은 뒤 판 위에서 접시머리 나사 3개를 조입니다.", 7.0, V_LID,
+    S("D9", "D9. 위 고리 판(날개 · 고리 달린 것) 얹기 · N4 3개", "다리 머리의 홈에 나일론 너트를 넣고, B4에서 만든 위 판을 다리 윗끝과 레일 윗 돌기에 맞춰 얹은 뒤 판 위에서 접시머리 나사 3개를 조입니다.", 7.0, V_LIDTOP,
       ops=[("lift", UP_SET + [f"N4h_{i}" for i in range(3)] + [f"N4hn_{i}" for i in range(3)], 70.0),
            ("show_fly", UP_SET, (0, 0, 120), 0.3, 2.8)] + nuts("N4hn", 3, 3.0, 3.8, (12, 0, 0)) + screws("N4h", 3, 4.0, 6.8)),
     *wire_steps(0),
@@ -1825,7 +1839,7 @@ STEPS = [
               ("선반을 방 쪽으로 3.5 mm 밀어 턱에 놓고 뒤로 밀어 걸기", ("on", "H3_sp16t_bridge", (-37.0, -30.0, Z_SHELF + 8.0)), dict(t0=2.4, t1=4.1)),
               ("선이 끼지 않았는지 보며 뚜껑 닫기", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=4.2, t1=5.7)),
               ("N1 4개 (M3 × 15 나일론)", (-P.LID_SX, -P.LID_SY, Z_TOP + 2.0), dict(t0=5.8))]),
-    S("E1", "E1. 받침 통 · 고무발 4개(S9) · 너트 6개", "안쪽 고무발 자리 육각 홈에 M3 너트를 넣고, 바닥에서 고무발을 S9(M3 × 12)로 조입니다. 안쪽 기둥 6개의 옆 홈에 M3 너트(S6용)를 넣습니다.", 8.0, V_BASE,
+    S("E1", "E1. 받침 통 · 고무발 4개(S9) · 너트 6개", "안쪽 고무발 자리 육각 홈에 M3 너트를 넣고, 바닥에서 고무발을 S9(M3 × 12)로 조입니다. 안쪽 기둥 6개의 옆 홈에 M3 너트(S6용)를 넣습니다.", 8.0, V_TRAY,
       ops=[("away_head", 260.0), ("fly", "B1_plinth_tray", (0, 0, -60), 0.2, 1.2)] + nuts("S9n", 4, 1.3, 2.3, (0, 0, 25))
       + [("fly", "feet", (0, 0, -25), 2.4, 3.2)] + screws("S9", 4, 3.3, 5.3) + nuts("S6n", 6, 5.4, 7.8, (0, 0, 25))),
     S("E2", "E2. PD 트리거(15 V) · 케이블 타이 · USB-C 케이블(P1)", "딥 스위치를 15 V로 맞춥니다. 트리거를 앞쪽 칸의 낮은 벽 둘 사이에 USB-C가 배터리 문 쪽을 보게 놓고, 케이블 타이를 벽 홈과 바닥 타이 길로 지나게 해 한 바퀴 감아 조입니다. P1의 곧은 플러그를 꽂고 선을 배터리 칸 문 쪽 홈으로 넘깁니다.", 6.0, V_STRIP,
@@ -1855,7 +1869,7 @@ STEPS = [
                dict(base=True, t0=2.4, t1=4.4)),
               ("모터 칸: 방 쪽 · 벽 쪽 틈 2 mm", ("on", "B2_deck_towers", (-23.0, 112.0, -186.0)), dict(base=True, t0=3.0, t1=4.4, side="left"))],
       note=[(2.8, "✓ 돌기 앞에서 멈춤"), (3.6, "✓ 커넥터 방향 적기")]),
-    S("E7", "E7. 덮개판을 얹어 보기만 (S6은 아직)", "덮개판을 받침 통에 얹어 나사 자리 6곳이 맞는지 보고 다시 듭니다. 덮개판은 막힌 판이라 조이고 나면 받침 안에 손이 닿지 않으므로, 받침 안 선을 잇고 전압을 잰 뒤(F2 · F3)에 S6을 조입니다.", 6.0, V_BASE,
+    S("E7", "E7. 덮개판을 얹어 보기만 (S6은 아직)", "덮개판을 받침 통에 얹어 나사 자리 6곳이 맞는지 보고 다시 듭니다. 덮개판은 막힌 판이라 조이고 나면 받침 안에 손이 닿지 않으므로, 받침 안 선을 잇고 전압을 잰 뒤(F2 · F3)에 S6을 조입니다.", 6.0, V_DECKON,
       ops=[("lift_to", DECK_SET, DECK_UP, 0.0, 0.4, 2.0), ("lift_to_at", DECK_SET, 0.0, DECK_UP, 3.6, 5.2)],
       labels=[("나사 자리 6곳이 맞는지", (P.BOSS_PTS[1][0], P.BOSS_PTS[1][1], P.DECK_Z1), dict(base=True, t0=2.0, t1=3.6))]),
     S("E8", "E8. 줄 · 도르래 2개 · 스프링 · 배터리 틀(B6)", "덮개판을 덮기 전에 넣습니다. 배터리 칸 끝 벽 바깥에 623VV를 세워 S11(M3 × 12 접시머리)로, 뒤쪽 띠 기둥 위에 623VV를 눕혀 평와셔와 S12(M3 × 10)로 답니다. 스프링 먼 고리를 고정 블록 첫째 구멍에 큰 와셔와 S13(M3 × 10)으로 조이고, PE 4호 줄을 가까운 고리에 묶어 도르래 2 뒤 · 도르래 1 밑으로 감아 올린 뒤 끝을 받침 벽에 집게로 물려 둡니다. 배터리 틀을 칸에 넣습니다.", 15.5,
@@ -1894,7 +1908,8 @@ STEPS = [
               ("묶음 자리 2: 남는 길이를 감아 묶기", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=12.8, side="left"))],
       note=[(4.0, "✓ P3 → PD −"), (5.5, "✓ P2 → 와고 E"), (6.6, "✓ SW1 → 와고 E"), (8.2, "✓ SW2 → PD +"), (13.4, "✓ 모터 선 묶음 2곳")]),
     S("F3", "F3. 전압 재기 · 줄 끝 위로 · 덮개판 덮고 S6 6개", "보조배터리를 문 쪽에서 배터리 틀 안으로 잠시 밀어 넣고 P1을 꽂습니다. 스위치를 끈 채(O) 와고 E와 PD 트리거 출력 − 사이가 0 V인지, 켜면(I) 14.3~15.7 V인지 잽니다. 끄고 P1과 배터리를 뺀 뒤, 집게에서 푼 줄 끝을 덮개판 모터 칸의 뒤쪽 가장자리로 밑에서 위로 꿰면서 덮개판을 덮고, 줄 끝을 탑 위에 다시 물려 둡니다. S6(M3 × 12 접시머리) 6개로 조입니다.", 12.5,
-      cam((10, 25, -218), 160, 60, 540),
+      fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, P.DECK_Z1)) + [(-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0)], 160, 60, (40, 92, 940, 520)),
+      # 12-22: the whole deck with its six S6 and the clip on the tower, left of the list and over the caption of four lines (before: cam((10, 25, -218), 160, 60, 540), one S6 behind the caption)
       ops=[("fly", "bank", (0, -200, 0), 0.3, 1.5), ("fly", "bank_label", (0, -200, 0), 0.3, 1.5),
            ("fly_out", "bank", (0, -200, 0), 3.6, 4.4), ("fly_out", "bank_label", (0, -200, 0), 3.6, 4.4),
            ("deck_turn", DECK_SET, DECK_TURN, 0.0, 4.6, 6.2, "덮개판을 받침 통에 내려 덮기(줄 끝은 모터 칸 뒤쪽 가장자리로 위로 꿰기)"),
@@ -1932,7 +1947,7 @@ STEPS = [
       + [("opacity", "B2_deck_towers", 0.35), ("opacity", "B1_plinth_tray", 0.55)],
       labels=[("모터 커넥터(탑 덮개 쪽)", (0.0, 277.0, -196.0), dict(base=True, t0=1.6)),
               ("모터 선 끝: 탑 덮개 자리 앞", (0.0, 139.5, P.DECK_Z0 - 6.0), dict(base=True, t0=2.2))]),
-    S("F7", "F7. 감속기 · 모터 밀어 넣기 · 모터 선 꽂기", "열린 쪽에서 밀어 넣습니다(모터는 아래 모터 칸으로). 넣는 동안 탑 위에 물려 둔 줄을 살짝 당겨 칸 끝 벽에 붙여 둡니다(모터와 약 2 mm). 칸 옆벽의 눌림 돌기(양쪽 2줄씩)부터는 감속기를 벽에 나란히 대고 단단히 밉니다. 출력축이 탑 벽 축받이(8.2 mm)를 지나면 머리를 천천히 앞뒤로 돌려 D축 평면을 허브 구멍에 맞춥니다. 모터 선이 끼지 않는지 보고, 다 넣은 뒤 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 선을 모터에 꽂습니다.", 10.0, V_BASER,
+    S("F7", "F7. 감속기 · 모터 밀어 넣기 · 모터 선 꽂기", "열린 쪽에서 밀어 넣습니다(모터는 아래 모터 칸으로). 넣는 동안 탑 위에 물려 둔 줄을 살짝 당겨 칸 끝 벽에 붙여 둡니다(모터와 약 2 mm). 칸 옆벽의 눌림 돌기(양쪽 2줄씩)부터는 감속기를 벽에 나란히 대고 단단히 밉니다. 출력축이 탑 벽 축받이(8.2 mm)를 지나면 머리를 천천히 앞뒤로 돌려 D축 평면을 허브 구멍에 맞춥니다. 모터 선이 끼지 않는지 보고, 다 넣은 뒤 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 선을 모터에 꽂습니다.", 10.0, V_DRIVEIN,
       ops=[("slide_drive", 140.0, 0.3, 6.0)] + grow(BW_END, 6.4, 8.0),
       labels=[("눌림 돌기(양쪽 2줄씩)", (P.GB_POCKET_X - P.GB_RIB_H, 110.0, P.GB_RIB_Z[0]), dict(base=True, t0=3.0, t1=6.4)),
               ("축받이 8.2 mm", (0.0, 90.5, ZP - 4.1), dict(base=True, t0=4.6, t1=8.0, side="left")),

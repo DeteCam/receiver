@@ -24,10 +24,11 @@ SIMULATED = "계산값 (ngspice) · 어림 모델 · 실물로 잰 값이 아니
 
 # Switch-on: three sets of assumptions. None of these values is known for the bought parts.
 # ilim A, csrc F, rcable ohm, rsw ohm, esrc1 ohm, cbuck F, esrbuck ohm, ctmc F
+# ctmc is the same in all three sets: 100 nF + 100 nF + 1 uF on VM in the MKS TMC2209 V2.0_001 schematic (C3, C5, C7).
 INRUSH_CASES = [
-    ("순한 쪽", BLUE, dict(ilim=6, csrc="470u", esrsrc=0.03, rcable=0.35, rsw=0.05, esrc1=1.5, cbuck="47u", esrbuck=0.5, ctmc="0.1u")),
-    ("가운데", ORANGE, dict(ilim=4, csrc="100u", esrsrc=0.03, rcable=0.2, rsw=0.03, esrc1=0.5, cbuck="220u", esrbuck=0.15, ctmc="4.7u")),
-    ("거친 쪽", AQUA, dict(ilim=3.3, csrc="22u", esrsrc=0.03, rcable=0.1, rsw=0.02, esrc1=0.2, cbuck="470u", esrbuck=0.05, ctmc="22u")),
+    ("순한 쪽", BLUE, dict(ilim=6, csrc="470u", esrsrc=0.03, rcable=0.35, rsw=0.05, esrc1=1.5, cbuck="47u", esrbuck=0.5, ctmc="1.2u")),
+    ("가운데", ORANGE, dict(ilim=4, csrc="100u", esrsrc=0.03, rcable=0.2, rsw=0.03, esrc1=0.5, cbuck="220u", esrbuck=0.15, ctmc="1.2u")),
+    ("거친 쪽", AQUA, dict(ilim=3.3, csrc="22u", esrsrc=0.03, rcable=0.1, rsw=0.02, esrc1=0.2, cbuck="470u", esrbuck=0.05, ctmc="1.2u")),
 ]
 IDEAL_SOURCE = dict(ilim=1000, rreg=0.001, csrc="10000u")      # what the earlier model assumed: a source without a limit
 

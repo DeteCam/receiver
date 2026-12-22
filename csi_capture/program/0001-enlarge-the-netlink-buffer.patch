@@ -1,0 +1,88 @@
+Subject: netlink: make room for bursts of CSI and count what gets lost
+
+VesperCSI asks for a receive buffer of 1 MB, but SO_RCVBUF ends at
+net.core.rmem_max (212992 bytes unless changed). When the buffer is full,
+the kernel drops the record without telling the driver, and it goes on
+dropping until the queue has been emptied (NETLINK_S_CONGESTED).
+
+Use SO_RCVBUFFORCE, which root may do, and NETLINK_NO_ENOBUFS, which drops
+only what does not fit. --netlink-buffer-instant-death needs the error, so
+with it the second change is left out. vespercsi_netlink_dropped() tells
+how many records the kernel dropped; the next patch prints it.
+
+Changed by the DeteCam project on 2026-12-23.
+Applies to https://github.com/technicaluserx/vespercsi
+        commit 707e6bcc59ae2a7e7b6b7b61db20fdd205902776 (1.0.0-alpha.83)
+License: GPL-3.0, like VesperCSI (by TechnicalUserX, a fork of FeitCSI by
+Miroslav Hutar).
+---
+diff --git a/src/vespercsi/netlink.c b/src/vespercsi/netlink.c
+index b07afc3..974bd9e 100644
+--- a/src/vespercsi/netlink.c
++++ b/src/vespercsi/netlink.c
+@@ -19,9 +19,20 @@ int vespercsi_netlink_init(vespercsi_netlink_t* netlink){
+ 
+     nl_socket_set_buffer_size(netlink->netlink_socket, 1000000, 1000000);
+ 
++    // The call above cannot go beyond net.core.rmem_max. Root can, and a burst of CSI needs the room.
++    int buffer_size = VESPERCSI_NETLINK_RECEIVE_BUFFER_SIZE;
++    if(setsockopt(nl_socket_get_fd(netlink->netlink_socket), SOL_SOCKET, SO_RCVBUFFORCE, &buffer_size, sizeof(buffer_size)) != 0){
++        LOG(WARN, "Netlink: receive buffer stays at the system limit: %s", strerror(errno));
++    }
++
+     int err = 1;
+     setsockopt(nl_socket_get_fd(netlink->netlink_socket), SOL_NETLINK, NETLINK_EXT_ACK, &err, sizeof(err));
+ 
++    // After one overflow the kernel drops every message until the queue is empty, unless this is set.
++    if(!vespercsi_options.netlink_buffer_instant_death){
++        setsockopt(nl_socket_get_fd(netlink->netlink_socket), SOL_NETLINK, NETLINK_NO_ENOBUFS, &err, sizeof(err));
++    }
++
+     netlink->nl80211_id = genl_ctrl_resolve(netlink->netlink_socket, "nl80211");
+ 
+     if(netlink->nl80211_id  < 0){
+@@ -229,6 +240,13 @@ int vespercsi_netlink_ack_handler(struct nl_msg *msg, void *arg){
+     return NL_STOP;
+ }
+ 
++uint32_t vespercsi_netlink_dropped(vespercsi_netlink_t* netlink){
++    uint32_t meminfo[SK_MEMINFO_VARS] = {0};
++    socklen_t length = sizeof(meminfo);
++    getsockopt(netlink->netlink_socket_fd, SOL_SOCKET, SO_MEMINFO, meminfo, &length);
++    return meminfo[SK_MEMINFO_DROPS];
++}
++
+ int vespercsi_netlink_destroy(vespercsi_netlink_t* netlink){
+     if(!netlink){
+         return VESPERCSI_FAIL;
+diff --git a/src/vespercsi/netlink.h b/src/vespercsi/netlink.h
+index 1691aa1..5b28bb3 100644
+--- a/src/vespercsi/netlink.h
++++ b/src/vespercsi/netlink.h
+@@ -13,12 +13,16 @@
+ #include <errno.h>
+ #include <linux/netlink.h>
+ #include <linux/nl80211.h>
++#include <linux/sock_diag.h>
+ #include <sys/ioctl.h>
++#include <sys/socket.h>
+ 
+ #define ARRAY_SIZE(array) (sizeof(array) / sizeof(array[0]))
+ 
+ #define ETH_ALEN 6
+ 
++#define VESPERCSI_NETLINK_RECEIVE_BUFFER_SIZE (8 * 1024 * 1024)
++
+ typedef struct vespercsi_netlink_t{
+     struct nl_sock*  netlink_socket;
+     int netlink_socket_fd;
+@@ -45,6 +49,9 @@ typedef struct vespercsi_netlink_command_t{
+ 
+ int vespercsi_netlink_init(vespercsi_netlink_t* netlink);
+ 
++// Number of messages the kernel dropped because the receive buffer was full
++uint32_t vespercsi_netlink_dropped(vespercsi_netlink_t* netlink);
++
+ int vespercsi_netlink_destroy(vespercsi_netlink_t* netlink);
+ 
+ int vespercsi_netlink_execute(vespercsi_netlink_t* netlink, vespercsi_netlink_command_t* command);

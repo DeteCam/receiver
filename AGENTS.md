@@ -35,5 +35,5 @@
 10. 폴더는 줄이지 않은 영어 소문자와 밑줄로 짓는다. 예: `localization_3d`.
 11. 사람이 읽는 문서와 그림은 내용을 그대로 말하는 한국어와 밑줄로 짓는다. 차례 번호는 두 자리다. 예: `01판_받침통`.
 12. 코드 이름은 영어로 짓는다. 실행하는 스크립트는 동사로, 가져다 쓰는 모듈은 명사로 시작한다. 예: `make_assembly_video.py`, `estimator_engine.py`.
-13. 커밋 범위는 맨 위 폴더 이름(`hardware`, `simulation`, `specs`, `firmware`)이다.
+13. 커밋 범위는 맨 위 폴더 이름(`hardware`, `simulation`, `specs`, `firmware`, `csi-capture`)이다. 범위에는 밑줄을 쓸 수 없어 붙임표로 적는다.
 14. 커밋과 PR에 AI 도구 흔적을 남기지 않는다.

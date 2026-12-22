@@ -59,7 +59,7 @@ def docs():
             raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
         keys.add(key)
         codes = re.findall(r"\b([HBWT]\d+[a-c]?)\b", r["올리는 부품"])        # 12-19 night: T1 (gap gauge, a tool)
-        plates.append(dict(key=key, name=r["판"], parts=codes, sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
+        plates.append(dict(key=key, name=r["판"], parts=codes, color=r["색(추천)"], sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
                            what=r["올리는 부품"]))
     return parts, screws, ports, plates
 

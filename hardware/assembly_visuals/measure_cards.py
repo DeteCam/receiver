@@ -162,7 +162,17 @@ def sections(M):
            "③ 기판 두께 1.6 mm(홈 높이 2.2 mm)",
            "④ 단자가 기판 끝에서 나온 길이 약 9.5 mm(추정)"],
           "04판 뚜껑(H2) 밑 홈 레일", "빡빡하면 홈 턱 밑을 줄로 다듬는다. 많이 다르면 홈을 고쳐 04판을 다시 만든다",
-          ctx=["H2_box_lid"], frame=["wilk1"], az=-58.0, el=30.0)]))
+          ctx=["H2_box_lid"], frame=["wilk1"], az=-58.0, el=30.0),
+        # 12-22: the XH power socket of the SP16T lies under splitter 2 when the lid is on (its place is read off the seller
+        # photo, make_assembly_video.XH_*): a side-entry socket 6.1 mm high passes, a top-entry one with its plug does not
+        C("sp16t_xh", "SP16T 전원 소켓 (XH)", ["sp16t", "sp16t_sma", "sp_pins"], [
+            D((xb1 - M.XH_IN, M.XH_Y - M.XH_W / 2.0, zt), (xb1 - M.XH_IN, M.XH_Y - M.XH_W / 2.0, zt + M.XH_H), "① 6.1", off=(6.0, -6.0, 0)),
+            D((xb1, -ys, zt), (xb1, M.XH_Y, zt), "② 약 20", off=(9.0, 0, 0))],
+          ["① 흰 소켓 높이 6.1 mm, 보드 옆(공통 포트 변 밖)으로 열린 형으로 봄(판매 사진 추정)",
+           "② 공통 포트 변, 속 빈 축 쪽 끝에서 약 20 mm(±2 mm 추정)",
+           "플러그를 꽂은 높이가 7 mm를 넘거나 위로 꽂는 형이면 뚜껑 밑 분배기 2에 닿음(설계 틈 2.0 mm, 계산값)"],
+          "04판 뚜껑(H2) 밑 분배기 2 자리", "04판을 뽑기 전에 분배기 2 자리를 다시 잡는다",
+          ctx=["H3_sp16t_bridge"], frame=["sp16t"], az=-38.0, el=42.0)]))
 
     # ---- M4: plate 02 (deck with the two towers, hub, trunnion)
     gy0, gy1 = P.GB_PLANE, P.GB_PLANE + 30.8

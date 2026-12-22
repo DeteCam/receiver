@@ -9,8 +9,8 @@ import web_viewer_notes as I
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.normpath(os.path.join(HERE, ".."))
 SCREW_RE = re.compile(r"((?:[NS]|BP)\d+b?)([cfshul]?)(n?)(?:_(\d+))?$")   # 12-19: S2b (second hub set screw), BP1..3 (ball plungers)
-VARIANT_RE = re.compile(r"_(park|up\d+|m\d+|lo|drop|tail|end)$")   # in-between shapes or parts of one wire: parked end, lifted
-                                                                    # shelf or lid; the 6 base wires laid part by part (E/F)
+VARIANT_RE = re.compile(r"_(park|loose|up\d+|m\d+|lo|drop|tail|end)$")   # in-between shapes or parts of one wire: parked
+                                                    # end, plug not on yet, lifted shelf or lid; the 6 base wires laid part by part (E/F)
 
 
 def base_name(n):

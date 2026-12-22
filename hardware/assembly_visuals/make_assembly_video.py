@@ -544,6 +544,14 @@ def sp_ports():
     return out
 
 
+# 12-22: the XH power socket of the SP16T as the seller photo shows it (the photo is not mirrored: its print reads RF1..RF4,
+# +5V, RFC): on the common-port long edge (+x), toward the RF1-RF4 short edge (-y), its body about 1 mm in from the board
+# edge, so it seems to open sideways (side entry).  Read off a 360 px photo: +-2 mm, to be checked on the board.
+# Body 7.4 x 9.2 x 6.1 mm, pins 2.5 mm apart (JST XH side-entry header, catalogue sizes)
+XH_Y, XH_W, XH_D, XH_H = -29.5, 7.4, 9.2, 6.1
+XH_IN = 1.0                                   # board edge -> mouth of the socket
+XH_AXIS = 3.0                                 # pin axis over the board top
+XH_PIN = {"pw_xh": XH_Y + 1.25, "pw_xhg": XH_Y - 1.25}     # the black wire is the outer one of the pair, so it takes the far pin
 YS, G = -11.25, (-45.0, -11.25)               # spine line and the bundle (as in hardware/cad/printed_parts.py)
 BUNDLE_HOLE = (-48.5, -41.5, -14.5, -8.0)     # bundle hole in the plates, the centre strip and the lid
 PMAP = [2, 6, 3, 12, 4, 9, 5, 13, 10, 15, 7, 11, 0, 14, 1, 8]     # element -> port index (simulation/results/cable_length_budget_XT40W40.txt)
@@ -949,11 +957,13 @@ def build():
     ports = sp_ports()
     xb0, xb1 = P.SP_X
     sp = [box(xb0, xb1, -P.SP_Y, P.SP_Y, zs, zs + 1.6), box(P.SP_HDR_X - 2.55, P.SP_HDR_X + 2.55, -10.3, 9.3, zs + 1.6, zs + 4.1),
-          box(xb1 - 12, xb1 - 4, 33, 39, zs + 1.6, zs + 7)]
+          box(xb1 - XH_IN - XH_D, xb1 - XH_IN, XH_Y - XH_W / 2, XH_Y + XH_W / 2, zs + 1.6, zs + 1.6 + XH_H),
+          box(xb1 - XH_IN - 0.4, xb1 - XH_IN + 0.05, XH_Y - 2.8, XH_Y + 2.8, zs + 1.6 + 0.9, zs + 1.6 + XH_H - 0.9)]
     sma = []
     for (p, d) in ports + [((xb1, 0.0), (1.0, 0.0))]:
         sma += sma_parts((p[0], p[1], zm), (d[0], d[1], 0.0), [(-2.0, P.SMA_JACK[1], P.SMA_JACK[2])], 10)
-    add("sp16t", painted((sp[0], PCB_LIGHT), (sp[1], BLACK), (sp[2], CONN_W)), PCB_LIGHT, group="head")   # header base, XH socket
+    add("sp16t", painted((sp[0], PCB_LIGHT), (sp[1], BLACK), (sp[2], CONN_W), (sp[3], DARK)), PCB_LIGHT,
+        group="head")                                          # header base, XH socket and its mouth (it opens toward +x)
     add("sp16t_sma", merge(*sma), GOLD, group="head", spec=0.6)
     add("sp_pins", merge(*[cyl(sp_pin(r, s) - [0, 0, 6.0], sp_pin(r, s), 0.32, 4) for r in range(1, 9) for s in "LR"]), GOLD, group="head")
     ad = []
@@ -1131,14 +1141,25 @@ def build():
         lx = cap0[0] + sg * CAP_PITCH / 2.0
         add_wire(nm, [(lx, cap0[1] + 0.5, cap0[2]), (lx, cap0[1] - 1.5, cap0[2]), (e[0], e[1] + 1.5, e[2]), e], WIRE["black"], 0.8, "head",
                  k=0.5, ends=bare)
-    xh = np.array([P.SP_X[1] - 8.0, 36.0, zs + 4.0])
-    for nm, w, k, c, dx, low in [("pw_xh", "C", 3, "red", 0.0, [fz(24.1, 15.0, 5.5), fz(25.5, 21.5, 11.0), fz(29.5, 30.0, 19.0)]),
-                                 ("pw_xhg", "D", 3, "black", 2.0, [fz(26.3, 21.8, 6.5), fz(28.6, 22.5, 11.5), fz(31.0, 28.0, 17.5)])]:
+    # 12-22: X1 to the XH socket of the SP16T at its seller-photo place (XH_Y): the red wire turns back over WAGO C (its
+    # ports face +y), the black one comes straight from WAGO D; both pass under the two wires to the TMC2209 and under
+    # attenuator 1, climb beside the +x edge of the shelf (clear of the shelf while it is lowered 3.5 mm further to +x, C10)
+    # over the tall sockets of the CM4 board, and the plug goes in sideways, toward -x
+    xz = zs + 1.6 + XH_AXIS
+    xm = P.SP_X[1] - XH_IN                                     # mouth of the socket
+    for nm, w, k, c, low, up, park in [
+            ("pw_xh", "C", 3, "red", [fz(24.3, 10.2, 7.5), fz(24.9, 7.4, 11.4), fz(26.5, 0.0, 13.2), fz(29.5, -8.0, 18.2)],
+             [(31.5, -14.5, -116.0), (31.8, -22.0, xz - 2.4), (29.3, -26.3, xz - 0.2)],
+             [(31.5, -14.5, -116.0), (32.2, -20.5, -110.0), (33.4, -23.5, -103.5)]),
+            ("pw_xhg", "D", 3, "black", [fz(25.6, 18.0, 4.3), fz(26.6, 12.0, 5.1), fz(27.7, 5.0, 9.2), fz(28.6, -1.0, 12.7), fz(31.3, -8.5, 18.2)],
+             [(33.2, -14.5, -116.0), (33.6, -23.0, xz - 2.4), (30.6, -29.2, xz - 0.2)],
+             [(33.2, -14.5, -116.0), (34.2, -20.0, -110.0), (35.6, -22.5, -103.5)])]:
         e = we(w, k)
         sg = P.WAGO_POS[w][2]
-        low = [e, e + [0, 3 * sg, 0.3]] + low                 # up from the WAGO row, under the two wires to the TMC2209
-        add_wire(nm, low + [[30 + dx, 44, -114], xh + [dx, 0, 7], xh + [dx, 0, 0]], WIRE[c], 0.7, "head", ends=("strip", "xh"))
-        add_wire(nm + "_park", low + [[30 + dx, 40, -110], [30 + dx, 44, -103]], WIRE[c], 0.7, "head", ends=("strip", "xh"))
+        low = [e, e + [0, 3 * sg, 0.3]] + low
+        y = XH_PIN[nm]
+        add_wire(nm, low + up + [(xm + 3.5, y, xz), (xm - 2.5, y, xz)], WIRE[c], 0.7, "head", ends=("strip", "xh"))
+        add_wire(nm + "_park", low + park, WIRE[c], 0.7, "head", ends=("strip", "xh"))
     # wires that cross the axis: inside the box (head) and in the base (static). 12-16: they leave the hollow trunnion
     # downward through the slot in its underside, inside the bearing (printed_parts.WIRE_SLOT_Y), straight into the tower
     # groove (before, the drawing took them out past the end of the trunnion, through the place of the groove cover B8)
@@ -1387,9 +1408,10 @@ def build():
     add_wire("lanyard", [(P.WALL_X + 7, yc, -118 + dz), (P.WALL_X + 9, yc, -95), (P.WALL_X + 2, yc, -40), (P.WALL_X + 1, yc + 10, 0)],
              WIRE["blue"], 1.2, "wall", k=0.9)
     # temporary power bank + PD trigger for the first power test (C15), outside the box
-    add("test_bank", box(90, 160, -150, -41, FLOOR - 31, FLOOR - 3), (0.20, 0.22, 0.26))
-    add("test_pd", box(95, 115, -175, -158, FLOOR - 3, FLOOR - 1.4), PCB_RED)
-    add_wire("test_9v", [(105, -175, FLOOR - 2), (60, -150, -150), (5, -100, -132), out_end], WIRE["red"], 0.9, ends=(None, None))
+    # 12-22: on the table the box stands on (z = P.Z_BOT), in a row with the left axle the wires come out of
+    add("test_bank", box(TEST_BANK[0][0], TEST_BANK[1][0], TEST_BANK[0][1], TEST_BANK[1][1], TEST_BANK[0][2], TEST_BANK[1][2]), (0.20, 0.22, 0.26))
+    add("test_pd", box(-10, 10, -130, -113, P.Z_BOT, P.Z_BOT + 1.6), PCB_RED)
+    add_wire("test_9v", [(0, -114, P.Z_BOT + 2.0), (0, -104, -140), (0, -95, -131), out_end], WIRE["red"], 0.9, ends=(None, None))
     # ---------- 12-15: marks for the wiring steps (spine band, bundle holes) - drawn only in D7 and D10
     def frame(x0, x1, y0, y1, z, w=1.3, h=0.7):
         return merge(box(x0 - w, x1 + w, y0 - w, y0, z, z + h), box(x0 - w, x1 + w, y1, y1 + w, z, z + h),
@@ -1416,7 +1438,47 @@ def cam(focal, az, el, dist):
     return (f + dist * np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)]), f)
 
 
-V_ALL = cam((0, 25, -88), 32, 20, 930)
+def corners(lo, hi):
+    """The eight corners of a box (points for fit_view)."""
+    return [(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+
+
+def ring(centre, r, z0, z1, n=12):
+    """Points on two circles round a vertical axis: what a camera that turns round that axis has to keep in the picture."""
+    return [(centre[0] + r * math.cos(2 * math.pi * i / n), centre[1] + r * math.sin(2 * math.pi * i / n), z) for i in range(n) for z in (z0, z1)]
+
+
+def fit_view(pts, az, el, rect=(40, 92, 1240, 585)):
+    """12-22: a view from the direction (az, el) that shows the points as large as they fit inside a rectangle of the picture
+    (pixels: left, top, right, bottom = the part that the title, the lists on the right and the caption leave free).
+    Before this the wide views were set by hand and the caption covered the bottom of the receiver.
+    The same pinhole camera as set_cam: view angle 30 degrees, up = +z, the focal point in the middle of the picture."""
+    pts = np.asarray(pts, float)
+    a, e = math.radians(az), math.radians(el)
+    u = np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])     # focal point -> camera
+    right = np.array([-math.sin(a), math.cos(a), 0.0])
+    up = np.array([-math.sin(e) * math.cos(a), -math.sin(e) * math.sin(a), math.cos(e)])
+    k = (H / 2.0) / math.tan(math.radians(15.0))
+    foc, dist = (pts.min(0) + pts.max(0)) / 2.0, 1000.0
+    for _ in range(40):
+        v = pts - foc
+        depth = dist - v @ u
+        px, py = W / 2.0 + k * (v @ right) / depth, H / 2.0 - k * (v @ up) / depth
+        foc = foc + ((px.min() + px.max()) / 2.0 - (rect[0] + rect[2]) / 2.0) * dist / k * right \
+            - ((py.min() + py.max()) / 2.0 - (rect[1] + rect[3]) / 2.0) * dist / k * up
+        dist *= max((px.max() - px.min()) / (rect[2] - rect[0]), (py.max() - py.min()) / (rect[3] - rect[1])) ** 0.7
+    return (foc + dist * u, foc)
+
+
+# the finished receiver without the wall parts (bounds of the drawn parts, read from the scene on 12-22) and the table of the C15 test
+RX_LO, RX_HI = (-80.0, -96.0, -250.0), (86.0, 146.0, 62.0)
+TEST_BANK = ((-35.0, -250.0, P.Z_BOT), (35.0, -141.0, P.Z_BOT + 28.0))      # the power bank beside the left (hollow) axle, on the table
+
+V_TITLE = fit_view(corners(RX_LO, RX_HI), 30, 14)                           # 12-22, first picture: the whole receiver above the caption
+V_NOD = fit_view(corners((-125.0, RX_LO[1], RX_LO[2]), (125.0, RX_HI[1], RX_HI[2])), 8, 12, (40, 92, 1240, 552))   # G1a, G1c: the base too
+V_DONE = fit_view(ring((3.0, 25.0), 147.0, RX_LO[2], RX_HI[2]), 32, 20, (40, 92, 1240, 552))                    # G3: all of it, all the way round
+V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX + 3.0, 100.0, Z_TOP + 4.0)), 10, 45,
+                  (40, 92, 935, 490))                                       # C15: power bank, PD trigger and the open box in one picture
 V_RING = cam((0, 0, 0), 28, 26, 440)
 V_BOX = cam((0, -5, -132), 205, 68, 440)
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
@@ -1425,14 +1487,18 @@ V_PICO = cam((42, 40, -132), 205, 64, 250)
 V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # 12-02 night: from the room side (USB-C plug at the back)
 V_POWER = cam((-2, 17, -136), -90, 60, 312)                    # 12-21, C9: from the left wall side, the WAGO row across the picture
 V_SP = cam((0, 0, -114), 205, 58, 340)
+V_SP10 = cam((-13, 0, -114), 205, 58, 340)                   # 12-22, C10: 40 px higher, so that the catch lip by the wall is over the caption
 V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # 12-19: hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)
+V_COVER = fit_view(corners((-74.5, -79.2, Z_TOP - 26.0), (74.5, 79.2, 61.2)), 30, 24, (40, 92, 1240, 560))
+#          12-22, G2: the head cover (bounds read from the scene) and the top of the box, so that the lid corners with N1 are over the caption
 V_TOPC = cam((-20, -10, 15), 25, 52, 390)
 V_TOPC2 = cam((-20, -10, 95), 20, 60, 380)
 V_BASE = cam((0, 25, -190), 35, 42, 560)
-V_BASEL = cam((15, -80, -170), -40, 30, 300)
+V_BASEL = fit_view(corners((-45.0, -155.6, P.PL_Z0), (45.0, 29.4, P.PL_Z0 + 45.0)), -40, 30, (40, 100, 1240, 545))
+#          12-22, F10: the power bank in its place, the way in and the door taken off, all over the caption (before, the caption hid the bank)
 V_BASER = cam((0, 110, -150), 50, 26, 460)
 V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # 12-02: front strip (PD trigger, switch, WAGO E)
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
@@ -1620,7 +1686,7 @@ def fin_fly(names_fins, t0, dt, dist=60.0):
 
 
 STEPS = [
-    S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 접착제 없이 나사 · 끼움으로 고정합니다.", 4.5, V_FRONT,
+    S("0", "DeteCam 수신기 조립", "나사 하나, 선 하나씩 순서대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 접착제 없이 나사 · 끼움으로 고정합니다.", 4.5, V_TITLE,
       ops=[("show_final", None)]),
     S("A1", "A. 출력 부품 (PLA)", "Bambu Studio에서 판별로 출력합니다. 서포트 없이 출력되도록 눕혀 둔 STL입니다(hardware/cad/stl). 판 12개 모두 텍스처 PEI 판에서 뽑습니다. 날개는 필름 붙일 면이 위로 오게 눕혀 그 윗면을 다림질합니다.", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
@@ -1679,11 +1745,11 @@ STEPS = [
                                                               "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 9.0) + review(9.9, 4.7),
       labels=[("40핀: 비워 둠", hdr40_pin(4)),
               ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=6.2))]),
-    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽, 잭이 선반에 닿지 않게 2.6 mm 떠 있음). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 네 귀퉁이 턱에 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다. 앞 끝은 뚜껑을 닫으면 뚜껑 기둥이 누릅니다. 빼 둔 선을 헤더와 XH 단자에.", 13.4, V_SP,
+    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다(앞 끝은 뚜껑 기둥이 누름). 빼 둔 선을 헤더와 XH 소켓(보드 옆에서 밀어 넣음)에 꽂습니다. XH는 꽂기 전에 − 핀을 확인합니다.", 13.4, V_SP10,
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
       + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
-      labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (24, 36, -108))]),
+      labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
     S("C12a", "C12a. 허브에 볼 플런저 BP1 · BP2 (허브 뒤에서)", "허브를 상자에 달기 전에, 탑 벽 쪽 면의 작은 구멍 2개(축 중심에서 8.5 mm, 앞 위와 뒤 아래)에 볼 플런저 BP1 · BP2를 허브 뒤(상자 쪽 면)에서 2.5 mm 육각 렌치로 돌려 넣습니다. 구멍에 스스로 나사산이 나므로 곧게 세워 천천히 돌리고, 몸 앞 끝이 허브 바깥 면과 같은 높이가 되면 멈춥니다(볼만 약 1 mm 나옴).", 8.0,
@@ -1703,7 +1769,7 @@ STEPS = [
     S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 11.4, V_BOX,
       ops=[("fly", "motor_plug_tmc_loose", (0, 0, 18), 1.6, 2.3)] + grow(XWIRES, 0.3, 6.5) + review(7.1, 4.1),
       labels=[("속 빈 축", (0, -86, ZP + 12))]),
-    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.3 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 넣기 전에 책상 위에서 맞춰 둔 값(모터 라벨로 정함. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V)인지 15 V가 들어온 채로 확인하고, 고칠 때는 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_ALL,
+    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.25 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 넣기 전에 책상 위에서 맞춰 둔 값(모터 라벨로 정함. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V)인지 15 V가 들어온 채로 확인하고, 고칠 때는 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_TEST,
       ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.2),
            ("show_at", XMOT, 6.2), ("fly", "motor_plug_tmc", (0, 0, 10), 6.2, 7.0)],     # 12-21: the plug goes on after the test
       note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
@@ -1887,7 +1953,7 @@ STEPS = [
            ("opacity_at", "B2_deck_towers", 1.0, 4.4), ("opacity_at", "B1_plinth_tray", 1.0, 4.4)],
       labels=[("판스프링 기둥 4개가 배터리 윗면을 누름", (P.BANK_LEAF_X, -20.0, P.PL_Z0 + P.PL_FLOOR + P.BANK[2]), dict(base=True, t0=1.6, t1=4.4))],
       note=[(5.2, "✓ 흔들어도 덜컹거리지 않음")]),
-    S("G1a", "G1a. 켜기 · 켤 때 튐 보기 · 0° → +5° → 0°", "보조배터리를 꽂고 앞면 스위치를 켭니다(I). 켤 때 머리가 튀지 않는지 세 번 보고(ADXL345 각도가 0.1° 안에서 같아야 함), 모터를 0° → +5° → 0°로 조금 돌려 본 뒤 SP16T 17상태 시험을 합니다(배선표 4절 7 · 8단계). 스위치를 끈 채 0 V, 켜면 14.3~15.7 V인지는 F3에서 이미 쟀습니다.", 6.5, V_FRONT,
+    S("G1a", "G1a. 켜기 · 켤 때 튐 보기 · 0° → +5° → 0°", "보조배터리를 꽂고 앞면 스위치를 켭니다(I). 켤 때 머리가 튀지 않는지 세 번 보고(ADXL345 각도가 0.1° 안에서 같아야 함), 모터를 0° → +5° → 0°로 조금 돌려 본 뒤 SP16T 17상태 시험을 합니다(배선표 4절 7 · 8단계). 스위치를 끈 채 0 V, 켜면 14.3~15.7 V인지는 F3에서 이미 쟀습니다.", 6.5, V_NOD,
       ops=[("nod_path", [(0.5, 0.0), (2.0, 5.0), (3.6, 5.0), (5.0, 0.0)])],
       note=[(1.0, "✓ 켤 때 튐 없음 (세 번)"), (5.2, "✓ 0° · +5° · 0°"), (6.0, "✓ SP16T 17상태")]),
     S("G1b", "G1b. 줄 묶기 (−40°에서)", "머리를 −40°(위를 보는 쪽 끝)로 보내고 드라이버를 켠 채 둡니다. 탑 위에 물려 둔 줄 끝을 풀어 위로 곧게 살짝 당기고(0.5 kg보다 약하게), 고리 끝 블록의 트인 쪽 면에 맞춰 줄에 표시합니다. 표시 자리에 8자 매듭을 두 번 겹쳐 짓고, 줄을 고리 홈에 감아 매듭 앞의 줄을 블록 틈에 밀어 넣습니다. 머리를 +40°까지 천천히 보내면 줄이 고리에 약 30 mm 더 감기며 스프링을 늘입니다.", 16.8,
@@ -1901,14 +1967,14 @@ STEPS = [
                dict(t0=5.0, t1=8.6)),
               ("+40°: 줄이 약 30 mm 더 감기고 스프링이 늘어남", (P.SPRING_X, 30.0, P.CORD_Z + 6.0), dict(base=True, t0=9.0, t1=14.6))],
       note=[(8.6, "✓ 줄 묶음 (−40°)"), (12.2, "✓ +40°: 스프링 30 mm 늘어남"), (16.4, "✓ 줄이 홈 · 틈에 그대로")]),
-    S("G1c", "G1c. 끄덕여 보기 −40° · 0° · +40° · 밀어 보기", "앱으로 끄덕여 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, 줄이 고리 홈에 그대로 있는지, U.FL이 빠지지 않는지 봅니다. 드라이버를 끈 채 −40° · 0° · +40°에서 머리 끝을 밀었다 놓아 0.1° 안으로 돌아오는지, 1분 두어 0.1° 넘게 밀리지 않는지 봅니다. 0°에는 양쪽에서 들어와 선 각도의 차가 0.1° 안인지 봅니다.", 13.0, V_FRONT,
+    S("G1c", "G1c. 끄덕여 보기 −40° · 0° · +40° · 밀어 보기", "앱으로 끄덕여 날개 · 잠금 고리 · 상자가 받침에 닿지 않는지(계산 3 mm 넘게 떨어짐), 선이 당겨지지 않는지, 줄이 고리 홈에 그대로 있는지, U.FL이 빠지지 않는지 봅니다. 드라이버를 끈 채 −40° · 0° · +40°에서 머리 끝을 밀었다 놓아 0.1° 안으로 돌아오는지, 1분 두어 0.1° 넘게 밀리지 않는지 봅니다. 0°에는 양쪽에서 들어와 선 각도의 차가 0.1° 안인지 봅니다.", 13.0, V_NOD,
       ops=[("nod", None)]),
-    S("G2", "G2. 머리 덮개 씌우기 · 처마 밑 판 2장 · N1 다시 조이기", "뚜껑의 N1 4개를 풀고, 처마 밑 판(H22) 2장의 핀을 뚜껑 앞뒤 구멍에 꽂습니다. 덮개(H21)를 위에서 씌워 네 모서리를 맞추고, 같은 N1 4개를 덮개 모서리 구멍으로 넣어 조입니다. 한 번 더 끄덕여 보고, 보정표는 덮개를 씌운 채로 만듭니다.", 11.0, V_LID,
+    S("G2", "G2. 머리 덮개 씌우기 · 처마 밑 판 2장 · N1 다시 조이기", "뚜껑의 N1 4개를 풀고, 처마 밑 판(H22) 2장의 핀을 뚜껑 앞뒤 구멍에 꽂습니다. 덮개(H21)를 위에서 씌워 네 모서리를 맞추고, 같은 N1 4개를 덮개 모서리 구멍으로 넣어 조입니다. 한 번 더 끄덕여 보고, 보정표는 덮개를 씌운 채로 만듭니다.", 11.0, V_COVER,
       ops=[("screw", f"N1_{i}", 0.3 + 0.25 * i, 1.2 + 0.25 * i, 0.0, 1.0) for i in range(4)] + [("hide_at", [f"N1_{i}" for i in range(4)], 2.1),
            ("fly", "H22_cover_soffit", (45, 0, 30), 2.3, 3.4), ("fly", "H22_cover_soffit_back", (-45, 0, 30), 2.7, 3.8),
            ("fly", "H21_head_cover", (0, 0, 210), 4.2, 6.8)] + screws("N1c", 4, 7.2, 10.4),
-      labels=[("처마 밑 판(핀 2개)", (66.0, 0.0, Z_TOP + 1.0)), ("N1 (덮개 모서리 구멍으로)", (P.LID_SX, P.LID_SY, Z_TOP + 6.0))]),
-    S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 안에 숨긴 줄과 스프링이 머리를 늘 뒤로 당겨 기어 틈이 한쪽에 붙어 있습니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_ALL,
+      labels=[("처마 밑 판(핀 2개)", (66.0, 0.0, Z_TOP + 1.0), dict(side="left")), ("N1 (덮개 모서리 구멍으로)", (P.LID_SX, P.LID_SY, Z_TOP + 6.0))]),
+    S("G3", "완성  가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.5 kg(계산값)", "보조배터리(고리 면에서 200 mm 넘게 아래)와 모터가 받침 안에 들어갑니다. 받침 안에 숨긴 줄과 스프링이 머리를 늘 뒤로 당겨 기어 틈이 한쪽에 붙어 있습니다. 받침 앞뒤 아래 모서리의 홈을 잡고 듭니다. 가구 위에 세우면 폰 AR이 앞면 표식 2장으로 자리와 방향을 잽니다. 끌 때는 앱에서 먼저 끈 뒤 스위치를 내립니다.", 8.0, V_DONE,
       ops=[("orbit", 70.0)]),
     S("H1", "H. 벽에 걸 때: 벽 거치대 + 흡착판 2개 + 안전끈", "매끈한 타일 · 유리는 레버식 흡착판 2개(M6 × 10 볼트로 닮), 페인트 · 벽지는 떼어지는 접착 띠, 자기 시설은 키홀에 나사. 받침은 앞면(AR 표식)이 방 쪽을 볼 때만 거치대 돌기 2개에 끼워집니다(돌기 밑 45° 살이 구멍 입구 홈에 들어감). 축은 벽에서 175 mm(−40°에서 덮개가 벽과 10 mm).", 8.0, V_WALL,
       ops=[("show", ["wall"]), ("fly", "W1_wall_bracket", (0, 0, 80), 0.3, 1.8), ("fly", "cup_0", (-40, 0, 0), 2.0, 3.0),
@@ -1918,7 +1984,7 @@ STEPS = [
 ]
 
 INTRO_TEXT = ("조립에 쓰는 부품을 하나씩 봅니다. 왼쪽 3D 모양은 설계값으로 그린 그림이고, 사진은 판매 페이지 사진입니다(우리 부품 사진이 아님). "
-              "수량은 수신기 1대 기준입니다.")
+              "CM4 · 기울기 센서 · 분배기 · 보조배터리는 3D 모양의 한 면에도 그 사진을 붙였습니다. 수량은 수신기 1대 기준입니다.")
 INTRO_TEXT_PRINT = ("직접 출력하는 부품을 하나씩 봅니다. 왼쪽 3D 모양은 설계값으로 그린 그림입니다. 출력 부품은 사진 대신 출력 판과 크기를 적었습니다. "
                     "수량은 수신기 1대 기준입니다.")
 
@@ -2350,20 +2416,27 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
     i = 0
     boxes = []                                                # where the labels stand (the card of this step's parts keeps off them)
     placed = []
+    later = []                                                # 12-22: where the labels that come later in the step will stand
     rv = next((op for op in step["ops"] if op[0] == "review"), None)
     for lab in ([] if rv is not None and t > rv[1] else step["labels"]):     # no labels while the camera goes round the box
         txt, p = lab[0], lab[1]
         opt = lab[2] if len(lab) > 2 else {}
         if isinstance(opt, str):
             opt = dict(base=opt == "base")
-        if not opt.get("t0", 0.6) <= t < opt.get("t1", 1e9):
-            continue
+        shown = opt.get("t0", 0.6) <= t < opt.get("t1", 1e9)
+        if not shown and (t >= opt.get("t0", 0.6) or "_pcard" in step or opt.get("tag")):
+            continue                                          # gone, or the card of the parts already has its place
         q = lab_point(p, st)
         if head_pos is not None and not opt.get("base"):     # base labels do not move with the head
             q = head_pos(q)
         if opt.get("n") is not None and np.dot(opt["n"], np.array(REN.GetActiveCamera().GetPosition()) - q) <= 0.0:
             continue                                          # a port that faces away from the camera
         x, y = project(q)
+        if not shown:                                         # 12-22: not drawn yet; the card of the parts keeps off it (F10: the
+            lw = d.textlength(txt, font=fl)                   # card came at 1.3 s and covered the label that came at 1.6 s)
+            lx = x - 40 - lw if (x + 40 + lw + 12 > W or opt.get("side") == "left") else x + 40
+            later += [(lx - 6, y - 98, lx + lw + 8, y - 20), (x - 12, y - 12, x + 12, y + 12)]
+            continue
         if opt.get("tag"):
             lw = d.textlength(txt, font=ftag)
             d.ellipse((x - 2.5, y - 2.5, x + 2.5, y + 2.5), fill=(180, 30, 90, 255))
@@ -2413,7 +2486,7 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
         y_right = 100 + 31 * len(rows) + 8
     if st is not None and wire_events(step):
         wire_overlay(d, step, t, head_pos, st, boxes)
-    part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes)
+    part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes + later)
     return img
 
 
@@ -2877,6 +2950,7 @@ def intro_card_at(step, t):
 
 
 PRINT_ACTORS = []
+PRINT_BOUNDS = []                                       # corners of the parts on the beds (for the view of A1)
 
 
 def print_bed(on):
@@ -2895,8 +2969,8 @@ def print_bed(on):
             pd = r.GetOutput()
             b = pd.GetBounds()
             w_, h_ = b[1] - b[0], b[3] - b[2]
-            if x + w_ > 720:
-                x, y, rowh = 0.0, y + rowh + 30, 0.0
+            if x + w_ > 1250:                           # 12-22: three wide rows (five rows of 720 mm did not fit above the caption)
+                x, y, rowh = 0.0, y + rowh + 60, 0.0
             m = vtk.vtkPolyDataMapper()
             m.SetInputData(pd)
             a = vtk.vtkActor()
@@ -2907,6 +2981,7 @@ def print_bed(on):
             a.SetPosition(x - b[0], y - b[2], -b[4])
             REN.AddActor(a)
             PRINT_ACTORS.append((a, f.split("_")[0], (x + w_ / 2, y + h_ / 2, min(40.0, b[5] - b[4]))))
+            PRINT_BOUNDS.extend(corners((x, y, 0.0), (x + w_, y + h_, b[5] - b[4])))
             x += w_ + 30
             rowh = max(rowh, h_)
     for a, _, _ in PRINT_ACTORS:
@@ -2973,10 +3048,7 @@ def render(which):
             continue
         print_bed(any(op[0] == "print_bed" for op in step["ops"]))
         if any(op[0] == "print_bed" for op in step["ops"]) and PRINT_ACTORS:
-            cs = np.array([c for _, _, c in PRINT_ACTORS])
-            ctr = (cs.min(0) + cs.max(0)) / 2.0
-            ext = float(np.max(cs.max(0) - cs.min(0)))
-            step["view"] = cam((ctr[0], ctr[1] - 0.06 * ext, 0.0), -90, 62, 1.62 * ext + 320)
+            step["view"] = fit_view(PRINT_BOUNDS, -90, 62, (40, 100, 1240, 588))
         out = os.path.join(OUT, f"s{idx:02d}_{step['code']}.mp4")
         proc = None
         if which not in ("test", "intro") and not snaps:

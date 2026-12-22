@@ -1,12 +1,13 @@
-"""Quick estimate (docs AGENTS.md 5.3): how far one-site direction finding moves when one hardware or calibration factor of
+"""Quick estimate: how far one-site direction finding moves when one hardware or calibration factor of
 the four core risks (AX210 CSI, chain A/B separation, 16-element calibration table, AR pose) is made worse at a time.   [simulation]
 Plane wave, one site, three nod poses (0 / +-40 deg), 2.4 GHz, no room reflections, no people: not a conclusion of the
-repository.  The room-level check of the row rules is in simulation/계획_2026-12-18_행_가르기_규칙과_U38_사다리.md, the report
-in the docs repository (research/핵심_위험_네_가지_점검.md).
+repository.  The room-level check of the rules that tell the two chains apart is in
+simulation/결과_위치_추정.md.
 
 Usage: python3 localization_3d/sweep_hardware_risks_single_site.py [ntrial (default 1200)] [groups, comma separated (default all)]
   groups  base cal dd anchor agcbias agcjit sign swap rows rows_jit snr yaw real2
-Environment: NEC_FILES=a.npy,b.npy (later files win; needs d120_16xrk2j_H4 and its _t+40 / _t-40 poses, the built head XT40W40r
+          real2 = every error at the size of the harder condition of the room calculation (signal_model.REAL2_KW), and 2x / 4x that
+Environment: NEC_FILES=a.npy,b.npy (later files win; needs d120_16xrk2j_H4 and its _t+40 / _t-40 poses, the head XT40W40r
              with the ring elements already scaled by the ring path gain of front end H4: default nec_cab8_2g4_H4.npy)
 Output: one line per condition: angle error median / mean / 90th percentile / share over 20 deg, azimuth and elevation error,
         sign errors, kept row swaps, dropped packets.  Saved runs: simulation/results/hardware_risk_sweep_single_site.txt.
@@ -18,32 +19,26 @@ Signal per packet (per pose p, switch state k):
   receiver: z = y_B / (pad y_A), sign by the anchor (closer to alpha_hat), ring ratio q = s_hat z - alpha_hat
 Estimator: per pose, projection of [1, q_1..q_16] on span{[r_th, e_th], [r_ph, e_ph]} (model table x port constants),
 Student-t log likelihood (nu 6, n_eff 10) summed over the poses, 1 deg grid.
-Row rules (swap_rule): none (rows always right), rss (rows sorted by strength in 1 dB steps, stronger = reference, the S2 rule),
+Row rules (swap_rule): none (rows always right), rss (rows sorted by strength in 1 dB steps, stronger = reference: the rule in use),
 rssdrop (rss, packets with rows within 1 dB dropped), template (the row nearer the reference level of the all-off state, packets
 within 0.5 dB of a tie dropped), content (idealised: always right).
-Added after the first results (2026-12-18): lvl_jit_db, the common per-packet transmit-level jitter of the room calculations
+lvl_jit_db is the common per-packet transmit-level jitter of the room calculations
 (real2: 2 dB).  Without it the template rule looked better than rss; group rows_jit repeats both rules with it.
 """
 import os
 import sys
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SIM = os.path.dirname(HERE)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from antenna_pattern_3d import load_nec  # noqa: E402
+
+if "--help" in sys.argv:
+    raise SystemExit(__doc__)
 NTRIAL = int(sys.argv[1]) if len(sys.argv) > 1 else 1200
 KEY = "d120_16xrk2j_H4"
 POSES = [(KEY, 0.0), (KEY + "_t+40", 40.0), (KEY + "_t-40", -40.0)]
 ALPHA, PAD = 0.67, 10 ** (-6 / 20)
 NU, NEFF = 6.0, 10.0
-
-
-def load_nec():
-    files = os.environ.get("NEC_FILES") or os.path.join(HERE, "nec_cab8_2g4_H4.npy")   # the built head XT40W40r
-    out = {}
-    for f in files.split(","):
-        f = f if os.path.isabs(f) else os.path.join(SIM, f)
-        out.update(np.load(f, allow_pickle=True).item())
-    return out
 
 
 db = load_nec()
@@ -166,8 +161,14 @@ BASE = dict(snr_db=16.5 + 10 * np.log10(52), n_sweep=10, n_pk=5, cal_ph=4.5, cal
             p_sign=0.0, p_swap=0.0, swap_rule="none", agg="mean", calib="ideal", yaw_sig=0.0, lvl_jit_db=0.0)
 
 
+CHOICES = dict(swap_rule=("none", "rss", "rssdrop", "template", "content"), agg=("mean", "median", "trim"), calib=("ideal", "fit"))
+
+
 def run(cond, ntrial=NTRIAL, seed=1):
     c = dict(BASE, **cond)
+    wrong = [k for k in cond if k not in BASE] + [f"{k}={c[k]}" for k, v in CHOICES.items() if c[k] not in v]
+    if wrong:
+        raise ValueError(f"unknown setting {', '.join(wrong)} | keys: {', '.join(BASE)}; {CHOICES}")
     rng = np.random.default_rng(seed)
     th_t = np.radians(rng.uniform(35, 125, ntrial))           # elevation -35 .. +55 deg
     ph_t = rng.uniform(0, 2 * np.pi, ntrial)
@@ -351,6 +352,9 @@ if __name__ == "__main__":
                   ("4x real2", dict(cal_ph=32, cal_db=2.4, a_ph=24, a_db=2.0, snr_db=BASE["snr_db"] - 12, n_sweep=6,
                                     agc_bias_ph=4.0, agc_bias_db=0.4, swap_rule="rss", agg="trim", yaw_sig=12.0, dd_ph=12, dd_db=1.0, calib="fit"))],
     }
+    lost = [g for g in which.split(",") if which != "all" and g not in groups]
+    if lost:
+        raise SystemExit(f"unknown group {', '.join(lost)} | possible: all, {', '.join(groups)}")
     for g, items in groups.items():
         if which != "all" and g not in which.split(","):
             continue

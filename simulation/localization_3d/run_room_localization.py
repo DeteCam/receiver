@@ -1,11 +1,19 @@
-"""3-D localisation on the realistic rooms with the fast engine: the unit measures at the hand-placed spots of every
-room (walls, furniture tops) and the spot maps are added (plan simulation/계획_2026-12-01_3차원_최선_구조.md).   [simulation]
+"""Step 2 of the simulation: 3-D localisation on the realistic rooms.  The unit measures at the hand-placed spots of
+every room (walls, furniture tops) and the spot maps are added (results: simulation/결과_위치_추정.md).   [simulation]
 
-Usage: python3 localization_3d/run_room_localization.py <scenes: A|B|C|name,name> <cond design|real2> <band> <seeds> <cfg,cfg> <tag>
-  cfg: XT40W40r_p2 (the built head, localization_3d/head_config.py)
-Environment: NEC_FILES=a.npy,b.npy (tables, later files win)  ENG_RNG=v2|legacy  ENG_MAPS=1 (keep float16 spot maps)
-             DATA_ROOT (default simulation/data_real)  OUT_ROOT (default simulation/results3d)
-Output: <OUT_ROOT>/<tag>/<cfg>/<scene>_<band>_s<seed>.npz  (estimates per spot group, per-spot peaks, optional maps)
+Usage: python3 localization_3d/run_room_localization.py <scenes> <cond> <band> <seeds> <cfg,cfg> <tag>
+  scenes: A | B | C | D | all (without the exam rooms, see score_exam_room_desks.py) | room names separated by commas
+  cond:   design = the error sizes the design assumes, nobody in the room (traced variant nop)
+          real2  = the harder "realistic" condition: more pose, calibration and noise error, hardware risks, one operator
+                   in the room (variant op1); every number is in signal_model.cond_params and REAL2_KW
+          (exam rooms: people at the desks, variant base, in both conditions)
+  band:   2g4 | 5g        seeds: 0,1,2
+  cfg:    XT40W40r_p2 (the head in use; the names are explained in localization_3d/head_config.py)
+Input:  <DATA_ROOT, default simulation/data_real>/<variant>/<scene>_<band>_s<seed>.npy  (raytrace_rooms.py)
+Output: <OUT_ROOT, default simulation/results3d>/<tag>/<cfg>/<scene>_<band>_s<seed>.npz  (estimates per spot group,
+        per-spot peaks, optional maps); a file that exists is kept.  Next: score_3d_error.py
+Environment: NEC_FILES=a.npy,b.npy (antenna tables, later files win)  ENG_RNG=v2|legacy (random streams, signal_model.py)
+             ENG_MAPS=1 (keep float16 spot maps)  ENG_REFINE=1 (also a fine grid round the estimate)
 """
 import os
 import sys
@@ -17,11 +25,7 @@ SIM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import estimator_engine as E  # noqa: E402
 import realistic_rooms as R  # noqa: E402
-
-SETS = {"A": ["motel_a", "pension_a", "restroom_d", "fitting_a"],
-        "B": ["goshiwon_a", "studio_b", "restroom_e", "sauna_locker"],
-        "C": ["hotel_c", "guesthouse_d", "restroom_f", "pool_locker", "fitting_b"]}
-
+from antenna_pattern_3d import load_nec  # noqa: E402
 
 PIVOT_H = 0.117   # ring centre above the nod axis (m): box top 89 mm under the ring plane + half the 56 mm box
 
@@ -68,15 +72,6 @@ def groups_of(sc):
     return g
 
 
-def load_nec():
-    files = os.environ.get("NEC_FILES") or os.path.join(HERE, "nec_cab8_2g4_H4.npy")   # the built head XT40W40r
-    db = {}
-    for f in files.split(","):
-        f = f if os.path.isabs(f) else os.path.join(SIM, f)
-        db.update(np.load(f, allow_pickle=True).item())
-    return db
-
-
 def run_one(path, nec, name, cond_name, out_dir, rng_mode, keep_maps, cache):
     cfg = CFG[name]
     sc = E.Scene(path)
@@ -98,7 +93,7 @@ def run_one(path, nec, name, cond_name, out_dir, rng_mode, keep_maps, cache):
         f = sl[:, E.xp.asarray(idx)].sum(axis=1)
         out[f"est_{g}"] = E.to_np(gx[E.xp.argmax(f, axis=1)]).astype(np.float32)
     rf = cfg.get("refine") or (dict(groups=("four", "all"), half=0.25, step=0.05)
-                                if os.environ.get("ENG_REFINE") == "1" else None)
+                                if R.flag("ENG_REFINE") else None)
     if rf:
         for g in rf.get("groups", ("four", "all")):
             out[f"ref_{g}"] = E.refine(sc, nec, cfg["looks"], cond, est_kw, res, groups[g], out[f"est_{g}"].astype(np.float64),
@@ -116,37 +111,46 @@ def run_one(path, nec, name, cond_name, out_dir, rng_mode, keep_maps, cache):
     return time.time() - t0, float(np.mean(e3 <= 0.5)), float(np.median(e3))
 
 
+def stop_if_missing(files, how):
+    """Every input file has to be there before the first result is computed: a skipped room would change the mean."""
+    lost = sorted({f for f in files if not os.path.exists(f)})
+    if lost:
+        raise SystemExit("missing input files (" + how + "):\n  " + "\n  ".join(lost))
+
+
 def main():
     which, cond, band, seeds, names, tag = sys.argv[1:7]
-    scenes = SETS.get(which) or which.split(",")
+    scenes = R.scenes_of(which, exam=False)
+    R.known("condition", cond, E.CONDITIONS)
+    R.known("band", band, R.BANDS)
     seeds = [int(s) for s in seeds.split(",")]
-    names = names.split(",")
-    rng_mode = os.environ.get("ENG_RNG", "v2")
-    keep = os.environ.get("ENG_MAPS", "0") == "1"
+    rng_mode = R.known("ENG_RNG", os.environ.get("ENG_RNG", "v2"), E.RNG_MODES)[0]
+    keep = R.flag("ENG_MAPS")
     data_root = os.environ.get("DATA_ROOT") or os.path.join(SIM, "data_real")
     out_root = os.environ.get("OUT_ROOT") or os.path.join(SIM, "results3d")
-    try:
-        import head_config  # registers the candidate configurations (into the module copy named run_room_localization when run as a script)
-        CFG.update(head_config.X.CFG)
-    except ImportError:
-        pass
-    nec = load_nec()
-    cache = {}
+    import head_config  # registers the heads (into the module copy named run_room_localization when run as a script)
+    CFG.update(head_config.X.CFG)
+    names = R.known("head configuration", names.split(","), CFG)
+    jobs = []
     for name in names:
         for sc in scenes:
             for s in seeds:
                 var = "base" if sc in R.EXAM else ("nop" if cond == "design" else "op1")
-                fp = os.path.join(data_root, var, f"{sc}_{band}_s{s}.npy")
                 od = os.path.join(out_root, tag, name)
                 if os.path.exists(os.path.join(od, f"{sc}_{band}_s{s}.npz")):
+                    print("kept (exists)", os.path.join(od, f"{sc}_{band}_s{s}.npz"), flush=True)
                     continue
-                if not os.path.exists(fp):
-                    print("missing", fp, flush=True)
-                    continue
-                dt, p05, med = run_one(fp, nec, name, cond, od, rng_mode, keep, cache)
-                print(f"[{dt:6.1f}s] {name:14s} {sc:13s} {band} s{s} | four 3D<=0.5 m {100 * p05:5.1f} %  median {med:.2f} m", flush=True)
+                jobs.append((name, sc, s, os.path.join(data_root, var, f"{sc}_{band}_s{s}.npy"), od))
+    stop_if_missing([j[3] for j in jobs], "make them with raytrace_rooms.py")
+    nec = load_nec()
+    cache = {}
+    for name, sc, s, fp, od in jobs:
+        dt, p05, med = run_one(fp, nec, name, cond, od, rng_mode, keep, cache)
+        print(f"[{dt:6.1f}s] {name:14s} {sc:13s} {band} s{s} | four 3D<=0.5 m {100 * p05:5.1f} %  median {med:.2f} m", flush=True)
     print("EXP3D_DONE", which, cond, band, seeds, names, tag, rng_mode, "gpu" if E.GPU else "numpy", flush=True)
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 7 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
     main()

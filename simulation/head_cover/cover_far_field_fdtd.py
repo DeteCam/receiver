@@ -1,9 +1,11 @@
-"""E1 of simulation/계획_2026-12-08_머리_덮개.md: far field of a current source at an antenna position of the XT40W40 head with and
-without a thin PLA cover (Meep FDTD).   [simulation]
+"""Step 1 of the cover calculation: far field of a current source at an antenna position of the head in use (XT40W40:
+two-tier zig-zag ring, localization_3d/head_config.py) with and without a thin PLA cover (Meep FDTD).   [simulation]
+Next: make_cover_tables.py reads <COVER_OUT>/<case>_<elem>_<src>.npz.
 Units: mm.  World frame = hardware/cad/receiver_geometry.py (origin = ring centre, z up).  Time convention of the output: engineering
 (exp(+j w t), as the NEC2 tables), i.e. the complex conjugate of Meep's fields.
 Usage: python cover_far_field_fdtd.py <case> <elem: up|lo|ref> <src: line|point|edge> <out.npz> [res_px_per_mm=0.5]
-Cases: see CASES."""
+Cases: see CASES; a name with "e" at its end puts the wall on the grid as an effective medium (every number in the results).
+Results: simulation/결과_머리_덮개.md"""
 import os
 import sys
 import time
@@ -35,7 +37,7 @@ CASES = {
     "T16hs": (71.5, 1.6, 3.2, 0.02, 56.0, False, True),
 }
 STEM = ("T12s", "T16hs")                    # every other cover case has no stem
-# final design (2026-12-08 12:25, hardware/cad/printed_parts.py head_cover): inside radius 72.5, roof underside z 60, the top bevel on
+# final design (hardware/cad): inside radius 72.5, roof underside z 60, the top bevel on
 # the 10.2 mm wall line with its own thickness, the foot on the lid top (z -88.9) with the flange
 FINAL = {"F12": dict(bevel_t=0.8, roof=1.2), "F16h": dict(bevel_t=1.07, roof=1.6), "F08": dict(bevel_t=0.8, roof=0.8),
          "F16": dict(bevel_t=1.07, roof=1.6), "F20": dict(bevel_t=1.33, roof=2.0), "F12h": dict(bevel_t=0.8, roof=1.2),
@@ -45,14 +47,14 @@ FINAL = {"F12": dict(bevel_t=0.8, roof=1.2), "F16h": dict(bevel_t=1.07, roof=1.6
 CASES.update({"F12": (72.5, 1.2, 2.75, 0.011, 60.0, False, True), "F16h": (72.5, 1.6, 3.2, 0.02, 60.0, False, True),
               "F08": (72.5, 0.8, 2.75, 0.011, 60.0, False, True), "F16": (72.5, 1.6, 2.75, 0.011, 60.0, False, True),
               "F20": (72.5, 2.0, 2.75, 0.011, 60.0, False, True), "F12h": (72.5, 1.2, 3.2, 0.02, 60.0, False, True)})
-# "고침 12" (2026-12-08 17:36): "A12" is the design cover made of air (eps 1).  "FR+A12e" = the frame inside the same
+# "A12" is the design cover made of air (eps 1).  "FR+A12e" = the frame inside the same
 # material-function object as in "FR+F12e", so that both runs put the frame on the grid in the same way: Meep does not
 # subpixel-average an object's faces where the object behind it is a material function, so the frame of "FR+F12e" is
 # stair-cased while the frame of "FR" (no cover object) is averaged.  The cover's part with the frame present is
 # therefore "FR+F12e" against "FR+A12e", not against "FR".
 FINAL["A12"] = dict(bevel_t=0.8, roof=1.2)
 CASES["A12"] = (72.5, 1.2, 1.0, 0.0, 60.0, False, True)
-# "추가 계산" (2026-12-13): the cover of the 12-12 review (hardware/cad/printed_parts.py head_cover).  Above the belt line (z -56.9)
+# The cover with the skirt, as in the CAD.  Above the belt line (z -56.9)
 # it is the drum of F12; below it a 1.2 mm shell flares at 45 deg to a rounded-rectangle foot (half sizes 74.5 x 79.25,
 # farthest corner 102 mm) and there is no flange.  The foot is not a body of revolution, so two bodies of revolution
 # stand in for it: "S12" flares to the circle of the same area as the foot (outer radius 86.3) and then drops
@@ -60,9 +62,9 @@ CASES["A12"] = (72.5, 1.2, 1.0, 0.0, 60.0, False, True)
 FINAL["S12"] = dict(bevel_t=0.8, roof=1.2, skirt=(-56.9, 86.3))
 FINAL["S12n"] = dict(bevel_t=0.8, roof=1.2, skirt=(-56.9, 74.5))
 CASES["S12"] = CASES["S12n"] = (72.5, 1.2, 2.75, 0.011, 60.0, False, True)
-# "고침 6" (2026-12-08 13:48): a case name with "e" at its end (F12e, F16he, ...) is the same cover with its wall put
+# A case name with "e" at its end (F12e, F16he, ...) is the same cover with its wall put
 # on the grid as an effective medium (thin_wall_medium.py).  The first construction (a PLA body with an air body inside) made
-# the wall up to (wall + cell) / 2 thick wherever one grid cell held both of its faces (check_slab_oblique_incidence.py, check_thin_shell_2d.py).
+# the wall up to (wall + cell) / 2 thick wherever one grid cell held both of its faces (check_slab_oblique_incidence.py).
 # "FR+F12e": the printed frame (plates, fins: Meep objects thicker than... see frame_objects) with the cover F12e.
 ELEMS = {"up": ((60.0, 0.0, 40.0), (0.0, math.sin(math.radians(45)), math.cos(math.radians(45)))),
          "lo": ((60.0, 0.0, -40.0), (0.0, -math.sin(math.radians(45)), math.cos(math.radians(45)))),
@@ -102,7 +104,7 @@ def cover_objects(r_in, wall, med, roof_in, tight=True, stem=True):
 
 
 def final_objects(r_in, wall, med, roof_in, bevel_t, roof, reach=164.8, z_foot=-88.9, fl_r=76.5, fl_h=3.0):
-    """The cover as built in hardware/cad/printed_parts.py head_cover (plain skin; the ribs keep the mean wall thickness)."""
+    """The cover as built in hardware/cad/head_cover.py (plain skin; the ribs keep the mean wall thickness)."""
     r_out, z_roof = r_in + wall, roof_in + roof
     air = mp.Medium(epsilon=1.0)
     zc1, rt = bevel_z(r_out, reach), bevel_r(z_roof, reach)
@@ -172,6 +174,8 @@ def frame_objects(med, rot_deg=0.0):
 
 
 def sources(elem, kind):
+    if elem not in ELEMS or kind not in ("line", "point", "edge"):
+        raise SystemExit(f"unknown element {elem!r} or source {kind!r} | elements: {', '.join(ELEMS)} | sources: line, point, edge")
     p0, u = ELEMS[elem]
     p0, u = np.array(p0), np.array(u)
     if kind == "edge" and elem != "ref":
@@ -193,6 +197,9 @@ def sources(elem, kind):
 def run(case, elem, kind, out, res=0.5, dth=5.0, dph=2.5):
     eff = case.endswith("e") and case[:-1].split("+")[-1] in FINAL          # F12e, F16he, FR+F12e
     base = case[:-1].split("+")[-1] if eff else case
+    if base not in CASES or (eff and case[:-1] not in FINAL and not case.startswith("FR+")):
+        raise SystemExit(f"unknown case {case} | possible: {', '.join(CASES)}, and with the effective wall: "
+                         f"{', '.join(c + 'e' for c in FINAL)}, FR+<one of these>")
     r_in, wall, eps, tand, roof_in, frame, cov = CASES[base]
     frame = frame or case.startswith("FR+")
     med = mp.Medium(epsilon=eps, D_conductivity=2 * math.pi * FCEN * tand / 1.0) if eps > 1 else None
@@ -244,5 +251,7 @@ def run(case, elem, kind, out, res=0.5, dth=5.0, dph=2.5):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 5 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
     mp.verbosity(0)
     run(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]) if len(sys.argv) > 5 else 0.5)

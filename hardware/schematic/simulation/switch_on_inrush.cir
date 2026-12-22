@@ -28,7 +28,7 @@ Vctl  ctl 0   PWL(0 0 1m 0 1.001m 1)
 S1    pd  sw  ctl 0 SWMOD
 .model SWMOD SW(Ron={rsw} Roff=10Meg Vt=0.5 Vh=0.1)
 Rsw   sw  e   0.013
-* --- P2 red 22 AWG 65 cm, P3 black 22 AWG 50 cm (hardware/배선표.md section 3)
+* --- P2 red 22 AWG 65 cm, P3 black 22 AWG 50 cm (hardware/배선표.md)
 Rp2   e   a1  0.0344
 Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed)
 Rp3   b   0   0.0265

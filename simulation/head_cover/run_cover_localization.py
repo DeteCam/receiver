@@ -1,17 +1,19 @@
-"""E2 of simulation/계획_2026-12-08_머리_덮개.md: 3-D localisation with and without the head cover, same scenes and same random
+"""Step 3 of the cover calculation: 3-D localisation with and without the head cover, same scenes and same random
 streams (the streams are keyed by scene / seed / camera / spot, not by the antenna table).   [simulation]
+Before: cover_far_field_fdtd.py (far fields), make_cover_tables.py tables (antenna tables).  After: score_cover_localization.py
 
 Usage: python run_cover_localization.py <cond: design|real2n> <estimator table> <signal,signal,...> <scene> <seed>
-  tables: BASE = current head (d120_16xrk2j_H4, no cover); T12, T16h, ... = with the cover of that E1 case
-          (first-order model of make_cover_tables.py); T12m, ... = the 17-source model
+  tables: BASE = the head in use without a cover (d120_16xrk2j_H4, head_config.py); F12e, F16he, ... = with the cover of
+          that case of cover_far_field_fdtd.py (F12e = the design, F16he = the unfavourable one; one-source model of
+          make_cover_tables.py); F12em, ... = the 17-source model
   One call = one estimator table (what the receiver believes) and several signal tables (what the hardware really is).
   The estimator's work per spot and look is shared by the signals: the cameras of all signals are stacked.
   Output: <OUT_ROOT>/<cond>/<signal>__<estimator>/<scene>_2g4_s<seed>.npz
     BASE__BASE  = XT40W40r_p2 as it is (checked bit-identical with localization_3d/run_room_localization.py)
-    T12__T12    = cover on, calibration table made with the cover on
-    T12__BASE   = cover on, old table kept
-  real2n = the hardware-risk values of the "real2" condition on the scenes without a person (the scenes with the
-           operator, data_real/op1, are not in this computing environment)
+    F12e__F12e  = cover on, calibration table made with the cover on
+    F12e__BASE  = cover on, old table kept
+  design = the error sizes the design assumes; real2n = the harder condition "real2" (signal_model.py) in the rooms
+           without a person (variant nop instead of op1)
 Everything else (estimator settings, groups of spots, grid) is localization_3d/run_room_localization.py run_one, unchanged.
 Environment: NEC_FILES (base table, cover tables), DATA_ROOT (default simulation/data_real), OUT_ROOT (default
 simulation/results3d_cover)."""
@@ -31,6 +33,7 @@ import realistic_rooms as R  # noqa: E402
 
 BASE = "d120_16xrk2j_H4"
 EST_KW = dict(pol=2)
+COND = {"design": "design", "real2n": "real2"}      # name of this program -> signal_model.cond_params
 
 
 def key_of(name):
@@ -42,15 +45,23 @@ def looks_of(name):
 
 
 def run(cond_name, est, sigs, scene, seed, out_root):
+    R.known("condition", cond_name, COND)
+    R.known("room", scene, R.DIMS)
     assert X.CFG["XT40W40r_p2"] == dict(looks=looks_of("BASE"), est=EST_KW), "BASE must be the current head configuration"
     outs = {s: os.path.join(out_root, cond_name, f"{s}__{est}", f"{scene}_2g4_s{seed}.npz") for s in sigs}
+    for s in sigs:
+        if os.path.exists(outs[s]):
+            print("kept (exists)", outs[s], flush=True)
     sigs = [s for s in sigs if not os.path.exists(outs[s])]
     if not sigs:
         return
     t0 = time.time()
-    sc = E.Scene(os.path.join(os.environ.get("DATA_ROOT") or os.path.join(SIMC, "data_real"), "nop", f"{scene}_2g4_s{seed}.npy"))
+    fp = os.path.join(os.environ.get("DATA_ROOT") or os.path.join(SIMC, "data_real"), "nop", f"{scene}_2g4_s{seed}.npy")
+    X.stop_if_missing([fp], "make it with raytrace_rooms.py --variants nop")
     nec = X.load_nec()
-    cond = E.cond_params("design" if cond_name == "design" else "real2", sc.band, exam=sc.scene_id in R.EXAM)
+    R.known("antenna table in NEC_FILES", [lk[0] for n in [est, *sigs] for lk in looks_of(n)], sorted({k[0] for k in nec}))
+    sc = E.Scene(fp)
+    cond = E.cond_params(COND[cond_name], sc.band, exam=sc.scene_id in R.EXAM)
     pats_np, pats_x = {}, {}
     Xl, st = [], []
     for s in sigs:
@@ -86,5 +97,7 @@ def run(cond_name, est, sigs, scene, seed, out_root):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 6 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
     run(sys.argv[1], sys.argv[2], sys.argv[3].split(","), sys.argv[4], int(sys.argv[5]),
         os.environ.get("OUT_ROOT") or os.path.join(SIMC, "results3d_cover"))

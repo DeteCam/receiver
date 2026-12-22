@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""층 검사: Bambu .gcode.3mf의 G-code를 층마다 읽어, 아래층이 받쳐 주지 않는 곳(허공)에 찍히는 선을 찾는다(파일은 읽기만 한다).
+"""Layer check: reads the G-code of a Bambu .gcode.3mf layer by layer and finds lines printed in mid-air, where the layer below does not
+carry them (the file is only read).
 
-    python3 hardware/cad/slicing/check_gcode_support.py hardware/cad/print/gcode/02판_덮개판과탑.gcode.3mf --out 02판.json [--img 그림폴더] [--res 0.05]
+    python3 hardware/cad/slicing/check_gcode_support.py hardware/cad/print/gcode/02판_덮개판과탑.gcode.3mf --out 02.json [--img folder] [--res 0.05]
 
-층마다 압출 선을 선 굵기대로 격자(기본 0.1 mm, --res로 바꿈)에 그려 아래층과 견준다. 아래층에서 0.3 mm 넘게 벗어난
-선(층 높이 0.2 mm에서 약 56도 넘는 돌출)을 허공으로 본다. 아래층의 듬성한 채움은 막힌 것으로 친다(3 mm 닫기). 그래서
-채움 위에 놓이는 보통 다리 선은 나오지 않는다. 허공 덩어리마다 크기, 속한 부품, 같은 층의 받쳐진 곳에서 가장 멀리 나간
-거리(허공 길이, reach), 덩어리를 붙들고 있는 받쳐진 가장자리 수(anchors)를 적는다. anchors가 0이면 받쳐진 곳에 한
-군데도 닿지 않은 채 허공에 찍히는 덩어리다. 화면에는 허공 길이가 긴 순서로 몇 개를 보이고, 전부는 --out의 JSON에 적는다.
-쓰는 것: numpy, opencv-python(cv2).
+The extruded lines of each layer are drawn with their width on a grid (0.1 mm, --res changes it) and compared with the layer below. A line
+more than 0.3 mm outside the layer below (an overhang of more than about 56 deg at a layer height of 0.2 mm) counts as mid-air. Sparse
+infill below counts as closed (closing distance 3 mm), so normal bridges over infill are not reported. For each patch in mid-air: its
+size, its part, how far it reaches from the nearest carried place of the same layer (reach), and the number of carried edges that hold it
+(anchors). anchors 0 = the patch is printed without touching anything that is carried. The screen shows the patches with the longest
+reach, the JSON file of --out holds all of them. Needs numpy and opencv-python (cv2).
 """
 import argparse, json, math, re, sys, zipfile
 from pathlib import Path
 import numpy as np
 import cv2
 
-RES = 0.1          # 격자 한 칸(mm). --res로 바꾼다
-STEP = 0.3         # 아래층에서 벗어나도 되는 거리(mm)
-INFILL_CLOSE = 3.0 # 아래층의 듬성한 채움을 막힌 것으로 보는 닫기 거리(mm)
-MIN_AREA = 0.3     # 이보다 작은 덩어리는 넘긴다(mm^2)
+RES = 0.1          # size of a grid cell (mm), changed by --res
+STEP = 0.3         # allowed distance outside the layer below (mm)
+INFILL_CLOSE = 3.0 # closing distance that makes sparse infill below count as closed (mm)
+MIN_AREA = 0.3     # smaller patches are skipped (mm^2)
 
 NUM = re.compile(r'([A-Z])(-?\d*\.?\d+)')
 
@@ -117,7 +118,7 @@ def main():
     layers, st = parse(g)
     objs = [(o['name'], o['bbox']) for o in pj.get('bbox_objects', [])]
 
-    # 모든 층의 선이 들어가는 범위만 그린다
+    # draw only the range that holds the lines of all layers
     xs, ys = [], []
     for l in layers:
         for _, _, pts in l['runs']:
@@ -168,7 +169,7 @@ def main():
                     m = lab == c
                     reach = float(dist[m].max())
                     bx, by, bw, bh = stats[c, :4]
-                    # anchors: 이 덩어리에 닿는, 서로 떨어진 받쳐진 곳의 수
+                    # anchors: number of separate carried places that touch this patch
                     ring = cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) & ok
                     na, _ = cv2.connectedComponents(ring, connectivity=8)
                     mm8 = m.astype(np.uint8)
@@ -190,7 +191,7 @@ def main():
         prev = cur
         prev_sparse = draw(l, lambda f: f == 'Sparse infill')
 
-    # 같은 부품, 가까운 자리, 이어지는 층의 덩어리를 한 묶음으로 본다
+    # patches of the same part, close together and in following layers, are one event
     events = []
     for p in patches:
         for ev in events:
@@ -217,7 +218,7 @@ def main():
         w = e['worst']
         print(f"  허공 길이 {e['reach']:5.2f} mm  anchors {w['anchors']} 닿은 비율 {w['contact']:.2f}  z {e['z0']:.1f}-{e['z1']:.1f} ({e['n']}층)  넓이 {e['area']:.1f} mm2  자리 ({e['x']},{e['y']}) {e['obj']}  덩어리 {w['w']}x{w['h']} mm  선 종류 {w['feats']}")
     if a.img:
-        # 허공 길이가 긴 곳의 그림: 아래층 회색, 받쳐진 선 파랑, 허공 선 빨강
+        # pictures of the longest ones: layer below grey, carried lines blue, lines in mid-air red
         Path(a.img).mkdir(parents=True, exist_ok=True)
         for j, e in enumerate(events[:min(a.top, 6)]):
             w = e['worst']

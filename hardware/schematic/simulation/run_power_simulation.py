@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Run the ngspice netlists of the receiver's power side and draw the result figures (hardware/회로_설계.md section 3).
+"""Run the ngspice netlists of the receiver's power side and draw the result figures (hardware/회로_설계.md).
 
 Calculated values from a rough model (wires, capacitors, a constant-power buck, a current-limited source), not measurements.
+The motor current and the 5 V load of load_steps.cir are set from ../power_budget.py.
 
     python3 run_power_simulation.py     # needs ngspice, numpy, matplotlib and a Korean font (Noto Sans CJK)
     -> ../../images/전원_켤_때_전압과_전류.png, ../../images/전원_모터와_CM4가_움직일_때_전압과_전류.png
@@ -9,18 +10,19 @@ Calculated values from a rough model (wires, capacitors, a constant-power buck, 
 import os
 import re
 import subprocess
+import sys
 import tempfile
 
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib import font_manager as fm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import matplotlib.pyplot as plt                                             # after the path: figure_style picks the backend
+import power_budget as pb
+from figure_style import AQUA, BLUE, INK, ORANGE, SUB, use_korean_font
+
 IMAGES = os.path.join(HERE, "..", "..", "images")
-BLUE, ORANGE, AQUA, INK, SUB = "#257de0", "#f47230", "#00b894", "#191919", "#666666"
-SIMULATED = "계산값 (ngspice) · 어림 모델 · 실물로 잰 값이 아니다"
+SIMULATED = "계산값 (ngspice) · 단순화한 모델 · 실물로 잰 값이 아니다"
 
 # Switch-on: three sets of assumptions. None of these values is known for the bought parts.
 # ilim A, csrc F, rcable ohm, rsw ohm, esrc1 ohm, cbuck F, esrbuck ohm, ctmc F
@@ -31,14 +33,6 @@ INRUSH_CASES = [
     ("거친 쪽", AQUA, dict(ilim=3.3, csrc="22u", esrsrc=0.03, rcable=0.1, rsw=0.02, esrc1=0.2, cbuck="470u", esrbuck=0.05, ctmc="1.2u")),
 ]
 IDEAL_SOURCE = dict(ilim=1000, rreg=0.001, csrc="10000u")      # what the earlier model assumed: a source without a limit
-
-
-def korean_font():
-    names = {f.name for f in fm.fontManager.ttflist}
-    for name in ("Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans KR", "NanumGothic", "Malgun Gothic", "AppleGothic"):
-        if name in names:
-            return name
-    raise SystemExit("no Korean font found (install fonts-noto-cjk)")
 
 
 def run(name, params=None):
@@ -130,7 +124,8 @@ def switch_on():
 
 
 def load_steps():
-    text, d = run("load_steps")
+    text, d = run("load_steps", dict(i_motor="%.3f" % pb.I_VM_MAX, p_capture="%.2f" % pb.TYPICAL["p_buck_in"],
+                                     p_full="%.2f" % pb.WORST["p_buck_in"]))
     print("\n".join(line for line in text.splitlines() if " = " in line and ("from=" in line or "at=" in line)))
     t, v_ab, v_vm, i = d[:, 0] * 1e3, d[:, 1], d[:, 2], d[:, 4]
     k = (t >= 5.0) & (t <= 60.0)
@@ -148,10 +143,10 @@ def load_steps():
     a2.set_ylim(0, 3.4)
     m, b = (t >= 20.0) & (t <= 30.0), (t >= 50.0) & (t <= 58.0)
     mean = lambda lo, hi, y: y[(t > lo) & (t < hi)].mean()
-    notes = [(a1, 25.0, v_vm[m].min(), "모터 약 1.03 A: VM %.2f V" % v_vm[m].min(), 8, 10),
+    notes = [(a1, 25.0, v_vm[m].min(), "모터 약 %.2f A: VM %.2f V" % (pb.I_VM_MAX, v_vm[m].min()), 8, -24),
              (a1, 54.0, v_vm[b].min(), "모터 + CM4 보드 최대: VM %.2f V" % v_vm[b].min(), -190, 4),
              (a2, 12.0, mean(10, 19, i), "캡처만: %.2f A" % mean(10, 19, i), 0, 12),
-             (a2, 45.0, mean(46, 49, i), "CM4 보드 최대 (5 V 2.8 A): %.2f A" % mean(46, 49, i), -150, 14),
+             (a2, 45.0, mean(46, 49, i), "CM4 보드 최대 (5 V %.1f A): %.2f A" % (pb.WORST["i5"], mean(46, 49, i)), -150, 14),
              (a2, 54.0, mean(55, 57, i), "둘 다: %.2f A" % mean(55, 57, i), -80, 10)]
     for ax, x, y, s, dx, dy in notes:
         ax.annotate(s, xy=(x, y), xytext=(dx, dy), textcoords="offset points", color=INK, fontsize=9,
@@ -165,8 +160,7 @@ def load_steps():
 
 
 def main():
-    plt.rcParams["font.family"] = korean_font()
-    plt.rcParams["axes.unicode_minus"] = False
+    use_korean_font()
     switch_on()
     load_steps()
     text, _ = subprocess.run(["ngspice", "-b", os.path.join(HERE, "en_pin_levels.cir")], capture_output=True, text=True,

@@ -3,6 +3,11 @@
 * Calculated model, not a measurement. Wire values are from hardware/배선표.md, loads from ../power_budget.py;
 * values marked (assumed) are not in any document. Switch-on is in switch_on_inrush.cir, not here.
 * Run:  ngspice -b load_steps.cir     (writes load_steps.txt in the current folder)
+* run_power_simulation.py replaces the three .param values below with the numbers of ../power_budget.py.
+
+.param i_motor=0.724   ; most current the motor driver can take at Vref 0.51 V (motor label 1.3 A), in A
+.param p_capture=8.83  ; buck input power while only capturing: 5 V x 1.59 A / 0.90, in W
+.param p_full=16.47    ; buck input power at the worst case: 5 V x 2.80 A / 0.85, in W
 
 * --- source: power bank (USB PD 15 V) + P1 cable + PD trigger, seen as 15 V behind a resistance
 Vsrc  src 0   DC 15
@@ -21,8 +26,8 @@ Cc1   c1  b   100u
 Rp5   a   bk  0.02                 ; both leads together (assumed)
 Rcb   bk  cb  0.15                 ; ESR (assumed)
 Ccb   cb  b   220u                 ; input capacitor (assumed, not in the seller's text)
-* input power in W: capture only (5 V x 1.59 A / 0.90 = 8.83 W), then the worst case (5 V x 2.80 A / 0.85 = 16.47 W)
-Vpw   pw  0   PWL(0 8.83 40m 8.83 41m 16.47)
+* input power in W: capture only, then the worst case
+Vpw   pw  0   PWL(0 {p_capture} 40m {p_capture} 41m {p_full})
 Bbuck bk  b   I = V(pw) / max(V(bk,b), 6)
 * --- TMC2209 VM: L1 + L2 (dupont, taken as 28 AWG, 20 cm each, 0.213 ohm/m), board capacitor, motor current step
 Rl1   a   vm1 0.0426
@@ -30,7 +35,7 @@ Ll12  vm1 vm  0.2u                 ; loop inductance of L1 + L2 (assumed)
 Rl2   gm  b   0.0426
 Rcv   vm  cv  0.02
 Ccv   cv  gm  1.2u                 ; capacitors on VM of the driver board: 100n + 100n + 1u (MKS TMC2209 V2.0_001 schematic)
-Imot  vm  gm  PWL(0 0.01 20m 0.01 20.01m 1.03 30m 1.03 30.01m 0.01 50m 0.01 50.01m 1.03 58m 1.03 58.01m 0.01)   ; at most about 1.03 A at Vref 0.73 V
+Imot  vm  gm  PWL(0 0.01 20m 0.01 20.01m {i_motor} 30m {i_motor} 30.01m 0.01 50m 0.01 50.01m {i_motor} 58m {i_motor} 58.01m 0.01)
 
 .tran 2u 60m 0 5u
 .control

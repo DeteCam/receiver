@@ -1,13 +1,14 @@
-"""Cable length budget of the built head XT40W40 (wiring of localization_3d/head_antenna_nec2.py layout "xrk2j").  [geometry, not measured]
+"""Cable length budget of the head XT40W40 (wiring of localization_3d/head_antenna_nec2.py layout "xrk2j").  [geometry, not measured]
+Output: length of every element cable and the margin to 300 and 250 mm cables, on the screen.
 Element cable = run inside its tier plane (film -> slanted rib -> spine -> bundle) + bundle down to the box top + run
 inside the box to the U.FL plug point of its SP16T port (straight distance + 30 mm for the drop to the board, the plug
 and slack).  Elements alternately 40 mm above (even k) / below (odd k) the centre plane; the bundle runs from the upper
 tier past the centre plane and the lower tier to the box top.
-SP16T as placed in hardware/cad/printed_parts.py (SP_*): PCB 60 x 100 mm, back edge 43.5 mm behind the axis (2026-12-23, was 37),
+SP16T as placed in the CAD (hardware/cad): PCB 60 x 100 mm, back edge 43.5 mm behind the axis,
 port positions from the seller photos (8 at y -36.75..36.75 on the back edge, 4 per short edge 14.8..46.0 mm from the back
-edge), U.FL plug points 19.2 mm out from the board edge (jack 9.5 + adapter 7.2 + U.FL 2.5, read on the photos 2026-12-23).
+edge), U.FL plug points 19.2 mm out from the board edge (jack 9.5 + adapter 7.2 + U.FL 2.5, read on the photos).
 Run: python3 localization_3d/cable_length_budget.py [layout, default xt2] [box top in mm below the centre plane, default 88.9]
-Output of 2026-12-23: simulation/results/cable_length_budget_XT40W40.txt"""
+Saved output: simulation/results/cable_length_budget_XT40W40.txt"""
 import sys
 import numpy as np
 
@@ -48,6 +49,8 @@ def ports(gx, back, slack=30.0):
 
 def main():
     name = sys.argv[1] if len(sys.argv) > 1 else "xt2"
+    if name not in LAYOUTS:
+        raise SystemExit(f"unknown layout {name} | possible: {', '.join(LAYOUTS)}")
     z_top = float(sys.argv[2]) if len(sys.argv) > 2 else 88.9
     gx, back = LAYOUTS[name]
     node = nodes()
@@ -68,4 +71,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv:
+        raise SystemExit(__doc__)
     main()

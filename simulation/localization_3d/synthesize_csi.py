@@ -1,11 +1,10 @@
 """Switched-ring CSI synthesis: Intel AX210 two-chain CSI of the switched ring and the reference element (people,
 calibration residual, noise, per-packet sign flips and the sign anchor), with hardware / driver risk models.
+synth_risk(paths of one camera / spot, positions, antenna pattern, subcarriers, generator, ...) -> CSI (elements + reference
+row, subcarriers) and statistics.  Not a program: signal_model.synth_looks and sweep_hardware_risks_single_site.py call it.
 
-Same physics and the same random-draw order as the first synthesiser (synthesize_ring_csi of
-sim/v1_ring/channel_sim.py, removed on 2026-12-13): with every risk switched off the output was bit-identical to it
-(checked on 2026-11-26 with exp_risk.py; commit f446f4a has both).  Every risk-specific random draw comes
-from a separate generator derived from the call's generator state, so switching one risk on does not change the noise,
-people or calibration draws of the baseline (paired comparison).
+Every risk-specific random draw comes from a separate generator derived from the call's generator state, so switching one
+risk on does not change the noise, people or calibration draws of the baseline (paired comparison).
 
 Risk models (all off by default):
   p_swap / swap_fix          AX210 reports chain 0 and chain 1 swapped for a packet.  swap_fix: decide per packet from
@@ -19,20 +18,20 @@ Risk models (all off by default):
   p_mis / mis_guard          packet labelled with the wrong switch port (neighbour port).  mis_guard: packets near a
                              switching edge are flagged and dropped (drop 20 %, residual mislabel rate / 10).
   agg ("mean"|"median"|"trim")  per-port aggregation over sweeps (trim keeps the 70 % closest to the median).
-                             "trim_weighted" (2026-12-22, agg_mode "conj" only): the packets trim keeps, then the
+                             "trim_weighted" (agg_mode "conj" only): the packets trim keeps, then the
                              conjugate mean weighted by the reference power (the branch "mean" takes).
   leak_db                    switch isolation: every port also carries all other elements at leak_db (fixed phases).
   alpha_err_deg / alpha_err_db   residual error of the anchor calibration (default 3 deg / 0.25 dB as the repository).
   iq_conj / iq_selftest      capture tool reads I/Q in the wrong order (= complex conjugate); self-test: sign of the
                              anchor delay slope across subcarriers (anchor_delay_ns) -> conjugate back.
-  order_model / order_proc   order_model "rss": the AX210 reports the row of the stronger chain first (integer RSS
+  order_model / order_proc   order_model None (rows come in port order) | "rss": the AX210 reports the row of the stronger chain first (integer RSS
                              readings).  order_proc = how the receiver tells the two rows apart:
-                             "naive" stronger row = reference chain (real2); "refdrop" the same, rows within
+                             "naive" stronger row = reference chain (the condition real2 of signal_model.py); "refdrop" the same, rows within
                              drop_margin_db dropped; "stronger" / "drop" stronger row = switch chain;
-                             "ref_level" (2026-12-18) per packet, the row whose reading is nearer the reference-chain level
+                             "ref_level" per packet, the row whose reading is nearer the reference-chain level
                              of the all-off slots (median of n_sweep all-off readings with their own level jitter); packets
                              whose two distances differ by less than ref_margin_db are dropped;
-                             "ref_level_port" (2026-12-18) per port, the row that stays nearer that level over the port's
+                             "ref_level_port" per port, the row that stays nearer that level over the port's
                              packets (smaller mean square distance); packets whose rows are within row_margin_db dropped.
                              stats: row_wrong_kept (kept packets whose reference row is the switch chain), row_dropped.
 """
@@ -40,6 +39,23 @@ import zlib
 import numpy as np
 
 C0 = 299792458.0
+# every value the text options may take; synth_risk stops at any other one
+ORDER_PROCS = ("naive", "refdrop", "stronger", "drop", "ref_level", "ref_level_port")
+AGC_KEYS = ("mode", "step_db", "ph_sig_deg", "amp_sig_db", "lvl_jit_db", "raw", "fix", "tab_ph_deg", "tab_amp_db", "state_err_db")
+OPTIONS = {"order_model": (None, "rss"), "order_proc": ORDER_PROCS, "swap_fix": (False, True, "mag"),
+           "agg": ("mean", "median", "trim", "trim_weighted")}
+
+
+def _check_options(agc, agg_mode, **options):
+    for key, value in options.items():
+        if value not in OPTIONS[key]:
+            raise ValueError(f"unknown {key} {value!r} | possible: {', '.join(map(str, OPTIONS[key]))}")
+    if options["agg"] == "trim_weighted" and agg_mode != "conj":
+        raise ValueError('agg "trim_weighted" needs agg_mode "conj"')
+    if agc:
+        wrong = [k for k in agc if k not in AGC_KEYS]
+        if wrong or agc.get("mode", "indep") not in ("indep", "joint") or agc.get("fix") not in (None, "table"):
+            raise ValueError(f"unknown agc setting {agc} | keys: {', '.join(AGC_KEYS)}; mode: indep, joint; fix: None, table")
 
 
 def _risk_rng(rng):
@@ -147,6 +163,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
     the draws are still made (stream alignment) but replaced, as one device's calibration does not change between
     two head orientations.  The residuals used are returned in stats['cal_out']."""
     assert flip_mode == "sign_anchor" and agg_mode in ("ratio", "conj")
+    _check_options(agc, agg_mode, order_model=order_model, order_proc=order_proc, swap_fix=swap_fix, agg=agg)
     aV, aH, tau, th, ph = paths_rn
     pw = np.abs(aV) ** 2 + np.abs(aH) ** 2
     valid = pw > 1e-24

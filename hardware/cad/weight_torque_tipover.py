@@ -1,11 +1,13 @@
 """Weight, centre of mass, nod torque and tip-over of the receiver.  [calculation from design values, nothing measured]
 Printed parts: volume, surface and centroid from printed_parts.py; the mass comes from a shell + infill model whose scale was
 set plate by plate from the Bambu Studio filament weights of the 2026-12-03 slicing (profile density 1.24 g/cm3; the
-factors below). Bought parts: seller / datasheet weights or estimates (BOUGHT below, evidence in hardware/cad/README.md
-section 3) at their CAD places.
+factors below). Bought parts: seller / datasheet weights or estimates (BOUGHT below, each with its evidence) at
+their CAD places.
 Frame as printed_parts.py: origin = ring centre, +x = room side (front), y = nod axis direction, z up; the head (box, antenna
 frame, cover and everything in the box) nods about the y axis through (0, 0, ZP); nod > 0 leans the head to +x.
-Run:  python3 hardware/cad/weight_torque_tipover.py [--json]     (check_part_geometry.py section F calls report())"""
+Run:  python3 hardware/cad/weight_torque_tipover.py [--motor 1.5A] [--json]     (check_part_geometry.py section F calls report())
+      --motor: label of the nod motor, see MOTORS (default: the bought motor)"""
+import argparse
 import json
 import math
 import os
@@ -20,7 +22,7 @@ RHO_PROFILE = 1.24          # g/cm3, Generic PLA of the slicer profile
 RHO_MATTE = 1.31            # g/cm3, PLA Matte data sheet value (the filament at hand is a matte PLA; its own sheet was not found)
 FOOT_H = 10.0               # rubber feet 18 x 10 mm
 FOOT_EDGE = 6.0             # the contact patch of a foot reaches about this far outside its centre
-# slicer plates: name -> (parts on it, walls, infill fraction, sliced weight / model weight in the 12-03 slicing)
+# slicer plates: name -> (parts on it, walls, infill fraction, sliced weight / model weight in the slicing of 2026-12-03)
 PLATES = {
     1: (("B1_plinth_tray", "B3_tower_cover", "B4_battery_door"), 3, 0.20, 0.9021),
     2: (("B2_deck_towers", "B5_tower_cap", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip", "H23_drum"), 4, 0.40, 0.9223),
@@ -35,6 +37,15 @@ PLATES = {
     11: (("B6_bank_sleeve", "B8_groove_cover"), 3, 0.20, 0.9107),
 }
 SOLID = ("H21_head_cover", "H22_cover_soffit", "H22_cover_soffit_back")  # thin shells: every line is wall, mass = volume x density
+# nod motor: label -> (rated current, A rms per phase; holding torque, N m; start Vref, V; upper Vref, V). Start: about 3 x the
+# torque that nodding needs. Upper: a jammed head stays below GEAR_MAX. The table in hardware/회로_설계.md 4.4 and
+# hardware/schematic/power_budget.py have the same values: change them together
+MOTORS = {"1.3A": (1.3, 0.52, 0.51, 0.545), "1.5A": (1.5, 0.42, 0.73, 0.78)}
+MOTOR = "1.3A"              # label of the bought motor; set "1.5A" if the motor in hand says 1.5 A
+RMS_PER_VREF = 0.71         # coil current per volt of Vref, A rms (MKS TMC2209 V2.0, 0.11 ohm sense resistors)
+GEAR_RATIO, GEAR_EFF = 51.0, 0.30       # worm gearbox 5840: ratio and running efficiency, estimates from the seller's data
+RUN_SHARE = 0.7             # share of the holding torque that a moving stepper can use (assumed)
+GEAR_MAX = 2.45             # N m, instantaneous torque of the gearbox at 50:1 (seller table)
 F = P.FLOOR
 # bought parts: name -> (group, grams, (x, y, z) of the centre, half sizes for the inertia, evidence)
 BOUGHT = {
@@ -68,7 +79,7 @@ BOUGHT = {
 def _props():
     """Volume (mm3), area (mm2), centroid and bounding box of every printed part (cached next to this file)."""
     cache = os.path.join(HERE, ".weight_torque_tipover_cache.json")
-    stamp = os.path.getmtime(os.path.join(HERE, "printed_parts.py"))
+    stamp = [os.path.getmtime(os.path.join(HERE, f"{m}.py")) for m in P.SOURCES]
     if os.path.exists(cache):
         d = json.load(open(cache))
         if d.get("stamp") == stamp:
@@ -82,7 +93,7 @@ def _props():
 
 
 def printed_masses(rho=RHO_PROFILE):
-    """{part: grams}. Shell + infill model with the plate factors of the 12-03 slicing; parts on no plate use the mean."""
+    """{part: grams}. Shell + infill model with the plate factors of the slicing of 2026-12-03; parts on no plate use the mean."""
     pr, m = _props(), {}
     raw = lambda n, walls, fill: (lambda v, sh: sh + fill * (v - sh))(pr[n]["v"], min(pr[n]["v"], pr[n]["a"] * (0.42 * walls + 0.9) / 2.0)) * RHO_PROFILE / 1000.0  # noqa: E731
     for names, walls, fill, k in PLATES.values():
@@ -163,19 +174,19 @@ def tip(its, deg, feet=None, edge=FOOT_EDGE):
     return m, com, h, top, out
 
 
-def motor(i_rms, t_hold=0.42, i_rated=1.5, ratio=51.0, eta=0.30, usable=0.7):
+def motor(i_rms):
     """Output torque (N m) of the worm stepper at a driver current (A rms): moving (usable share of the holding torque,
     running efficiency) and at stall (full holding torque, the same efficiency: upper bound for a jam).
     The rated current on a stepper label is an rms value per phase, the same basis as the driver's rms current, so the
-    motor torque is label holding torque x (rms current / rated current). Until 2026-12-22 this line also multiplied by
-    sqrt(2), which made every output torque 1.41 x too large."""
-    t_m = t_hold * min(1.0, i_rms / i_rated)
-    return t_m * usable * ratio * eta, t_m * ratio * eta
+    motor torque is label holding torque x (rms current / rated current), without a factor sqrt(2)."""
+    rated, hold = MOTORS[MOTOR][:2]
+    jam = hold * min(1.0, i_rms / rated) * GEAR_RATIO * GEAR_EFF
+    return jam * RUN_SHARE, jam
 
 
 def axis_loads(its, mu=0.35):
     """Loads on the two nod bearings (N) and their friction torque (N m). The head rests on the left trunnion (r 9) and,
-    since 12-19, on the gearbox output shaft (r 4) in the right bearing of the tower wall; the gearbox and the motor hang
+    on the gearbox output shaft (r 4) in the right bearing of the tower wall; the gearbox and the motor hang
     on that shaft, so all their weight goes to the right bearing (the crush ribs of the pocket may carry some: upper
     bound). mu: dry PLA on steel / on PLA, assumed (not measured)."""
     mh, ch = group(its, "head")
@@ -190,7 +201,7 @@ def axis_loads(its, mu=0.35):
     return f_l, f_r, mu * (f_l * 9.0 + f_r * 4.0) * 1e-3
 
 
-# 12-19 evening: the bias cord (printed_parts.py: drum H23, pulleys, extension spring) pulls the head toward -theta at
+# The bias cord (tilt_drive.py: drum H23, pulleys, extension spring) pulls the head toward -theta at
 # every nod so that the worm gear always rests on the same flank; the ball plungers take out the axial play and the
 # play of the left bearing. They add friction that the motor has to move as well.
 PLUNGER_F = 7.2             # N, ball force of each M5 ball plunger at its working stroke: MISUMI C-BPK M5 (body 8, ball 3,
@@ -201,7 +212,7 @@ MU_BALL = 0.35              # steel ball sliding on PLA (assumed, as mu of the b
 
 def spring_force(deg, fi=None, k=None, pre=0.0):
     """Pull of the extension spring (N) at a nod: initial tension + rate x stretch; pre: extra stretch at -NOD_MAX set by
-    where the stopper knot is tied (assembly guide F4b)."""
+    where the stopper knot is tied (assembly step G1)."""
     fi = P.SPRING[4] if fi is None else fi
     k = P.SPRING[3] if k is None else k
     return fi + k * (P.spring_stretch(deg) + pre)
@@ -243,12 +254,11 @@ def bias_report(its, inert, out=print):
     e_min = min(abs(v[0]) for v in e.values())
     e_max = max(abs(v[0]) for v in e.values())
     sign = all(v[0] < 0 for v in e.values())
-    # current for 3 x the need, as a share of the label (output torque grows with the current up to the rated one;
-    # rms current / rated current without sqrt(2), as in motor(): the label current is an rms value)
-    i_need = 3.0 * need / (0.42 / 1.5 * 0.7 * 51.0 * 0.30)
-    vref = i_need / 0.71
+    rated, hold = MOTORS[MOTOR][:2]
+    i_need = 3.0 * need / motor(rated)[0] * rated       # the output torque grows with the current up to the rated one
+    vref = i_need / RMS_PER_VREF
     jam = motor(i_need)[1]
-    out(f"   bias cord (12-19 evening): spring {P.SPRING[0]:.0f} x {P.SPRING[1]} x {P.SPRING[2]:.0f} mm, rate {P.SPRING[3]} N/mm, initial "
+    out(f"   bias cord: spring {P.SPRING[0]:.0f} x {P.SPRING[1]} x {P.SPRING[2]:.0f} mm, rate {P.SPRING[3]} N/mm, initial "
         f"tension {P.SPRING[4]} N, cord on r {P.CORD_R:.2f}; spring pull {spring_force(-40):.1f} N at -40, {spring_force(0):.1f} at 0, "
         f"{spring_force(40):.1f} at +40 (stretch {P.spring_stretch(40):.1f} mm)")
     out(f"   gravity + spring: {e[-40][0]:+.3f} N m at -40, {e[0][0]:+.3f} at 0, {e[40][0]:+.3f} at +40 (gravity alone {e[-40][1]:+.3f} / "
@@ -257,8 +267,8 @@ def bias_report(its, inert, out=print):
     out(f"   friction with the bias (mu 0.35, plungers {PLUNGER_F:.1f} N): {fr[-40][0]:.3f} N m at -40, {fr[40][0]:.3f} at +40 (left V + cap "
         f"ball {fr[40][1][0]:.3f}, right bearing {fr[40][1][1]:.3f}, hub plungers {fr[40][1][2]:.3f} at +40); the motor has to move "
         f"bias + friction + 2 rad/s2 = {need:.3f} N m")
-    out(f"   3 x that needs {3 * need:.2f} N m: {i_need:.3f} A rms = Vref {vref:.2f} V for a 0.42 N m / 1.5 A motor (a jam then gives "
-        f"{jam:.2f} N m, seller limit 2.45)")
+    out(f"   3 x that needs {3 * need:.2f} N m: {i_need:.3f} A rms = Vref {vref:.3f} V for a {hold:.2f} N m / {rated} A motor "
+        f"(a jam then gives {jam:.2f} N m, seller limit {GEAR_MAX})")
     # what moves the answer: spring tolerances, standard plungers, a spring with less initial tension tied with pre-stretch
     var = {}
     for name, kw, fp in (("k -20 %", dict(k=P.SPRING[3] * 0.8), PLUNGER_F), ("k +20 %", dict(k=P.SPRING[3] * 1.2), PLUNGER_F),
@@ -312,13 +322,16 @@ def report(out=print):
     out(f"   nod bearings: left trunnion {f_l:.1f} N, right bearing (gearbox shaft in the tower wall) {f_r:.1f} N; friction about "
         f"{t_f:.3f} N m at mu 0.35 (assumed). The motor has to move gravity + friction + 2 rad/s2: "
         f"{abs(tq[worst]) + t_f + inert * 2.0:.3f} N m at the end stops")
+    res["bias"] = b = bias_report(its, inert, out)
+    rated, hold, v_start, v_max = MOTORS[MOTOR]
+    out(f"   motor {hold:.2f} N m / {rated} A behind the {GEAR_RATIO:.0f}:1 gearbox (seller table at 50:1: rated 0.98, "
+        f"instantaneous {GEAR_MAX} N m):")
     res["motor"] = {}
-    for i in (0.3, 0.4, 0.5, 0.52, 0.55, 0.6):   # 0.52 .. 0.55 A is the band the documents give (Vref 0.73 .. 0.78 V)
-        mv, st = motor(i)
-        res["motor"][i] = (mv, st)
-        out(f"   driver {i:.2f} A rms: output about {mv:.2f} N m moving ({mv / abs(tq[worst]):.1f} x the gravity torque), up to {st:.2f} N m at a jam "
-            f"(seller table at 50:1: rated 0.98, instantaneous 2.45 N m)")
-    res["bias"] = bias_report(its, inert, out)
+    for vref, use in ((0.8 * v_start, ""), (v_start, " (start)"), (v_max, " (upper limit)"), (1.2 * v_max, "")):
+        i = vref * RMS_PER_VREF
+        mv, st = res["motor"][vref] = motor(i)
+        out(f"   Vref {vref:.3f} V{use} = {i:.3f} A rms: output about {mv:.2f} N m moving ({mv / b['need']:.2f} x the need), "
+            f"up to {st:.2f} N m at a jam{'' if st <= GEAR_MAX else ', MORE THAN THE GEARBOX TAKES'}")
     for deg in (0, 40, -40):
         m, com, h, top, t = tip(its, deg)
         out(f"   nod {deg:+d}: centre of mass x {com[0]:+.1f}, y {com[1]:+.1f}, {h:.1f} mm above the table, top {top:.0f} mm; " +
@@ -345,6 +358,11 @@ def report(out=print):
 
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Weight, centre of mass, nod torque and tip-over of the receiver")
+    ap.add_argument("--motor", choices=MOTORS, default=MOTOR, help="label of the nod motor (default: %(default)s)")
+    ap.add_argument("--json", action="store_true", help="print the results as JSON too")
+    args = ap.parse_args()
+    MOTOR = args.motor
     r = report()
-    if "--json" in sys.argv:
+    if args.json:
         print(json.dumps({k: v for k, v in r.items() if k != "torque"}, default=str))

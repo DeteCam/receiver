@@ -1,8 +1,7 @@
-"""Validation 2b of 계획_2026-12-08_머리_덮개.md (added after the thin-wall case F08 came out lower than a linear scaling of
-F12): oblique incidence on a thin PLA slab, both polarisations, three ways of putting the slab on the grid:
+"""Check of the wall model: normal and oblique incidence on a thin PLA slab, both polarisations, three ways of putting the slab on the grid:
   one block    a single Meep Block (Meep's own subpixel averaging)
-  two objects  a PLA body with an air body inside it, the way the cover was first built in cover_far_field_fdtd.py
-  eff. medium  the effective-medium wall of thin_wall_medium.py (what cover_far_field_fdtd.py uses from "고침 6" on)
+  two objects  a PLA body with an air body inside it, the cases of cover_far_field_fdtd.py without "e" at the end
+  eff. medium  the effective-medium wall of thin_wall_medium.py (the cases with "e" at the end: every number in the results)
 2-D Meep run with Bloch periodic sides against the exact slab formula.   Usage: python check_slab_oblique_incidence.py [res]"""
 import cmath
 import math
@@ -14,6 +13,8 @@ from thin_wall_medium import Wall
 
 LAM = 299.792458 / (float(os.environ.get("F_MHZ", "2437")) * 1e-3)      # F_MHZ=5500 for the added 5 GHz check
 MODELS = os.environ.get("SLAB_MODELS", "block,two,eff").split(",")
+if not set(MODELS) <= {"block", "two", "eff"}:
+    raise SystemExit(f"unknown name in SLAB_MODELS {MODELS} | possible: block, two, eff")
 FCEN = 1.0 / LAM
 mp.verbosity(0)
 
@@ -55,6 +56,8 @@ def exact(d, eps, tand, th, pol):
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv:
+        raise SystemExit(__doc__)
     res = float(sys.argv[1]) if len(sys.argv) > 1 else 0.5
     for th in (0.0, 45.0, 60.0):
         for pol in ("TE", "TM"):

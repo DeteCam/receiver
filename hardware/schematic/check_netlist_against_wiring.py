@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Compare a netlist exported from a KiCad schematic of the receiver with the wiring table.
 
-The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3),
-hardware/SP16T_스위치_제어표.md section 1 (header positions) and hardware/조립_순서.md sections 3 and 4
-(radio chain, element-to-port pairs), not from the schematic generator.
+The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3, SP16T header 4.1),
+hardware/회로_설계.md 5.1 (radio chain) and hardware/조립_순서.md (element-to-port pairs), not from the schematic generator.
+The script also reads the tables of hardware/배선표.md and checks that they still say the same as this typed list, and that
+the firmware values of the SP16T table (4.2) follow from its H and L columns.
 
 The same circuit is drawn in two KiCad projects, so there are two netlists. Each one is compared on its own with the
 same expected connections, and both must agree with the wiring table:
@@ -58,14 +59,14 @@ WIRES = [
     ("J2", ("PS1", "2"), ("PS2", "2")),
     ("M.2 card - adapter", ("A8", "M2"), ("A9", "AE")), ("M.2 adapter - CM4 board", ("A9", "M"), ("A6", "M2")),
 ]
-# ring element -> SP16T port (조립_순서.md section 4)
+# ring element -> SP16T port (조립_순서.md)
 PORT_OF_ELEMENT = {0: "B3", 2: "B4", 14: "B2", 4: "B5", 12: "B1", 6: "B6", 1: "B7", 10: "B8", 15: "R1", 8: "R2", 3: "R3", 13: "R4",
                    5: "L1", 11: "L2", 7: "L3", 9: "L4"}
 for element, port in sorted(PORT_OF_ELEMENT.items()):
     WIRES.append(("element %d film cable" % element, ("AE%d" % (element + 1), "1"), ("CP%d" % (element + 1), "1")))
     WIRES.append(("element %d adapter - port %s" % (element, port), ("CP%d" % (element + 1), "2"), ("A7", port)))
 
-# pin number -> pin name that the wiring table gives (배선표 2.1-2.3, SP16T 제어표 1)
+# pin number -> pin name that the wiring table gives (배선표 2.1-2.3, 4.1)
 PIN_NAMES = {("A3", "4"): "GP2", ("A3", "5"): "GP3", ("A3", "6"): "GP4", ("A3", "7"): "GP5", ("A3", "9"): "GP6", ("A3", "10"): "GP7",
              ("A3", "11"): "GP8", ("A3", "12"): "GP9", ("A3", "14"): "GP10", ("A3", "3"): "GND", ("A3", "15"): "GP11",
              ("A3", "16"): "GP12", ("A3", "17"): "GP13", ("A3", "36"): "3V3(OUT)", ("A3", "18"): "GND", ("A3", "19"): "GP14",
@@ -86,6 +87,113 @@ RAILS = {"15 V before the switch": ("A1", "OUT+"), "+15V": ("A4", "VM"), "+5V": 
 WAGO_HOLES = {"TB1": 2, "TB2": 5, "TB3": 5, "TB4": 5, "TB5": 5}
 
 
+# how hardware/배선표.md names things -> names used in this file
+WAGO_NAMES = {"A": "TB2", "B": "TB3", "C": "TB4", "D": "TB5", "E": "TB1"}
+TMC2209_PINS = {"VDD": "VIO", "GND(VDD 옆)": "GND_L"}
+WAGO_WIRES = {"U2 빨강": "U2 red", "U2 검정": "U2 black", "X1 +": "X1 red", "X1 -": "X1 black"}
+MOTOR_JUMPERS = {"D19", "D20", "D21", "D22"}                                  # drawn as one wire with P4 in the schematic
+
+
+def read_tables(path):
+    """All tables of a Markdown file: {header cells: rows}."""
+    tables, rows = {}, []
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines() + [""]:
+            if line.startswith("|"):
+                rows.append(tuple(c.strip().strip("*`").replace("−", "-") for c in line.strip().strip("|").split("|")))
+            elif rows:
+                tables[rows[0]] = rows[2:]
+                rows = []
+    return tables
+
+
+def expand(cell):
+    """'D1 ~ D10' -> D1 ... D10, 'L1 · L2' -> L1, L2."""
+    m = re.fullmatch(r"([A-Z]+)(\d+) ~ \1(\d+)", cell)
+    if m:
+        return [m.group(1) + str(i) for i in range(int(m.group(2)), int(m.group(3)) + 1)]
+    return [c.strip() for c in cell.split("·")]
+
+
+def compare_with_document(path):
+    """Compare the tables of hardware/배선표.md with the typed list. Returns (number of agreeing rows, list of differences)."""
+    tables = read_tables(path)
+    typed = {name: {a, b} for name, a, b in WIRES}
+    base_name = {name: name.split()[0] for name in typed if re.match(r"(P|SW|L|C|U|X|D|J)\d+( |$)", name)}
+    ok, bad = 0, []
+
+    def check(same, text):
+        nonlocal ok
+        if same:
+            ok += 1
+        else:
+            bad.append("배선표.md: " + text)
+
+    def rows(*header):
+        if header not in tables:
+            bad.append("배선표.md: no table with the header %s" % " | ".join(header))
+        return tables.get(header, [])
+
+    # 2.1-2.3: Pico pins
+    for wire, pico, gp, name, slot in rows("선", "Pico 핀", "Pico 이름", "SP16T 핀", "헤더 자리"):
+        slot = slot.replace("줄 왼쪽", "L").replace("줄 오른쪽", "R")
+        check(typed.get(wire) == {("A3", pico), ("A7", slot)} and PIN_NAMES.get(("A3", pico)) == gp
+              and PIN_NAMES.get(("A7", slot)) == name, "row %s (Pico %s %s, SP16T %s at %s)" % (wire, pico, gp, name, slot))
+    for wire, pico, gp, name, _ in rows("선", "Pico 핀", "Pico 이름", "TMC2209 핀", "하는 일"):
+        check(typed.get("D14 a" if wire == "D14" else wire) == {("A3", pico), ("A4", TMC2209_PINS.get(name, name))}
+              and PIN_NAMES.get(("A3", pico)) == gp, "row %s (Pico %s %s, TMC2209 %s)" % (wire, pico, gp, name))
+    for wire, pico, gp, name in rows("선", "Pico 핀", "Pico 이름", "ADXL345 핀"):
+        check(typed.get("D14 b" if wire == "D14" else wire) == {("A3", pico), ("A5", name)}
+              and PIN_NAMES.get(("A3", pico)) == gp, "row %s (Pico %s %s, ADXL345 %s)" % (wire, pico, gp, name))
+
+    # 2.4: every hole of the Wagos, and no typed wire missing
+    listed = [(WAGO_NAMES[r[0]], WAGO_WIRES.get(r[2], r[2])) for r in rows("와고", "전압", "꽂는 선", "색", "선의 다른 쪽 끝")]
+    wanted = {(ref, name) for name, ends in typed.items() for ref, _ in ends if ref in WAGO_NAMES.values()}
+    for ref, name in listed:
+        check((ref, name) in wanted, "%s does not go to %s" % (name, ref))
+    for ref, name in sorted(wanted - set(listed)):
+        bad.append("배선표.md: %s is missing at %s" % (name, ref))
+    for ref, holes in WAGO_HOLES.items():
+        used = sum(1 for r, _ in listed if r == ref)
+        check(used <= holes, "%s has %d holes but %d wires" % (ref, holes, used))
+
+    # 2.5: motor jumpers
+    motor = rows("점퍼", "TMC2209 핀", "모터 선 색(추정)", "와고를 끼우는 칸")
+    check({r[0] for r in motor} == MOTOR_JUMPERS and {"P4 " + r[1] for r in motor} == {n for n in typed if n.startswith("P4 ")},
+          "the motor table does not list D19-D22 on 2B, 2A, 1A and 1B")
+
+    # 3: every numbered wire once, at the right Wagos
+    seen = []
+    for names, _, one_end, other_end, _ in rows("선", "종류", "한쪽 끝", "다른 쪽 끝", "길이"):
+        names = expand(names)
+        seen += names
+        wagos = {WAGO_NAMES[c] for group in re.findall(r"와고 ([A-E](?: · [A-E])*)", one_end + " | " + other_end) for c in group.split(" · ")}
+        want = {ref for name, base in base_name.items() if base in names for ref, _ in typed[name] if ref in WAGO_NAMES.values()}
+        check(wagos == want, "wire list %s ends at %s, expected %s" % (", ".join(names), sorted(wagos), sorted(want)))
+    want = set(base_name.values()) | MOTOR_JUMPERS
+    check(len(seen) == len(set(seen)) and set(seen) == want,
+          "wire list: missing %s, unknown %s" % (sorted(want - set(seen)), sorted(set(seen) - want)))
+
+    # 4.1: header positions, 4.2: firmware values
+    for line, left, right in rows("줄", "왼쪽", "오른쪽"):
+        for side, cell in (("L", left), ("R", right)):
+            name = PIN_NAMES.get(("A7", line + side), "비어 있음")
+            check(cell.replace("(막음)", "") == name, "SP16T header %s%s is %s, expected %s" % (line, side, cell, name))
+    gpio = {}
+    for name, ends in typed.items():
+        label = dict((ref, PIN_NAMES.get((ref, p), "")) for ref, p in ends)
+        if label.get("A7", "").startswith("CTRL"):
+            gpio[int(label["A7"][4:])] = int(label["A3"][2:])                 # control line -> GPIO number
+    states = rows("상태", "CTRL1 ~ 3", "CTRL4 ~ 6", "CTRL7 ~ 9", "펌웨어 값", "포트(추정)")
+    for state, a, b, c, code, _ in states:
+        levels = (a + " " + b + " " + c).split()
+        value = sum(1 << gpio[i + 1] for i, level in enumerate(levels) if level == "H")
+        check(len(levels) == 9 and int(code, 16) == value, "%s: firmware value %s, its levels give 0x%03X" % (state, code, value))
+    check(len({r[4] for r in states}) == 17 and {r[5] for r in states[1:]} == set(PORT_OF_ELEMENT.values()),
+          "the 17 states must have different values and use all 16 ports")
+    return ok, bad
+
+
 def read_netlist(path):
     text = open(path, encoding="utf-8").read()
     net_of, name_of, function = {}, {}, {}
@@ -103,7 +211,8 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "detecam_receiver.net")
     net_of, name_of, function = read_netlist(path)
-    bad = []
+    ok_rows, bad = compare_with_document(os.path.join(here, "..", "배선표.md"))
+    print("배선표.md의 표와 이 스크립트의 목록 대조: 맞음 %d개, 다름 %d개" % (ok_rows, len(bad)))
 
     def pin(p):
         return (p[0], "1") if p[1] == "*" else p

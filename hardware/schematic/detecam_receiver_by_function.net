@@ -1,14 +1,14 @@
 (export (version "E")
   (design
     (source "detecam_receiver_by_function.kicad_sch")
-    (date "Tue Dec 22 18:44:12 2026")
+    (date "Tue Dec 22 20:28:57 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "3")
-        (date "2026-12-22")
+        (rev "4")
+        (date "2026-12-23")
         (source "detecam_receiver_by_function.kicad_sch")
         (comment (number "1") (value "차례: 기능별로 나눈 세 장 (전원 · 제어 · 무선). 전체 회로도는 detecam_receiver.kicad_sch"))
         (comment (number "2") (value "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
@@ -23,8 +23,8 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "3")
-        (date "2026-12-22")
+        (rev "4")
+        (date "2026-12-23")
         (source "power.kicad_sch")
         (comment (number "1") (value "2/4 전원: 보조배터리 PD 15 V → 전원 스위치 → 와고 A–B → 벅 5 V → 와고 C–D"))
         (comment (number "2") (value "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
@@ -39,8 +39,8 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "3")
-        (date "2026-12-22")
+        (rev "4")
+        (date "2026-12-23")
         (source "control.kicad_sch")
         (comment (number "1") (value "3/4 제어: CM4 보드 USB → Pico H → SP16T 제어선 · TMC2209 · ADXL345 · 모터"))
         (comment (number "2") (value "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
@@ -55,8 +55,8 @@
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "3")
-        (date "2026-12-22")
+        (rev "4")
+        (date "2026-12-23")
         (source "radio.kicad_sch")
         (comment (number "1") (value "4/4 무선: 고리 소자 16개 → SP16T → 체인 B, 기준 안테나 → 체인 A"))
         (comment (number "2") (value "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
@@ -804,7 +804,7 @@
         (pin (num "S") (name "S") (type "passive")))))
   (libraries
     (library (logical "detecam_modules")
-      (uri "/home/user/work/wt/receiver_ra/hardware/schematic/detecam_modules.kicad_sym")))
+      (uri "${KIPRJMOD}/detecam_modules.kicad_sym")))
   (nets
     (net (code "1") (name "+3V3")
       (node (ref "A3") (pin "36") (pinfunction "3V3(OUT)") (pintype "power_out"))

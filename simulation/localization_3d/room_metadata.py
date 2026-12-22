@@ -1,5 +1,6 @@
-"""Scene metadata and a geometry check for the realistic rooms (no ray tracing).
-  python3 localization_3d/room_metadata.py     -> prints a geometry report (objects, cameras, spots)
+"""Scene metadata and a geometry check for the 20 realistic rooms (no ray tracing).
+  python3 localization_3d/room_metadata.py     -> prints a geometry report (objects, cameras, spots) of every room
+meta_for() returns the same numbers to other scripts (make_object_boxes.py, score_exam_room_desks.py, the figures).
 Seeds use zlib.crc32 (not hash()), so the rooms do not depend on PYTHONHASHSEED."""
 import os
 import sys
@@ -41,7 +42,6 @@ def meta_for(scene_id, seed, variant="base"):
 
 
 def check():
-    shell = ("floor", "ceil", "wx0", "wxl", "wy0", "wyw")
     for sc in R.REAL_SCENES:
         for s in (0, 1, 2):
             m = meta_for(sc, s, "base")
@@ -54,7 +54,7 @@ def check():
             for lab, x, y, z, yaw, typ in m["spots"]:
                 p = np.array([x, y, z])
                 for lo, hi, mat, tag in mn["boxes"]:
-                    if tag in shell:
+                    if tag in G.SHELL:
                         continue
                     if np.all(p >= lo - 0.07) and np.all(p <= hi + 0.07) and not (abs(p[2] - hi[2]) < 0.16 and p[2] > hi[2]):
                         bad.append((lab, tag))
@@ -70,4 +70,6 @@ def check():
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv:
+        raise SystemExit(__doc__)
     check()

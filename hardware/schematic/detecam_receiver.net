@@ -1,14 +1,14 @@
 (export (version "E")
   (design
     (source "detecam_receiver.kicad_sch")
-    (date "Tue Dec 22 18:44:11 2026")
+    (date "Tue Dec 22 20:28:50 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "3")
-        (date "2026-12-22")
+        (rev "4")
+        (date "2026-12-23")
         (source "detecam_receiver.kicad_sch")
         (comment (number "1") (value "1/4 전체 회로도: 모든 모듈과 선 (위 전원 · 가운데 무선 · 아래 제어)"))
         (comment (number "2") (value "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
@@ -719,7 +719,7 @@
         (pin (num "S") (name "S") (type "passive")))))
   (libraries
     (library (logical "detecam_modules")
-      (uri "/home/user/work/wt/receiver_ra/hardware/schematic/detecam_modules.kicad_sym")))
+      (uri "${KIPRJMOD}/detecam_modules.kicad_sym")))
   (nets
     (net (code "1") (name "+3V3")
       (node (ref "A3") (pin "36") (pinfunction "3V3(OUT)") (pintype "power_out"))

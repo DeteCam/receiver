@@ -1,17 +1,17 @@
-"""NEC2 antenna table of the built head XT40W40r (layout "xrk2j").   [simulation]
+"""Step 0 of the simulation: NEC2 antenna table of the head in use, XT40W40r (layout "xrk2j"; names: head_config.py).   [simulation]
 16 half-wave dipoles (stand-ins for the Molex 146153 film antennas) on a 120 mm circle, alternately 40 mm above (even k)
 and below (odd k) the centre plane and slanted +45 / -45 deg in the tangential plane; reference dipole at the centre.
   cables : one herringbone per tier (ribs slanted 45 deg towards the back, a spine 11.25 mm beside the axis), a trunk
            at the back rim that joins both tiers and the reference cable and drops to the box top (kind "back2")
   metal  : only the metal of the parts inside the printed (plastic) box: switch board 101 x 68 mm at the box top
-           (88.9 mm under the centre plane), computer board 22.5 mm lower, motor block under it (plan
-           simulation/계획_2026-12-01_3차원_최선_구조.md "추가 13" / "추가 14").  The plastic frame and box are left out.
+           (88.9 mm under the centre plane), computer board 22.5 mm lower, motor block under it.  The plastic frame and box are
+           left out.
 Same NEC model as ring_antenna_nec2.simulate_ring(kind="custom"); all lengths in mm, z = 0 at the centre plane.
-The file name comes from the 2026-11-26 rod-antenna study this layout grew out of; the other layouts of that study
-were removed on 2026-12-13 (commit f446f4a has them).  hardware/cad/check_part_geometry.py section A checks the CAD against this layout.
+The layouts this one was compared with are in commit f446f4a.  hardware/cad/check_part_geometry.py section A checks the CAD against this layout.
 Run: PYTHONHASHSEED=0 python3 localization_3d/head_antenna_nec2.py [out npy, default localization_3d/nec_cab8_2g4.npy] [keys or "all"] [2g4|5g]
      (with no argument: the three nod poses d120_16xrk2j, d120_16xrk2j_ty+40, d120_16xrk2j_ty-40 at 2.4 GHz)
-     then localization_3d/add_front_end_gain.py (front-end gain and the key names run_room_localization.py reads)"""
+     A table that is already in the output file is kept and named on the screen.
+     Then localization_3d/add_front_end_gain.py (front-end gain and the key names run_room_localization.py reads)"""
 import os
 import sys
 import numpy as np
@@ -86,7 +86,7 @@ def _rect_plate(z, x0, x1, hy, mesh):
 
 
 def _parts(z_top, mesh):
-    """계획_2026-12-01_3차원_최선_구조.md "추가 13": the metal inside a 3-D printed (plastic) box, the plastic left out.
+    """The metal inside a 3-D printed (plastic) box, the plastic left out.
     Switch board 101 x 68 mm at z_top (the cables land on it), computer board 90 x 68 mm 22.5 mm lower on four
     stand-offs, motor 45 x 45 x 45 mm under the computer board, joined by one wire."""
     z2 = z_top - 22.5
@@ -105,7 +105,7 @@ def _with_layout(z_top_mm, half_w=45.0, height=35.0, mesh_mm=11.25, sides=True, 
     if LAY is None:
         return _orig_box(z_top_mm, half_w=half_w, height=height, mesh_mm=mesh_mm, sides=sides, rad_mm=rad_mm)
     w = _parts(z_top_mm, mesh_mm)
-    # zig-zag ring (elements alternately at +dz / -dz, 계획_2026-12-01_3차원_최선_구조.md "추가 8"): one herringbone per tier,
+    # zig-zag ring (elements alternately at +dz / -dz): one herringbone per tier,
     # so every cable stays in the plane of its own tier; the trunk at the back rim joins both tiers and the
     # reference cable (film at the centre, z = 0) and drops to the box top
     ys = -11.25
@@ -161,7 +161,7 @@ R._solve = _solve
 
 BASE = R.RING_SPECS["d120_16"]
 LAYOUTS = {
-    # XT40W40r (plan "추가 14"): zig-zag +-40 mm, elements slanted +-45 deg in the tangential plane, two-tier herringbone
+    # XT40W40r: zig-zag +-40 mm, elements slanted +-45 deg in the tangential plane, two-tier herringbone
     # cables, box top 88.9 mm under the centre plane (the longest cable fits the ordered 300 mm film antennas), plastic
     # box with only the metal of the parts
     "xrk2j": dict(kind="back2", z_top=-48.9, ref_dz=0.0, thin_fix=True, chevron=1.0, dz=40.0, parts=True,
@@ -177,10 +177,14 @@ BANDS = {"2g4": 2437.0, "5g": 5220.0}
 
 def build(keys, out_path, band="2g4"):
     global LAY, SEG, HL, THIN_FIX
+    lost = [k for k in keys if k not in SPECS] + ([band] if band not in BANDS else [])
+    if lost:
+        raise SystemExit(f"unknown key or band: {', '.join(lost)} | keys: {', '.join(SPECS)} | bands: {', '.join(BANDS)}")
     f_mhz = BANDS[band]
     out = np.load(out_path, allow_pickle=True).item() if os.path.exists(out_path) else {}
     for key in keys:
         if (key, band) in out:
+            print("kept (already in the file)", key, band, flush=True)
             continue
         name, t = SPECS[key]
         lay = LAYOUTS[name]
@@ -204,8 +208,10 @@ def build(keys, out_path, band="2g4"):
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv:
+        raise SystemExit(__doc__)
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "nec_cab8_2g4.npy")
     keys = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] != "all" else list(SPECS)
     band = sys.argv[3] if len(sys.argv) > 3 else "2g4"
     build(keys, out, band)
-    print("ROD_NEC_DONE", keys, band, flush=True)
+    print("NEC_DONE", keys, band, flush=True)

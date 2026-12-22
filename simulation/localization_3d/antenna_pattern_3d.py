@@ -2,12 +2,25 @@
 its nodded poses).  The table's fields are divided by every element's geometric phase (full 3-D element position)
 before the bilinear interpolation over direction and multiplied back afterwards, so the phase interpolates smoothly.
 The signal synthesiser (synthesize_csi.py) reads the patterns through this class; the estimator has its own copy on the
-array backend (estimator_engine.PatX).
-The flat-ring class this one was derived from (NEC2ArrayPattern of the first synthesiser, channel_sim.py) was removed
-on 2026-12-13; commit f446f4a has it (sim/v1_ring/channel_sim.py)."""
+array backend (grid_estimator.PatX).  load_nec() reads the tables.  Not a program."""
+import os
 import numpy as np
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 C0 = 299792458.0
+
+
+def load_nec():
+    """Antenna tables {(layout key, band): fields} of the files named in NEC_FILES (a.npy,b.npy: later files win,
+    relative paths start at simulation/).  Default: nec_cab8_2g4_H4.npy, the head in use (XT40W40r)."""
+    db = {}
+    for f in (os.environ.get("NEC_FILES") or os.path.join(HERE, "nec_cab8_2g4_H4.npy")).split(","):
+        f = f if os.path.isabs(f) else os.path.join(os.path.dirname(HERE), f)
+        if not os.path.exists(f):
+            raise SystemExit(f"antenna table {f} not found: make it with head_antenna_nec2.py and add_front_end_gain.py, "
+                             "or name another one in NEC_FILES")
+        db.update(np.load(f, allow_pickle=True).item())
+    return db
 
 
 class NEC3DArrayPattern:

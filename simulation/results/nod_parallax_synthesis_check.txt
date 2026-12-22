@@ -1,5 +1,5 @@
-# 구면파 합성의 끄덕임 시차 확인(빈 공간 한 자리, 직접파 하나, 잡음 · 오차 없음): 코드가 뜻대로 도는지 본 확인이고 결론 근거가 아니다. 시뮬레이션이며 실측 아님(완화 조건: 반사 · 가구 · 사람 없음, 2.4 GHz만). 계획과 읽는 법은 simulation/계획_2026-12-22_평평한_고리와_지금_머리_비교.md 2절.
-# 2026-12-22 아침(KST) 클라우드 CPU(NumPy)에서 python3 localization_3d/check_nod_parallax_synthesis.py XT40W40r_p2 로 냄. 아래는 그 출력 그대로다. check 3의 세 최댓값은 모두 그 자세의 고리 중심에서 본 카메라 방향을 0으로 둔 값이다(0.5° 간격).
+# 구면파 합성의 끄덕임 시차 확인(빈 공간 한 자리, 직접파 하나, 잡음 · 오차 없음): 코드가 뜻대로 도는지 본 확인이고 결론 근거가 아니다. 시뮬레이션이며 실측 아님(완화 조건: 반사 · 가구 · 사람 없음, 2.4 GHz만). 결과는 simulation/결과_위치_추정.md에 있다.
+# 2026-12-22 아침(KST) 클라우드 CPU(NumPy)에서 python3 localization_3d/check_nod_parallax.py synthesis XT40W40r_p2 로 냄. 아래는 그 출력 그대로다. check 3의 세 최댓값은 모두 그 자세의 고리 중심에서 본 카메라 방향을 0으로 둔 값이다(0.5° 간격).
 # head XT40W40r_p2, looks ['d120_16xrk2j_H4', 'd120_16xrk2j_H4_t+40', 'd120_16xrk2j_H4_t-40'], backend numpy
 check 1 (far field = plane wave x move phase): largest relative deviation 6.33e-06
 check 2 (moved head = source moved the other way): largest relative deviation 3.31e-14

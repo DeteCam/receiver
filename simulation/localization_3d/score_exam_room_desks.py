@@ -1,29 +1,37 @@
-"""Exam rooms (exam_s, lecture_c, seminar_g): 3-D position error and the desk score of the 2026-11-26 results (is the true desk among
-the three most suspicious desks?) with the 3-D estimator (plan simulation/계획_2026-12-16_시험실_책상_채점.md).   [simulation]
+"""The three exam rooms (exam_s, lecture_c, seminar_g), localisation and score in one program: 3-D position error and the desk
+score (is the true desk among the three most suspicious desks?).  Input: raytrace_rooms.py --variants base.   [simulation]
 
-Usage: python3 localization_3d/score_exam_room_desks.py <head> <cond design|real2> <diag none|los_only|dyn0> <variant base|nop> <out.npz>
-  head     XT40W40r_p2 (the built head, localization_3d/head_config.py).  P0 (flat ring, nod 0 / +-20 deg) and P0r (the same ring
-           with spine cables, plastic box and parts) are only for the comparison in the results document.  Their NEC2 tables
-           (d120_16_H4 in nec_h3d_2g4_1.npy, d120_16rk2i_H4 in nec_cab6_2g4_H4.npy) were made by the code of commit f446f4a.
-           XT40W40r_p0 (the built head read with the one-polarisation steering model of P0 / P0r, pol=0) only splits the
-           head-against-flat-ring gap of the results into head and estimator (added after the first results).
-  diag     none | los_only (every path except the direct one removed) | dyn0 (no moving paths; exam rooms otherwise use 35%)
+Usage: python3 localization_3d/score_exam_room_desks.py [--pair-only] <head> <cond> <diag> <variant> <out.npz>
+  head     XT40W40r_p2 (the head in use, head_config.py).  P0 (flat ring, nod 0 / +-20 deg) and P0r (the same ring with
+           spine cables, plastic box and parts) are only for comparisons.  Their NEC2 tables (d120_16_H4 in
+           nec_h3d_2g4_1.npy, d120_16rk2i_H4 in nec_cab6_2g4_H4.npy) are made by the code of commit f446f4a.
+           XT40W40r_p0 is the head in use read with the one-polarisation steering model (pol=0): it splits a head
+           difference into head and estimator.
+  cond     design (the error sizes the design assumes) | real2 (the harder "realistic" condition, signal_model.cond_params),
+           or real2 with one element put back or replaced (variant_cond):
+           real2_no_snr | _no_cal | _no_pose | _no_sweep | _no_agc | _no_order | _no_mix | _no_leak | _no_pad
+           real2_ref_level | real2_ref_level_port          other rules for telling the two chains apart (synthesize_csi.py)
+           real2_weighted_mean | real2_trim_weighted       other ways to combine the packets of a port
+  diag     none | los_only (every path except the direct one removed) | dyn0 (no moving paths; exam rooms otherwise use 35 %)
   variant  ray-tracing variant under DATA_ROOT: base (examinees seated, the exam-room default) or nop (people removed)
+  --pair-only  synthesise and score only the two front-wall spots.  The random streams stay those of the whole file, so
+           the pair values equal those of a full run.  Adds row_wrong (kept packets whose reference row is really the
+           switch chain, mean over the pair's links and looks) and row_dropped (packets dropped by the chain rule).
 Environment: NEC_FILES=a.npy,b.npy  DATA_ROOT (default simulation/data_real)  EXAM_SCENES (default exam_s,lecture_c,seminar_g)
-             EXAM_SEEDS (default 0,1,2)  PYTHONHASHSEED=0 ENG_RNG=v2 OMP_NUM_THREADS=1
+             EXAM_SEEDS (default 0,1,2)  PYTHONHASHSEED=0 ENG_RNG=v2 OMP_NUM_THREADS=1  (ENG_GPU=0 for the CPU)
 Output: one row per camera (scene, seed, cam, type, los = best direct-path power share over the four corner spots) and per spot
-group (single = front spot 0, pair = the two front-wall spots, four = the four corner spots, all = every spot; added after the
-first results: low = the table-height combination fixed in realistic_rooms.COMBO, front_furniture = every furniture top in the
-front half of the room, because the receiver stands on furniture unless it hangs on the wall mount, R8):
-  <group>_e3 / _eh / _ez   3-D, horizontal and height error of the grid maximum (0.25 m grid, no local refinement, as on 12-01)
+group (single = front spot 0, pair = the two front-wall spots, four = the four corner spots, all = every spot, low = the
+table-height combination of room_tables.COMBO, front_furniture = every furniture top in the front half of the room):
+  <group>_e3 / _eh / _ez   3-D, horizontal and height error of the grid maximum (0.25 m grid, no local refinement)
   <group>_top1 / _top3     the true desk is the heaviest desk / among the three heaviest desks (every desk is a candidate)
-  <group>_alt1 / _alt3     the same among the desks of the true desk's column parity (examinees sit one desk apart: the G4 score)
-Desk score (ported from the 2026-11-26 evaluation): candidate points over every desk (outline +-0.10 m, 0.2 m spacing, desk top
-+0.04 / 0.25 / 0.51 m), all shifted by one registration error N(0, 0.10 m) per scene and seed; the group's likelihood on the
-candidates is turned into a posterior mass per desk.  The true desk minimises horizontal distance + 3 x |desk top - (camera
-height - 0.25 m)|.  No seat information enters the estimator (R10): the candidates only score the maps.
+  <group>_alt1 / _alt3     the same among the desks of the true desk's column parity (examinees sit one desk apart).
+                           alt3 is the desk score the documents quote
+Desk score: candidate points over every desk (outline +-0.10 m, 0.2 m spacing, desk top +0.04 / 0.25 / 0.51 m), all shifted
+by one registration error N(0, 0.10 m) per scene and seed; the group's likelihood on the candidates is turned into a posterior
+mass per desk.  The true desk minimises horizontal distance + 3 x |desk top - (camera height - 0.25 m)|.  No seat information
+enters the estimator: the candidates only score the maps.
 The estimator is built on grid chunks to fit the GPU; the per-look maximum is taken over the full grid, so the maps equal
-estimator_engine.eval_maps.
+grid_estimator.eval_maps.  summarize_exam_room_scores.py prints the tables.
 """
 import os
 import sys
@@ -124,83 +132,160 @@ def eval_maps_chunked(sc, nec_db, looks, cond, est_kw, grid, pats_x, pats_np, ch
     return dict(spot_ll=spot_ll, X=(Xs, stats, df), dims_est=dims_est)
 
 
+def variant_cond(name, band):
+    """signal_model.cond_params for exam rooms, with at most one change.  The no_* variants put one element of real2 back to
+    its design value: snr (-4 dB), cal (port 8 deg / 0.6 dB and anchor 6 deg / 0.5 dB), pose (8 / 4 cm, 3 deg yaw, 2 deg
+    levelling, 1 deg nod), sweep (6 sweeps per look), agc (per-chain gain states and level jitter), order (rows ordered by
+    RSS: without it the rows are always right, an upper bound for any row rule), mix (5 % packets labelled with a
+    neighbouring port, with the edge guard), leak (switch isolation -30 dB), pad (attenuator 2 at the chain-B input,
+    6 dB, counted in the noise)."""
+    des = E.cond_params("design", band, exam=True)
+    if name == "design":
+        return des
+    c = E.cond_params("real2", band, exam=True)
+    kw = c["synth_kw"]
+    if name == "real2":
+        pass
+    elif name == "real2_no_snr":
+        c["snr_db"] = des["snr_db"]
+    elif name == "real2_no_cal":
+        c.update(cal_phase_deg=des["cal_phase_deg"], cal_amp_db=des["cal_amp_db"])
+        kw.update(alpha_err_deg=3.0, alpha_err_db=0.25)          # synthesize_csi defaults (design)
+    elif name == "real2_no_pose":
+        for k in ("sig_xy", "sig_z", "sig_head", "sig_tilt", "sig_nod"):
+            c[k] = des[k]
+    elif name == "real2_no_sweep":
+        c["n_sweep"] = des["n_sweep"]
+    elif name == "real2_no_agc":
+        kw["agc"] = None
+    elif name == "real2_no_order":
+        kw["order_model"] = None
+    elif name == "real2_no_mix":
+        kw.update(p_mis=0.0, mis_guard=False)
+    elif name == "real2_no_leak":
+        kw["leak_db"] = None
+    elif name == "real2_ref_level":
+        kw["order_proc"] = "ref_level"
+    elif name == "real2_ref_level_port":
+        kw["order_proc"] = "ref_level_port"
+    elif name == "real2_weighted_mean":
+        kw["agg"] = "mean"                                        # synth_looks passes agg_mode="conj"
+    elif name == "real2_no_pad":
+        kw["sw_pad_db"] = 0.0
+    elif name == "real2_trim_weighted":
+        kw["agg"] = "trim_weighted"
+    else:
+        raise ValueError(f"unknown condition {name!r} | possible: {', '.join(E.EXAM_CONDITIONS)}")
+    return c
+
+
+def keep_spots(sc, idx):
+    """Keep spots idx of the scene with the random streams of the whole file."""
+    idx = np.asarray(idx, dtype=np.int64)
+    n_full = sc.n_spot
+    sc.nodes, sc.yaw = sc.nodes[idx], sc.yaw[idx]
+    sc.paths = {k: v[:, idx] for k, v in sc.paths.items()}
+    sc.n_spot, sc.spot_ids, sc.n_rng = len(idx), idx, n_full
+    return sc
+
+
+def desk_scores(f, grid0, cdesk, cams, dctr, true_desk, par):
+    """Errors of the grid maximum and desk ranks of one fused map f (camera, grid + candidates)."""
+    n0 = len(grid0)
+    est = grid0[np.argmax(f[:, :n0], axis=1)]
+    v = f[:, n0:]
+    w = np.exp(v - v.max(axis=1, keepdims=True))
+    top1, top3, alt1, alt3 = [], [], [], []
+    for r in range(len(cams)):
+        mass = np.zeros(len(dctr))
+        np.add.at(mass, cdesk, w[r])
+        order = np.argsort(-mass)
+        top1.append(order[0] == true_desk[r])
+        top3.append(true_desk[r] in order[:3])
+        alt = np.where(par == par[true_desk[r]], mass, -1.0)
+        order_alt = np.argsort(-alt)
+        alt1.append(order_alt[0] == true_desk[r])
+        alt3.append(true_desk[r] in order_alt[:3])
+    return dict(e3=np.linalg.norm(est - cams, axis=1), eh=np.linalg.norm(est[:, :2] - cams[:, :2], axis=1),
+                ez=np.abs(est[:, 2] - cams[:, 2]), top1=top1, top3=top3, alt1=alt1, alt3=alt3)
+
+
 def main():
-    head, cond_name, diag, variant, out_npz = sys.argv[1:6]
+    args = sys.argv[1:]
+    pair_only = "--pair-only" in args
+    args = [a for a in args if a != "--pair-only"]
+    if len(args) != 5:
+        raise SystemExit(__doc__)
+    head, cond_name, diag, variant, out_npz = args
+    R.known("head", head, X.CFG)
+    R.known("condition", cond_name, E.EXAM_CONDITIONS)
+    R.known("diag", diag, ("none", "los_only", "dyn0"))
+    R.known("room variant", variant, ("base", "nop"))
+    R.known("room in EXAM_SCENES", SCENES, R.EXAM)
+    data_dir = os.path.join(DATA_ROOT, variant)
+    X.stop_if_missing([os.path.join(data_dir, f"{sc}_2g4_s{s}.npy") for sc in SCENES for s in SEEDS],
+                      f"make them with raytrace_rooms.py --variants {variant}")
     nec = X.load_nec()
     cfg = X.CFG[head]
     for lk in cfg["looks"]:
-        assert (lk[0], "2g4") in nec, ("missing antenna table", lk[0])
-    data_dir = os.path.join(DATA_ROOT, variant)
+        if (lk[0], "2g4") not in nec:
+            raise SystemExit(f"the head {head} needs the antenna table {lk[0]} (2g4), which is in none of the NEC_FILES; "
+                             f"they hold: {', '.join(sorted({k[0] for k in nec}))}")
     cache = {}
-    rec = {k: [] for k in ("scene", "seed", "cam", "type", "los")}
+    rec = {k: [] for k in ("scene", "seed", "cam", "type") + (("row_wrong", "row_dropped") if pair_only else ("los",))}
     groups_used = None
     t_all = time.time()
     for sc_id in SCENES:
         for s in SEEDS:
             t0 = time.time()
             sc = E.Scene(os.path.join(data_dir, f"{sc_id}_2g4_s{s}.npy"))
-            cond = E.cond_params(cond_name, sc.band, exam=True)
+            cond = variant_cond(cond_name, sc.band)
             if cfg.get("cond"):
                 cond.update(cfg["cond"])
             if diag == "los_only":
                 cond["los_only"] = True
             elif diag == "dyn0":
                 cond["dyn_frac"] = 0.0
-            elif diag != "none":
-                raise ValueError(diag)
             dims_est, _, _ = sc.pose(cond, len(cfg["looks"]), "v2")
+            groups = spot_groups(sc_id)
+            if pair_only:
+                sc = keep_spots(sc, groups["pair"])
+                assert np.allclose(sc.pose(cond, len(cfg["looks"]), "v2")[0], dims_est)
+                groups = {"pair": [0, 1]}
             grid0 = E.grid_cart(dims_est)
             meta = M.meta_for(sc_id, s, "base")          # desks and cameras are the same in every variant
             assert np.allclose(meta["cams"], sc.cams, atol=1e-6)
             cpts, cdesk = candidate_points(meta["desks"], sc_id, s)
-            grid = np.vstack([grid0, cpts])
-            n0 = len(grid0)
-            res = eval_maps_chunked(sc, nec, cfg["looks"], cond, dict(cfg.get("est") or {}), grid,
+            res = eval_maps_chunked(sc, nec, cfg["looks"], cond, dict(cfg.get("est") or {}), np.vstack([grid0, cpts]),
                                     cache.setdefault("px", {}), cache.setdefault("pn", {}))
             sl = res["spot_ll"].astype(np.float64)        # (camera, spot, grid + candidates)
-            los = np.stack([st[:, :, 0] for st in res["X"][1]], axis=0).mean(axis=0)   # (camera, spot)
+            st = np.stack(res["X"][1], axis=0)            # (look, camera, spot, 4)
             dks = np.array(meta["desks"])
             dctr = np.stack([0.5 * (dks[:, 0] + dks[:, 1]), 0.5 * (dks[:, 2] + dks[:, 3]), dks[:, 4]], axis=1)
             true_desk = np.array([int(np.argmin(np.linalg.norm(dctr[:, :2] - c[:2], axis=1) + 3.0 * np.abs(dctr[:, 2] - (c[2] - 0.25))))
                                   for c in sc.cams])
             par = column_parity(dctr)
-            groups = spot_groups(sc_id)
             if s == SEEDS[0]:
                 print(f"spots {sc_id}: " + "  ".join(f"{k} {v}" for k, v in groups.items()), flush=True)
             groups_used = list(groups)
             for gname, idx in groups.items():
-                f = sl[:, idx].sum(axis=1)
-                est = grid0[np.argmax(f[:, :n0], axis=1)]
-                e3 = np.linalg.norm(est - sc.cams, axis=1)
-                eh = np.linalg.norm(est[:, :2] - sc.cams[:, :2], axis=1)
-                ez = np.abs(est[:, 2] - sc.cams[:, 2])
-                v = f[:, n0:]
-                w = np.exp(v - v.max(axis=1, keepdims=True))
-                top1, top3, alt1, alt3 = [], [], [], []
-                for r in range(len(sc.cams)):
-                    mass = np.zeros(len(dctr))
-                    np.add.at(mass, cdesk, w[r])
-                    order = np.argsort(-mass)
-                    top1.append(order[0] == true_desk[r])
-                    top3.append(true_desk[r] in order[:3])
-                    alt = np.where(par == par[true_desk[r]], mass, -1.0)
-                    order_alt = np.argsort(-alt)
-                    alt1.append(order_alt[0] == true_desk[r])
-                    alt3.append(true_desk[r] in order_alt[:3])
-                for k, val in (("e3", e3), ("eh", eh), ("ez", ez), ("top1", top1), ("top3", top3), ("alt1", alt1), ("alt3", alt3)):
+                for k, val in desk_scores(sl[:, idx].sum(axis=1), grid0, cdesk, sc.cams, dctr, true_desk, par).items():
                     rec.setdefault(f"{gname}_{k}", []).extend(list(val))
             nc = len(sc.cams)
             rec["scene"] += [sc_id] * nc
             rec["seed"] += [s] * nc
             rec["cam"] += list(range(nc))
             rec["type"] += list(meta["cam_types"])
-            rec["los"] += list(los[:, :4].max(axis=1))
-            last = lambda k: 100 * np.mean(np.array(rec[k][-nc:]))  # noqa: E731
-            print(f"[{time.time() - t0:5.1f}s] {head} {cond_name} {diag} {variant} {sc_id} s{s} | 3D<=0.5 m pair "
-                  f"{100 * np.mean(np.array(rec['pair_e3'][-nc:]) <= 0.5):5.1f} four {100 * np.mean(np.array(rec['four_e3'][-nc:]) <= 0.5):5.1f}"
-                  f" | desks top3 pair {last('pair_top3'):5.1f} alt3 pair {last('pair_alt3'):5.1f}"
-                  f" | front furniture 3D<=0.5 m {100 * np.mean(np.array(rec['front_furniture_e3'][-nc:]) <= 0.5):5.1f}"
-                  f" top3 {last('front_furniture_top3'):5.1f} alt3 {last('front_furniture_alt3'):5.1f}", flush=True)
+            if pair_only:
+                rec["row_wrong"] += list(st[..., 2].mean(axis=(0, 2)))
+                rec["row_dropped"] += list(st[..., 3].mean(axis=(0, 2)))
+            else:
+                rec["los"] += list(st[..., 0].mean(axis=0)[:, :4].max(axis=1))
+            text = "  ".join(f"{g} {100 * np.mean(np.array(rec[f'{g}_e3'][-nc:]) <= 0.5):5.1f} / {100 * np.mean(rec[f'{g}_top3'][-nc:]):5.1f}"
+                             f" / {100 * np.mean(rec[f'{g}_alt3'][-nc:]):5.1f}" for g in ("pair", "four", "front_furniture") if g in groups)
+            if pair_only:
+                text += f" | rows wrong {100 * st[..., 2].mean():4.1f} % dropped {100 * st[..., 3].mean():4.1f} %"
+            print(f"[{time.time() - t0:5.1f}s] {head} {cond_name} {diag} {variant} {sc_id} s{s} | 3D<=0.5 m / top3 / alt3 (%): {text}", flush=True)
             del res, sl
             E.free_gpu()
     np.savez(out_npz, **{k: np.array(v) for k, v in rec.items()})

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the power overview of the DeteCam receiver and print the voltage and current tables of 회로_설계.md section 3.
+"""Draw the power overview of the DeteCam receiver and print the voltage and current tables of hardware/회로_설계.md.
 
     python3 make_power_overview.py            # writes ../images/전원_한눈에_보기.png
     python3 make_power_overview.py --tables   # also prints the tables as Markdown
@@ -10,35 +10,19 @@ Nothing was measured on the real parts. Needs matplotlib and a Korean font (Noto
 import os
 import sys
 
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib import font_manager as fm
 from matplotlib.patches import FancyBboxPatch
 
 import power_budget as pb
+from figure_style import AQUA, BLUE, INK, RAIL, SUB, use_korean_font
+from power_budget import amps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "images", "전원_한눈에_보기.png")
-BLUE, ORANGE, AQUA, INK, SUB = "#257de0", "#f47230", "#00b894", "#191919", "#666666"
-RAIL = {15: ORANGE, 5: BLUE, 3.3: AQUA}
-
-
-def korean_font():
-    names = {f.name for f in fm.fontManager.ttflist}
-    for name in ("Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", "Malgun Gothic"):
-        if name in names:
-            return name
-    raise SystemExit("no Korean font found (install fonts-noto-cjk)")
-
-
-def amps(a):
-    return "%.0f mA" % (1000 * a) if a < 0.0095 else "%.2f A" % a
 
 
 def draw():
-    plt.rcParams["font.family"] = korean_font()
-    plt.rcParams["axes.unicode_minus"] = False
+    use_korean_font()
     fig, ax = plt.subplots(figsize=(13.5, 7.4), dpi=150)
     ax.set_xlim(0, 135)
     ax.set_ylim(0, 74)
@@ -47,7 +31,8 @@ def draw():
 
     def box(x, y, bw, bh, title, lines):
         ax.add_patch(FancyBboxPatch((x, y), bw, bh, boxstyle="round,pad=0,rounding_size=1.2", fc="#f6f6f4", ec=INK, lw=1.2))
-        ax.text(x + bw / 2, y + bh - 2.2, title, ha="center", va="center", color=INK, fontsize=10.5, fontweight="bold")
+        ax.text(x + bw / 2, y + bh - 2.4 - 1.1 * title.count("\n"), title, ha="center", va="center", color=INK, fontsize=10.5,
+                fontweight="bold", linespacing=1.25)
         ax.text(x + bw / 2, y + (bh - 3.6) / 2, lines, ha="center", va="center", color=SUB, fontsize=8.6, linespacing=1.35)
 
     def flow(a, b, volts, typical, top, dy=1.6, ha="center", note=""):
@@ -64,7 +49,7 @@ def draw():
     box(2, top_y, 19, 14, "보조배터리 BT1", "USB PD 15 V\n한도 3 A · 45 W\n(판매 표기)")
     box(33, top_y, 19, 14, "PD 트리거 A1\n전원 스위치 S1", "\n정격 전류 미확인")
     box(64, top_y, 19, 14, "와고 A · B\n콘덴서 C1", "\n머리 상자 안\n15 V 나눔")
-    box(95, top_y, 19, 14, "모터 드라이버 A4", "TMC2209 VM\n%g~%g V (데이터시트)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX))
+    box(95, top_y, 19, 14, "모터 드라이버 A4", "TMC2209 VM\n%g~%g V (데이터시트)\nVref %g V (상한 %g V)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX, pb.VREF_START, pb.VREF_LIMIT))
     box(118, top_y, 15, 14, "스텝 모터 M1", "코일 전류\n%.2f A (RMS) × 2" % pb.I_MOTOR_RMS)
     flow((21, top_y + 7), (33, top_y + 7), 15, t["i15"], w["i15"])
     flow((52, top_y + 7), (64, top_y + 7), 15, t["i15"], w["i15"])

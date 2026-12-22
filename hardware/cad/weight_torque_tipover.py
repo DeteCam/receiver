@@ -56,6 +56,8 @@ BOUGHT = {
     "pigtails, Pico H, TMC2209, ADXL345": ("head", 20.0, (30.0, 30.0, F + 9.0), (40, 45, 6), "estimate (Pico 5-6 g, GY-291 1.5 g)"),
     "5 V buck (potted)": ("head", 45.0, (P.BUCK_C[0], P.BUCK_C[1], F + P.BUCK_PAD + 9.0), (23, 16, 9), "estimate (a comparable 5 V 5 A sealed buck: about 50 g)"),
     "4 WAGO 221-415": ("head", 16.2, (-13.0, 2.0, F + 4.2), (48, 22, 4.2), "4.05 g each (WAGO data sheet)"),
+    "4 WAGO 221-412 of the motor leads": ("head", 6.8, (sum(P.MWAGO_X) / 2.0 + P.MWAGO[1] / 2.0, P.MWAGO_Y0 + P.MWAGO[0] / 2.0, F + P.MWAGO[2]),
+                                          (24, 6.6, 8.4), "1.7 g each (WAGO data sheet)"),
     "dupont wires, USB cables, power wires in the box": ("head", 50.0, (5.0, 10.0, -122.0), (50, 60, 15), "estimate"),
     "screws and nuts of the head (steel S1-S5, nylon N1-N10)": ("head", 16.0, (0.0, 0.0, -115.0), (60, 75, 25), "estimate"),
     "2 ball plungers M5 x 8 in the hub": ("head", 2.0, (0.0, 84.0, P.ZP), (9, 4, 9), "estimate (about 1 g each)"),

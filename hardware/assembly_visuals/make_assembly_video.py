@@ -460,10 +460,10 @@ def fin_axis(k):
 
 def pico_pin(n):
     """Pico H upside down on its standoffs (board x 38..59, y 5..56, USB at y = 5).  Top of pin n."""
-    if n <= 20:
-        x, y = 57.4, 7.0 + 2.54 * (n - 1)
+    if n <= 20:                       # 12-23: upside down, so pins 1..20 are the -x row (the two rows were drawn swapped)
+        x, y = 39.6, 7.0 + 2.54 * (n - 1)
     else:
-        x, y = 39.6, 7.0 + 2.54 * (40 - n)
+        x, y = 57.4, 7.0 + 2.54 * (40 - n)
     return np.array([x, y, Z_PICO + 1.0 + 8.0])
 
 
@@ -548,7 +548,7 @@ def sp_ports():
 # +5V, RFC): on the common-port long edge (+x), toward the RF1-RF4 short edge (-y), its body about 1 mm in from the board
 # edge, so it seems to open sideways (side entry).  Read off a 360 px photo: +-2 mm, to be checked on the board.
 # Body 7.4 x 9.2 x 6.1 mm, pins 2.5 mm apart (JST XH side-entry header, catalogue sizes)
-XH_Y, XH_W, XH_D, XH_H = -29.5, 7.4, 9.2, 6.1
+XH_Y, XH_W, XH_D, XH_H = P.SP_PWR_Y, 7.4, 9.2, 6.1
 XH_IN = 1.0                                   # board edge -> mouth of the socket
 XH_AXIS = 3.0                                 # pin axis over the board top
 XH_PIN = {"pw_xh": XH_Y + 1.25, "pw_xhg": XH_Y - 1.25}     # the black wire is the outer one of the pair, so it takes the far pin
@@ -569,6 +569,24 @@ def port_tip(k):
     """The U.FL end of the adapter on the port of element k (world, shelf in place)."""
     p, d = sp_ports()[PMAP[k]]
     return np.array([p[0], p[1], Z_SHELF + 0.8]) + (P.SMA_UFL[1] + 0.5) * np.array([d[0], d[1], 0.0])
+
+
+def turned_box(c, *axes):
+    """A box round c; axes: three (unit vector, half length) pairs."""
+    m = vtk.vtkMatrix4x4()
+    for j, (v, h) in enumerate(axes):
+        for i in range(3):
+            m.SetElement(i, j, float(v[i]))
+    for i in range(3):
+        m.SetElement(i, 3, float(c[i]))
+    t = vtk.vtkTransform()
+    t.SetMatrix(m)
+    f = vtk.vtkTransformPolyDataFilter()
+    f.SetTransform(t)
+    (_, a), (_, b), (_, d) = axes
+    f.SetInputData(box(-a, a, -b, b, -d, d))
+    f.Update()
+    return f.GetOutput()
 
 
 def sma_parts(p0, d, pieces, sides=12):
@@ -869,17 +887,15 @@ def build():
                          (box(x0 + u0 - 42.0, x0 + u0 - 11.5, ya_ + 0.25, yb_ - 0.25, zt_m - 2.8, zt_m - 2.0), PCB),   # AX210 card
                          (box(x0 + u0 - 39.0, x0 + u0 - 14.0, ya_ + 2.0, yb_ - 2.0, zt_m - 3.6, zt_m - 2.8), SHELL)),  # its shield
         (0.09, 0.09, 0.10), group="head")
-    mhf = [(x0 + u0 - 41.0, y1 - mv + sg * 4.5, FLOOR + 1.5) for sg in (1, -1)]
-    pig = []
-    for (mx, my, mz), (yb, dy) in zip(mhf, ((P.PIG_Y[0], 0.0), (P.PIG_Y[1], -2.0))):
-        pig.append(tube([(mx, my, mz), (mx - 6, my, mz), (-30.0, -50.0 + dy, FLOOR + 1.5), (-44.0, yb, FLOOR + 2.4), (P.PIG_X + 2.0, yb, FLOOR + 2.4),
-                         (P.PIG_X, yb, FLOOR + 4.0), (P.PIG_X, yb, FLOOR + 6.0)], 0.45))
-    add("pigtails", merge(*pig), DARK, group="head")
-    gt = P.PIG_BLOCK[4]
+    # 12-23: the pigtails lie on the floor behind the carrier, their jacks toward -y (P.PIG_A, P.PIG_B); the cables as in the
+    # cable check of the CAD (P.rf_cable), the ends as in check_part_geometry.pigtail_end
+    add("pigtails", merge(*[tube(P.rf_cable(nm), P.PIG_CABLE_R + 0.05) for nm in "AB"]), DARK, group="head")
     psma = []
-    for yb in P.PIG_Y:
-        psma += sma_parts((P.PIG_X, yb, FLOOR + 6.0), (0, 0, 1), [(0.0, 4.0, 2.0), (4.0, 7.0, 4.6), (7.0, 17.0, 3.15)], 8)
-        psma += sma_parts((P.PIG_X, yb, FLOOR + gt), (0, 0, 1), [(0.0, 2.5, 4.6)], 6)
+    for px, hz, yj in (P.PIG_A, P.PIG_B):
+        yf, zj = yj + P.PIG_THREAD, FLOOR + hz
+        psma += sma_parts((px, yj, zj), (0, 1, 0), [(0.0, P.PIG_THREAD, 3.15)], 12)
+        psma += sma_parts((px, yf, zj), (0, 1, 0), P.PIG_BACK[:2], 6) + sma_parts((px, yf, zj), (0, 1, 0), P.PIG_BACK[2:3], 10)
+        psma += sma_parts((px, yf - P.PIG_WALL, zj), (0, -1, 0), [(P.PIG_NUT[0], P.PIG_NUT[0] + P.PIG_NUT[1], P.PIG_NUT[2])], 6)
     add("pig_sma", merge(*psma), GOLD, group="head", spec=0.6)
     zp = Z_PICO
     add("pico", painted((box(38, 59, 5, 56, zp, zp + 1.0), PCB_LIGHT), (box(44.5, 52.5, 4, 9.5, zp - 3.0, zp), SHELL),   # USB under (upside down)
@@ -929,7 +945,7 @@ def build():
     # Wilkinson splitters in the guide rails under the lid (12-02 night), board 65 x 36 mm, 3 SMA
     wk = []
     for i, ((ya, yb), (sx0, sx1)) in enumerate(zip(P.SPLIT_Y, P.SPLIT_XS)):
-        zs_ = P.SPLIT_Z
+        zs_ = P.SPLIT_MID
         ym = (ya + yb) / 2.0
         it = add(f"wilk{i + 1}", painted((box(sx0, sx1, ya, yb, zs_ - 0.8, zs_ + 0.8), BOARD_CREAM),      # 12-21: cream board, gold SMA
                                          (cyl((sx1 - 2, ym, zs_), (sx1 + 9, ym, zs_), 3.1, 10), GOLD),
@@ -945,12 +961,12 @@ def build():
         photo_face(f"wilk{i + 1}", "03_윌킨슨_2분배기_선로면.jpg", [(sx0, ya, zq), (sx1, ya, zq), (sx1, yb, zq), (sx0, yb, zq)])
     w1y, w2y = P.SPLIT_Y[0], P.SPLIT_Y[1]
     (x10, x11), (x20, x21) = P.SPLIT_XS
-    zs_ = P.SPLIT_Z
+    zs_ = P.SPLIT_MID
     add("wilk1_adp", merge(*sma_parts((x11, (w1y[0] + w1y[1]) / 2, zs_), (1, 0, 0),
                                       [P.SMA_ADP_HEX, P.SMA_ADP_BACK, (P.SMA_UFL[0], P.SMA_UFL[1], 1.0)], 6)), GOLD, group="head", spec=0.6)
-    # 12-03: 6 dB attenuator 2 back on the W2 sum port (W2 moved 5 mm toward -x so that it and its plug clear the wall)
-    pw2 = (x21, (w2y[0] + w2y[1]) / 2, zs_)
-    add("att2", merge(*sma_parts(pw2, (1, 0, 0), [P.ATT_HEX], 6), *sma_parts(pw2, (1, 0, 0), [P.ATT_BODY])),
+    # 12-23: 6 dB attenuator 2 sits on the end of pigtail B (it was on the sum port of splitter 2)
+    pb = (P.PIG_B[0], P.PIG_B[2] + P.SMA_JACK[1], FLOOR + P.PIG_B[1])
+    add("att2", merge(*sma_parts(pb, (0, -1, 0), [P.ATT_HEX], 6), *sma_parts(pb, (0, -1, 0), [P.ATT_BODY, P.ATT_END])),
         STEEL, group="head", spec=0.6)
     zs = Z_SHELF
     zm = zs + 0.8
@@ -972,62 +988,24 @@ def build():
         ad += sma_parts(pp, dd, [P.SMA_ADP_HEX], 6) + sma_parts(pp, dd, [P.SMA_ADP_BACK, (P.SMA_UFL[0], P.SMA_UFL[1], 1.0)], 10)
     add("adapters", merge(*ad), GOLD, group="head", spec=0.6)
     pc = (xb1, 0.0, zm)
-    add("att1", merge(*sma_parts(pc, (1, 0, 0), [P.ATT_HEX], 6), *sma_parts(pc, (1, 0, 0), [P.ATT_BODY])), STEEL, group="head", spec=0.6)
-    # SMA jumpers J1..J4, right-angle plugs at both ends (12-03): W1 -> pigtail A (holder), W1 -> W2,
-    # attenuator 1 (SP16T common) -> W2, attenuator 2 (W2 sum) -> pigtail B (holder)
-    ra = (3.5, 11.5, 4.6)
-
-    def ra_plug(p0, d, h, at=7.5, length=10.0):
-        p0, d, h = np.asarray(p0, float), np.asarray(d, float), np.asarray(h, float)
-        c = p0 + d * at
-        return sma_parts(p0, d, [ra], 6) + [cyl(c, c + h * length, 3.2, 10)], c + h * length
-    plugs, plug_att, plugs_pig, ends = [], [], [], {}
-
-    def omega(e1, e2, length, side=(1.0, 0.0, 0.0), dip=7.0, n=10):
-        """A cable of the given length between two plugs that face each other: four equal arcs (the shape hardware/cad/check_part_geometry.py
-        uses for its bend-radius estimate), bulging toward `side` and lying `dip` mm lower than the plugs."""
-        e1, e2 = np.asarray(e1, float), np.asarray(e2, float)
-        span = float(np.linalg.norm(e2 - e1))
-        lo, hi = 1e-3, math.pi - 1e-3
-        for _ in range(60):
-            mid = (lo + hi) / 2.0
-            lo, hi = (mid, hi) if math.sin(mid) / mid > span / length else (lo, mid)
-        a, r = lo, length / (4.0 * lo)
-        u = (e2 - e1) / span
-        v = np.asarray(side, float) - np.dot(side, u) * u
-        v = v / np.linalg.norm(v)
-        pts, pos, hd = [], np.zeros(2), 0.0                 # (along u, along v), heading from u toward v
-        for sign in (1, -1, -1, 1):
-            for _ in range(n):
-                h2 = hd + sign * a / n
-                pos = pos + r * sign * np.array([math.sin(h2) - math.sin(hd), -(math.cos(h2) - math.cos(hd))])
-                hd = h2
-                pts.append(pos.copy())
-        out = [e1]
-        for q in pts[:-1]:
-            w = min(1.0, min(q[0], span - q[0]) / 6.0 + abs(q[1]) / 6.0)      # leave the plugs level, then dip
-            out.append(e1 + u * q[0] + v * q[1] + np.array([0.0, 0.0, -dip * w]))
-        return out + [e2]
-    gt = P.PIG_BLOCK[4]
-    for key, p0, d, h in (("w1a", (x10, w1y[1] - 9, zs_), (-1, 0, 0), (0, -1, 0)), ("w1b", (x10, w1y[0] + 9, zs_), (-1, 0, 0), (0, -1, 0)),
-                          ("w2a", (x20, w2y[1] - 9, zs_), (-1, 0, 0), (0, 1, 0)), ("w2b", (x20, w2y[0] + 9, zs_), (-1, 0, 0), (0, -1, 0)),   # 12-12: the J2 plug on W2 faces W1
-                          ("att2", (x21 + P.ATT_BODY[1] - 6.5, (w2y[0] + w2y[1]) / 2, zs_), (1, 0, 0), (0, -1, 0)),
-                          ("att1", (xb1 + P.ATT_BODY[1] - 6.5, 0.0, zm), (1, 0, 0), (0, -1, 0)),     # 12-12: the J3 plug lies toward -y (it pointed up)
-                          ("pigA", (P.PIG_X, P.PIG_Y[0], FLOOR + gt - 1.0), (0, 0, 1), (1, 0, 0)),
-                          ("pigB", (P.PIG_X, P.PIG_Y[1], FLOOR + gt - 1.0), (0, 0, 1), (1, 0, 0))):
-        parts_, e = ra_plug(p0, d, h)
-        (plug_att if key == "att1" else plugs_pig if key.startswith("pig") else plugs).extend(parts_)
-        ends[key] = e
-    add("jplugs", merge(*plugs), GOLD, group="head", spec=0.6)            # on the splitters and attenuator 2 (lid)
-    add("jplug_att1", merge(*plug_att), GOLD, group="head", spec=0.6)     # on attenuator 1 (rides on the shelf)
-    add("jplugs_pig", merge(*plugs_pig), GOLD, group="head", spec=0.6)    # on the two pigtail ends (box corner)
-    J = [[ends["w1b"], ends["w1b"] + [0, -6, -1], (-40, -12, -103), (-41, -40, -107), (-42, P.PIG_Y[0] + 6, -112), ends["pigA"] + [4, 0, 6], ends["pigA"]],
-         omega(ends["w1a"], ends["w2a"], 150.0 - 24.0),          # J2: plugs face each other, the spare length lies in one loop
-         [ends["att1"], ends["att1"] + [0, -6, 0.5], (50, -24, -110.5), (40, -40, -109), (20, -56, -108.5), (-10, -62, -108), (-38, -64, -106),
-          (-46, -62, -103), ends["w2b"] + [0, -5, 0], ends["w2b"]],
-         [ends["att2"], ends["att2"] + [0, -6, -2], (50, -64, -100), (0, -67, -104), (-38, -70, -112), ends["pigB"] + [4, 0, 6], ends["pigB"]]]
-    for i, pts in enumerate(J):
-        add_wire(f"jumper{i + 1}", pts, WIRE["cable"], r=1.3, group="head", ends=(None, None))
+    add("att1", merge(*sma_parts(pc, (1, 0, 0), [P.ATT_HEX], 6), *sma_parts(pc, (1, 0, 0), [P.ATT_BODY, P.ATT_END])), STEEL, group="head", spec=0.6)
+    # SMA jumpers J1..J4 with right-angle plugs at both ends.  12-23: the plugs and the cables are where the CAD has them
+    # (P.rf_plugs, P.rf_cable): J1 splitter 1 - pigtail A, J2 splitter 1 - splitter 2, J3 attenuator 1 - splitter 2,
+    # J4 splitter 2 - attenuator 2 on pigtail B
+    def ra_plug(m, u, h):
+        m, u, h = (np.asarray(v, float) for v in (m, u, h))
+        w, c = np.cross(u, h), m + u * (P.RA_BODY[0] + P.RA_BODY[1]) / 2.0
+        hu, hw = (P.RA_BODY[1] - P.RA_BODY[0]) / 2.0, P.RA_W / 2.0
+        body = turned_box(c, (u, hu), (h, hw), (w, hw))
+        q = m + u * P.RA_AT
+        return sma_parts(m, u, [P.RA_NUT], 6) + sma_parts(m, u, [P.RA_NECK]) + [body, cyl(q, q + h * P.RA_TUBE[0], P.RA_TUBE[1], 10)]
+    groups = {"jplugs": [], "jplug_att1": [], "jplugs_pig": []}
+    for key, (m, u, h) in P.rf_plugs().items():
+        groups["jplug_att1" if key == "J3a" else "jplugs_pig" if key in ("J1b", "J4b") else "jplugs"].extend(ra_plug(m, u, h))
+    for nm, parts_ in groups.items():             # on the splitters (lid), on attenuator 1 (rides on the shelf), on the pigtail ends
+        add(nm, merge(*parts_), GOLD, group="head", spec=0.6)
+    for i in range(1, 5):
+        add_wire(f"jumper{i}", P.rf_cable(f"J{i}", 3.0), WIRE["cable"], r=P.RG316_R, group="head", ends=(None, None))
     # ---------- antenna cables: film -> spine in its tier plane -> bundle -> box -> SP16T port (sim layout "back2")
     node = {k: spine_x(k) for k in range(16)}
     pmap = PMAP
@@ -1606,7 +1584,7 @@ DRIVE = ["gearbox", "dshaft", "motor", "motor_caps"]
 COVER_SET = ["H21_head_cover", "H22_cover_soffit", "H22_cover_soffit_back"]
 LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail_1", "H8_rail_2", "H12_rail_buttress"] + POSTS \
     + [f"N2_{i}" for i in range(5)] + [f"N2n_{i}" for i in range(5)] + [f"N4f_{i}" for i in range(3)] + [f"N4fn_{i}" for i in range(3)] \
-    + ["wilk1", "wilk2", "wilk1_adp", "att2", "jplugs"]
+    + ["wilk1", "wilk2", "wilk1_adp", "jplugs"]
 SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1"]     # the SP16T shelf with what sits on it
 SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                                  # wires from the box up to the shelf
 # 12-15: wires whose one end rides on a lifted part: name -> (the part, True if the moving end is the wire's last point)
@@ -1737,14 +1715,14 @@ STEPS = [
       + nuts("N1n", 4, 1.2, 3.0, (0, 0, 30)) + nuts("S1n", 4, 3.1, 4.9, (0, 0, 30))
       + [("fly", "N8n", (0, -20, 0), 5.0, 5.6)] + nuts("N9n", 2, 5.7, 6.6, (0, 0, -20)) + nuts("N10n", 2, 6.7, 7.6, (0, 0, -20)),
       labels=[("N1 너트(나일론)", (P.LID_SX, P.LID_SY, Z_RIM - 7.8)), ("벅 너트(N10, 바닥 밑)", (P.BUCK_C[0], P.BUCK_C[1], FLOOR + 3.0)),
-              ("피그테일 받침", (P.PIG_X, P.PIG_Y[1], FLOOR + 18.0))]),
+              ("피그테일 자리", (P.PIG_A[0], P.PIG_A[2] + 8.5, FLOOR + 9.5))]),
     S("C2", "C2. CM4 보드 준비 (M.2 어댑터는 51 mm 선에서 꺾음)", "어댑터를 첫 점선(‘2242’ 고리, 51 mm)에서 꺾어 끊고 뒷면 M.2에 꽂습니다(흰 USB 2핀 단자는 비워 둠). AX210을 어댑터 기둥에 M2 나사로, 두 단자에 MHF4 피그테일(딸깍). microSD와 앞면의 CM4를 꽂고 1.0 mm 열전도 패드, 방열판을 얹습니다.", 8.0, V_CARRIER,
       ops=[("fly", "carrier", (0, 0, 90), 0.0, 1.0), ("fly", "hdr40_pins", (0, 0, 90), 0.0, 1.0), ("fly", "ax210", (-60, 0, 0), 1.2, 2.4),
            ("fly", "cm4", (0, 0, 40), 2.6, 3.8), ("fly", "heatsink", (0, 0, 40), 4.0, 5.0), ("grow", "pigtails", 5.2, 7.0)],
       labels=[("어댑터 꼬리 → 바닥 받침", (CX0 + P.M2_U0 - P.M2_LEN, CY1 - P.M2_V, FLOOR + 4.0))]),
     S("C3", "C3. CM4 보드 고정 · S4 4개 · 피그테일 끝 2개를 구석 받침에", "보드를 기둥 4개에 얹어 S4(M2.5 × 6 둥근머리)로 살살 조입니다(기둥 구멍에 스스로 나사산이 남, 어댑터 꼬리는 바닥 받침에 얹힘). 피그테일 SMA 끝을 왼쪽 뒤 구석 받침의 홈에 옆에서 밀어 넣고 위에서 너트를 조입니다(앞 = 체인 A, 벽 쪽 = 체인 B).", 8.0, V_CARRIER,
-      ops=screws("S4", 4, 0.5, 4.5) + [("fly", "pig_sma", (25, 0, 0), 5.0, 6.8)],
-      labels=[("USB-C(전원)", (CX0 - 2.0, CY1 - 10.75, Z_CTOP + 3.0)), ("피그테일 A · B", (P.PIG_X, P.PIG_Y[0], FLOOR + 20.0))]),
+      ops=screws("S4", 4, 0.5, 4.5) + [("fly", "pig_sma", (0, 0, 40), 5.0, 6.8), ("fly", "att2", (0, 0, 40), 5.0, 6.8)],
+      labels=[("USB-C(전원)", (CX0 - 2.0, CY1 - 10.75, Z_CTOP + 3.0)), ("피그테일 A · B", (P.PIG_A[0], P.PIG_A[2] + 4.0, FLOOR + 9.0))]),
     S("C4", "C4. Pico H 고정 · S5 (M2 × 5 태핑) 4개 · USB", "핀이 위로 오게 거꾸로 6 mm 기둥에 올려 4개를 조이고, 기판 아래 마이크로 USB 단자에서 ㄱ자 USB-A 쪽을 CM4 보드의 아래 USB-A 단자에 꽂습니다. USB-A 쪽 선은 RJ45 · Pico 쪽(+y)으로 나가야 합니다(벽까지 14 mm라 곧은 플러그나 HDMI 쪽으로 꺾인 플러그는 안 들어감).", 7.0, V_PICO,
       ops=[("fly", "pico", (0, 0, 50), 0.0, 1.0), ("fly", "pico_pins", (0, 0, 50), 0.0, 1.0)] + screws("S5", 4, 1.2, 4.0)
       + [("fly", "usb_plug_micro", (0, -20, 0), 4.2, 4.8), ("grow", "usb_pico", 4.8, 6.2), ("fly", "usb_plug_a", (20, 0, 0), 6.0, 6.6)],
@@ -1775,7 +1753,7 @@ STEPS = [
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
       + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
-      labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H))]),
+      labels=[("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
     S("C12a", "C12a. 허브에 볼 플런저 BP1 · BP2 (허브 뒤에서)", "허브를 상자에 달기 전에, 탑 벽 쪽 면의 작은 구멍 2개(축 중심에서 8.5 mm, 앞 위와 뒤 아래)에 볼 플런저 BP1 · BP2를 허브 뒤(상자 쪽 면)에서 2.5 mm 육각 렌치로 돌려 넣습니다. 구멍에 스스로 나사산이 나므로 곧게 세워 천천히 돌리고, 몸 앞 끝이 허브 바깥 면과 같은 높이가 되면 멈춥니다(볼만 약 1 mm 나옴).", 8.0,
@@ -1817,7 +1795,7 @@ STEPS = [
            ("screw", "N2_3", 3.7, 4.7), ("screw", "N2_4", 4.8, 5.8)]),
     S("D5", "D5. 분배기 2개 · 감쇠기 2 · 점퍼 4개의 뚜껑 쪽 끝", "뚜껑을 뒤집어 들고 홈 레일 두 쌍에 윌킨슨 분배기를 방 쪽에서 밀어 넣습니다(딸깍). 1번(기준용)은 오른쪽 벽 쪽, 2번(합치기)은 왼쪽. 2번의 합친 단자에 6 dB 감쇠기 2를 돌려 끼우고, 점퍼 넷의 ㄱ자 끝을 분배기 · 감쇠기 2에 미리 꽂아 둡니다. 분배기 1과 2를 잇는 J2는 두 끝이 다 뚜껑 쪽이라 여기서 바로 잇습니다(두 플러그가 서로 마주 보게).", 9.0, V_LIDLOW,
       ops=[("fly", "wilk1", (90, 0, 0), 0.4, 2.4), ("fly", "wilk2", (90, 0, 0), 2.2, 4.2), ("fly", "wilk1_adp", (40, 0, 0), 4.4, 5.2),
-           ("fly", "att2", (40, 0, 0), 5.2, 6.2), ("fly", "jplugs", (0, 0, -25), 6.2, 7.2), ("lift", ["jumper2"], LIFT),
+           ("fly", "jplugs", (0, 0, -25), 6.2, 7.2), ("lift", ["jumper2"], LIFT),
            ("grow", "jumper2", 7.3, 8.6)],
       labels=[("윌킨슨 1", (0, 32.5, P.SPLIT_Z + 70.0)), ("윌킨슨 2", (0, -34.5, P.SPLIT_Z + 70.0))]),
     S("D6", "D6. 아래 고리 판(날개 · 고리 달린 것) 얹기 · N4 3개", "다리 턱의 홈에 나일론 너트를 넣고, B5에서 만든 아래 판을 기둥 · 다리 · 레일에 맞춰 내려 다리 턱에 얹은 뒤 판 위에서 접시머리 나사 3개를 조입니다.", 7.0, V_LID,

@@ -72,6 +72,8 @@ KEEP_FROM_FIRST_1216 = ["04", "05", "07", "08", "10", "11", "12"]   # unchanged 
 AFTER_PARTS_REPORT = ["03"]                             # made again after the parts-spec report (2026-12-16, TMC2209 cradle)
 AFTER_RATTLE = ["01", "02", "03", "04", "05", "10", "11"]   # made again after the anti-rattle work (2026-12-19 evening/night)
 AFTER_SIZES = ["02", "03", "04", "11"]                  # made again for the sizes of the bought parts (2026-12-23)
+AFTER_PLUGS = ["03", "04"]                              # made once more that day for the real lengths of the RF connectors
+FIRST_1223_TIMES = {"03": "4시간 48분", "04": "2시간 29분"}   # the same two plates before that
 CARD_1222_02_TIME = "6시간 27분"                        # 02_deck_towers of the 2026-12-22 card
 DRIVE_FIX_02_TIME = "6시간 13분"                        # 02_deck_towers of the 2026-12-19 day card (drive fix only)
 TMC_FIX_TIME = "4시간 47분"                             # 03_box_tray after the TMC2209 cradle fix: tells the last 2026-12-16 card
@@ -244,6 +246,10 @@ def readme(rows):
     out.append("  04: 분배기 기판(약 0.65 mm)을 누르는 기둥.  03: 모터 드라이버 누름쇠, SP16T 선반의 앞 가장자리.")
     out.append(f"- 2026-12-22 카드(02_deck_towers가 {CARD_1222_02_TIME})를 쓰고 있으면 {nums}번과 이 글, md5_list.txt를 바꿉니다.")
     out.append("  그 카드의 02, 04, 11번으로는 뽑지 않습니다(산 부품과 맞지 않습니다). 나머지 " + str(len(PLATES) - len(AFTER_SIZES)) + "개는 그대로입니다.")
+    nums = ", ".join(AFTER_PLUGS)
+    out.append(f"- 같은 날 ㄱ자 플러그와 감쇠기의 실제 길이에 맞춰 {nums}번을 한 번 더 만들었습니다.")
+    out.append("  03: SP16T 선반 자리와 네 귀퉁이 받침, 피그테일 끝을 눕히는 벽, 모터 선 와고 4개 칸.  04: 선반을 누르는 기둥 4개.")
+    out.append("  먼저 만든 것(" + ", ".join(f"{n}번 {FIRST_1223_TIMES[n]}" for n in AFTER_PLUGS) + ")으로는 뽑지 않습니다. 플러그가 상자 앞벽에 닿습니다.")
     out.append("")
     out.append("2. 파일 목록")
     out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + pad("색", 10) + "언제 뽑나")

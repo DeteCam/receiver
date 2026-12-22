@@ -17,8 +17,8 @@ C  assembly fit at nod 0 (12-02 night, no glue): no two head parts overlap; the 
    the opened twist ring; the twist rings turn from open to locked without touching a fin; every new plastic screw
    finds a continuous hole and its nut a slot; bought parts in the box and the base find their room (CM4-IO-BASE-A
    per the Waveshare drawing with its plugs, Pico H with its micro-USB plug, TMC2209, ADXL345, WAGO, buck, splitters,
-   power bank 70 x 109 x 28 mm, PD trigger, AR marker cards); the SP16T shelf goes in (lowered 4 mm toward +x, slid
-   under the lips); the fit gaps that depend on the 0.2 mm layers (12-15).
+   power bank 70 x 109 x 28 mm, PD trigger, AR marker cards); the SP16T shelf goes in (lowered straight down with its
+   adapters and the J3 plug on it); the RF jumpers keep their bend radius; the fit gaps that depend on the 0.2 mm layers (12-15).
 D  head cover H21 (12-08 exterior, 12-12 skirt): it touches the lid only and keeps 1 mm from every part of the antenna
    frame; its distance to the films is reported (it is a thin shell closer than the 15 mm rule; its effect on the
    antenna responses is computed in simulation/계획_2026-12-08_머리_덮개.md); it slides on from above past the finished head and
@@ -179,7 +179,10 @@ def head_rooms():
              ("CM4 + heat sink (worst case 12.6 mm over the carrier: 3.0 mm stacking, 4 mm parts, pad, 5 mm sink)",
               (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + P.CM4_SINK)),
              ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
-             ("USB-C power plug (right-angle, 12-03) + its cable", (-P.BX + P.WALL_T + 0.05, cx0 - 2.0, cy1 - 17.0, cy1 - 4.5, top - 2.0, top + 8.0)),
+             # 12-23: the bought right-angle plug (parts list 43), read on its photos with the 8.25 mm metal shell as the scale:
+             # body 16.7 mm deep behind the shell (13 mm were assumed), 12.7 mm wide, 7.6 mm thick, cable arm to +y
+             ("USB-C power plug U2 (right-angle)", (cx0 - 2.3 - 16.7, cx0 - 2.0, cy1 - 17.1, cy1 - 4.4, top - 2.2, top + 5.5)),
+             ("USB-C power plug U2, its cable arm", (cx0 - 2.3 - 16.6, cx0 - 2.3 - 9.3, cy1 - 4.4, cy1 + 10.8, top - 1.95, top + 5.25)),
              ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
              ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
              ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
@@ -226,6 +229,10 @@ def head_rooms():
     rooms += [("buck body (46 x 32 x 18)", (bxc - Lb / 2, bxc + Lb / 2, byc - Wb / 2, byc + Wb / 2, zb, zb + Hb)),
               ("buck ears + N10 heads", (bxc - L / 2, bxc + L / 2, byc - 7.0, byc + 7.0, zb, zb + P.BUCK_EAR_T + 2.1)),
               ("buck wires (out of the -y side)", (bxc - 12.0, bxc + 12.0, byc - Wb / 2 - 8.0, byc - Wb / 2, zb, zb + 6.0))]
+    # 12-23: the four WAGO 221-412 that join the bare motor wires with cut jumpers, two stacks of two (crush ribs excluded)
+    mw, md, mh = P.MWAGO
+    rooms += [(f"motor WAGO 221-412, two stacked, stack {i + 1}", (x0 + 0.05, x0 + md - 0.05, P.MWAGO_Y0 + 0.25, P.MWAGO_Y0 + mw - 0.25, F + 0.01, F + 2.0 * mh))
+              for i, x0 in enumerate(P.MWAGO_X)]
     return rooms
 
 
@@ -334,30 +341,16 @@ def fit_checks(W):
     ok(a_rib > 15.0 and bb_r[0] > tx0 + 5.0 and bb_r[1] < tx1 - 5.0, "TMC2209 board rests on the two ribs (ends free for the trimmer)",
        f"contact {a_rib:.1f} mm2 at x {bb_r[0]:.1f}..{bb_r[1]:.1f} (board x {tx0:.1f}..{tx1:.1f}), y {bb_r[2]:.1f}..{bb_r[3]:.1f}")
     gap_plug = (P.BX - P.WALL_T) - (cx1 + 5.0)
-    ok(gap_plug >= 13.0 and (cx0 - 2.0) - (-P.BX + P.WALL_T) >= 22.0, "room for the plugs at both carrier ends",
-       f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall "
-       f"{(cx0 - 2.0) - (-P.BX + P.WALL_T):.1f} mm (right-angle power plug about 13 mm, cable to the side)")
-    # 7. the SP16T shelf goes in: lowered 3.5 mm toward +x (clear of the lips, the RJ45 and the USB-A ports), then slid
-    # under the lips. The lips sit 0.3 mm over the plate; lifted 0.4 mm the plate must meet at least 10 mm2 of lip.
-    tray = W["H1_box_tray"]
-    cm4 = [P.B(*b) for (n, b) in rooms if n.startswith(("RJ45", "USB-A", "HDMI", "slide switch"))]
-    hit = 0.0
-    for dz in (20.0, 10.0, 4.0, 1.0, 0.0):
-        mv = shelf.translate(cq.Vector(3.5, 0, dz))
-        hit += mv.intersect(tray).Volume() + sum(mv.intersect(r).Volume() for r in cm4)
-    for dx in (3.0, 2.0, 1.0, 0.0):
-        mv = shelf.translate(cq.Vector(dx, 0, 0))
-        hit += mv.intersect(tray).Volume() + sum(mv.intersect(r).Volume() for r in cm4)
-    lipu = tray.intersect(P.B(P.SH_X[0], P.SH_X[0] + 3.5, -80, 80, P.SH_Z1 + 0.05, P.SH_Z1 + 3.0))
-    over = shelf.translate(cq.Vector(0, 0, 0.4)).intersect(lipu).Volume()
-    ok(hit < 0.01 and over >= 1.0, "SP16T shelf goes in under the lips (the lid then holds its +x end)", f"path overlap {hit:.3f} mm3 (tray and "
-       f"CM4 ports); lifted 0.4 mm it meets {over / 0.1:.0f} mm2 of lip (gap 0.3 mm)")
+    gap_c = (cx0 - 2.0) - (-P.BX + P.WALL_T)
+    ok(gap_plug >= 13.0 and gap_c >= 16.7 + 6.65 + 0.5, "room for the plugs at both carrier ends",
+       f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall {gap_c:.1f} mm (right-angle "
+       f"power plug: body 16.7 mm behind the shell, 23.35 mm with the 6.65 mm shell while it is pushed in)")
     rf_checks(W, rooms)
-    rf_lengths()
-    # 12-03: the lid holds the shelf (two pillars 0.2 mm over the plate) and the plate is there under each pillar
+    cable_checks(W, rooms)
+    # 12-03: the lid holds the shelf (12-23: four pillars 0.1 mm over the plate) and the plate is there under each pillar
     lid = W["H2_box_lid"]
     gaps, under_ = [], []
-    for (x, y) in P.SHELF_SCREWS:
+    for (x, y) in P.SHELF_PINS:
         pin = lid.intersect(P.C(P.LID_PIN_R + 0.5, (x, y, P.SH_Z1 - 1.0), (x, y, P.SH_Z1 + 3.0)))
         gaps.append(bbox(pin)[4] - P.SH_Z1)
         ring = P.D(P.C(P.LID_PIN_R, (x, y, P.SH_Z1 - 0.5), (x, y, P.SH_Z1)), P.C(1.7, (x, y, P.SH_Z1 - 1), (x, y, P.SH_Z1 + 1)))
@@ -412,115 +405,70 @@ def _chain(p0, u, pieces):
     return [P.C(r, tuple(p0 + u * u0), tuple(p0 + u * u1)) for (u0, u1, r) in pieces]
 
 
-def _ra_housing(p0, u, h, at=7.5, length=10.0, half=3.5):
-    """Body of a right-angle SMA plug: from the plug axis at u = at, 'length' along the unit vector h, 2 x half wide."""
-    p0, u, h = np.asarray(p0, float), np.asarray(u, float), np.asarray(h, float)
-    c0 = p0 + u * at
-    c1 = c0 + h * length
-    lo = np.minimum(c0, c1) - half * (1 - np.abs(h))
-    hi = np.maximum(c0, c1) + half * (1 - np.abs(h))
-    return P.B(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2])
+def _ra_plug(m, u, h):
+    """Right-angle SMA plug (parts list 7) on the jack whose end face is at m: nut, neck, square body, shrink tube along h."""
+    m, u, h = (np.asarray(v, float) for v in (m, u, h))
+    w = P.RA_W / 2.0
+    pl = cq.Plane(origin=tuple(m), xDir=tuple(u), normal=tuple(np.cross(u, h)))
+    return P.U(*_chain(m, u, [P.RA_NUT, P.RA_NECK]), P.B(P.RA_BODY[0], P.RA_BODY[1], -w, w, -w, w).moved(cq.Location(pl)),
+               *_chain(m + u * P.RA_AT, h, [(w - 0.1,) + P.RA_TUBE]))
 
 
-def rf_parts():
-    """12-03: the RF parts in the head box as solids (bought parts, design values from the seller photos):
-    SP16T board + 17 SMA jacks, 16 SMA-U.FL adapters with their U.FL plugs, the 6 dB attenuator + right-angle jumper plug
-    on the common port, the dupont plugs on the control header, the jacks of the two splitters with the reference
-    adapter (W1 sum) and the right-angle jumper plugs (W1 and W2 splits, W2 sum)."""
-    out = []
-    jack, hx, back, ufl = P.SMA_JACK, P.SMA_ADP_HEX, P.SMA_ADP_BACK, P.SMA_UFL
-    cable = (ufl[1], ufl[1] + 2.0, 1.2)
-    out.append(("SP16T board", P.B(P.SP_X[0], P.SP_X[1], -P.SP_Y, P.SP_Y, P.SP_Z0, P.SP_Z0 + 1.6)))
+def pigtail_end(name, plug=True, loose=0.0):
+    """12-23: one pigtail end in its slot: hex flange behind the wall, washer and nut in front of it, attenuator 2 on B, plug.
+    loose: how far the nut is turned back (it stays on the thread while the end is put in)."""
+    (x, hz, yj), key = {"A": (P.PIG_A, "J1b"), "B": (P.PIG_B, "J4b")}[name]
+    z, yf = P.FLOOR + hz, yj + P.PIG_THREAD
+    yw = yf - P.PIG_WALL
+    out = _chain((x, yf + 0.01, z), (0, 1, 0), P.PIG_BACK[:3])
+    out += [P.C(3.18, (x, yj, z), (x, yf + 0.02, z)), P.C(P.PIG_NUT[2], (x, yw - P.PIG_NUT[0] - P.PIG_NUT[1] - loose, z), (x, yw - 0.01 - loose, z))]
+    if name == "B":
+        out += _chain((x, yj + P.SMA_JACK[1], z), (0, -1, 0), [P.ATT_HEX, P.ATT_BODY, P.ATT_END])
+    if plug:
+        out.append(_ra_plug(*P.rf_plugs()[key]))
+    return P.U(*out)
+
+
+def _adapter(p0, u):
+    """Edge jack at p0 with the SMA-U.FL adapter and its U.FL plug (the thin cable leaves the plug sideways, here upward)."""
+    p0, u = np.asarray(p0, float), np.asarray(u, float)
+    q = p0 + u * (P.SMA_UFL[0] + 1.5)
+    return P.U(*_chain(p0, u, [P.SMA_JACK, P.SMA_ADP_HEX, P.SMA_ADP_BACK, P.SMA_UFL]), P.C(0.6, tuple(q), tuple(q + [0, 0, 6.0])))
+
+
+def shelf_load():
+    """12-23: what is lowered into the box together with the shelf H3: SP16T, its 16 adapters, attenuator 1 and the J3 plug."""
+    out = [("SP16T board", P.B(P.SP_X[0], P.SP_X[1], -P.SP_Y, P.SP_Y, P.SP_Z0, P.SP_Z0 + 1.6))]
     ports = [((P.SP_X[0], y, P.SP_ZM), (-1, 0, 0)) for y in P.SP_PORTS_B]
     ports += [((x, sg * P.SP_Y, P.SP_ZM), (0, sg, 0)) for x in P.SP_PORTS_S for sg in (-1, 1)]
     for p0, u in ports:
-        out.append((f"SP16T port at {p0[0]:.0f},{p0[1]:.0f} + adapter + U.FL plug", P.U(*_chain(p0, u, [jack, hx, back, ufl, cable]))))
-    pc, uc = (P.SP_X[1], 0.0, P.SP_ZM), (1, 0, 0)
+        out.append((f"SP16T port at {p0[0]:.0f},{p0[1]:.0f} + adapter + U.FL plug", _adapter(p0, u)))
     # 12-12: the J3 plug lies toward -y (it pointed up: its cable then left 8 mm under the lid, a 7 mm bend for RG316)
-    out.append(("SP16T common + 6 dB attenuator 1 + right-angle plug (J3)", P.U(*_chain(pc, uc, [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
-                                                                       _ra_housing(pc, uc, (0, -1, 0), at=P.RA_AT, length=11.0))))
+    out.append(("SP16T common + 6 dB attenuator 1 + right-angle plug (J3)",
+                P.U(*_chain((P.SP_X[1], 0.0, P.SP_ZM), (1, 0, 0), [P.SMA_JACK, P.ATT_HEX, P.ATT_BODY, P.ATT_END]), _ra_plug(*P.rf_plugs()["J3a"]))))
     top = P.SP_Z0 + 1.6
     out.append(("dupont plugs on the SP16T header + 3 mm to bend the wires", P.B(P.SP_HDR_X - 2.6, P.SP_HDR_X + 2.6, -10.3, 10.3, top, top + 16.5 + 3.0)))
-    (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
-    (x10, x11), (x20, x21) = P.SPLIT_XS
-    z = P.SPLIT_MID
-    ra = (3.5, 11.5, 4.6)
-    out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((x11, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
-    # 12-03: the W1 split plugs turn toward -y (J1 and J2 run toward W2 and the pigtail holder). 12-12: the W2 plug of J2
-    # (the port nearer to W1) turns toward +y, so that J2 runs straight in and needs no U-turn
-    for (x0, y, h) in ((x10, w1a + 9.0, (0, -1, 0)), (x10, w1b - 9.0, (0, -1, 0)), (x20, w2b - 9.0, (0, 1, 0)), (x20, w2a + 9.0, (0, -1, 0))):
-        p0 = (x0, y, z)
-        out.append((f"splitter port x {x0 - 9.5:.0f} y {y:.1f} + right-angle plug", P.U(*_chain(p0, (-1, 0, 0), [jack, ra]),
-                                                                                     _ra_housing(p0, (-1, 0, 0), h))))
-    p0 = (x21, (w2a + w2b) / 2, z)
-    out.append(("W2 sum + 6 dB attenuator 2 + right-angle plug (J4)", P.U(*_chain(p0, (1, 0, 0), [jack, P.ATT_HEX, P.ATT_BODY, P.RA_PLUG]),
-                                                                       _ra_housing(p0, (1, 0, 0), (0, -1, 0), at=P.RA_AT, length=11.0))))
-    # 12-03: the two pigtail ends in their holder (SMA-K bulkhead: hex body 8 mm, crimp, 10 mm thread, nut on the 3 mm top)
-    F = P.FLOOR
-    gt = P.PIG_BLOCK[4]
-    for name, yb in zip(("A", "B"), P.PIG_Y):
-        x = P.PIG_X
-        body = P.U(P.B(x - 4.62, x + 4.62, yb - 4.0, yb + 4.0, F + gt - 6.0, F + gt - 3.0),
-                   P.C(2.0, (x, yb, F + 3.0), (x, yb, F + gt - 6.0)),
-                   P.C(0.6, (x, yb, F + 2.4), (x + 10.0, yb, F + 2.4)),
-                   P.C(3.15, (x, yb, F + gt - 3.0), (x, yb, F + gt + 7.0)))
-        nut = P.C(4.6, (x, yb, F + gt + 0.01), (x, yb, F + gt + 2.5))
-        plug = P.U(P.C(4.6, (x, yb, F + gt + 2.6), (x, yb, F + gt + 9.0)),
-                   _ra_housing((x, yb, F + gt - 2.5), (0, 0, 1), (1, 0, 0), at=8.5 + 2.5, length=10.0))
-        out.append((f"pigtail {name} end in the holder + nut + right-angle plug ({'J1' if name == 'A' else 'J4'})", P.U(body, nut, plug)))
+    out.append(("SP16T +5 V socket (XH, side entry) + its plug", P.B(P.SP_X[1] - 7.5, P.SP_X[1] + 5.0, P.SP_PWR_Y - 4.0, P.SP_PWR_Y + 4.0, top, top + 6.5)))
     return out
 
 
-def rf_lengths():
-    """12-03: cable lengths (calculated, routes as polylines round the parts; mm). Pigtails 10 cm: about 77 mm of cable
-    between the MHF4 plug and the SMA body. RG316 jumpers: cable = nominal length - 2 x 12 mm of right-angle plug."""
-    F = P.FLOOR
+def rf_parts():
+    """12-03: the RF parts in the head box as solids (bought parts; 12-23: sizes read on the seller photos, see SMA_JACK .. RA_TUBE
+    in printed_parts.py): SP16T board + 17 SMA jacks, 16 SMA-U.FL adapters with their U.FL plugs, attenuator 1 + the J3 plug on
+    the common port, the plugs on the control header, the jacks of the two splitters with the reference adapter (W1 sum) and the
+    right-angle jumper plugs, the two pigtail ends on the floor (attenuator 2 on B)."""
+    out, plugs = shelf_load(), P.rf_plugs()
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
     (x10, x11), (x20, x21) = P.SPLIT_XS
     z = P.SPLIT_MID
-    ex = lambda x0, y: (x0 - 7.5, y - 10.0, z)                   # exit of a right-angle plug turned to -y
-    w1p = [ex(x10, w1a + 9.0), ex(x10, w1b - 9.0)]
-    w2p = [(x20 - 7.5, w2b - 9.0 + 10.0, z), ex(x20, w2a + 9.0)]   # 12-12: the J2 plug on W2 points to +y
-    att1 = (P.SP_X[1] + P.RA_AT, -11.0, P.SP_ZM)
-    att2 = (x21 + P.RA_AT, (w2a + w2b) / 2 - 11.0, z)
-    hold = [(P.PIG_X + 10.0, yb, F + P.PIG_BLOCK[4] + 8.5) for yb in P.PIG_Y]
-    cx0, cy1 = P.CARRIER[0], P.CARRIER[3]
-    mhf = [(cx0 + P.M2_U0 - 41.0, cy1 - P.M2_V + s * 4.5, F + 1.5) for s in (1, -1)]
-    routes = {
-        "J1 W1 split -> pigtail A (RA-RA 15 cm)": (150.0, [w1p[0], (-40.0, -12.0, z - 2.0), (-40.5, -40.0, z - 6.0), (-41.0, P.PIG_Y[0], hold[0][2]), hold[0]]),
-        "J2 W1 split -> W2 split (RA-RA 15 cm)": (150.0, [w1p[1], (-41.0, 10.0, z), w2p[0]]),
-        "J3 attenuator 1 -> W2 split (RA-RA 20 cm)": (200.0, [att1, (40.0, -12.0, z - 2.0), (0.0, -30.0, z - 6.0), (-38.0, -60.0, z - 6.0), (-50.0, -60.0, z - 2.0), w2p[1]]),
-        "J4 attenuator 2 -> pigtail B (RA-RA 20 cm)": (200.0, [att2, (52.0, -62.0, z - 4.0), (0.0, -66.0, z - 8.0), (-40.0, -70.0, hold[1][2] + 6.0), hold[1]]),
-        "pigtail A, AX210 -> holder (10 cm)": (77.0 + 24.0, [mhf[0], (-30.0, -50.0, F + 1.5), (-44.0, P.PIG_Y[0], F + 2.4), (P.PIG_X, P.PIG_Y[0], F + 4.0)]),
-        "pigtail B, AX210 -> holder (10 cm)": (77.0 + 24.0, [mhf[1], (-30.0, -52.0, F + 1.5), (-44.0, P.PIG_Y[1], F + 2.4), (P.PIG_X, P.PIG_Y[1], F + 4.0)]),
-    }
-    res = []
-    for k, (nominal, pts_) in routes.items():
-        p = np.asarray(pts_, float)
-        L = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) * 1.1     # +10 % for the bends
-        res.append((k, nominal - 24.0, L))
-    worst = min(c - L for (k, c, L) in res)
-    ok(worst >= 10.0, "RF cable lengths reach (routes x 1.1)", "; ".join(f"{k}: need {L:.0f} of {c:.0f}" for (k, c, L) in res))
-    # 12-12: RG316 bend radius (data sheets: 15 mm fixed, 25 mm if flexed often). The cables themselves are not drawn in
-    # CAD. What can be said from the plug places: (1) no plug may send its cable straight at a wall closer than the
-    # bend radius; (2) a jumper between two plugs that face each other has to store its spare length in one bulge
-    # (four arcs of radius R: span = 4 R sin a, length = 4 R a).
-    def bulge(span, length):
-        lo, hi = 1e-3, math.pi - 1e-3
-        for _ in range(60):
-            mid = (lo + hi) / 2.0
-            lo, hi = (mid, hi) if math.sin(mid) / mid > span / length else (lo, mid)
-        return length / (4.0 * lo)
-    j2 = bulge(abs(w1p[1][1] - w2p[0][1]), 150.0 - 24.0)                 # W1 plug toward -y, W2 plug toward +y
-    walls = {"J3 at attenuator 1 (toward -y)": abs(att1[1] - (-P.BY + P.WALL_T)),
-             "J4 at attenuator 2 (toward -y)": abs(att2[1] - (-P.BY + P.WALL_T)),
-             "J1 at W1 (toward -y)": abs(w1p[0][1] - (-P.BY + P.WALL_T))}
-    near = min(walls, key=walls.get)
-    ok(j2 >= 15.0 and walls[near] >= 15.0 + 1.3, "RG316 jumpers: room for the 15 mm bend radius (the cables are not drawn in CAD)",
-       f"cable exits to the wall they point at: " + ", ".join(f"{k} {v:.0f} mm" for k, v in walls.items()) +
-       f"; J2 (15 cm) between plugs that face each other stores its spare length in a bulge of about R {j2:.0f} mm. "
-       f"Turn the W2 plug of J2 toward W1, never fold a jumper", warn=True)
-    return res
+    out.append(("W1 sum + reference adapter + U.FL plug", _adapter((x11, (w1a + w1b) / 2, z), (1, 0, 0))))
+    for key, x0, y, sx in (("J1a", x10, w1a + P.SPLIT_PORT, -1), ("J2a", x10, w1b - P.SPLIT_PORT, -1), ("J2b", x20, w2b - P.SPLIT_PORT, -1),
+                           ("J3b", x20, w2a + P.SPLIT_PORT, -1), ("J4a", x21, (w2a + w2b) / 2, 1)):
+        out.append((f"splitter port at {x0:.0f},{y:.1f} + right-angle plug {key}", P.U(*_chain((x0, y, z), (sx, 0, 0), [P.SMA_JACK]), _ra_plug(*plugs[key]))))
+    for name in "AB":
+        out.append((f"pigtail {name} in its slot" + (" + attenuator 2" if name == "B" else "") + f" + right-angle plug ({'J1' if name == 'A' else 'J4'})",
+                    pigtail_end(name)))
+    return out
 
 
 def rf_checks(W, rooms):
@@ -529,7 +477,7 @@ def rf_checks(W, rooms):
                               "H5_trunnion_left")]
     rp = rf_parts()
     others = [(n, P.B(*b)) for (n, b) in rooms]
-    bad, near = [], 1e9
+    bad = []
     for name, sol in rp:
         v = sum(sol.intersect(o).Volume() for o in printed)
         if v > 0.01:
@@ -544,12 +492,111 @@ def rf_checks(W, rooms):
     for i, (n1, s1) in enumerate(rp):
         for n2, s2 in rp[i + 1:]:
             v = s1.intersect(s2).Volume()
-            if v > 0.01 and not (n1 == "SP16T board" and n2.startswith("SP16T")) and not (n1 == "SP16T board" and n2.startswith("dupont")):
+            if v > 0.01 and not (n1 == "SP16T board" and n2.startswith(("SP16T", "dupont"))):
                 bad.append(f"{n1} x {n2} {v:.2f} mm3")
-    wall = min(W["H1_box_tray"].distance(sol) for (n, sol) in rp if "attenuator" in n or "port at" in n)
-    ok(not bad, "RF parts in the head box (SP16T with 16 adapters, attenuator + right-angle plug, splitter plugs, header plugs)",
-       f"{len(rp)} pieces clear of the printed parts and of each other; nearest SP16T connector to the box {wall:.1f} mm"
-       if not bad else "; ".join(bad[:10]))
+    gaps = {n: W["H1_box_tray"].distance(sol) for (n, sol) in rp if "attenuator 1" in n or "port at" in n}
+    near = min(gaps, key=gaps.get)
+    ok(not bad and gaps[near] >= 0.8, "RF parts in the head box (SP16T with 16 adapters, attenuators, right-angle plugs, pigtail ends)",
+       f"{len(rp)} pieces clear of the printed parts and of each other; nearest connector of the shelf and the splitters to the box "
+       f"{gaps[near]:.2f} mm ({near})" if not bad else "; ".join(bad[:10]))
+    # 12-23: the shelf goes straight down with everything on it, past the lid bosses, the ridges of the rest blocks, the ports of
+    # the carrier and the plugs of the Pico and the driver. The pigtail ends are already in their slots, their cables bent away
+    tray = W["H1_box_tray"]
+    load = [W["H3_sp16t_bridge"]] + [sol for (n, sol) in shelf_load() if not n.startswith(("dupont", "SP16T +5"))]
+    still = [tray, W["H20_tmc_finger"], pigtail_end("A", plug=False), pigtail_end("B", plug=False)]
+    still += [o for (n, o) in others if not n.startswith("splitter")]
+    hit = {}
+    for dz in (40.0, 30.0, 20.0, 12.0, 6.0, 3.0, 1.0, 0.5, 0.0):
+        v = sum(a.translate(cq.Vector(0, 0, dz)).intersect(b).Volume() for a in load for b in still)
+        if v > 0.01:
+            hit[dz] = round(v, 2)
+    ends = [P.SH_X[0], P.SH_X[1]]
+    slack = [ends[0] - bbox(tray.intersect(P.B(ends[0] - 1.3, ends[0], -75.5, -71.0, P.SH_Z0 + 0.1, P.SH_Z0 + 0.5)))[1],
+             bbox(tray.intersect(P.B(ends[1], ends[1] + 1.3, -75.5, -71.0, P.SH_Z0 + 0.1, P.SH_Z0 + 0.5)))[0] - ends[1]]
+    ok(not hit and all(0.2 <= g <= 0.4 for g in slack), "SP16T shelf with its adapters and the J3 plug goes straight down onto its four rest blocks",
+       f"no contact from 40 mm up to the seat; play along x {slack[0]:.2f} / {slack[1]:.2f} mm at the ridges" if not hit else f"contact {hit} (height: mm3)")
+
+
+def _surface_distance(points, solids, reach=4.0):
+    """Distance from each point to the nearest surface of the solids (mm, at most reach)."""
+    import trimesh
+    tri = []
+    for s in solids:
+        v, t = s.tessellate(0.05, 0.2)
+        tri.append(np.array([[p.x, p.y, p.z] for p in v])[np.array(t)])
+    tri = np.concatenate(tri)
+    lo, hi = tri.min(axis=1) - reach, tri.max(axis=1) + reach
+    out = np.full(len(points), reach)
+    for i, p in enumerate(points):
+        near = tri[((p >= lo) & (p <= hi)).all(axis=1)]
+        if len(near):
+            q = trimesh.triangles.closest_point(near, np.broadcast_to(p, (len(near), 3)))
+            out[i] = min(reach, float(np.linalg.norm(q - p, axis=1).min()))
+    return out
+
+
+def cable_checks(W, rooms):
+    """12-23: the RF cables of the head box with their real lengths (P.RF_CABLES, one possible lay with the lid closed), and the
+    way in for the two pigtail ends. A cable may touch a part but not run through it; the points are 0.5 mm apart, so a cable
+    that crossed a surface would have a point closer to it than its own radius."""
+    printed = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H7_column", "H20_tmc_finger", "H4_hub_right", "H5_trunnion_left")]
+    f = P.FLOOR
+    # what hangs or lies in the way besides the RF parts: nuts and screw tips N2 under the lid, the 17 antenna cables that come
+    # down through the lid, the WAGO 221-415 on the floor
+    under = [(-45.0, -24.0), (-45.0, 1.5)] + [(19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
+    loose = [P.C(3.2, (x, y, P.Z_RIM - 2.4), (x, y, P.Z_RIM)) for (x, y) in under]
+    loose += [P.C(1.5, (x, y, P.Z_TOP - 7.5), (x, y, P.Z_RIM)) for (x, y) in under]
+    loose.append(P.C(2.6, (P.G[0], P.G[1], f + 31.0), (P.G[0], P.G[1], P.Z_RIM)))
+    loose += [P.B(x0, x0 + P.WAGO_W, y0, y0 + P.WAGO_D, f, f + P.WAGO_H) for (x0, y0, _) in P.WAGO_POS.values()]
+    parts = [s for (_, s) in rf_parts()] + [P.B(*b) for (n, b) in rooms if not n.startswith("splitter")]
+    parts += [P.B(*b) for (n, b) in rooms if n.startswith("splitter")] + loose
+    line, r_min, gaps, off = {}, {}, {}, {}
+    for name in P.RF_CABLES:
+        p = P.rf_cable(name)
+        line[name] = p
+        rc = P.RG316_R if name.startswith("J") else P.PIG_CABLE_R
+        s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        off[name] = s[-1] - P.RF_CABLES[name][0]
+        a, b, c = p[:-6:2], p[3:-3:2], p[6::2]                                   # circle through points 1.5 mm apart
+        ab, bc, ca = (np.linalg.norm(u, axis=1) for u in (b - a, c - b, a - c))
+        r_min[name] = float((ab * bc * ca / np.maximum(2.0 * np.linalg.norm(np.cross(b - a, c - a), axis=1), 1e-9)).min())
+        mid = p[(s > 4.0) & (s < s[-1] - 4.0)]                                   # its own plugs hold both ends
+        gaps[name] = float(_surface_distance(mid, printed + parts).min()) - rc
+    names = list(line)
+    pair = {}
+    for i, n1 in enumerate(names):
+        for n2 in names[i + 1:]:
+            rr = sum(P.RG316_R if n.startswith("J") else P.PIG_CABLE_R for n in (n1, n2))
+            pair[f"{n1}-{n2}"] = float(min(np.linalg.norm(line[n2] - q, axis=1).min() for q in line[n1])) - rr
+    tight = min(pair, key=pair.get)
+    ok(all(abs(v) <= 4.0 for v in off.values()) and min(gaps.values()) >= 0.0 and pair[tight] >= 0.0,
+       "RF cables fit into the closed box with their real lengths",
+       "; ".join(f"{n} {P.RF_CABLES[n][0]:.0f} mm ({off[n]:+.1f}), {gaps[n]:.2f} mm to the nearest part" for n in names)
+       + f"; closest pair {tight} {pair[tight]:.2f} mm (one possible lay, calculated)")
+    # bend radius: RG316 data sheet of HUBER+SUHNER: 15 mm once, 25 mm if bent again and again (read 12-23)
+    j = {n: r for n, r in r_min.items() if n.startswith("J")}
+    ok(min(j.values()) >= 15.0, "RG316 jumpers: bend radius of 15 mm (data sheet, bent once)",
+       ", ".join(f"{n} {r:.1f}" for n, r in j.items()) + " mm. J2 joins two plugs 67 mm apart and has 124 mm of cable: one loop of about 13 mm "
+       "is the widest there is; never fold it", warn=True)
+    pig = {n: r for n, r in r_min.items() if not n.startswith("J")}
+    ok(min(pig.values()) >= 5.0, "pigtail cables turn gently behind and under the carrier", ", ".join(f"{n} {r:.1f}" for n, r in pig.items()) + " mm (0.81 mm coax)")
+    # the way in: A straight down; B 8 mm nearer to the middle of the box, down to 7.5 mm over its seat, then toward the wall
+    # under the lid boss of the corner, then down. The nut is turned back 1 mm
+    way = {"A": [(0.5, h) for h in (60.0, 45.0, 30.0, 20.0, 12.0, 8.0, 5.0, 2.5, 0.0)],
+           "B": [(8.0, h) for h in (60.0, 45.0, 30.0, 20.0, 12.0, 7.5)] + [(5.0, 7.5), (2.5, 7.5), (0.5, 7.5), (0.5, 5.0), (0.5, 2.5), (0.5, 0.0)]}
+    still = [W["H1_box_tray"]] + [P.B(*b) for (n, b) in rooms if not n.startswith(("splitter", "USB-C power plug"))]
+    hit = {}
+    for name, steps in way.items():
+        end = pigtail_end(name, loose=1.0)
+        other = [pigtail_end("A" if name == "B" else "B")]
+        for (dy, dz) in steps:
+            v = sum(end.translate(cq.Vector(0, dy, dz)).intersect(o).Volume() for o in still + other)
+            if v > 0.01:
+                hit[f"{name} {dy:.1f}/{dz:.1f}"] = round(v, 2)
+    ok(not hit, "the two pigtail ends (attenuator 2 and the J4 plug already on B) go into their slots",
+       "A straight down; B down 8 mm in front of its seat, at 7.5 mm over it toward the left wall, then down; no contact" if not hit
+       else f"contact {hit} (shift/height: mm3)")
+
 
 def _free_section(axis, at, box, solids, th=0.02):
     """Free cross-section (mm2) and its bounding box: a slab of the box, th thick along the axis at 'at', minus the solids."""
@@ -1172,20 +1219,24 @@ def rattle_checks(W, Wc):
        f"pillar tips {P.SPLIT_GAP} mm over the plane of the jaw in the {2 * P.SPLIT_G:.1f} mm groove: {press:.2f} mm on a {P.SPLIT_T} mm board "
        f"(photo estimate; {0.55 - P.SPLIT_GAP:.2f}..{0.8 - P.SPLIT_GAP:.2f} for 0.55..0.8 mm), tips at print z {zr:.1f} (on the layers); overlap per board "
        f"{min(vv):.2f}..{max(vv):.2f} mm3 (4 pillars, {P.SPLIT_PIL[0]} mm flat); with the tips at the board top it is clear ({hits:.3f} mm3)")
-    # 6. SP16T shelf: bumps on spring tongues under the lid pillars and the lips
+    # 6. SP16T shelf: bumps on spring tongues under the four lid pillars (12-23: two more pillars in place of the lips)
     sh, tray = W["H3_sp16t_bridge"], W["H1_box_tray"]
-    vp, vlp = lid.intersect(sh).Volume(), tray.intersect(sh).Volume()
-    fpx, spx = _leaf(4.0, P.SH_Z1 - P.SH_Z0, 24.4 - 14.0, P.SHELF_BUMP - P.LID_PIN_GAP)
-    fmx, smx = _leaf(-37.4 - P.SH_X[0], P.SH_Z1 - P.SH_Z0, 74.6 - 62.6, P.SHELF_LIP_BUMP - 0.25)
-    pk = sum(tray.intersect(P.B(x0, x1, y0, y1, P.SH_Z0 - 0.59, P.SH_Z0 - 0.01)).Volume() for (x0, x1, y0, y1) in
-             ((22.0, 27.0, -74.25, -69.75), (22.0, 27.0, 67.5, 71.5), (-40.0, -37.4, -75.7, -73.5), (-40.0, -37.4, 70.5, 72.7)))
+    vp, free, arms, leaf = [], 0.0, [], []
+    for ((px, py), (x0, x1), (y0, y1), root) in P.SHELF_SPRINGS:
+        pin = P.B(px - 5.0, px + 5.0, py - 5.0, py + 5.0, P.SH_Z1 - 1.0, P.SH_Z1 + 3.0)
+        vp.append(lid.intersect(pin).intersect(sh).Volume())
+        tip = {"x0": (px - 1.5, x1, y0, y1), "x1": (x0, px + 1.5, y0, y1), "y0": (x0, x1, py - 1.5, y1)}[root]
+        free += tray.intersect(P.B(*tip, P.SH_Z0 - 0.59, P.SH_Z0 - 0.01)).Volume()
+        arms.append({"x0": px - x0, "x1": x1 - px, "y0": py - y0}[root])
+        leaf.append(_leaf(x1 - x0 if root == "y0" else y1 - y0, P.SH_Z1 - P.SH_Z0, arms[-1], P.SHELF_BUMP - P.LID_PIN_GAP))
+    vt = tray.intersect(sh).Volume()
     zp = P.Z_TOP - (P.SH_Z1 + P.LID_PIN_GAP)
-    ok(vp > 0.1 and vlp > 0.1 and pk < 0.01 and grid(zp) and max(spx, smx) < 25.0,
+    ok(min(vp) > 0.1 and vt < 0.01 and free < 0.01 and grid(zp) and max(s_ for (_, s_) in leaf) < 25.0,
        "SP16T shelf pressed down by four spring tongues (no lift)",
-       f"pillars {P.LID_PIN_GAP} mm over the plate (print z {zp:.1f}), bumps {P.SHELF_BUMP}: {P.SHELF_BUMP - P.LID_PIN_GAP:.2f} mm, "
-       f"{fpx:.1f} N per tongue, root {spx:.0f} MPa; lips 0.25 over the plate, bumps {P.SHELF_LIP_BUMP}: "
-       f"{P.SHELF_LIP_BUMP - 0.25:.2f} mm, {fmx:.1f} N, {smx:.0f} MPa; overlap pillars {vp:.2f}, lips {vlp:.2f} mm3; the tongues bend "
-       f"into 0.6 mm pockets of the ledges and rest blocks (free under the bumps: {pk:.3f} mm3)")
+       f"pillars {P.LID_PIN_GAP} mm over the plate (print z {zp:.1f}), bumps {P.SHELF_BUMP}: {P.SHELF_BUMP - P.LID_PIN_GAP:.2f} mm on arms of "
+       f"{min(arms):.1f}..{max(arms):.1f} mm, {min(f_ for (f_, _) in leaf):.1f}..{max(f_ for (f_, _) in leaf):.1f} N per tongue, root "
+       f"{max(s_ for (_, s_) in leaf):.0f} MPa; overlap with the pillars {min(vp):.2f}..{max(vp):.2f} mm3, with the box {vt:.3f} mm3; the box "
+       f"leaves 0.6 mm free under the tips ({free:.3f} mm3 in the way)")
     # 7. SP16T board: pads lift it to the snap edges of the clips
     ok(abs(P.CLIP_GAP - P.BOARD_PAD) < 1e-6 and grid(P.SP_Z0 + P.BOARD_PAD - P.SH_Z0), "SP16T board on pads up to the snap edges",
        f"pads {P.BOARD_PAD} mm (print z {P.SP_Z0 + P.BOARD_PAD - P.SH_Z0:.1f}), snap edge {P.CLIP_GAP} mm over a 1.6 mm board: "
@@ -1430,6 +1481,14 @@ def section_a(W, films, allfilm):
          ("H1_box_tray",), False),
         ("head floor: room round the buck on its pads (seller drawing 63 x 32 x 18 mm, 0.75 mm or more each side)",
          [(P.BUCK_ROOM[0], P.BUCK_ROOM[1], P.BUCK_ROOM[2], P.BUCK_ROOM[3], P.FLOOR + P.BUCK_PAD + 0.01, P.FLOOR + P.BUCK_PAD + P.BUCK[2] + 1.0)],
+         ("H1_box_tray", "H3_sp16t_bridge"), False),
+        # the entries lie 3 to 10 mm from the pocket side next to the buck; the wires leave straight, turn up on that side (the
+        # support of a rest block of the shelf slopes down at the wall) and run over the second stack under the shelf
+        ("head floor: wires in front of the motor WAGO stacks (8 mm between the stacks, 15 mm in front of the second)",
+         [b for x0, x1 in ((P.MWAGO_X[0] + P.MWAGO[1] + 1.25, P.MWAGO_X[1] - 1.25), (P.MWAGO_X[1] + P.MWAGO[1] + 1.25, P.MWAGO_X[1] + P.MWAGO[1] + 16.25))
+          for b in ((x0, x1, P.MWAGO_Y0 + 0.1, P.MWAGO_Y0 + 11.7, P.FLOOR + 0.01, P.FLOOR + 14.0),
+                    (x0, x1, P.MWAGO_Y0 + 0.1, P.MWAGO_Y0 + 6.2, P.FLOOR + 14.0, P.FLOOR + 22.0))]
+         + [(P.MWAGO_X[1] - 1.25, P.MWAGO_X[1] + P.MWAGO[1] + 1.25, P.MWAGO_Y0 + 0.1, P.MWAGO_Y0 + 6.2, P.FLOOR + 2.0 * P.MWAGO[2], P.FLOOR + 22.0)],
          ("H1_box_tray", "H3_sp16t_bridge"), False),
     ]
     for label, boxes, solids, in_base in loose:

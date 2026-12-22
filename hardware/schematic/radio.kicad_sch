@@ -1,7 +1,7 @@
 (kicad_sch (version 20230121) (generator eeschema)
 (uuid 813598f9-1bc3-512c-a547-2a10d3080ffa)
 (paper "A3")
-(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-23") (rev "4") (company "DeteCam")
+(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-23") (rev "5") (company "DeteCam")
  (comment 1 "4/4 무선: 고리 소자 16개 → SP16T → 체인 B, 기준 안테나 → 체인 A") (comment 2 "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
 (lib_symbols
 (symbol "detecam_modules:SP16T_Core_Board" (pin_names (offset 1)) (in_bom yes) (on_board yes)
@@ -620,6 +620,6 @@
 (label "M2_M" (at 356.87 124.46 0) (effects (font (face "Noto Sans CJK KR") (size 1.6 1.6)) (justify left bottom)) (uuid 5692d31c-e30d-57da-891d-dfe8da6f602f))
 (text "M.2 자리는 접점이 여러 개지만 한 줄로 줄여 그렸다 (PCIe 1레인 + 3.3 V, AX210의 3.3 V는 CM4 보드가 만든다)." (at 398.78 151.13 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify right bottom)) (uuid 2c7be105-e59f-5095-91a1-07fdb6dc6320))
 (text "경로 손실 (계산값 · 추정, 회로_설계.md)\n· 고리 소자 → 체인 B: 21.5 dB (2.4 GHz) · 26.2 dB (5 GHz)\n· 기준 안테나 → 체인 A: 5.8 dB (2.4 GHz) · 8.5 dB (5 GHz)\n· 앵커 (기준 안테나 → PS1 → J2 → PS2 → J4 → AT2 → 체인 B): 15.8 dB (2.4 GHz) · 20.1 dB (5 GHz)\n· A8의 ANT A = 체인 A (기준), ANT B = 체인 B (고리 소자 하나 + 앵커)" (at 104.14 177.8 0) (effects (font (face "Noto Sans CJK KR") (size 1.8 1.8)) (justify left bottom)) (uuid dea74acb-5d19-5eed-a1fe-163e20376d4f))
-(text "읽는 법 · 주의\n· AT1은 SP16T 공통 포트에, AT2는 피그테일 W2의 끝(체인 B 바로 앞)에 끼운다. 수신 쪽 증폭기는 없다\n· J1 · J2는 RG316 ㄱ자–ㄱ자 15 cm, J3 · J4는 20 cm (반지름 15 mm보다 급하게 굽히지 않는다. 자리가 좁은 J1 · J2는 12~14 mm)\n· 체인 A · B를 AX210의 어느 MHF4 단자에 달지는 벤치에서 두 단자를 견준 뒤 정한다\n· 소자와 포트의 짝은 조립_순서.md의 표다. 포트 이름 B1~B8 · R1~R4 · L1~L4는 기판 위 자리이고,\n  기판에 인쇄된 채널 번호(CH1~16)와의 짝은 받은 뒤에 확인한다 (미확인)" (at 251.46 180.848 0) (effects (font (face "Noto Sans CJK KR") (size 1.8 1.8)) (justify left bottom)) (uuid f17e6b05-54da-55eb-9e01-f81798e7c7c4))
+(text "읽는 법 · 주의\n· AT1은 SP16T 공통 포트에, AT2는 피그테일 W2의 끝(체인 B 바로 앞)에 끼운다. 수신 쪽 증폭기는 없다\n· J1 · J2는 RG316 ㄱ자–ㄱ자 15 cm, J3 · J4는 20 cm (반지름 15 mm보다 급하게 굽히지 않는다. 자리가 좁은 J1 · J2는 12~14 mm)\n· 체인 A · B를 AX210의 어느 MHF4 단자에 달지는 벤치에서 두 단자를 견준 뒤 정한다\n· 소자 · 포트 · 채널 번호(CH1~16)의 짝은 배선표.md 4.2절의 표다. 포트 이름 B1~B8 · R1~R4 · L1~L4는 기판 위 자리이고,\n  채널 번호와의 짝은 판매 사진으로 읽은 추정이라 받은 뒤에 확인한다" (at 251.46 180.848 0) (effects (font (face "Noto Sans CJK KR") (size 1.8 1.8)) (justify left bottom)) (uuid f17e6b05-54da-55eb-9e01-f81798e7c7c4))
 (text "참조 번호: AE 안테나 · CP 어댑터 · AT 감쇠기 · PS 분배기 · W 피그테일 · A7 SP16T · A8 AX210 · A9 M.2 어댑터 · A6 CM4 보드.  넷 이름 J1~J4는 점퍼 이름이다." (at 20.32 280.67 0) (effects (font (face "Noto Sans CJK KR") (size 1.8 1.8)) (justify left bottom)) (uuid 8a701e8d-cfce-5829-9256-859abf7b090b))
 )

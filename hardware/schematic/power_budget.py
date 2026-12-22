@@ -29,9 +29,9 @@ OHM_PER_M = {22: 0.0529, 24: 0.0842, 26: 0.1339, 28: 0.2129}
 CHASSIS_A = {22: 7.0, 24: 3.5, 26: 2.2, 28: 1.4}
 
 # ---------------------------------------------------------------- motor current
-# Label of the motor -> (holding torque N m, start Vref V, upper limit V). Start = 0.203 x I / T gives about three times the
-# torque that nodding needs, limit = 0.218 x I / T keeps a jammed head below the 2.45 N m the gearbox can take (계산값).
-VREF_BY_LABEL = {1.3: (0.52, 0.51, 0.545), 1.5: (0.42, 0.73, 0.78)}
+# Label of the motor -> (holding torque N m, start Vref V, upper limit V). Start = 0.16 x I / T, limit = 0.203 x I / T (계산값).
+# The rule behind them is in hardware/cad/weight_torque_tipover.py (MOTORS), which has the same values: change them together.
+VREF_BY_LABEL = {1.3: (0.52, 0.40, 0.51), 1.5: (0.42, 0.57, 0.73)}
 MOTOR_LABEL_A = 1.3         # label on the seller's photo of the bought motor. Set 1.5 if the motor in hand says 1.5 A
 MOTOR_LABEL_NM, VREF_START, VREF_LIMIT = VREF_BY_LABEL[MOTOR_LABEL_A]
 RMS_PER_VREF = 0.71         # MKS TMC2209 V2.0 with 0.11 ohm sense resistors: coil current in A rms per volt of Vref
@@ -46,8 +46,9 @@ def vm_ceiling(vref):
     return 2 * coil_rms(vref)
 
 
-I_MOTOR_RMS = coil_rms(VREF_START)                              # 0.36 A per coil
-I_VM_MAX = vm_ceiling(VREF_START)                               # 0.72 A
+# Currents are taken at the upper limit: Vref may be raised that far on the bench, and the supply has to carry it.
+I_MOTOR_RMS = coil_rms(VREF_LIMIT)                              # 0.36 A per coil
+I_VM_MAX = vm_ceiling(VREF_LIMIT)                               # 0.72 A
 I_VM_MOVING_TYPICAL = (2 * 2.0 * I_MOTOR_RMS ** 2 + 0.5) / V_PD     # 추정: copper loss of two 2 ohm coils + about 0.5 W
 
 # ---------------------------------------------------------------- loads
@@ -148,7 +149,7 @@ def main():
     for label, (torque, start, limit) in VREF_BY_LABEL.items():
         for word, vref in (("시작", start), ("상한", limit)):
             i15 = WORST["i_buck_in"] + vm_ceiling(vref)
-            print("  라벨 %g A · %g N·m  %s Vref %g V: 코일 %.2f A RMS, VM %.2f A 아래, 15 V 합 %.2f A = %.1f W (45 W의 %.0f%%)" % (
+            print("  라벨 %g A · %g N·m  %s Vref %.2f V: 코일 %.2f A RMS, VM %.2f A 아래, 15 V 합 %.2f A = %.1f W (45 W의 %.0f%%)" % (
                 label, torque, word, vref, coil_rms(vref), vm_ceiling(vref), i15, V_PD * i15, 100 * V_PD * i15 / BANK_W))
     print("  모터가 돌 때 실제로 흐를 것으로 보는 VM 전류 약 %.2f A (추정)" % I_VM_MOVING_TYPICAL)
     print("선마다")

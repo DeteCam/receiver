@@ -90,10 +90,18 @@ class ProcessesARecording(unittest.TestCase):
 
 
 class ChecksTwoPorts(unittest.TestCase):
-    def recording(self, **habits):
+    def recording(self, turned_deg=lambda t: 0.0, seconds=60, **habits):
+        """turned_deg: how far the phase between the ports has moved at the time t."""
         receiver = Receiver(np.random.default_rng(5), noise=0.1, flips=0.2, **habits)
-        times = np.arange(0, 60, 1 / 40)
-        return b"".join(record_bytes(receiver.csi(0), t * 1e6, START + t + 0.001) for t in times)
+        start, packets = receiver.anchor, []
+        for t in np.arange(0, seconds, 1 / 40):
+            receiver.anchor = start * np.exp(1j * np.radians(turned_deg(t)))
+            packets.append(record_bytes(receiver.csi(0), t * 1e6, START + t + 0.001))
+        return b"".join(packets)
+
+    def row_0(self, data):
+        (result,), _ = check_two_ports.check(parse(data)[0], [CAMERA])
+        return result.row_0
 
     def test_rate_phase_and_flips(self):
         data = self.recording() + record_bytes(np.ones((1, 1, 56)), 60e6, START + 60.001)
@@ -112,6 +120,36 @@ class ChecksTwoPorts(unittest.TestCase):
             (result,), _ = check_two_ports.check(parse(data)[0], [CAMERA])
             self.assertLess(getattr(result, steady).spread_deg, 5)
             self.assertGreater(getattr(result, unsteady).spread_deg, 15)
+
+    def test_a_phase_that_stands_still_passes(self):
+        still = self.row_0(self.recording())
+        self.assertLess(still.drift_deg, 2)
+        self.assertTrue(still.steady)
+
+    def test_a_phase_that_moves_fails_although_its_spread_is_small(self):
+        slow_turn = self.row_0(self.recording(lambda t: 12 * t / 60))
+        short_step = self.row_0(self.recording(lambda t: 8.0 * (20 <= t < 25)))
+        for moving, moved in ((slow_turn, 12), (short_step, 8)):
+            self.assertLess(moving.spread_deg, 5)
+            self.assertAlmostEqual(moving.drift_deg, moved, delta=1.5)
+            self.assertFalse(moving.steady)
+
+    def test_a_few_late_packets_are_no_drift(self):
+        times = np.append(np.arange(0, 60, 1 / 40), 60.5)
+        deviation = np.radians(np.append(np.zeros(len(times) - 1), 20))
+        self.assertAlmostEqual(check_two_ports._drift_deg(deviation, times), 0)
+
+    def test_printed_verdict(self):
+        for data, verdict in ((self.recording(), "flipped: steady"),
+                              (self.recording(lambda t: t / 5), "flipped: NOT STEADY"),
+                              (self.recording(seconds=10), "flipped: too short to judge")):
+            with tempfile.TemporaryDirectory() as folder:
+                capture = Path(folder) / "first.csi"
+                capture.write_bytes(data)
+                with mock.patch.object(sys, "argv", ["check_two_ports.py", str(capture), "--source", CAMERA]), \
+                        contextlib.redirect_stdout(io.StringIO()) as printed:
+                    check_two_ports.main()
+            self.assertIn(verdict, printed.getvalue())
 
 
 if __name__ == "__main__":

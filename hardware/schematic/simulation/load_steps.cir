@@ -5,7 +5,7 @@
 * Run:  ngspice -b load_steps.cir     (writes load_steps.txt in the current folder)
 * run_power_simulation.py replaces the three .param values below with the numbers of ../power_budget.py.
 
-.param i_motor=0.724   ; most current the motor driver can take at Vref 0.51 V (motor label 1.3 A), in A
+.param i_motor=0.724   ; most current the motor driver can take at the upper limit of Vref, 0.51 V (motor label 1.3 A), in A
 .param p_capture=8.83  ; buck input power while only capturing: 5 V x 1.59 A / 0.90, in W
 .param p_full=16.47    ; buck input power at the worst case: 5 V x 2.80 A / 0.85, in W
 

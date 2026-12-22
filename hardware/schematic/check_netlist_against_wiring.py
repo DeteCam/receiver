@@ -4,7 +4,7 @@
 The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3, SP16T header 4.1),
 hardware/회로_설계.md 5.1 (radio chain) and hardware/조립_순서.md (element-to-port pairs), not from the schematic generator.
 The script also reads the tables of hardware/배선표.md and checks that they still say the same as this typed list, and that
-the firmware values of the SP16T table (4.2) follow from its H and L columns.
+the firmware values of the SP16T table (4.2) follow from its H and L columns and its element numbers from the same pairs.
 
 The same circuit is drawn in two KiCad projects, so there are two netlists. Each one is compared on its own with the
 same expected connections, and both must agree with the wiring table:
@@ -184,11 +184,13 @@ def compare_with_document(path):
         label = dict((ref, PIN_NAMES.get((ref, p), "")) for ref, p in ends)
         if label.get("A7", "").startswith("CTRL"):
             gpio[int(label["A7"][4:])] = int(label["A3"][2:])                 # control line -> GPIO number
-    states = rows("상태", "CTRL1 ~ 3", "CTRL4 ~ 6", "CTRL7 ~ 9", "펌웨어 값", "포트(추정)")
-    for state, a, b, c, code, _ in states:
+    element_at = {port: str(element) for element, port in PORT_OF_ELEMENT.items()}
+    states = rows("상태", "CTRL1 ~ 3", "CTRL4 ~ 6", "CTRL7 ~ 9", "펌웨어 값", "포트(추정)", "소자 번호")
+    for state, a, b, c, code, port, element in states:
         levels = (a + " " + b + " " + c).split()
         value = sum(1 << gpio[i + 1] for i, level in enumerate(levels) if level == "H")
         check(len(levels) == 9 and int(code, 16) == value, "%s: firmware value %s, its levels give 0x%03X" % (state, code, value))
+        check(element == element_at.get(port, "없음"), "%s: element %s at port %s, expected %s" % (state, element, port, element_at.get(port)))
     check(len({r[4] for r in states}) == 17 and {r[5] for r in states[1:]} == set(PORT_OF_ELEMENT.values()),
           "the 17 states must have different values and use all 16 ports")
     return ok, bad

@@ -24,8 +24,10 @@ group (single = front spot 0, pair = the two front-wall spots, four = the four c
 table-height combination of room_tables.COMBO, front_furniture = every furniture top in the front half of the room):
   <group>_e3 / _eh / _ez   3-D, horizontal and height error of the grid maximum (0.25 m grid, no local refinement)
   <group>_top1 / _top3     the true desk is the heaviest desk / among the three heaviest desks (every desk is a candidate)
-  <group>_alt1 / _alt3     the same among the desks of the true desk's column parity (examinees sit one desk apart).
+  <group>_alt1 / _alt3     the same among the desks of the true desk's column parity (examinees sit one desk apart, every
+                           other column is empty): the invigilator walks down the list and skips the empty desks.
                            alt3 is the desk score the documents quote
+  <group>_rank / _alt_rank rank of the true desk among all desks / among the desks of its parity, from 1
 Desk score: candidate points over every desk (outline +-0.10 m, 0.2 m spacing, desk top +0.04 / 0.25 / 0.51 m), all shifted
 by one registration error N(0, 0.10 m) per scene and seed; the group's likelihood on the candidates is turned into a posterior
 mass per desk.  The true desk minimises horizontal distance + 3 x |desk top - (camera height - 0.25 m)|.  No seat information
@@ -69,11 +71,14 @@ def candidate_points(desks, scene_id, seed, reg_sig=0.10):
     return np.vstack(pts), np.concatenate(owner)
 
 
-def column_parity(centres):
-    """Parity of the desk column (the axis with more distinct positions); alternate seating uses one parity."""
-    nx = len(np.unique(np.round(centres[:, 0], 1)))
-    ny = len(np.unique(np.round(centres[:, 1], 1)))
-    axis = 0 if nx >= ny else 1
+def front_axis(sc_id):
+    """Axis (0 = x, 1 = y) that points from the front wall into the room: the two front-wall spots agree on it."""
+    a, b = (np.array(R.SPOTS[sc_id][i][1:3]) for i in X.groups_of(sc_id)["pair"])
+    return int(np.argmin(np.abs(a - b)))
+
+
+def column_parity(centres, axis):
+    """Parity of the desk column; axis = the axis along the front wall.  Alternate seating uses one parity."""
     v = np.round(centres[:, axis], 1)
     cols, last = [], None
     for x in np.unique(v):
@@ -91,10 +96,9 @@ def spot_groups(sc_id):
     seminar_g: teacher's desk + TV cart."""
     g = X.groups_of(sc_id)
     sp = R.SPOTS[sc_id]
-    a, b = (np.array(sp[i][1:3]) for i in g["pair"])
-    axis = int(np.argmin(np.abs(a - b)))
+    axis = front_axis(sc_id)
     half = 0.5 * R.DIMS[sc_id][axis]
-    assert a[axis] < half, (sc_id, "front wall is not at 0")
+    assert sp[g["pair"][0]][1 + axis] < half, (sc_id, "front wall is not at 0")
     front_furniture = [i for i, s in enumerate(sp) if s[5] in ("T", "F") and s[1 + axis] < half]
     return {"single": [0], "pair": list(g["pair"]), "four": list(g["four"]), "all": list(g["all"]),
             "low": list(R.COMBO[sc_id]["low"]), "front_furniture": front_furniture}
@@ -195,19 +199,16 @@ def desk_scores(f, grid0, cdesk, cams, dctr, true_desk, par):
     est = grid0[np.argmax(f[:, :n0], axis=1)]
     v = f[:, n0:]
     w = np.exp(v - v.max(axis=1, keepdims=True))
-    top1, top3, alt1, alt3 = [], [], [], []
+    rank, alt_rank = np.zeros(len(cams), dtype=int), np.zeros(len(cams), dtype=int)
     for r in range(len(cams)):
         mass = np.zeros(len(dctr))
         np.add.at(mass, cdesk, w[r])
-        order = np.argsort(-mass)
-        top1.append(order[0] == true_desk[r])
-        top3.append(true_desk[r] in order[:3])
         alt = np.where(par == par[true_desk[r]], mass, -1.0)
-        order_alt = np.argsort(-alt)
-        alt1.append(order_alt[0] == true_desk[r])
-        alt3.append(true_desk[r] in order_alt[:3])
+        rank[r] = 1 + int(np.flatnonzero(np.argsort(-mass) == true_desk[r])[0])
+        alt_rank[r] = 1 + int(np.flatnonzero(np.argsort(-alt) == true_desk[r])[0])
     return dict(e3=np.linalg.norm(est - cams, axis=1), eh=np.linalg.norm(est[:, :2] - cams[:, :2], axis=1),
-                ez=np.abs(est[:, 2] - cams[:, 2]), top1=top1, top3=top3, alt1=alt1, alt3=alt3)
+                ez=np.abs(est[:, 2] - cams[:, 2]), top1=rank == 1, top3=rank <= 3, alt1=alt_rank == 1, alt3=alt_rank <= 3,
+                rank=rank, alt_rank=alt_rank)
 
 
 def main():
@@ -264,7 +265,7 @@ def main():
             dctr = np.stack([0.5 * (dks[:, 0] + dks[:, 1]), 0.5 * (dks[:, 2] + dks[:, 3]), dks[:, 4]], axis=1)
             true_desk = np.array([int(np.argmin(np.linalg.norm(dctr[:, :2] - c[:2], axis=1) + 3.0 * np.abs(dctr[:, 2] - (c[2] - 0.25))))
                                   for c in sc.cams])
-            par = column_parity(dctr)
+            par = column_parity(dctr, 1 - front_axis(sc_id))
             if s == SEEDS[0]:
                 print(f"spots {sc_id}: " + "  ".join(f"{k} {v}" for k, v in groups.items()), flush=True)
             groups_used = list(groups)

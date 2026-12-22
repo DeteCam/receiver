@@ -28,7 +28,7 @@ def build_control():
     # SP16T control header, TMC2209 and ADXL345: signal wires carry a net label
     s.sym(SP16T, "A7", "SP16T Core Board", pin=("2L", (98, row(0))), unit=2, note="제어 헤더 2 × 8 · 핀 번호 = 줄, 왼쪽 L / 오른쪽 R")
     s.sym(TMC, "A4", "MKS TMC2209 V2.0", pin=("VIO", (98, row(12))), unit=2,
-          note="1/8 스텝 · Vref %g V (상한 %g V) · 모터 출력" % (pb.VREF_START, pb.VREF_LIMIT))
+          note="1/8 스텝 · Vref %.2f V (상한 %.2f V) · 모터 출력" % (pb.VREF_START, pb.VREF_LIMIT))
     s.sym(ADXL, "A5", "ADXL345 GY-291", pin=("SDA", (98, row(22))), unit=1, text="xy",
           tx=((120, row(22) + 0.6), (122.64, row(22) + 0.6)))
     s.text("기울기 센서 · I2C 주소 0x53", 120, row(22) + 1.85, 1.5)

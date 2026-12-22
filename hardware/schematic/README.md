@@ -25,7 +25,7 @@ KiCad 7.0.11로 만들었습니다. 같은 회로를 프로젝트 두 개에 그
 | 여는 파일 | 보이는 것 |
 |---|---|
 | `detecam_receiver.kicad_pro` | 전체 회로 한 장 |
-| `detecam_receiver_by_function.kicad_pro` | 차례 장. 상자를 두 번 누르면 전원, 제어, 무선 장으로 들어갑니다 |
+| `detecam_receiver_by_function.kicad_pro` | 첫 장은 차례입니다. 차례에 있는 상자를 두 번 누르면 전원, 제어, 무선 장이 열립니다 |
 
 프로젝트가 둘인 이유는 부품 번호입니다. 한 프로젝트 안에서는 부품 번호가 겹칠 수 없어서, 같은 부품을 전체 장과 기능별 장에 함께 그릴 수 없습니다.
 
@@ -50,7 +50,7 @@ KiCad 7.0.11로 만들었습니다. 같은 회로를 프로젝트 두 개에 그
 
 | 바꿀 것 | 고칠 파일 |
 |---|---|
-| 전압, 전류, 선 굵기, 모터 라벨 전류 | `power_budget.py` |
+| 전압, 전류, 선 굵기, 모터 라벨 전류와 Vref | `power_budget.py` |
 | 모듈 기호와 핀 | `generator/symbol_library.py` |
 | 전체 회로 한 장 | `generator/whole_circuit_sheet.py` |
 | 전원, 제어, 무선 장 | `generator/`의 `power_sheet.py`, `control_sheet.py`, `radio_sheet.py` |
@@ -72,7 +72,7 @@ sh export_schematic.sh
 
 고친 것 없이 다시 만들면 넷리스트 두 개의 날짜 줄만 달라집니다. 이때는 커밋하지 않습니다.
 
-배선을 바꿀 때는 배선표를 먼저 고칩니다. 그다음 `check_netlist_against_wiring.py`의 목록, 전체 회로 장, 기능별 장을 모두 고칩니다. 목록을 손으로 따로 적어 두었기 때문에 그리다가 생긴 실수를 찾을 수 있습니다.
+배선을 바꿀 때는 배선표를 먼저 고칩니다. 그다음 `check_netlist_against_wiring.py`의 목록, 전체 회로 장, 기능별 장을 모두 고칩니다. 이 목록은 회로도를 그리는 코드와 따로 적은 것입니다. 그래서 회로도를 잘못 그리면 비교에서 드러납니다.
 
 ### 전원 계산과 그림
 
@@ -86,7 +86,7 @@ sh export_schematic.sh
 | `python3 make_wiring_overview.py` | `배선_한눈에_보기.png` |
 | `python3 simulation/run_power_simulation.py` | 전원을 켤 때와 부하가 바뀔 때의 전압 · 전류 그림 |
 
-지금 계산은 모터 라벨 1.3 A 기준입니다. 받은 모터의 라벨이 1.5 A이면 `power_budget.py`의 `MOTOR_LABEL_A`를 1.5로 바꿉니다. 그리고 `export_schematic.sh`와 위 표의 명령을 모두 다시 돌립니다.
+지금 계산은 모터 라벨 1.3 A 기준입니다. 모터 전류의 최대는 Vref를 상한 0.51 V까지 올렸을 때의 값입니다. 받은 모터의 라벨이 1.5 A이면 `power_budget.py`의 `MOTOR_LABEL_A`를 1.5로 바꿉니다. 그리고 `export_schematic.sh`와 위 표의 명령을 모두 다시 돌립니다.
 
 ## 그리는 규칙
 

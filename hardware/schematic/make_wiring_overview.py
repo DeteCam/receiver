@@ -99,6 +99,7 @@ def base(d):
     d.name(10.7, 82, "SW2 (출력 +)", "15V", ha="left")
     d.wire([(16, 69), (19.5, 69)], "15V")
     d.name(17.75, 62, "SW1", "15V")
+    d.text(17, 57.4, "스위치에 달린 빨강 · 검정 선은\n둘 다 15 V (검정도 GND가 아님)", 9.4, RED, bold=True)
     d.wire([(31, 90), (46, 90)], "GND")
     d.name(42.3, 92, "P3 검정 GND", "GND", ha="right")
     d.wire([(31, 69), (37.5, 69), (37.5, 84), (46, 84)], "15V")
@@ -132,7 +133,7 @@ def head_box(d):
     d.block(91, 76, 25, 33, "TMC2209", CONTROL, "모터 드라이버")
     d.name(92, 100.7, "2B · 2A · 1A · 1B", "MOT", ha="left")
     d.text(92, 86, "VM · GND", color=KIND["15V"], ha="left")
-    d.text(103.5, 80, "Vref %g V에서 시작\n상한 %g V" % (pb.VREF_START, pb.VREF_LIMIT), 9.8, INK, bold=True)
+    d.text(103.5, 80, "Vref %.2f V에서 시작\n상한 %.2f V" % (pb.VREF_START, pb.VREF_LIMIT), 9.8, INK, bold=True)
     d.wire([(83, 100.7), (91, 100.7)], "MOT")
     d.name(87, 104.2, "D19~\nD22", "MOT")
     d.pair([(83, 86), (91, 86)], "15V")
@@ -227,7 +228,7 @@ def notes(d):
     d.text(72, 11, "검정이 두 가닥이다.\n벅에 인쇄된 IN(입력) · OUT(출력)으로 구분한다.", ha="left")
     panel(139, 74, "모터 전류 (Vref)와 켜는 순서")
     other = next(a for a in pb.VREF_BY_LABEL if a != pb.MOTOR_LABEL_A)
-    line = "모터 라벨 %g A: %g V에서 시작, 상한 %g V"
+    line = "모터 라벨 %g A: %.2f V에서 시작, 상한 %.2f V"
     d.text(141, 15.2, "\n".join([line % (pb.MOTOR_LABEL_A, pb.VREF_START, pb.VREF_LIMIT), line % ((other,) + pb.VREF_BY_LABEL[other][1:]),
                                  "켤 때: 보조배터리(모터 전원)를 먼저, Pico USB를 나중에", "끌 때: Pico USB를 먼저"]), 9.8, INK, ha="left")
     d.text(1, 2.2, "설계값이다. 실물로 잇고 확인한 그림이 아니다. 핀과 선의 전체 목록은 hardware/배선표.md, 회로가 이렇게 생긴 이유는 "

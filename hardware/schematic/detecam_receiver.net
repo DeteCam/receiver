@@ -1,13 +1,13 @@
 (export (version "E")
   (design
     (source "detecam_receiver.kicad_sch")
-    (date "Tue Dec 22 20:28:50 2026")
+    (date "Tue Dec 22 22:53:01 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
         (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)")
         (company "DeteCam")
-        (rev "4")
+        (rev "5")
         (date "2026-12-23")
         (source "detecam_receiver.kicad_sch")
         (comment (number "1") (value "1/4 전체 회로도: 모든 모듈과 선 (위 전원 · 가운데 무선 · 아래 제어)"))

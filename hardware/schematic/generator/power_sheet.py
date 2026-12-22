@@ -50,7 +50,7 @@ def build_power():
     s.sym(SWITCH, "S1", "KCD-101A", at=(45, top), text="xy", tx=((42.6, top - 2.6), (45, top - 2.6)))
     s.text("SW2", 40.2, top - 0.5, 1.4)
     s.text("SW1", 47.7, top - 0.5, 1.4)
-    s.text("SW2 · SW1\n(스위치에 달린 선)\n" + wire_va("SW2 · SW1") + "\n스위치 · 선 정격 미확인", 40.6, top + 5.0, 1.4)
+    s.text("SW2 · SW1\n(스위치에 달린 선)\n빨강 · 검정 둘 다 15 V\n" + wire_va("SW2 · SW1") + "\n스위치 · 선 정격 미확인", 40.6, top + 5.9, 1.4)
     s.sym(WAGO2, "TB1", "와고 E (221-412)", pin=("2", (51, top)), text="xy", tx=((49.5, top + 7.3), (52.4, top + 7.3)))
     plugged(51, top + 5.4, ("SW1", "P2"))
     s.text("P2 빨강 22 AWG 65 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P2"), pb.wire_drop("P2")), 53.6, top - 0.5, 1.4)
@@ -76,7 +76,7 @@ def build_power():
     s.wire((78, c1 + 1.5), (78, gnd))
     s.sym(TMC, "A4", "MKS TMC2209 V2.0", pin=("VM", (xa + 1, mid)), unit=1, text="xy", tx=((xa + 3, mid - 3.8), (xa + 3, mid - 2.4)),
           fs=1.5)
-    s.text("모터 전원 VM %g~%g V\n(데이터시트)\n최대 %.2f A (Vref %.2f V, 계산값)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX, pb.I_VM_MAX, pb.VREF_START),
+    s.text("모터 전원 VM %g~%g V\n(데이터시트)\n최대 %.2f A (Vref 상한 %.2f V)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX, pb.I_VM_MAX, pb.VREF_LIMIT),
            xa + 3, mid + 8.7, 1.4)
     load(xa)
     s.text("L1 · L2 듀폰 선\n(28 AWG로 봄, 허용 1.4 A)\n%s · 강하 %.2f V" % (wire_va("L1 · L2"), pb.wire_drop("L1 · L2")), xa + 0.6, top + 3.5, 1.4)
@@ -132,8 +132,8 @@ def build_power():
     bottom = s.table(xl, y0 + 0.8, [15, 10, 14, 8, 10, 7, 10], rows)
     s.text("5 V 쪽 = CM4 보드(U2) + SP16T(X1). CM4 보통 0.4 · 1.4 A는 데이터시트 보통값, 최대 2.5 A는 보드 전원 규격(Waveshare 위키).\n"
            "SP16T 전류는 미확인이라 0.1 · 0.3 A로 가정. 벅 효율은 판매 글에 없어 90 %% · 85 %%로 가정.\n"
-           "VM 최대 %.2f A = Vref %.2f V일 때 두 코일 전류의 합(이보다 클 수 없다). 와고 A–B가 %.1f V로 내려가면 15 V 합계는 %.2f A."
-           % (pb.I_VM_MAX, pb.VREF_START, pb.V_AB_MIN, pb.budget(2, pb.V_AB_MIN)["i15"]), xl, bottom + 3.4, 1.4)
+           "VM 최대 %.2f A = Vref가 상한 %.2f V일 때 두 코일 전류의 합(이보다 클 수 없다). 와고 A–B가 %.1f V로 내려가면 15 V 합계는 %.2f A."
+           % (pb.I_VM_MAX, pb.VREF_LIMIT, pb.V_AB_MIN, pb.budget(2, pb.V_AB_MIN)["i15"]), xl, bottom + 3.4, 1.4)
     s.text("읽는 법 · 주의", xl, bottom + 7.5, 1.8, True)
     s.text("· 와고 221은 구멍이 모두 한 도체다 (기호 안의 굵은 선). 구멍 번호는 이 그림에서 붙였고 어느 구멍이든 전기는 같다\n"
            "· 와고 기호 옆에 작게 적은 선 이름(P2 · P5 · L1 …)은 그 구멍에 꽂는 선이다\n"
@@ -141,11 +141,12 @@ def build_power():
            "· C1 다리만 자리가 정해져 있다: 피복 관을 씌워 와고 A · B가 마주 보는 끝 구멍(5번)에 꽂는다 (띠 무늬 = −)\n"
            "· 빈 구멍: 와고 A · B의 4번, 와고 C · D의 4 · 5번\n"
            "· 전원 스위치 S1은 15 V(+)만 끊는다. 꺼도 A1과 SW2에는 15 V가 남는다\n"
+           "· S1에 달려 오는 빨강 선과 검정 선은 둘 다 15 V다. 검정도 GND(와고 B · D)에 꽂지 않는다. 꽂으면 켜는 순간 15 V가 단락된다\n"
            "· 와고 B와 D는 선으로 잇지 않는다. 벅(입력− = 출력−, 추정) · TMC2209 판 · USB로 같은 GND가 된다\n"
            "· P1은 USB-C 케이블의 VBUS · CC · GND만 그렸다 (PD 협상은 CC 선)\n"
            "· 켤 때 C1과 벅 · 드라이버의 입력 콘덴서(합 150~570 µF, 가정)가 한꺼번에 충전된다. 보조배터리 보호가 걸리는지,\n"
            "  드라이버 전원이 권고(1 V/µs)보다 빨리 오르는지(계산 1.3~4.3 V/µs)는 벤치에서 잰다 (회로_설계.md)\n"
-           "· Pico의 5 V는 CM4 보드 USB-A에서(제어 장), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다(무선 장)", xl, bottom + 19.8, 1.6)
+           "· Pico의 5 V는 CM4 보드 USB-A에서(제어 장), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다(무선 장)", xl, bottom + 20.9, 1.6)
     s.text("정격 확인 (정격 대 실제 값. 근거를 찾지 못한 정격은 미확인으로 두었다. 자세한 표와 출처: 회로_설계.md)", xl, bottom + 23.9, 1.8, True)
     s.table(xl, bottom + 24.7, [14, 25, 16.5, 18.5], [
         ["부품", "정격 (근거)", "실제 값 (최대, 계산값)", "여유 · 판정"],

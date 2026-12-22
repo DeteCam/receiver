@@ -78,14 +78,15 @@ def build_whole_circuit():
     s.text("전원 요약 (계산값 · 판매 표기 · 데이터시트 값이고 실물로 잰 값이 아니다. 표와 근거는 2쪽)", 123, 14.6, 1.5, True)
     s.text("· 보조배터리 15 V: 보통 %.2f A · 최대 %.2f A = %.1f W (한도 %g A · %g W의 %d %%)\n"
            "· 벅 5 V 출력: 최대 %.2f A (한도 %g A) = CM4 보드 %.2f A + SP16T %.2f A (가정)\n"
-           "· 모터 드라이버 VM: 최대 %.2f A (Vref %.2f V) · 3.3 V (Pico 3V3 OUT): 약 5 mA (추정)\n"
+           "· 모터 드라이버 VM: 최대 %.2f A (Vref 상한 %.2f V) · 3.3 V (Pico 3V3 OUT): 약 5 mA (추정)\n"
            "· 선 옆 숫자 = 전압 · 보통 / 최대 전류 (보통 = 캡처만, 최대 = 모터가 돌며 캡처)\n"
            "· 와고에 꽂는 선  A: P2 · P5 · L1 · C1    B: P3 · P5 · L2 · C1    E: SW1 · P2\n"
            "　　　　　　　　C: P6 · U2 · X1    D: P6 · U2 · X1  (빈 구멍은 2쪽)\n"
-           "· S1은 15 V(+)만 끊는다. 와고 B와 D는 선으로 잇지 않는다:\n"
+           "· S1은 15 V(+)만 끊는다. S1에 달린 빨강 · 검정 선은 둘 다 15 V다\n"
+           "· 와고 B와 D는 선으로 잇지 않는다:\n"
            "　벅(입력− = 출력−, 추정) · TMC2209 판 · USB로 같은 GND가 된다"
            % (typ["i15"], worst["i15"], worst["p15"], pb.BANK_A, pb.BANK_W, round(100 * worst["used"]),
-              worst["i5"], pb.BUCK_A, worst["i_board"], worst["i_sp16t"], pb.I_VM_MAX, pb.VREF_START), 123, 23.4, 1.4)
+              worst["i5"], pb.BUCK_A, worst["i_board"], worst["i_sp16t"], pb.I_VM_MAX, pb.VREF_LIMIT), 123, 24.3, 1.4)
 
     # ---- radio: ring elements, SP16T, attenuator 1, Wilkinson 2, attenuator 2, pigtail, AX210 | reference antenna above
     sx, sy = 44, 41
@@ -200,7 +201,7 @@ def build_whole_circuit():
         s.text("D14" if k == V33 else "D18", a[0] + 1.2, a[1] - 0.4, 1.2)
     tx0, ty0 = 28, py + pico_row(15) - 3
     s.sym(TMC_1, "A4", "MKS TMC2209 V2.0", at=(tx0, ty0), text="xy", tx=((tx0 + 4.6, ty0 + 5), (tx0 + 4.6, ty0 + 6.7)), fs=1.5)
-    s.text("1/8 스텝 · Vref %g V\n(상한 %g V)" % (pb.VREF_START, pb.VREF_LIMIT), tx0 + 4.6, ty0 + 9, 1.2)
+    s.text("1/8 스텝 · Vref %.2f V\n(상한 %.2f V)" % (pb.VREF_START, pb.VREF_LIMIT), tx0 + 4.6, ty0 + 9, 1.2)
     for pin, name, to in (("15", "D11", "EN"), ("16", "D12", "STEP"), ("17", "D13", "DIR"), ("18", None, "GND_L")):
         a, b = s.tip("A3", pin), s.tip("A4", to)
         if name:

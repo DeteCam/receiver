@@ -14,14 +14,14 @@
 
 1. 수신기 설계의 기준은 [스펙](specs/002-switch-ring-receiver/spec.md)이다. 바꾸려면 스펙부터 고친다.
 2. 출력 부품의 모양을 바꾸면 STL, G-code, 그림, 조립 순서, 조립 영상도 함께 맞춘다.
-3. 사서 쓰는 부품의 치수는 [`hardware/cad/README.md`](hardware/cad/README.md)의 표에 근거와 함께 적는다.
+3. 사서 쓰는 부품의 치수와 근거는 docs의 [부품 치수와 무게](https://github.com/DeteCam/docs/blob/main/research/부품_치수와_무게.md)에 적는다. CAD가 그 표와 다른 값을 쓰면 [`hardware/cad/README.md`](hardware/cad/README.md) 4절에 이유와 함께 적는다.
 
 ## 시뮬레이션
 
 4. 새 계산은 돌리기 전에 계획을 적는다. 수신기와 카메라의 자리, 조건, 평가할 방, 판정 기준을 `simulation/결과_위치_추정.md` 6절에 적어 먼저 커밋하고, 결과를 본 뒤에는 바꾸지 않는다. 계획 문서를 따로 만들지 않는다.
 5. `simulation/`에는 지금 머리(기울인 지그재그 고리)의 계산만 둔다. 지금 설계와 맞지 않게 된 계산은 지우고, 결론과 마지막 커밋을 [`simulation/README.md`](simulation/README.md)에 남긴다.
 6. 신호를 만드는 코드와 추정기는 서로의 내부 값을 읽지 않는다. 추정기는 사용자가 실제로 알 수 있는 방 정보만 받는다.
-   - 방을 만드는 쪽: `realistic_rooms.py`, `scene_builder.py`, `make_object_boxes.py`
+   - 방을 만드는 쪽: `realistic_rooms.py`, `scene_builder.py`, `make_object_boxes.py`, `real_spots.py`
    - 전파를 구하는 쪽: `raytrace_rooms.py`, `raytrace_dense_spots.py`, `path_tracing.py`
    - CSI를 만드는 쪽: `synthesize_csi.py`, `signal_model.py`
    - 추정하는 쪽: `grid_estimator.py`
@@ -35,5 +35,5 @@
 10. 폴더는 줄이지 않은 영어 소문자와 밑줄로 짓는다. 예: `localization_3d`.
 11. 사람이 읽는 문서와 그림은 내용을 그대로 말하는 한국어와 밑줄로 짓는다. 차례 번호는 두 자리다. 예: `01판_받침통`.
 12. 코드 이름은 영어로 짓는다. 실행하는 스크립트는 동사로, 가져다 쓰는 모듈은 명사로 시작한다. 예: `make_assembly_video.py`, `estimator_engine.py`.
-13. 커밋 범위는 맨 위 폴더 이름(`hardware`, `simulation`, `specs`, `firmware`, `csi-capture`)이다. 범위에는 밑줄을 쓸 수 없어 붙임표로 적는다.
+13. 커밋 범위는 맨 위 폴더 이름(`hardware`, `simulation`, `specs`, `firmware`, `csi-capture`, `daemon`)이다. 범위에는 밑줄을 쓸 수 없어 붙임표로 적는다.
 14. 커밋과 PR에 AI 도구 흔적을 남기지 않는다.

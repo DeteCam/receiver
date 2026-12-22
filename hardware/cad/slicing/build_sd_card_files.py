@@ -55,13 +55,14 @@ PLATES = [
     ("11_bank_frame_tower_cover", "11판_배터리틀_탑덮개", "11판 배터리 틀 · 탑 덮개", "B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개",
      TEXTURED, MEASURE, "보조배터리(70 × 109 × 28 mm)"),
     ("12_head_cover", "12판_머리덮개", "12판 머리 덮개", "H21 머리 덮개, H22 처마 밑 판 2장", TEXTURED, LAST,
-     "벽 선을 넓게(0.65 mm) 찍는 첫 판이라 처음 몇 층과 잔줄 벽을 지켜봅니다."),
+     "벽 선을 넓게(0.65 mm) 찍는 첫 판이라 처음 몇 층과 잔줄 벽을 지켜봅니다. 첫 층이 덮개 지붕의 겉면입니다(5절)."),
 ]
 # recommended printing order (plate numbers) inside each group
 ORDER_NOW = ["08", "05", "10", "06"]
 ORDER_MEASURE = ["03", "04", "02", "01", "11"]
 ORDER_LAST = ["12", "09"]
-SECOND_ROLL = ["12", "09"]                              # printed from the second filament roll
+BLUE = ["02", "01", "11", "09"]                         # recommended colours (2026-12-22, two rolls): base and towers blue, head white
+HIDDEN = ["05", "06", "07", "08", "10"]                 # inside the head cover: the colour does not show
 REMADE = ["01", "02", "03", "04", "05", "09", "10", "11", "12"]   # made again after the first card (design or print settings changed)
 SAME_AS_OLD_CARD = ["07", "08"]                         # G-code byte-identical to the 2026-12-15 card
 AGAIN = ["01", "02", "09"]                              # made once more after the outside re-review of 2026-12-16
@@ -234,7 +235,7 @@ def readme(rows):
     out.append("  그보다 앞선 카드면 위 2026-12-16 줄대로 06을 바꾼 뒤 이 7개도 바꿉니다.")
     out.append("")
     out.append("2. 파일 목록")
-    out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + "언제 뽑나")
+    out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + pad("추천 색", 10) + "언제 뽑나")
     missing = []
     for card, plate, kname, parts, bed, when, measure in PLATES:
         if card in rows:
@@ -243,7 +244,8 @@ def readme(rows):
         else:
             t, g = "-", "-"
             missing.append(card)
-        out.append(pad(num(card), 6) + pad(card, 28) + pad(kname, 26) + pad(bed, 22) + pad(t, 13) + pad(g, 10) + when)
+        out.append(pad(num(card), 6) + pad(card, 28) + pad(kname, 26) + pad(bed, 22) + pad(t, 13) + pad(g, 10)
+                   + pad("-" if when == DONE else "파란색" if num(card) in BLUE else "흰색", 10) + when)
     if missing:
         out.append("(시간과 필라멘트가 - 인 파일은 아직 이 폴더에 없습니다: " + ", ".join(missing) + ")")
     out.append("")
@@ -263,7 +265,7 @@ def readme(rows):
     for n in ORDER_MEASURE:
         out.append(f"    - {n} {name_of[n]}: {note(n)}")
     out.append("    잰 값이 설계와 다르면 뽑지 말고 설계부터 고칩니다.")
-    out.append("(4) 맨 나중에 뽑는 판: " + arrow(ORDER_LAST) + " (둘째 롤로 뽑습니다)")
+    out.append("(4) 맨 나중에 뽑는 판: " + arrow(ORDER_LAST))
     for n in ORDER_LAST:
         if note(n):
             out.append(f"    - {n} {name_of[n]}: {note(n)}")
@@ -276,19 +278,22 @@ def readme(rows):
         allc = [c for c, *_ in PLATES]
         g_all = sum(rows[c][1] for c in allc)
         s_all = sum(rows[c][0] for c in allc)
-        rest = [c for c in allc if num(c) not in SECOND_ROLL]
+        rest = [c for c in allc if num(c) not in ORDER_LAST]
         g_rest, s_rest = sum(rows[c][1] for c in rest), sum(rows[c][0] for c in rest)
         no_wall = [c for c in allc if num(c) != "09"]
         g_nw, s_nw = sum(rows[c][1] for c in no_wall), sum(rows[c][0] for c in no_wall)
         out.append(f"- 12와 09를 뺀 나머지 10판: {g_rest:,.0f} g, {hm(s_rest)}")
         out.append(f"- 12(머리 덮개)까지: {g_nw:,.0f} g, {hm(s_nw)}")
         out.append(f"- 09(벽 거치대)까지 모두: {g_all:,.0f} g, {hm(s_all)}")
-        out.append("- 무게는 Bambu Studio의 Generic PLA 밀도(1.24 g/cm³)로 셈한 값입니다. 가진 CaiLab PLA Matte의 밀도는 모르고,")
+        out.append("- 무게는 Bambu Studio의 Generic PLA 밀도(1.24 g/cm³)로 셈한 값입니다. 가진 PLA의 밀도는 모르고,")
         out.append("  무광 PLA는 더 무거울 수 있어서 실제로는 최대 약 6 % 더 들 수 있습니다(추정, 밀도 1.31 g/cm³일 때).")
-        if g_nw > 1000:
-            out.append("- 1 kg 한 롤로는 모자랍니다. 12와 09는 둘째 롤로 뽑습니다.")
-        else:
-            out.append("- 12까지는 1 kg 한 롤 안에 들지만 여유가 적습니다. 12와 09는 둘째 롤로 뽑는 편이 안전합니다.")
+        weight = lambda nums: sum(rows[c][1] for c in allc if num(c) in nums)
+        order = [n for n in ORDER_NOW + ORDER_MEASURE + ORDER_LAST if n not in BLUE]
+        blue = [n for n in BLUE if n != "09"]
+        out.append("- 1 kg 한 롤로는 모자라서 파란색과 흰색 두 롤로 나눠 뽑습니다. 추천은 받침과 탑이 파란색, 머리가 흰색입니다.")
+        out.append(f"  파란색: {', '.join(blue)} = {weight(blue):,.0f} g (벽 거치대 09까지 뽑으면 {weight(BLUE):,.0f} g)")
+        out.append(f"  흰색: {', '.join(order)} = {weight(order):,.0f} g (07은 12-15에 뽑은 것을 그대로 씁니다)")
+        out.append(f"  {', '.join(HIDDEN)}은 머리 덮개 안에 숨어 무슨 색이든 겉에서 보이지 않습니다. 한 판 안에서 색을 바꾸는 일은 없습니다.")
         big = sorted((c for c in rest), key=lambda c: -rows[c][1])[:3]
         out.append("- 큰 판(" + ", ".join(sorted(num(c) for c in big)) + ")을 걸기 전에 스풀을 저울에 달아 봅니다.")
         out.append("  빈 스풀 무게를 뺀 남은 양이 그 판과 뒤에 남은 판에 드는 양보다 넉넉히 많아야 합니다.")
@@ -297,7 +302,7 @@ def readme(rows):
             g_tail = sum(rows[c][1] for c in rows if num(c) in tail)
             g_tail_dense = int(round(g_tail * 1.31 / 1.24, -1))
             out.append(f"  예: 02를 걸 때는 02, 01, 11에 {g_tail:,.0f} g(밀도 1.31이면 약 {g_tail_dense} g)이 드니,")
-            out.append(f"  {int(g_tail // 50 + 1) * 50} g보다 넉넉히 많이 남은 스풀이어야 합니다.")
+            out.append(f"  {g_tail_dense + 10} g보다 넉넉히 많이 남은 스풀이어야 합니다.")
     out.append("")
     out.append("5. 뽑을 때")
     out.append("- 프린터에 텍스처 PEI 판이 끼워져 있는지 먼저 봅니다. 모든 파일이 이 판용이고, 판 종류가 다르면 프린터가 멈춥니다.")
@@ -306,6 +311,10 @@ def readme(rows):
     out.append("  알코올(IPA)로 닦고 말린 뒤 붙여 누릅니다. 다림질한 윗면이 긁히지 않게 다룹니다.")
     out.append("  처음에는 필름 하나만 붙여 하루 두고 들뜨지 않는지 봅니다. 들뜨면 그 자리만 #1000, #2000 물사포로 물을 묻혀")
     out.append("  살짝 문지른 뒤 다시 봅니다(GitHub의 hardware/안테나_부착과_배선.md 2절).")
+    out.append("- 필라멘트 색을 바꾼 뒤에는 노즐에서 나오는 실이 새 색으로 완전히 바뀔 때까지 밀어내고 나서 판을 겁니다.")
+    out.append("  파일이 시작할 때 저절로 밀어내는 실은 105 mm뿐입니다. 12 머리 덮개는 지붕을 판에 대고 뽑아 첫 층이 곧 겉면이라,")
+    out.append("  파란색 다음에 흰색으로 뽑을 때 파란 물이 남으면 지붕에 그대로 보입니다.")
+    out.append("- 롤마다 스풀 라벨의 권장 온도를 봅니다. 이 파일들은 노즐 220 °C, 판 55 °C입니다. 라벨 값과 많이 다르면 다시 슬라이스합니다.")
     out.append("- PLA는 닫힌 프린터 안이 더워지면 노즐이 막힐 수 있습니다. 뽑는 동안 앞문을 열고 위 유리 뚜껑도 벗겨 둡니다")
     out.append("  (판 온도가 45 °C를 넘을 때의 Bambu 권장입니다. 이 파일들은 모두 판 55 °C입니다).")
     out.append("- 파일은 카드 맨 위(폴더 없이)에 두어야 프린터가 찾습니다. 이 글 파일은 프린터가 무시합니다.")

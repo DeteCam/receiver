@@ -9,5 +9,5 @@
   (tbtext "${COMMENT2}" (name "") (pos 128 25) (font (face "Noto Sans CJK KR") (size 1.5 1.5)))
   (tbtext "제목: ${TITLE}" (name "") (pos 128 17) (font (face "Noto Sans CJK KR") (size 2 2) bold))
   (tbtext "장: ${COMMENT1}" (name "") (pos 128 11) (font (face "Noto Sans CJK KR") (size 1.6 1.6)))
-  (tbtext "날짜: ${ISSUE_DATE}    판: ${REVISION}    종이: ${PAPER}    쪽: ${#} / ${##}    그린 곳: ${COMPANY}" (name "") (pos 128 5) (font (face "Noto Sans CJK KR") (size 1.5 1.5)))
+  (tbtext "날짜: ${ISSUE_DATE}    판: ${REVISION}    종이: ${PAPER}    그린 곳: ${COMPANY}" (name "") (pos 128 5) (font (face "Noto Sans CJK KR") (size 1.5 1.5)))
 )

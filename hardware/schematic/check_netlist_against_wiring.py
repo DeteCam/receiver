@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
-"""Compare the netlist exported from the KiCad schematic with the wiring table.
+"""Compare a netlist exported from a KiCad schematic of the receiver with the wiring table.
 
 The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3),
 hardware/SP16T_스위치_제어표.md section 1 (header positions) and hardware/조립_순서.md sections 3 and 4
 (radio chain, element-to-port pairs), not from the schematic generator.
 
+The same circuit is drawn in two KiCad projects, so there are two netlists. Each one is compared on its own with the
+same expected connections, and both must agree with the wiring table:
+
+    # one sheet with every module and every wire
     kicad-cli sch export netlist --format kicadsexpr -o detecam_receiver.net detecam_receiver.kicad_sch
     python3 check_netlist_against_wiring.py detecam_receiver.net
+
+    # the power, control and radio sheets (by function)
+    kicad-cli sch export netlist --format kicadsexpr -o detecam_receiver_by_function.net detecam_receiver_by_function.kicad_sch
+    python3 check_netlist_against_wiring.py detecam_receiver_by_function.net
+
+Without an argument the script reads detecam_receiver.net. The exit status is 0 when the netlist agrees and 1 when it differs.
+export_schematic.sh exports both netlists and runs both comparisons.
 
 Reference designators: BT1 power bank, A1 PD trigger, S1 power switch, TB1 Wago E, TB2 Wago A, TB3 Wago B, TB4 Wago C,
 TB5 Wago D, C1 capacitor, A2 buck, A3 Pico H, A4 TMC2209, A5 ADXL345, A6 CM4 board, A7 SP16T, A8 AX210, A9 M.2 adapter,

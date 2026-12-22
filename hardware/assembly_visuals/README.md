@@ -13,7 +13,7 @@
 | `web_viewer/images/textures/` | 3D 부품의 면에 붙이는 사진 4장(CM4, 보조배터리, ADXL345, 윌킨슨 분배기). `make_part_textures.py`가 만든다. 긴 변 512 px 이하, 한 장 60 kB 이하 |
 | `make_exterior_stills.py` | 조립된 모습 그림(`hardware/images/수신기_외형_*.png`): 정면, 비스듬히, 뒤, 숙임, 덮개 없이, 벽, 투명 배경 |
 | `make_wiring_diagram.py` | 배선 그림(`hardware/images/배선도.png`) |
-| `make_circuit_diagram.py` | 전체 회로 그림(`hardware/images/전체_회로도.png`): 전원 · 제어 · 무선을 한 장에. 선 이름 · 핀은 [배선표](../배선표.md), 무선 길은 [조립 순서](../조립_순서.md) 3절, 손실은 [안테나 부착과 배선](../안테나_부착과_배선.md) 6절에서 옮겼다. 설명은 [회로 설계](../회로_설계.md) |
+| `make_circuit_diagram.py` | 배선 한눈에 보기 그림(`hardware/images/전체_회로도.png`): 부품이 받침 · 머리 · 고리 가운데 어디에 있는지와 전원 · 제어 · 무선 선이 지나는 길을 한 장에. 회로도가 아니라 배치 그림이고, KiCad로 그린 전체 회로도(`hardware/images/회로도_0_전체.png`, [`schematic/`](../schematic/README.md))와는 다른 그림이다. 선 이름 · 핀은 [배선표](../배선표.md), 무선 길은 [조립 순서](../조립_순서.md) 3절, 손실은 [안테나 부착과 배선](../안테나_부착과_배선.md) 6절에서 옮겼다. 설명은 [회로 설계](../회로_설계.md) 0.7절 |
 | `export_web_viewer_data.py` | 조립 영상의 부품 381개 · 단계 77개 · 움직임 · 이름표 · 카드 110장(받으면 잴 것 16장, 치수선 47개)을 3D 조립 뷰어 자료(`web_viewer/assembly_data.js`)로 뽑는다. 장면과 움직임은 `make_assembly_video.py`를 그대로 돌려서 얻고, 설명은 `assembly_tables.py` · `web_viewer_notes.py`에서 가져온다. 설명이 없는 부품이나 모르는 움직임이 있으면 멈춘다 |
 | `web_viewer_notes.py` | 뷰어에 넣는 전자 부품 · 선 설명(이름, 하는 일, 양 끝, 케이블 종류), 나사 조이는 정도, SD 카드 순서, 안테나 케이블 토막(D7 · D10)과 선반 들기 동작의 글 |
 | `web_viewer/` | 3D 조립 뷰어. `index.html`을 브라우저로 연다(three.js r128을 CDN에서 받으므로 인터넷이 필요하다) |

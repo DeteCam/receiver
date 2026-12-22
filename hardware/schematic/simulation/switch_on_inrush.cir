@@ -14,7 +14,7 @@
 .param esrc1=0.5       ; ESR of C1, 100 uF 35 V general-purpose electrolytic (assumed)
 .param cbuck=220u      ; input capacitor of the buck module (assumed, not in the seller's text)
 .param esrbuck=0.15    ; its ESR (assumed)
-.param ctmc=4.7u       ; capacitor on the MKS TMC2209 board (assumed)
+.param ctmc=1.2u       ; capacitors on VM of the MKS TMC2209 board: 100n + 100n + 1u (MKS TMC2209 V2.0_001 schematic, C3 C5 C7)
 
 * --- power bank: 15 V behind rreg, never more than ilim, output capacitor csrc
 Bsrc  0   vb0 I = min({ilim}, max(0, (15 - V(vb)) / {rreg}))

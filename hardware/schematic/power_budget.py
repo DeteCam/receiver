@@ -39,7 +39,7 @@ LOADS_5V = [
     ("Pico H (U1, CM4 보드 USB-A를 거침)", (0.01, 0.09, None), "Pico 데이터시트 3.1절 보통값(USB 대기 8.7 mA, 가장 바쁠 때 평균 87~89 mA)"),
     ("AX210 · CM4 보드 자체 · microSD", (None, None, None), "미확인(인텔 자료에 소비 전력 표기가 없다). 최대 칸의 보드 합계에 들어 있다고 본다"),
     ("CM4 보드 합계 (U2)", (0.41, 1.49, 2.50), "대기 · 캡처는 위 두 줄의 합(AX210 몫은 빠짐). 최대는 Waveshare가 적은 전원 규격 5 V/2.5 A를 상한으로 둠"),
-    ("SP16T (X1)", (0.10, 0.10, 0.30), "미확인 → 가정(보통 0.1 A, 최대는 도착 시험의 전류 제한 시작값 0.3 A)"),
+    ("SP16T (X1)", (0.10, 0.10, 0.30), "미확인 → 가정(보통 0.1 A, 최대는 도착 시험에서 전류 제한을 올리는 위 끝 0.3 A)"),
 ]
 I_VM = (0.01, 0.01, I_VM_MAX)       # TMC2209 VM: driver off (EN high, 추정) in the first two cases
 I_VM_MOVING_TYPICAL = 0.10          # 추정: copper loss of two coils at 0.52 A with 2 ohm coils (1.1 W) + about 0.5 W, at 15 V

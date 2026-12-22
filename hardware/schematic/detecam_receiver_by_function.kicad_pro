@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "filename": "detecam_receiver_by_function.kicad_pro",
+    "version": 1
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": [],
+    "page_layout_descr_file": "detecam_title_block.kicad_wks"
+  },
+  "sheets": [
+    [
+      "d38c38a0-90d3-5388-a65a-173d48240b3c",
+      ""
+    ],
+    [
+      "16aa910f-d944-5022-9293-34a51ec093cd",
+      "전원"
+    ],
+    [
+      "9d1a98c2-4585-5c1e-a8dc-5f08623b5226",
+      "제어"
+    ],
+    [
+      "b0af63be-3b5e-540a-823b-607012fced73",
+      "무선"
+    ]
+  ],
+  "text_variables": {}
+}

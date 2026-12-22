@@ -1,8 +1,9 @@
-"""Bambu Studio의 시스템 설정을 상속(inherits · include) 없이 한 파일로 편다. settings/의 세 파일을 이것으로 만들었다.
+"""Writes system presets of Bambu Studio to one file each, without inheritance (inherits, include). The three files in settings/ come
+from this script.
 
-    python3 flatten_bambu_presets.py <Bambu Studio의 profiles/BBL 폴더> <settings 폴더>
+    python3 flatten_bambu_presets.py <profiles/BBL folder of Bambu Studio> <settings folder>
 
-profiles/BBL 폴더는 Bambu Studio 설치 폴더의 resources/profiles/BBL(리눅스 Flatpak은 share/BambuStudio/profiles/BBL)이다.
+profiles/BBL is resources/profiles/BBL in the folder of Bambu Studio (Linux Flatpak: share/BambuStudio/profiles/BBL).
 """
 import json
 import os
@@ -15,7 +16,7 @@ META = ("name", "instantiation", "type", "from", "setting_id", "inherits", "incl
 
 
 def load(base, kind, name):
-    """부모(inherits) → 끼워 넣는 조각(include) → 자기 값 순서로 덮어쓴다."""
+    """Later values win: the parent (inherits), then the included pieces (include), then the preset's own values."""
     j = json.load(open(os.path.join(base, kind, name + ".json"), encoding="utf-8"))
     out = load(base, kind, j["inherits"]) if j.get("inherits") else {}
     for inc in j.get("include") or []:

@@ -1,7 +1,8 @@
-"""NEC2 active-element patterns for the DeteCam switch ring, computed with PyNEC (nec2++ engine).
+"""NEC2 active-element patterns for the DeteCam switch ring, computed with PyNEC (nec2++ engine).  Not a program:
+head_antenna_nec2.py calls simulate_ring().
 
 The wire model (elements, reference element, switched-off loads, the box under the ring) and the solver call.
-localization_3d/head_antenna_nec2.py builds the built head on top of it (kind "custom": element positions and slants, cables, the metal
+localization_3d/head_antenna_nec2.py builds the head in use on top of it (kind "custom": element positions and slants, cables, the metal
 of the parts).
 
 Output of simulate_ring: eth / eph (N, 72, 37), ref_eth / ref_eph (72, 37), zin, s11 (see localization_3d/head_antenna_nec2.py build).
@@ -121,14 +122,15 @@ def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="abso
                   gp_half_mm=56.25, gp_mesh_mm=None, invert=False, box_model="fine", rot_deg=0.0,
                   elem_xyz_mm=None, elem_slant_deg=None, tilt_deg=0.0, plate=None, tilt_axis="x",
                   elem_dir=None, ref_dir=None, elem_radial_deg=None):
-    """kind="custom": dipoles at arbitrary centres elem_xyz_mm (N, 3) [mm], vertical unless elem_slant_deg gives a
-    tilt of each dipole inside its tangential plane (dual-slant heads); same box and centre reference as "dipole".
-    tilt_deg: the whole head nodded about the x axis (box, reference and elements)."""
-    """kind="dipole": resonant half-wave dipoles floating box_gap_mm above the 90x90x35 box (original design).
+    """kind="custom" (the head in use): dipoles at arbitrary centres elem_xyz_mm (N, 3) [mm], vertical unless
+        elem_slant_deg gives a tilt of each dipole inside its tangential plane; same box and centre reference as "dipole".
+    kind="dipole": resonant half-wave dipoles floating box_gap_mm above the 90x90x35 box.
     kind="gp_monopole": resonant quarter-wave monopoles standing on a square wire-grid ground plane
         (2*gp_half_mm wide) with the box directly underneath the plate (no gap needed).
         invert=True flips the whole structure (antennas point down, plate + box above them).
-    """
+    tilt_deg: the whole head (box, reference and elements) nodded about the axis tilt_axis ("x" or "y")."""
+    if box_model not in ("fine", "coarse") or tilt_axis not in ("x", "y"):
+        raise ValueError(f"unknown box_model {box_model!r} (fine, coarse) or tilt_axis {tilt_axis!r} (x, y)")
     lam_mm = C0 / (f_mhz * 1e6) * 1e3
     term_r = {"absorptive": 50.0, "open": 1e6, "short": 0.01}[term_mode]
     xy = _uca_xy(n_elem, diam_mm)
@@ -161,15 +163,15 @@ def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="abso
             for nsg, p0, p1, rad in bw:
                 wires.append((tag, nsg, p0, p1, rad))
                 tag += 1
-        # reference dipole: vertical unless ref_dir gives its axis (2026-12-01: slanted reference for polarisation diversity)
+        # reference dipole: vertical unless ref_dir gives its axis (slanted reference for polarisation diversity)
         rax = np.array([0.0, 0.0, 1.0]) if ref_dir is None else np.asarray(ref_dir, dtype=np.float64) / np.linalg.norm(ref_dir)
         rc = np.array([0.0, 0.0, ref_dz_mm])
         wires.append((9000, nseg, tuple(rc - hl * rax), tuple(rc + hl * rax), 0.6))
         ports.append((9000, mid))
         sl = np.zeros(n_elem) if elem_slant_deg is None else np.radians(np.asarray(elem_slant_deg, dtype=np.float64))
-        # elem_radial_deg (2026-12-01): lean of each dipole inside its radial plane (+ = top leans outward)
+        # elem_radial_deg: lean of each dipole inside its radial plane (+ = top leans outward)
         rl = None if elem_radial_deg is None else np.radians(np.asarray(elem_radial_deg, dtype=np.float64))
-        Dd = None if elem_dir is None else np.asarray(elem_dir, dtype=np.float64)   # explicit dipole axes (2026-11-30)
+        Dd = None if elem_dir is None else np.asarray(elem_dir, dtype=np.float64)   # explicit dipole axes
         for i, (x, y, z) in enumerate(P):
             phi = np.arctan2(y, x) if (abs(x) + abs(y)) > 1e-9 else 0.0
             ax = np.array([np.sin(sl[i]) * -np.sin(phi), np.sin(sl[i]) * np.cos(phi), np.cos(sl[i])])
@@ -213,7 +215,7 @@ def simulate_ring(f_mhz, n_elem, diam_mm, ref_dz_mm, box_gap_mm, term_mode="abso
             wires.append((9001 + i, nseg, (x, y, 0.0), (x, y, ql), 0.6))
             ports.append((9001 + i, 1))
     else:
-        raise ValueError(kind)
+        raise ValueError(f"unknown kind {kind!r} | possible: custom, dipole, gp_monopole")
 
     if invert:
         wires = [(t, n_, (p0[0], p0[1], -p0[2]), (p1[0], p1[1], -p1[2]), r) for t, n_, p0, p1, r in wires]

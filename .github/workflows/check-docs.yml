@@ -1,0 +1,13 @@
+name: check-docs
+# 문서의 링크와 그림이 살아 있는지 본다. 검사는 .github 저장소의 같은 이름 파일이 한다
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    uses: DeteCam/.github/.github/workflows/check-docs.yml@main

@@ -1,10 +1,7 @@
 """Room builder for Sionna RT 2.2.0: SceneBuilder (boxes grouped by radio material into merged meshes), the materials
-and the people model.  localization_3d/realistic_rooms.py builds the 17 + 3 realistic rooms from it; localization_3d/raytrace_rooms.py and
-localization_3d/raytrace_dense_spots.py ray-trace them.
-STRICT SEPARATION (docs AGENTS.md 5.1, receiver AGENTS.md): this module only builds physical rooms.  It never imports
-or calls an estimator.
-The first set of plain rooms that used to be defined here (classroom_a, lodging_a, ... and their ray-tracing loop) was
-removed on 2026-12-13; commit f446f4a has it.
+and the people model.  Not a program: rooms_*.py build the 17 rooms + 3 exam rooms from it, raytrace_rooms.py and
+raytrace_dense_spots.py ray-trace them.  This module only builds physical rooms; it never imports or calls an
+estimator (the rule on separating signal and estimator in AGENTS.md of this repository).
 """
 import os
 import numpy as np
@@ -90,17 +87,9 @@ class SceneBuilder:
         lo_a = np.asarray(lo, dtype=np.float64)
         hi_a = np.asarray(hi, dtype=np.float64)
         if np.any(hi_a <= lo_a + 1e-4):
-            return
+            raise ValueError(f"box {tag!r} ({mat}) has no volume: {lo_a.tolist()} .. {hi_a.tolist()}")
         self.boxes.append((lo_a, hi_a, mat, tag))
         self.by_mat.setdefault(mat, []).append((lo_a, hi_a))
-
-    def shell(self, L, W, H, wall="concrete", floor="concrete", ceil="ceiling_board", t=0.15):
-        self.box((-t, -t, -t), (L + t, W + t, 0.0), floor, "floor")
-        self.box((-t, -t, H), (L + t, W + t, H + t), ceil, "ceil")
-        self.box((-t, -t, 0.0), (0.0, W + t, H), wall, "wx0")
-        self.box((L, -t, 0.0), (L + t, W + t, H), wall, "wxl")
-        self.box((0.0, -t, 0.0), (L, 0.0, H), wall, "wy0")
-        self.box((0.0, W, 0.0), (L, W + t, H), wall, "wyw")
 
     def add_person_standing(self, x, y, z0=0.0):
         # Cylinder-like torso + legs + head (ITU/Gabriel human dielectric)
@@ -109,11 +98,13 @@ class SceneBuilder:
         self.box((x - 0.09, y - 0.09, z0 + 1.50), (x + 0.09, y + 0.09, z0 + 1.72), "body", "head")
 
     def add_person_seated(self, sx, sy, z0=0.0, lean=0.0, facing_axis="y-"):
+        if facing_axis not in ("y-", "x-"):
+            raise ValueError(f"unknown facing_axis {facing_axis!r} | possible: y-, x-")
         w = 0.21
         if facing_axis == "y-":
             self.box((sx - w, sy - 0.11 - lean, z0 + 0.45), (sx + w, sy + 0.11 - lean, z0 + 1.08), "body", "torso")
             self.box((sx - 0.09, sy - 0.19 - lean, z0 + 1.10), (sx + 0.09, sy + 0.01 - lean, z0 + 1.32), "body", "head")
-        else:  # facing x-
+        else:
             self.box((sx - 0.11 - lean, sy - w, z0 + 0.45), (sx + 0.11 - lean, sy + w, z0 + 1.08), "body", "torso")
             self.box((sx - 0.19 - lean, sy - 0.09, z0 + 1.10), (sx + 0.01 - lean, sy + 0.09, z0 + 1.32), "body", "head")
 
@@ -142,9 +133,12 @@ class SceneBuilder:
         return self.scene
 
 
+SHELL = ("floor", "ceil", "wx0", "wxl", "wy0", "wyw")     # tags of the room shell (room_parts.shell_mixed)
+
+
 def _inside_any(p, boxes, margin=0.025):
     for lo, hi, mat, tag in boxes:
-        if tag in ("floor", "ceil", "wx0", "wxl", "wy0", "wyw"):
+        if tag in SHELL:
             continue
         if np.all(p >= lo - margin) and np.all(p <= hi + margin):
             return True

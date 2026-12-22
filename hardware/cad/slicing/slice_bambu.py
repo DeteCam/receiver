@@ -1,17 +1,18 @@
-"""Bambu Studio(명령줄)로 출력판을 만들고 슬라이스한다. 프린터: Bambu Lab X1 Carbon, 노즐 0.4, PLA.
+"""Makes the print plates with Bambu Studio (command line) and slices them. Printer: Bambu Lab X1 Carbon, 0.4 mm nozzle, PLA.
 
-    BAMBU_STUDIO=<bambu-studio 실행 명령> python3 slice_bambu.py <STL 폴더> <결과 폴더> [--only 판이름조각]
-    (실행 명령 예: <AppImage를 푼 폴더>/AppRun, 또는 "flatpak run --command=bambu-studio com.bambulab.BambuStudio")
+    BAMBU_STUDIO=<command that starts bambu-studio> python3 slice_bambu.py <STL folder> <output folder> [--only part of a plate name]
+    (the command is for example <folder of the unpacked AppImage>/AppRun, or
+    "flatpak run --command=bambu-studio com.bambulab.BambuStudio")
 
-판마다 Bambu Studio를 두 번 돌린다. 둘 다 같은 STL, 같은 자리, 같은 설정을 쓴다.
-  1) 프로젝트 파일(.3mf): 부품 + 놓는 자리 + 설정. Bambu Studio에서 열어 고칠 수 있다.   -> 결과/project/
-  2) 바로 출력 파일(.gcode.3mf): 슬라이스까지 끝낸 것. 프린터로 바로 보낸다.             -> 결과/gcode/
-미리보기 그림은 Bambu Studio가 그린 것을 꺼낸다(화면이 있을 때만 생긴다).               -> 결과/preview/
+Bambu Studio runs twice for every plate, with the same STL files, the same places and the same settings.
+  1) project file (.3mf): parts, places and settings; can be opened and changed in Bambu Studio     -> <output>/project/
+  2) print file (.gcode.3mf): sliced, ready to send to the printer                                  -> <output>/gcode/
+The preview pictures are the ones Bambu Studio draws (only with a display)                          -> <output>/preview/
 
-한 판에는 한 가지 출력 설정만 쓴다(판마다 벽 수 · 채움을 정함). 놓는 자리는 자동 배치에 맡기지 않고 PLATES에 적었다.
-슬라이스한 뒤 G-code를 읽어 '적은 자리에 실제로 찍히는지', 설정이 맞는지, 서포트가 없는지까지 확인한다.
-설정 파일(settings/)은 Bambu Studio 02.09.02.65(설정 묶음 02.09.00.89)의 시스템 설정(X1C 0.4, 0.20mm Standard, Generic PLA)을
-상속 없이 편 것이다(flatten_bambu_presets.py). 다른 판의 Bambu Studio로 슬라이스할 때는 그 판의 설정으로 다시 편다.
+A plate has one set of print settings (walls, infill). The places are written in PLATES, not left to the automatic arrangement.
+After slicing, the G-code is read to check that every part is printed at its place, with the right settings and without support.
+settings/ holds the system presets of Bambu Studio 02.09.02.65 (preset bundle 02.09.00.89) for X1C 0.4, 0.20mm Standard and Generic
+PLA, written out without inheritance (flatten_bambu_presets.py). To slice with another version, write out its presets again.
 """
 import csv
 import json
@@ -34,15 +35,15 @@ SET = os.path.join(HERE, "settings")
 MACHINE = os.path.join(SET, "machine_X1C_0.4.json")
 PROC_BASE = os.path.join(SET, "process_0.20_Standard_X1C.json")
 FIL = os.path.join(SET, "filament_Generic_PLA.json")
-NAVY, WHITE = "#1B2A57", "#F2F2EE"       # 미리보기 색일 뿐이다. 가진 PLA 아무 색으로 뽑아도 된다
+NAVY, WHITE = "#1B2A57", "#F2F2EE"       # colours of the preview only: any PLA colour gives the same part
 BED = 256.0
-Y_OFF = 2.0                    # X1 Carbon은 G-code의 Y가 모델 자리보다 2 mm 작다(extruder_offset 0x2)
-EDGE = 3.0                     # 판 가장자리에서 띄우는 거리
-FRONT = 20.0                   # 앞쪽 띠(y < 20)는 비운다: 출력 시작 때 시험 줄을 긋는 곳(x 18~240, y 0~14)
-EXCL = (18.0, 28.0)            # 앞 왼쪽 모서리 금지 구역(bed_exclude_area)
-GAP = 4.0                      # 부품 사이 최소 틈
+Y_OFF = 2.0                    # on the X1 Carbon the Y of the G-code is 2 mm less than the place of the model (extruder_offset 0x2)
+EDGE = 3.0                     # least distance to the edge of the bed
+FRONT = 20.0                   # the front strip (y < 20) stays free: the test lines of the start are drawn there (x 18..240, y 0..14)
+EXCL = (18.0, 28.0)            # forbidden front left corner (bed_exclude_area)
+GAP = 4.0                      # least gap between parts
 
-# 출력 설정 묶음: 0.20mm Standard @BBL X1C에 덧씌우는 값
+# sets of print settings: values laid over 0.20mm Standard @BBL X1C
 VARIANTS = {
     "기본": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
@@ -51,38 +52,40 @@ VARIANTS = {
     "튼튼_브림": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="40%",
                   sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate",
                   brim_type="outer_only", brim_width="5"),
-    # 날개: 필름을 붙이는 면이 맨 윗면이 되게 눕히고, 그 윗면만 다림질(ironing)한다. 판에 닿는 면에는 텍스처 판의 무늬가
-    # 남으므로 필름 면으로 쓰지 않는다. 다림질 값(흐름 10%, 간격 0.15 mm, 속도 30 mm/s)은 Bambu Studio 기본값이다.
+    # fins: they lie with the film face on top, and only this top face is ironed. The face on the bed takes the texture of the
+    # plate, so it is not used for the film. The ironing values (flow 10 %, spacing 0.15 mm, 30 mm/s) are the defaults of
+    # Bambu Studio
     "다림질": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", ironing_type="top"),
     "꽉참": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="100%",
                sparse_infill_pattern="zig-zag", enable_support="0", curr_bed_type="Textured PEI Plate"),
     "거치대": dict(wall_loops="4", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="30%",
                 sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate"),
-    # 머리 덮개: 벽 1.2 mm에 가는 잔줄 120개(두께 0.93~1.48 mm)가 있다. 보통 벽 생성(classic)으로는 틈 메움 선이
-    # 수십만 개 생기므로, 선 굵기를 바꿔 가며 채우는 Arachne로 벽을 만든다.
-    # outer_wall_line_width 0.65: 기본 0.42 mm 선이면 Arachne가 잔줄마다 안쪽에 셋째 선을 넣어, 층마다 짧은 섬이 120개,
-    # 판 전체에서 되감기(retraction)가 69,022번 생긴다. 0.65 mm면 잔줄 벽이 끊기지 않는 선 두 줄(0.52~0.78 mm)이 되고
-    # 되감기는 약 3,500번이다.
-    # min_bead_width 100%: 바깥 선을 넓힌 채 기본값 85%를 두면, 잔줄 위 원뿔 벽 가운데에 0.27 mm 선 두 줄이 나란히
-    # 생긴다(모두 50 m). 100%면 0.50 mm 선 한 줄이 된다.
-    # min_feature_size 85%: 0.34 mm보다 얇은 벽 조각은 넓히지 않고 뺀다. 바깥 선을 넓힌 채 기본값 25%를 두면, 모서리
-    # 구멍(z 143.4) 옆의 1.3 mm 조각 네 개가 어디에도 닿지 않는 선으로 뽑힌다. 85%면 이 조각이 빠지고, 기본 선 굵기일
-    # 때와 같이 한 층 위에서 두 벽 끝 사이를 짧은 다리로 이어 틈을 닫는다.
+    # head cover: a 1.2 mm wall with 120 fine ribs (0.93..1.48 mm thick). The usual wall generator (classic) would make hundreds of
+    # thousands of gap-fill lines, so Arachne, which varies the line width, makes the walls.
+    # outer_wall_line_width 0.65: with the default 0.42 mm Arachne puts a third line inside every rib, which gives 120 short islands
+    # per layer and 69,022 retractions on the plate. With 0.65 mm the ribbed wall is two unbroken lines (0.52..0.78 mm) and there are
+    # about 3,500 retractions.
+    # min_bead_width 100%: with the wide outer line and the default 85% two 0.27 mm lines run side by side in the middle of the cone
+    # wall above the ribs (50 m in all). With 100% it is one 0.50 mm line.
+    # min_feature_size 85%: pieces of wall thinner than 0.34 mm are left out instead of widened. With the wide outer line and the
+    # default 25% four 1.3 mm pieces beside the corner holes (z 143.4) are printed as lines that touch nothing. With 85% they are
+    # left out, and one layer higher short bridges between the two wall ends close the gap, as with the default line width.
     "덮개": dict(wall_loops="3", top_shell_layers="5", bottom_shell_layers="4", sparse_infill_density="20%",
                sparse_infill_pattern="gyroid", enable_support="0", curr_bed_type="Textured PEI Plate", wall_generator="arachne",
                outer_wall_line_width="0.65", min_bead_width="100%", min_feature_size="85%"),
 }
 
-# 부품 하나에만 덧씌우는 설정(프로젝트 파일의 개체 설정으로 들어간다. 같은 판의 다른 부품은 판 설정을 그대로 쓴다)
-# B2: 감속기 칸 천장(출력 높이 107 mm)은 한쪽(탑 덮개 B3 쪽)이 열린 40.5 x 46.5 mm 다리다. 다리 방향을 슬라이서에 맡기면
-# 선이 46.5 mm 쪽으로 깔려, 선 끝 한쪽이 같은 층의 열린 가장자리(그 자체가 40 mm 다리) 위에만 걸린다. 90도로 정하면
-# 선이 40.5 mm 쪽으로 깔려 두 끝이 모두 옆벽 위에 놓인다. B2의 다른 다리(높이 51 mm의 앞벽 띠, 감속기 받침 홈 위)도
-# 이 방향이 원래 방향이고, 덮개 나사 구멍 위 다리는 구멍을 가로지르게 되어 짧아진다.
-# 판 전체에 90도를 주면 B5 · H4의 작은 다리가 6~7 mm로 길어져서, B2에만 준다.
+# settings for one part only (they go into the object settings of the project file; the other parts keep the settings of the plate)
+# B2: the ceiling of the gearbox bay (print height 107 mm) is a 40.5 x 46.5 mm bridge, open on one side (toward the tower cover
+# B3). The slicer's own direction runs along the 46.5 mm, so that one end of every line hangs on the open edge of the same layer
+# (itself a 40 mm bridge). At 90 deg the lines run along the 40.5 mm and both ends lie on the side walls. The other bridges of B2
+# (front wall band at 51 mm, over the seat recess of the gearbox) have this direction anyway, and those over the cover-screw holes
+# get shorter because they cross the hole.
+# 90 deg for the whole plate would lengthen the small bridges of B5 and H4 to 6..7 mm, so only B2 has it.
 B2_BRIDGE = {"bridge_angle": "90"}
 
-# 판 이름: (설명, 설정 묶음, 미리보기 색, [(STL 이름, 가운데 x, 가운데 y, 돌리는 각도[, 부품 설정])])
+# plate name: (description, set of settings, preview colour, [(STL name, centre x, centre y, turn in deg[, part settings])])
 PLATES = {
     "01판_받침통": ("B1 받침 통, B4 배터리 문", "기본", NAVY,
                [("B1_plinth_tray", 128.0, 172.0, 90), ("B4_battery_door", 128.0, 55.0, 0)]),
@@ -102,7 +105,7 @@ PLATES = {
     "06판_날개": ("H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개. 필름 면이 위로 오게 눕히고 윗면을 다림질한다(필름은 이 윗면에 붙인다)",
               "다림질", WHITE, [("H10a_fins_upper_x8", 75.0, 140.0, 0), ("H10b_fins_lower_x8", 180.0, 140.0, 0),
                             ("H10c_fin_centre", 128.0, 50.0, 0)]),
-    "07판_기둥": ("H7 가운데 기둥(키 96 mm, 브림 5 mm), H11 기둥 덧대, H12는 4판", "튼튼_브림", WHITE,
+    "07판_기둥": ("H7 가운데 기둥(키 96 mm, 브림 5 mm), H11 기둥 덧대", "튼튼_브림", WHITE,
               [("H7_column", 70.0, 140.0, 0), ("H11_column_sleeve", 140.0, 140.0, 0)]),
     "08판_다리": ("H13 다리 3개(채움 100%)", "꽉참", WHITE, [("H13_posts_x3", 128.0, 140.0, 0)]),
     "09판_벽거치대": ("W1 벽 거치대(벽에 걸 때만, 세워서 244 mm)", "거치대", NAVY, [("W1_wall_bracket", 128.0, 140.0, 0)]),
@@ -124,7 +127,7 @@ def run(args, cwd, log):
 
 
 def profiles(variant, tmp):
-    """설정 묶음대로 출력 설정 파일을 만든다(임시 폴더)."""
+    """Writes the print settings of a set to a file in the temporary folder."""
     j = json.load(open(PROC_BASE, encoding="utf-8"))
     j.update(VARIANTS[variant])
     j["name"] = "0.20mm Standard @BBL X1C"
@@ -134,7 +137,7 @@ def profiles(variant, tmp):
 
 
 def place(stl_dir, items, tmp):
-    """STL을 돌리고 옮겨서 임시 폴더에 다시 저장한다. (파일, 위에서 본 모양, 높이, 첫 층 범위)"""
+    """Turns and moves the STL files into the temporary folder: (files, outlines from above, heights, extents of the first layer)."""
     files, shapes, heights, firsts = [], [], [], []
     for i, it in enumerate(items):
         name, cx, cy, rot = it[:4]
@@ -157,7 +160,7 @@ def place(stl_dir, items, tmp):
 
 
 def layout_problems(items, shapes):
-    """적은 자리가 판 안에 있고, 금지 구역을 피하고, 서로 떨어져 있는지"""
+    """Are the places on the bed, clear of the forbidden areas and apart from each other?"""
     probs, gap_min, edge_min = [], 1e9, 1e9
     for it, s in zip(items, shapes):
         name = it[0]
@@ -232,8 +235,8 @@ def gcode_facts(text):
 
 
 def object_settings(proj, items):
-    """부품 설정(PLATES의 다섯째 값)을 프로젝트 파일의 개체 설정(Metadata/model_settings.config)에 넣는다.
-    돌려주는 값: {STL 이름: 프로젝트 파일에 실제로 들어간 설정}"""
+    """Writes the part settings (fifth value in PLATES) into the object settings of the project file (Metadata/model_settings.config).
+    Returns {STL name: settings that are really in the project file}."""
     want = {it[0] + ".stl": it[4] for it in items if len(it) > 4 and it[4]}
     if not want:
         return {}
@@ -270,7 +273,7 @@ def read_object_settings(proj, want):
 
 
 def fix_model_id(gc, model="BL-P001"):
-    """슬라이서가 프린터 종류 표시(printer_model_id)를 비워 두면 X1 Carbon(BL-P001)으로 채운다(G-code 본문은 그대로)."""
+    """Fills an empty printer_model_id with the X1 Carbon (BL-P001); the G-code itself stays as it is."""
     zin = zipfile.ZipFile(gc)
     name = "Metadata/slice_info.config"
     info = zin.read(name).decode()
@@ -360,7 +363,7 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     if sp.get("warning_message"):
         probs.append("경고: " + sp["warning_message"])
     for msg, level, code in warns:
-        if msg != "bed_temperature_too_high_than_filament":    # PLA를 닫힌 프린터에서 뽑을 때 늘 뜨는 알림(앞문을 열어 두라는 뜻)
+        if msg != "bed_temperature_too_high_than_filament":    # always shown for PLA in a closed printer (leave the front door open)
             probs.append("경고: %s" % msg)
     if model_id != "BL-P001":
         probs.append("프린터 종류 표시가 비어 있음")
@@ -369,8 +372,8 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
     for k in ("wall_loops", "sparse_infill_density", "enable_support", "curr_bed_type", "top_shell_layers", "bottom_shell_layers"):
         want[k] = VARIANTS[variant][k]
     want["wall_generator"] = VARIANTS[variant].get("wall_generator", "classic")
-    want["ironing_type"] = VARIANTS[variant].get("ironing_type", "no ironing")     # 날개 판(06판)만 윗면 다림질
-    for k in ("outer_wall_line_width", "min_bead_width", "min_feature_size"):      # 머리 덮개 판에만 있는 설정
+    want["ironing_type"] = VARIANTS[variant].get("ironing_type", "no ironing")     # only the plate of the fins (06) is ironed
+    for k in ("outer_wall_line_width", "min_bead_width", "min_feature_size"):      # only the plate of the head cover has these
         if k in VARIANTS[variant]:
             want[k] = VARIANTS[variant][k]
     for k, v in want.items():
@@ -389,14 +392,14 @@ def slice_plate(name, variant, colour, items, stl_dir, out):
             data = z.read(key)
         except KeyError:
             data = b""
-        if data:                                       # 화면(OpenGL)이 없으면 그림이 비어 있다 -> 쓰지 않는다
+        if data:                                       # without a display (OpenGL) the picture is empty: not written
             open(os.path.join(out, "preview", name + suffix + ".png"), "wb").write(data)
     shutil.rmtree(tmp, ignore_errors=True)
     return row
 
 
 def hm(s):
-    """초를 가장 가까운 분으로 적는다(print/README.md, SD 카드의 00_READ_ME.txt와 같은 방법)."""
+    """Seconds to the nearest minute (same rule as print/README.md and 00_READ_ME.txt on the SD card)."""
     m = int((s + 30) // 60)
     return "%d시간 %02d분" % (m // 60, m % 60) if m >= 60 else "%d분" % m
 

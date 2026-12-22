@@ -1,5 +1,5 @@
 """Reference geometry of the DeteCam receiver head (design values, not measured).  mm, origin = ring centre, +x = room side, z up.
-Head = XT40W40 (2026-12-01, simulation/localization_3d/head_antenna_nec2.py layout "xrk2j"): 16 film antennas on a 120 mm circle, element k
+Head = XT40W40 (simulation/localization_3d/head_antenna_nec2.py layout "xrk2j"): 16 film antennas on a 120 mm circle, element k
 at z = +40 (even k) / -40 (odd k), its long axis leaning +45 (even) / -45 (odd) deg in its tangential plane; the
 reference film upright at the centre; cables in the two tier planes to the spine y = -11.25 and down at G.
 hardware/cad/check_part_geometry.py compares the printed parts with these values."""
@@ -30,7 +30,7 @@ def slant(k):
 
 def place(k, pts):
     """Local points of element k (built along +x, long axis = local z) -> world: lean about the radial axis,
-    lift to the tier, turn to the element angle.  Same transform as hardware/cad/printed_parts.py place_ring()."""
+    lift to the tier, turn to the element angle.  Same transform as hardware/cad/antenna_ring.py place_ring()."""
     a = np.radians(-slant(k))
     p = np.asarray(pts, dtype=float)
     y = p[:, 1] * np.cos(a) - p[:, 2] * np.sin(a)

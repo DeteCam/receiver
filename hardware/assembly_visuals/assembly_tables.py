@@ -1,5 +1,6 @@
-"""What every item of the assembly scene is: names, counts and notes from hardware/조립_순서.md (parts, screws, port pairs),
-hardware/cad/print/README.md (print plates) and web_viewer_notes.py (electronics and wires, taken from hardware/배선표.md).
+"""What every item of the assembly scene is: names and counts from hardware/조립_준비물.md (printed parts, screws), the port pairs
+from hardware/조립_순서.md, the print plates from hardware/cad/print/README.md and the electronics and wires from
+web_viewer_notes.py (taken from hardware/배선표.md).
 Shared by export_web_viewer_data.py (the web viewer) and make_assembly_video.py (the parts introduction cards).  Design values."""
 import os
 import re
@@ -48,10 +49,10 @@ def md_table(path, first):
 
 
 def docs():
-    asm = os.path.join(HW, "조립_순서.md")
-    parts = {r["번호"]: r for r in md_table(asm, "번호")}
-    screws = {r["기호"]: r for r in md_table(asm, "기호")}
-    ports = {int(r["소자"]): r for r in md_table(asm, "소자")}
+    ready = os.path.join(HW, "조립_준비물.md")
+    parts = {r["번호"]: r for r in md_table(ready, "번호")}
+    screws = {r["기호"]: r for r in md_table(ready, "기호")}
+    ports = {int(r["소자"]): r for r in md_table(os.path.join(HW, "조립_순서.md"), "소자")}
     plates, keys = [], set()
     for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
         key = r["판"].split("_")[0]
@@ -59,7 +60,7 @@ def docs():
             raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
         keys.add(key)
         codes = re.findall(r"\b([HBWT]\d+[a-c]?)\b", r["올리는 부품"])        # 12-19 night: T1 (gap gauge, a tool)
-        plates.append(dict(key=key, name=r["판"], parts=codes, color=r["색(추천)"], sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
+        plates.append(dict(key=key, name=r["판"], parts=codes, color=r["색"], sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
                            what=r["올리는 부품"]))
     return parts, screws, ports, plates
 

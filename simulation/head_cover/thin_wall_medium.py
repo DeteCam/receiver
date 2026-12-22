@@ -1,9 +1,8 @@
 """thin_wall_medium.py: a thin PLA wall on a coarse FDTD grid as an effective medium.   [simulation]
 
 Why: the cover wall (0.8 .. 1.6 mm) is thinner than the 2 mm grid cell.  Meep's own subpixel averaging is right for a
-thin wall that is ONE object (validation 2, check_slab_normal_incidence.py), but the cover was first built as a PLA body with an air
-body inside it; a cell that holds both faces then counts the air outside the wall as PLA (validation 2b,
-check_slab_oblique_incidence.py: wall up to (d + cell) / 2 thick, depending on where the wall sits in the cell).  This module does the
+thin wall that is ONE object, but not for a PLA body with an air body inside it: a cell that holds both faces then
+counts the air outside the wall as PLA (check_slab_oblique_incidence.py: wall up to (d + cell) / 2 thick, depending on where the wall sits in the cell).  This module does the
 averaging itself, the same rule Meep applies at a single interface (Kottke, Farjadpour, Johnson 2008):
     f       = part of the cell that is PLA (area of the wall's cross-section inside a cell-sized square)
     eps_par = 1 + f (eps - 1)                 for the field along the wall      (mean of eps)

@@ -1,7 +1,7 @@
 (kicad_sch (version 20230121) (generator eeschema)
 (uuid d38c38a0-90d3-5388-a65a-173d48240b3c)
 (paper "A4")
-(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-22") (rev "3") (company "DeteCam")
+(title_block (title "DeteCam 수신기 회로도 (모듈 수준 · 납땜과 PCB 없음)") (date "2026-12-23") (rev "4") (company "DeteCam")
  (comment 1 "차례: 기능별로 나눈 세 장 (전원 · 제어 · 무선). 전체 회로도는 detecam_receiver.kicad_sch") (comment 2 "설계값이다. 실물로 잇고 잰 값이 아니다. 핀 · 선 이름은 hardware/배선표.md와 같다"))
 (lib_symbols
 
@@ -69,6 +69,6 @@
 (text "A7B: 제어 헤더" (at 97.536 159.004 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid 036473a3-9237-5bc3-8ac2-e1018509e7bc))
 (text "A7C: 무선 포트" (at 135.636 159.004 0) (effects (font (face "Noto Sans CJK KR") (size 1.5 1.5)) (justify left bottom)) (uuid 7330403a-4efc-5c4e-8251-78d29d468ed4))
 (text "읽는 법\n· 모듈 하나가 기호 하나다. 모듈 안쪽 회로는 그리지 않았다\n· 핀 번호 · 핀 이름 · 선 이름은 hardware/배선표.md와 같다 (check_netlist_against_wiring.py로 대조)\n· 설계값이며 실물로 잇고 확인한 것이 아니다" (at 25.4 182.626 0) (effects (font (face "Noto Sans CJK KR") (size 1.8 1.8)) (justify left bottom)) (uuid 31f5d40b-4363-58b6-baaa-56dbf5ccbfd7))
-(text "전원 흐름 (전압 · 최대 전류, 계산값)\n보조배터리 15 V · 2.13 A (한도 3 A) → S1 → 와고 A–B\n　→ TMC2209 VM 15 V · 1.03 A → 모터 코일 0.52 A (RMS)\n　→ 벅 15 V · 1.10 A → 5 V · 2.80 A (한도 5 A) → 와고 C–D\n　　→ CM4 보드 5 V · 2.50 A → Pico 5 V · 0.10 A → 3.3 V · 5 mA\n　　→ SP16T 5 V · 0.30 A (가정)\n그림: hardware/images/전원_한눈에_보기.png · 표: hardware/회로_설계.md 3.3절" (at 177.8 148.59 0) (effects (font (face "Noto Sans CJK KR") (size 1.6 1.6)) (justify left bottom)) (uuid b996d9bf-9f28-52dd-8d46-8a4e84976167))
+(text "전원 흐름 (전압 · 최대 전류, 계산값)\n보조배터리 15 V · 1.82 A (한도 3 A) → S1 → 와고 A–B\n　→ TMC2209 VM 15 V · 0.72 A → 모터 코일 0.36 A (RMS)\n　→ 벅 15 V · 1.10 A → 5 V · 2.80 A (한도 5 A) → 와고 C–D\n　　→ CM4 보드 5 V · 2.50 A → Pico 5 V · 0.10 A → 3.3 V · 5 mA\n　　→ SP16T 5 V · 0.30 A (가정)\n그림: hardware/images/전원_한눈에_보기.png · 표: hardware/회로_설계.md" (at 177.8 148.59 0) (effects (font (face "Noto Sans CJK KR") (size 1.6 1.6)) (justify left bottom)) (uuid b996d9bf-9f28-52dd-8d46-8a4e84976167))
 (sheet_instances (path "/" (page "1")))
 )

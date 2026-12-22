@@ -1,5 +1,5 @@
-# 작은 구면파 확인(빈 공간 한 자리, 직접파 하나, 광선 추적 없음): 구면파로 합성한 신호를 추정기 네 가지로 읽은 한 자리 방향 · 위치 오차. 시뮬레이션이며 실측 아님. 코드가 뜻대로 도는지 본 빠른 확인이고 결론 근거가 아니다(완화 조건: 반사 · 가구 · 사람 없음, 2.4 GHz만). 계획과 읽는 법은 simulation/계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md 4.2 · 8.3절.
-# 2026-12-22 클라우드 CPU(NumPy)에서 python3 localization_3d/compare_nod_shift_estimators.py XT40W40r_p2 0,1,2 4 로 냄. 아래는 그 출력 그대로다. 격자가 참 방향 ±12°(2° 간격) × 참 거리 0.7 ~ 1.3배라 오차가 그보다 클 수 없다.
+# 작은 구면파 확인(빈 공간 한 자리, 직접파 하나, 광선 추적 없음): 구면파로 합성한 신호를 추정기 네 가지로 읽은 한 자리 방향 · 위치 오차. 시뮬레이션이며 실측 아님. 코드가 뜻대로 도는지 본 빠른 확인이고 결론 근거가 아니다(완화 조건: 반사 · 가구 · 사람 없음, 2.4 GHz만). 결과는 simulation/결과_위치_추정.md에 있다.
+# 2026-12-22 클라우드 CPU(NumPy)에서 python3 localization_3d/check_nod_parallax.py estimators XT40W40r_p2 0,1,2 4 로 냄. 아래는 그 출력 그대로다. 격자가 참 방향 ±12°(2° 간격) × 참 거리 0.7 ~ 1.3배라 오차가 그보다 클 수 없다.
 # head XT40W40r_p2, largest shift of the ring centre 80 mm, seeds [0, 1, 2] (geom: seed 0 only), 24 cameras per distance and seed, backend numpy
 # cond est dist_m n | azimuth_deg mean med p90 max | elevation_deg mean med p90 max | angle_deg mean med p90 max | position_m mean med p90 max | on_rim nearest farthest
 geom   as_is     0.5  24 |   1.17   0.00   3.40   6.00 |   1.50   2.00   2.00   4.00 |   2.11   2.00   3.97   6.64 |   0.15   0.15   0.16   0.16 |   0   0  24
@@ -27,7 +27,7 @@ design near      0.5  72 |   4.39   4.00   9.80  12.00 |   3.42   4.00   6.00   
 design near      1.0  72 |   2.61   2.00   6.00   8.00 |   1.58   2.00   4.00   6.00 |   3.26   2.74   6.00   8.03 |   0.30   0.30   0.32   0.34 |   0   1  68
 design near      1.5  72 |   1.64   2.00   4.00   6.00 |   1.31   2.00   2.00   4.00 |   2.34   2.00   4.37   6.32 |   0.46   0.45   0.47   0.49 |   0   0  72
 # done in 285 s with 4 process(es)
-# --- 2026-12-22 아침(KST): 구면파 합성(estimator_engine.NearPat)을 고친 뒤 같은 명령을 다시 냄(클라우드 CPU, 프로세스 2개). 위의 표는 고치기 전 합성으로 낸 것이라 그대로 둔다. 무엇을 고쳤는지는 simulation/계획_2026-12-22_평평한_고리와_지금_머리_비교.md 2절.
+# --- 2026-12-22 아침(KST): 구면파 합성(signal_model.NearPat)을 고친 뒤 같은 명령을 다시 냄(클라우드 CPU, 프로세스 2개). 위의 표는 고치기 전 합성으로 낸 것이라 그대로 둔다. 고친 곳: 끄덕인 자세의 안테나 세기 패턴을 자리가 아니라 그 자세의 고리 중심에서 본 방향으로 읽는다. 지금 코드로 내면 아래 표가 나온다.
 # head XT40W40r_p2, largest shift of the ring centre 80 mm, seeds [0, 1, 2] (geom: seed 0 only), 24 cameras per distance and seed, backend numpy
 # cond est dist_m n | azimuth_deg mean med p90 max | elevation_deg mean med p90 max | angle_deg mean med p90 max | position_m mean med p90 max | on_rim nearest farthest
 geom   as_is     0.5  24 |   1.25   0.00   3.40   6.00 |   2.17   2.00   4.00   6.00 |   2.65   2.00   4.37   8.03 |   0.15   0.15   0.16   0.17 |   0   0  24

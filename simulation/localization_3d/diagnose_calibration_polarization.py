@@ -1,6 +1,6 @@
 """Margins of the calibration measurement (hardware/보정_절차.md) for each transmitter polarisation.   [simulation]
 One plane wave from a transmitter at the height of the ring centre (no room reflections), the three nod poses of the
-built head (table d120_16xrk2j_H4: ring elements already scaled by the ring path gain g of front end H4), every 5 deg
+head in use (table d120_16xrk2j_H4: ring elements already scaled by the ring path gain g of front end H4), every 5 deg
 of azimuth.  Per pose, azimuth and switch port:
   reference level  = |Hr| against the largest vertical-polarisation |Hr| of the pose (dB)
   anchor margin    = alpha |Hr| / |g Hm|  (dB; below 0 dB the anchor cannot give back the per-packet sign)
@@ -69,4 +69,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv:
+        raise SystemExit(__doc__)
     main()

@@ -1,7 +1,8 @@
-"""판 그림: slice_bambu.py의 PLATES 자리 그대로 STL을 X1C 판(256 x 256 mm) 위에 놓고 비스듬히 위에서 그린다.
+"""Pictures of the plates: puts the STL files on the X1C bed (256 x 256 mm) at the places of PLATES in slice_bambu.py and draws them
+from above at an angle.
 
 xvfb-run -a -s "-screen 0 1280x720x24" python3 hardware/cad/slicing/draw_print_plates.py hardware/cad/stl hardware/cad/print/plates
-화면(OpenGL)이 없는 곳에서는 xvfb-run으로 돌린다. 글자는 Noto Sans CJK(없으면 기본 글꼴)로 쓴다.
+xvfb-run is needed only without a display (OpenGL). Text is drawn in Noto Sans CJK, or in the default font if that is missing.
 """
 import os
 import sys
@@ -76,7 +77,7 @@ def draw(name, stl_dir, out_dir):
     ren.AddActor(actor(box_pd(0, BED, 0, BED, -3.0, 0.0), (0.14, 0.15, 0.17), 0.05))           # bed
     ren.AddActor(actor(box_pd(18.0, 240.0, 0.0, 14.0, 0.0, 0.05), (0.32, 0.33, 0.36), 0.0))   # start line strip (kept free)
     zmax = 0.0
-    for it in items:                                     # 다섯째 값(부품 설정)이 있어도 그림에는 앞의 넷만 쓴다
+    for it in items:                                     # the picture needs only the first four values, not the part settings
         stl, cx, cy, rot = it[:4]
         m = trimesh.load(os.path.join(stl_dir, stl + ".stl"))
         if rot:
@@ -85,7 +86,7 @@ def draw(name, stl_dir, out_dir):
         m.apply_translation((cx - (b[0][0] + b[1][0]) / 2, cy - (b[0][1] + b[1][1]) / 2, -b[0][2]))
         zmax = max(zmax, float(m.bounds[1][2]))
         ren.AddActor(actor(poly(m), (0.80, 0.81, 0.80) if colour != "#1B2A57" else (0.36, 0.44, 0.68)))
-    tall = max(0.0, zmax - 60.0)                        # 키 큰 부품(탑, 덮개, 벽 거치대)이 그림 밖으로 나가지 않게 물러난다
+    tall = max(0.0, zmax - 60.0)                        # step back so that tall parts (tower, cover, wall bracket) stay in the picture
     back = 1.0 + tall / 220.0
     cam = ren.GetActiveCamera()
     cam.SetFocalPoint(BED / 2, BED / 2 - 6, 0.4 * tall)
@@ -115,7 +116,7 @@ def draw(name, stl_dir, out_dir):
     d = ImageDraw.Draw(img)
     d.text((18, 12), name.replace("_", " "), font=font(24, True), fill=(20, 24, 30))
     v = VARIANTS[variant]
-    plate = {"Textured PEI Plate": "텍스처 PEI"}.get(v["curr_bed_type"], v["curr_bed_type"])     # 지금은 모든 판이 텍스처 PEI
+    plate = {"Textured PEI Plate": "텍스처 PEI"}.get(v["curr_bed_type"], v["curr_bed_type"])     # every plate uses the textured PEI plate
     d.text((18, 46), f"설정: {variant} (벽 {v['wall_loops']} · 채움 {v['sparse_infill_density']}, {plate}, X1 Carbon, 판 256 × 256 mm, "
                      "앞쪽 띠는 비움)", font=font(14), fill=(60, 66, 76))
     img.save(os.path.join(out_dir, name + ".png"))
@@ -124,7 +125,7 @@ def draw(name, stl_dir, out_dir):
 if __name__ == "__main__":
     stl_dir, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
-    for f in os.listdir(out_dir):                       # 최신 판 그림만 남긴다
+    for f in os.listdir(out_dir):                       # keep only the pictures of the present plates
         if f.endswith(".png"):
             os.remove(os.path.join(out_dir, f))
     for name in PLATES:

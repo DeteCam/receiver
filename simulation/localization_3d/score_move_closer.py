@@ -1,7 +1,12 @@
-"""Scores of the 'move closer and measure again' runs (localization_3d/run_move_closer.py).  [simulation]
+"""Step 3b of the simulation, scores of the close measurement (run_move_closer.py).  [simulation]
 Usage: python3 localization_3d/score_move_closer.py [--band 2g4] [--scenes a,b] [--seeds 0,1] [--ref 1] <tag>/<cfg> [...]
-Same-count comparisons fixed in the plan (section "추가 1"): pair+2 vs four (4 spots), four+1 vs first5 (5),
-four+2 vs first6 (6).  Paired room bootstrap of the 3-D 0.5 m share (and of the 0.3 m share)."""
+       python3 localization_3d/score_move_closer.py [--band 2g4] --scenes a,b --stalls 1 <tag>/<cfg> [...]
+Input: <OUT_ROOT, default simulation/results3d>/<tag>/<cfg>/*.npz.  Output: tables on the screen.
+Rows: four = the four hand-placed spots, pair+2 = the pair and two close spots, pair+stop = pair and close spots until the
+estimate stops moving (STOP_... below).  --ref 1 scores the fine estimate where a run has one; the rows without one are named.
+Same-count comparisons, fixed before the runs: pair+2 vs four (4 spots), four+1 vs first5 (5), four+2 vs first6 (6).
+Paired room bootstrap of the 3-D 0.5 m share (and of the 0.3 m share).
+--stalls scores the restroom procedure (policy "stall:K": one spot inside every stall, then K close spots)."""
 import os
 import sys
 import numpy as np
@@ -17,7 +22,7 @@ ROWS = [("pair", "est_pair", 2), ("pair+1", "est_pair_1", 3), ("pair+2", "est_pa
         ("four+3", "est_four_3", 7), ("all", "est_all", 0), ("pair+stop", "stop", -1)]
 PAIRS = [("pair+2", "four"), ("pair+2", "mix4"), ("four+1", "first5"), ("pair+3", "first5"), ("four+2", "first6"),
          ("pair+4", "first6"), ("pair+4", "all"), ("pair+stop", "four")]
-STOP_MOVE, STOP_MIN, STOP_MAX = 0.3, 2, 4     # plan "추가 3": one more close spot while the estimate still moves
+STOP_MOVE, STOP_MIN, STOP_MAX = 0.3, 2, 4     # stop rule: one more close spot while the estimate still moves
 
 
 def boot(d, n=4000, seed=0):
@@ -27,25 +32,68 @@ def boot(d, n=4000, seed=0):
     return d.mean(), np.percentile(b, 2.5), np.percentile(b, 97.5)
 
 
+def score_stalls(root, tag, scenes, band):
+    """Table of the stall procedure of run_move_closer.py: % of cameras within 0.2 / 0.3 / 0.5 / 1.0 m, per room and all."""
+    rows, per, nsp, lost = {}, {}, {}, []
+    for sc in scenes:
+        for s in (0, 1, 2):
+            f = os.path.join(root, tag, f"{sc}_{band}_s{s}.npz")
+            if not os.path.exists(f):
+                lost.append(os.path.basename(f))
+                continue
+            z = np.load(f, allow_pickle=True)
+            nsp[sc] = len(z["stall_nodes"]) if "stall_nodes" in z.files else 0
+            keys = [("pair", "est_pair")] + [(f"pair+S+{k}", f"est_stall_{k}") for k in range(5) if f"est_stall_{k}" in z.files]
+            keys += [(f"pair+S+{k} fine", f"ref_stall_{k}") for k in range(5) if f"ref_stall_{k}" in z.files]
+            for name, key in keys:
+                e = np.linalg.norm(z[key] - z["cams"], axis=1)
+                rows.setdefault(name, []).append(e)
+                per.setdefault((name, sc), []).append(e)
+    if not rows:
+        raise SystemExit(f"no result file in {os.path.join(root, tag)}: {', '.join(lost)}")
+    if lost:
+        print(f"note: {tag}: not there, left out: {', '.join(lost)}")
+    print(f"### {tag}  {band}  stalls per room {nsp}   [simulation]")
+    print("  row                 spots |  0.2   0.3   0.5   1.0 m | mean  med   p90   p95 | per room 0.5 m %")
+    for name in rows:
+        e = np.concatenate(rows[name])
+        ns = "2" if name == "pair" else "2+N+" + name.split("+")[2].split()[0]
+        pr = "  ".join(f"{sc} {100 * np.mean(np.concatenate(per[(name, sc)]) <= 0.5):.1f}" for sc in scenes if (name, sc) in per)
+        print(f"  {name:18s} {ns:>6s} | " + " ".join(f"{100 * np.mean(e <= t):5.1f}" for t in (0.2, 0.3, 0.5, 1.0))
+              + f"   | {e.mean():.2f} {np.median(e):.2f} {np.percentile(e, 90):.2f} {np.percentile(e, 95):.2f} | {pr}")
+
+
 def main():
     args = sys.argv[1:]
-    band, scenes, seeds, use_ref = "2g4", None, None, False
+    band, scenes, seeds, use_ref, stalls = "2g4", None, None, False, False
     while args and args[0].startswith("--"):
         k, v = args[0], args[1]
         args = args[2:]
         if k == "--band":
-            band = v
+            band = R.known("band", v, R.BANDS)[0]
         elif k == "--scenes":
-            scenes = v.split(",")
+            scenes = R.scenes_of(v, exam=False)
         elif k == "--seeds":
             seeds = [int(x) for x in v.split(",")]
         elif k == "--ref":
             use_ref = v == "1"
+        elif k == "--stalls":
+            stalls = v == "1"
+        else:
+            raise SystemExit(__doc__)
+    if not args:
+        raise SystemExit(__doc__)
     root = os.environ.get("OUT_ROOT") or os.path.join(SIM, "results3d")
+    if stalls:
+        if not scenes:
+            raise SystemExit("--stalls needs --scenes")
+        for lab in args:
+            score_stalls(root, lab, scenes, band)
+        return
     ALL = {}
     for lab in args:
         d = os.path.join(root, lab)
-        err, dist, nstop = {}, {}, []
+        err, dist, nstop, coarse = {}, {}, [], set()
         nfile = 0
         for f in sorted(os.listdir(d)):
             if f"_{band}_s" not in f or not f.endswith(".npz"):
@@ -57,7 +105,10 @@ def main():
             nfile += 1
             pre = "ref_" if use_ref else "est_"
             for name, key, _ in ROWS:
-                key = key.replace("est_", "ref_") if use_ref and key.replace("est_", "ref_") in z.files else key
+                fine = key.replace("est_", "ref_")
+                if use_ref and key in z.files and fine not in z.files:
+                    coarse.add(name)
+                key = fine if use_ref and fine in z.files else key
                 if key in z.files:
                     err.setdefault(name, {}).setdefault(sc, []).append(np.linalg.norm(z[key] - z["cams"], axis=1))
             if f"est_pair_{STOP_MAX}" in z.files:
@@ -74,8 +125,9 @@ def main():
                 if k.startswith("dist_"):
                     dist.setdefault(k[5:], []).append(z[k])
         if not err:
-            print(f"### {lab}: no data")
-            continue
+            raise SystemExit(f"no result file *_{band}_s*.npz of the wanted rooms and seeds in {d}")
+        if coarse:
+            print(f"note: {lab}: no fine estimate for {', '.join(sorted(coarse))}; the grid estimate is scored there")
         rooms = sorted(next(iter(err.values())))
         ALL[lab] = err
         kinds = sorted({R.KIND[sc] for sc in rooms})
@@ -126,4 +178,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
     main()

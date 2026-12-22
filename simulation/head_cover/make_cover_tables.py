@@ -1,10 +1,12 @@
-"""E1 analysis and E2 tables of simulation/계획_2026-12-08_머리_덮개.md.   [simulation]
+"""Step 2 of the cover calculation: size of the cover's effect on the antenna responses, and NEC2 tables with the cover.   [simulation]
+Input: <COVER_OUT, default head_cover/out>/<case>_<up|lo|ref>_<source>.npz of cover_far_field_fdtd.py (case names there).
 1) metrics of the cover's scattered field per case (from cover_far_field_fdtd.py outputs),
 2) NEC2 tables with the cover: every element's NEC2 response + c_k x (scattered field of the cover for a current source
    at that element), c_k = least-squares scale between the NEC2 response and the free-space field of the same source
    (first-order model; the cover's reaction on the wire currents and its scattering of the parasitic currents are left out).
-Usage: python make_cover_tables.py metrics [src=line]
-       python make_cover_tables.py tables <nec in.npy> <out.npy> <case,case> [src=line] [model=1|17]   (adds to <out.npy>)
+Usage: python make_cover_tables.py metrics [line|point|edge]                       (default line)
+       python make_cover_tables.py tables <nec in.npy> <out.npy> <case,case> [line|point|edge] [1|17]   (adds to <out.npy>;
+              1 = one-source model, the default; 17 = 17-source model, keys <case>m)
        python make_cover_tables.py tabdiff <nec in.npy> <cover tables.npy>"""
 import os
 import sys
@@ -15,13 +17,17 @@ OUT = os.environ.get("COVER_OUT") or os.path.join(HERE, "out")
 BASE = "d120_16xrk2j_H4"
 BAND = "2g4"
 TILTS = (0, 40, -40)
-# names with "e" at the end: the wall as an effective medium (plan, "고침 6"); the others: the first construction
+SOURCES = ("line", "point", "edge")       # source models of cover_far_field_fdtd.py
+# names with "e" at the end: the wall as an effective medium (thin_wall_medium.py); the others: the first construction
 ALL = ("F12e", "S12e", "S12ne", "F16he", "F08e", "F16e", "F20e", "F12he", "W12e", "FR", "FR+A12e", "FR+F12e",
        "F12", "F16h", "F08", "T08", "T12", "T16", "T20", "T12h", "T16h", "W12", "FR+T12", "T12s")
 
 
 def load(case, elem, kind):
-    d = np.load(os.path.join(OUT, f"{case}_{elem}_{kind}.npz"))
+    fp = os.path.join(OUT, f"{case}_{elem}_{kind}.npz")
+    if not os.path.exists(fp):
+        raise SystemExit(f"{fp} not found: make it with cover_far_field_fdtd.py {case} {elem} {kind}")
+    d = np.load(fp)
     return d["eth"], d["eph"]            # (144 phi, 37 theta), phi step 2.5, theta step 5
 
 
@@ -49,14 +55,22 @@ def elem_fields(case, kind, free="FREE"):
 
 def metrics(kind="line", free=None, only=None):
     """free: the case every other case is compared with (default FREE = empty space; COVER_FREE=FR compares
-    "frame + cover" with "frame only", added with plan correction 11).  only: restrict to these cases (COVER_ONLY)."""
+    "frame + cover" with "frame only").  only: restrict to these cases (COVER_ONLY)."""
     free = free or os.environ.get("COVER_FREE", "FREE")
     only = only or [c for c in os.environ.get("COVER_ONLY", "").split(",") if c]
     th = np.radians(np.arange(0, 181, 5))
     band = (th >= np.radians(30 - 1e-6)) & (th <= np.radians(150 + 1e-6))        # elevation -60..+60 deg
     w = np.sin(th)[None, :] * np.ones((144, 1))
-    cases = [c for c in ALL if c != free and (not only or c in only)
-             and all(os.path.exists(os.path.join(OUT, f"{c}_{e}_{k2}.npz")) for e, k2 in (("up", kind), ("lo", kind), ("ref", "line")))]
+    wrong = [c for c in [free, *only] if c not in ("FREE", *ALL)]
+    if wrong:
+        raise SystemExit(f"unknown case {', '.join(wrong)} in COVER_FREE / COVER_ONLY | possible: FREE, {', '.join(ALL)}")
+    wanted = [c for c in ALL if c != free and (not only or c in only)]
+    cases = [c for c in wanted
+             if all(os.path.exists(os.path.join(OUT, f"{c}_{e}_{k2}.npz")) for e, k2 in (("up", kind), ("lo", kind), ("ref", "line")))]
+    if len(cases) < len(wanted):
+        print(f"no far fields in {OUT}, left out: {', '.join(c for c in wanted if c not in cases)}")
+    if not cases:
+        raise SystemExit("nothing to compare: run cover_far_field_fdtd.py first")
     print(f"source model: {kind}; compared with: {free}; directions: elevation -60..+60 deg, all azimuths; weights sin(theta)")
     print("case    elem | scattered/direct RMS dB | mean gain change dB | co-pol phase change deg RMS / p95 / max | co-pol level change dB RMS / p95")
     res = {}
@@ -146,8 +160,7 @@ def _stack(f_th, f_ph, w):
 
 
 def tables(nec_in, out_p, cases, kind="line", model="1"):
-    """model "1": every element's own source only (the plan).  model "17" (added after the fit correlations were seen,
-    before any localisation result): the NEC2 response of an element is fitted with the free-space fields of all 17
+    """model "1": every element's own source only (used for the verdict).  model "17": the NEC2 response of an element is fitted with the free-space fields of all 17
     sources (16 ring elements + reference), so the cover's scattering of the currents induced on the other antennas
     is included as well; key suffix <case>m."""
     db = np.load(nec_in, allow_pickle=True).item()
@@ -236,9 +249,17 @@ def tabdiff(nec_in, cov_p, keys=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "metrics":
-        metrics(sys.argv[2] if len(sys.argv) > 2 else "line")
-    elif sys.argv[1] == "tabdiff":
-        tabdiff(sys.argv[2], sys.argv[3])
+    if len(sys.argv) < 2 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
+    cmd, rest = sys.argv[1], sys.argv[2:]
+    src = (rest[:1] if cmd == "metrics" else rest[3:4]) or ["line"]
+    if src[0] not in SOURCES:
+        raise SystemExit(f"unknown source {src[0]} | possible: {', '.join(SOURCES)}")
+    if cmd == "metrics":
+        metrics(src[0])
+    elif cmd == "tabdiff" and len(rest) == 2:
+        tabdiff(*rest)
+    elif cmd == "tables" and len(rest) in (3, 4, 5) and (rest[4:] or ["1"])[0] in ("1", "17"):
+        tables(rest[0], rest[1], rest[2].split(","), src[0], (rest[4:] or ["1"])[0])
     else:
-        tables(sys.argv[2], sys.argv[3], sys.argv[4].split(","), sys.argv[5] if len(sys.argv) > 5 else "line", sys.argv[6] if len(sys.argv) > 6 else "1")
+        raise SystemExit(__doc__)

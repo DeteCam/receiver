@@ -1,9 +1,11 @@
-"""E2 analysis of simulation/계획_2026-12-08_머리_덮개.md.   [simulation]
-Scoring is the harness's own (localization_3d/score_3d_error.py: 3-D error, one-spot azimuth / elevation error, paired difference with a
-room-level bootstrap, 2000 draws); this file only lays the numbers out as Markdown tables and applies the verdict
-that the plan fixed before the runs.
+"""Step 4 of the cover calculation: tables and verdict of the runs of run_cover_localization.py.   [simulation]
+The scores are those of localization_3d/score_3d_error.py (3-D error, one-spot azimuth / elevation error, paired
+difference with a room-level bootstrap, 2000 draws); this file only lays the numbers out as Markdown tables and applies
+the verdict that was fixed before the runs (simulation/결과_머리_덮개.md).
 
-Usage: python score_cover_localization.py <cond> <cfg,cfg,...>      (reference = BASE__BASE; results under OUT_ROOT/<cond>/<cfg>/)"""
+Usage: python score_cover_localization.py <cond design|real2n> <cfg,cfg,...>
+       cfg = <signal>__<estimator>, e.g. F12e__F12e; the reference BASE__BASE is always added
+Input: <OUT_ROOT, default simulation/results3d_cover>/<cond>/<cfg>/*.npz; stops when one of the folders is empty"""
 import os
 import sys
 import numpy as np
@@ -11,12 +13,9 @@ import numpy as np
 SIMC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # simulation/
 sys.path.insert(0, os.path.join(SIMC, "localization_3d"))
 import score_3d_error as A  # noqa: E402
+from room_tables import NAME_KO  # noqa: E402
 
 ROOT = os.environ.get("OUT_ROOT") or os.path.join(SIMC, "results3d_cover")
-KO = {"sauna_locker": "사우나 탈의실", "bathhouse_h": "목욕탕", "locker_h": "탈의실", "pool_locker": "수영장 탈의실",
-      "fitting_a": "피팅룸 A", "fitting_b": "피팅룸 B", "motel_a": "모텔 A", "motel_e": "모텔 E", "pension_a": "펜션",
-      "hotel_c": "호텔", "guesthouse_d": "게스트하우스", "studio_b": "원룸", "goshiwon_a": "고시원",
-      "restroom_d": "화장실 D", "restroom_e": "화장실 E", "restroom_f": "화장실 F", "restroom_g": "화장실 G"}
 REF = "BASE__BASE"
 NAMES = {"BASE__BASE": "기준 (덮개 없음)",
          "F12e__F12e": "덮개 · 보정함", "F12e__BASE": "덮개 · 보정 안 함",
@@ -81,7 +80,7 @@ def main(cond, cfgs):
         print("| 구성 | 파일 | 카메라 | 0.3 m 안 % | 0.5 m 안 % | 1 m 안 % | 평균 m | 중앙값 m | 90% m | 95% m | 0.5 m 안 비율의 짝 차이 %p (95% 구간) | 판정 | 가장 나쁜 방 (0.5 m 안 %) |")
         print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         w, wv, _ = worst(ref, g)
-        print(line(NAMES[REF], ref, g) + f" | | {KO.get(w, w)} {wv:.1f} |")
+        print(line(NAMES[REF], ref, g) + f" | | {NAME_KO[w]} {wv:.1f} |")
         for c, rows in data.items():
             if c == REF or not rows:
                 continue
@@ -89,7 +88,7 @@ def main(cond, cfgs):
             full = keyset(rows) == keyset(ref)
             w, wv, _ = worst(rows, g)
             vd = verdict(m, lo, hi) if g == "four" else ""
-            print(line(NAMES.get(c, c) + ("" if full else " (일부 파일)"), rows, g) + f" {m:+.1f} ({lo:+.1f}, {hi:+.1f}) | {vd} | {KO.get(w, w)} {wv:.1f} |")
+            print(line(NAMES.get(c, c) + ("" if full else " (일부 파일)"), rows, g) + f" {m:+.1f} ({lo:+.1f}, {hi:+.1f}) | {vd} | {NAME_KO[w]} {wv:.1f} |")
             if not full:
                 print(line("└ 같은 파일의 기준", restrict(ref, keyset(rows)), g) + " | | |")
         print()
@@ -101,7 +100,7 @@ def main(cond, cfgs):
             w, lo, pv = winloss(rows, ref)
             print(f"| {NAMES.get(c, c)} | {w} | {lo} | {pv:.3f} |")
     print()
-    print("#### 한 자리 방향 오차 (4자리 묶음의 자리마다, 도)\n")
+    print("#### 한 자리 방향 오차 (4자리 조합의 자리마다, 도)\n")
     print("| 구성 | 방위각 평균 | 중앙값 | 90% | 95% | 고각 평균 | 중앙값 | 90% | 95% |")
     print("|---|---|---|---|---|---|---|---|---|")
     for c, rows in data.items():
@@ -123,12 +122,12 @@ def main(cond, cfgs):
             if s in per[c]:
                 same = restrict(ref, {(s, k) for k in {r["seed"] for r in data[c] if r["sc"] == s}})
                 b = 100 * np.mean([r["e3_four"] <= 0.5 for r in same])
-                cells.append(f"{per[c][s]:.1f} ({per[c][s] - b:+.1f}){'' if nseed[c][s] == 3 else f' [난수 {nseed[c][s]}개]'}")
+                cells.append(f"{per[c][s]:.1f} ({per[c][s] - b:+.1f}){'' if nseed[c][s] == 3 else f' [시드 {nseed[c][s]}개]'}")
             else:
                 cells.append("")
-        print(f"| {KO.get(s, s)} (`{s}`) | {pref[s]:.1f} | " + " | ".join(cells) + " |")
-    print("\n#### 난수별 (4자리, 3차원 0.5 m 안 %)\n")
-    print("| 구성 | " + " | ".join(f"난수 {k}" for k in sorted({r['seed'] for r in ref})) + " |")
+        print(f"| {NAME_KO[s]} (`{s}`) | {pref[s]:.1f} | " + " | ".join(cells) + " |")
+    print("\n#### 시드별 (4자리, 3차원 0.5 m 안 %)\n")
+    print("| 구성 | " + " | ".join(f"시드 {k}" for k in sorted({r['seed'] for r in ref})) + " |")
     print("|---|" + "---|" * len({r['seed'] for r in ref}))
     for c, rows in data.items():
         if rows:
@@ -138,4 +137,6 @@ def main(cond, cfgs):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 3 or "--help" in sys.argv:
+        raise SystemExit(__doc__)
     main(sys.argv[1], sys.argv[2].split(","))

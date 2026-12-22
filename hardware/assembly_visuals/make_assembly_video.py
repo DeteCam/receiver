@@ -296,7 +296,7 @@ class Item:
         self.sdir = None                       # ... and the direction it moves in (else +z)
         self.curve, self.knot = None, None     # 12-21: the wire as a smooth curve (dense points), index of each given point
         self.wcol = None                       # ... colour of an electric wire (its plugs are drawn with it, FITTINGS)
-        self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl", "tape"
+        self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl"
         self.kids = []                         # ... actors that go with this item (the photo on a board's top face)
         self.face = None                       # ... that photo: (picture path under web_viewer/, its four corners)
 
@@ -314,17 +314,14 @@ def add(name, pd, color, opacity=1.0, group="", spec=0.25):
 
 # 12-21: what sits on the end of a wire, as (from, to, half width, sides, colour) along the way the end points (mm from the
 # wire's end point, + = beyond it).  Sizes: Dupont housing 2.54 x 2.54 x 14 mm on a 6 mm pin, WAGO 221 strip length 11 mm,
-# JST XH housing about 5.8 mm high, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes, not measured).
-# 12-22: "tape" = a stripped end wrapped in masking tape while it waits for a later step (the two red 5 V wires, C9 -> C15)
+# JST XH housing about 5.8 mm high, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes, not measured)
 HOUSING = (0.11, 0.11, 0.12)
 COPPER = (0.82, 0.50, 0.24)
-TAPE = (0.93, 0.84, 0.60)
 FITTINGS = {"dupont": [(-8.0, 6.0, 1.8, 4, HOUSING)],
             "strip": [(-0.3, 9.0, 0.42, 8, COPPER)],
             "xh": [(-6.0, 1.0, 1.75, 4, (0.93, 0.93, 0.90))],
             "jst": [(-5.0, 1.0, 1.0, 4, (0.93, 0.93, 0.90))],
-            "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)],
-            "tape": [(-2.5, 10.5, 1.3, 8, TAPE)]}
+            "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)]}
 WIRE_DIM = (0.80, 0.81, 0.84)                 # wires already plugged are mixed with this (30 %) while another one is being plugged
 WIRE_DIM_F = 0.3
 
@@ -1131,18 +1128,9 @@ def build():
     add("usbc_plug", painted((box(uc[0] - 16.0, uc[0] - 5.0, uc[1] - 5.0, uc[1] + 5.0, uc[2] - 3.4, uc[2] + 3.4), BLACK),
                              (box(uc[0] - 5.0, uc[0] + 1.5, uc[1] - 4.2, uc[1] + 4.2, uc[2] - 1.3, uc[2] + 1.3), STEEL)),
         BLACK, group="head")
-    u2_way = [uc + [-16.0, -0.8, 0], fz(-59.8, -28.8, 11.5), fz(-60.6, -23.0, 9.0), fz(-57.0, -17.4, 7.4), fz(-30.0, -17.2, 7.4),
-              fz(-4.0, -17.2, 7.4), fz(0.7, -16.2, 7.3), fz(1.7, -12.5, 7.2), fz(1.7, 1.5, 7.2), fz(2.3, 7.2, 7.6)]
-    add_wire("pw_usbc", u2_way + [fz(6.8, 10.4, 8.4), fz(10.9, 9.6, 6.8)] + into("C", 1), red, 0.8, "head", ends=bare)
-    # 12-22 (circuit design review): the two red 5 V wires to the boards, U2(+) and X1(+), go into WAGO C only after the buck
-    # output has been measured in the first power test (C15).  Until then their stripped ends are wrapped in masking tape
-    # and stand up beside the +x edge of the shelf, one on each side of the place of attenuator 1 (y -4..4, C11), clear of
-    # the shelf while it is lowered 3.5 mm further to +x (C10), of the Pico and of the two wires to the TMC2209.  U2(+)
-    # waits as pw_usbc_park (past the ports of WAGO C, under the wire to the TMC2209 GND); X1(+) as pw_xh_loose_park while
-    # its plug is parked too (C9) and as pw_xh_loose once the plug is in the XH socket (C10).  The exact places are a
-    # suggestion: hardware/조립_순서.md C9 only says "taped, standing between the +x edge of the shelf and the Pico"
-    add_wire("pw_usbc_park", u2_way + [fz(8.0, 8.6, 9.2), fz(20.0, 8.2, 9.6), fz(28.5, 7.6, 11.0), fz(32.8, 7.0, 16.0), fz(34.4, 7.4, 27.0),
-                                       fz(34.6, 7.5, 38.0)], red, 0.8, "head", ends=(None, "tape"))
+    add_wire("pw_usbc", [uc + [-16.0, -0.8, 0], fz(-59.8, -28.8, 11.5), fz(-60.6, -23.0, 9.0), fz(-57.0, -17.4, 7.4), fz(-30.0, -17.2, 7.4),
+                         fz(-4.0, -17.2, 7.4), fz(0.7, -16.2, 7.3), fz(1.7, -12.5, 7.2), fz(1.7, 1.5, 7.2), fz(2.3, 7.2, 7.6),
+                         fz(6.8, 10.4, 8.4), fz(10.9, 9.6, 6.8)] + into("C", 1), red, 0.8, "head", ends=bare)
     add_wire("pw_usbcg", [uc + [-16.0, 0.8, 0], fz(-59.0, -26.8, 10.5), fz(-59.3, -22.5, 7.5), fz(-56.0, -17.4, 5.6), fz(-30.0, -17.2, 5.6),
                           fz(-4.0, -17.2, 5.6), fz(0.7, -16.2, 5.6), fz(1.7, -12.5, 5.6), fz(1.7, 1.5, 5.6), fz(2.8, 8.5, 7.6),
                           fz(7.6, 13.6, 9.0), fz(11.6, 18.2, 8.0), fz(13.0, 22.5, 5.0)] + into("D", 1), blk, 0.8, "head", ends=bare)
@@ -1172,21 +1160,27 @@ def build():
         y = XH_PIN[nm]
         add_wire(nm, low + up + [(xm + 3.5, y, xz), (xm - 2.5, y, xz)], WIRE[c], 0.7, "head", ends=("strip", "xh"))
         add_wire(nm + "_park", low + park, WIRE[c], 0.7, "head", ends=("strip", "xh"))
-        if nm == "pw_xh":                        # 12-22: its WAGO end waits, taped (see pw_usbc_park): it leaves the way of
-            # the pair at the shelf edge, crosses over X1(-) and stands up on the -y side of the place of attenuator 1
-            wait = [fz(35.6, -8.4, 38.0), fz(35.5, -8.8, 31.0), fz(34.7, -10.2, 28.4), fz(33.1, -12.2, 27.6)]
-            add_wire(nm + "_loose", wait + up + [(xm + 3.5, y, xz), (xm - 2.5, y, xz)], WIRE[c], 0.7, "head", ends=("tape", "xh"))
-            add_wire(nm + "_loose_park", wait + park, WIRE[c], 0.7, "head", ends=("tape", "xh"))
     # wires that cross the axis: inside the box (head) and in the base (static). 12-16: they leave the hollow trunnion
     # downward through the slot in its underside, inside the bearing (printed_parts.WIRE_SLOT_Y), straight into the tower
     # groove (before, the drawing took them out past the end of the trunnion, through the place of the groove cover B8)
     out_end = np.array([0.0, -86.5, ZP - 11.0])
 
-    def cross(e, dx):                # 12-21: up and back over its own WAGO (in front of the two wires to the TMC2209)
-        return [e, e + [0, 3, 0.3], e + [0.1, 4.3, 4.5], e + [1.5, 2.4, 9.5], [dx, -14, -115.5], [dx, -60, -115.5],
-                [dx, -78, ZP - 1.0 + 0.3 * dx], [dx * 0.4, -84.5, ZP - 3.5], out_end + [dx * 0.3, 0, 0]]
+    # 12-22 night (one-pass assembly): P2 and P3 are plugged in C9 with the other power wires, while every WAGO can be
+    # reached (from C10 on the shelf with the SP16T covers WAGO B and four of the five ports of WAGO C).  So they lie under
+    # the shelf: side by side on the CM4 heat sink (its top is 21.6 mm over the floor, the wire axis 22.7; the plate is open
+    # there, the adapter nuts above are at 25.4), under the solid strip of the plate by the wall (underside 24.65) and
+    # through the lower half of the hole in the wall (19.4..31.9).  Until the hollow trunnion is on (C13) their free ends
+    # stick out of that hole (x9v_park, xgnd_park); the trunnion is threaded over them and they leave through its slot
+    def cross(e, dx, park=False):                # up and back over its own WAGO (in front of the two wires to the TMC2209)
+        way = [e, e + [0, 3, 0.3], e + [0.1, 4.3, 4.5], e + [1.5, 2.4, 9.5], fz(dx, -14.0, 21.0), fz(dx, -27.0, 22.7),
+               fz(dx, -62.0, 22.7), fz(dx, -77.0, 22.4)]
+        if park:
+            return way + [fz(dx * 1.1, -88.0, 22.0), fz(dx * 1.3, -99.0, 21.2)]
+        return way + [[dx * 0.4, -84.5, ZP - 3.5], out_end + [dx * 0.3, 0, 0]]
     add_wire("x9v", cross(we("A", 0), -2.0), WIRE["red"], 0.9, "head", ends=("strip", None))
     add_wire("xgnd", cross(we("B", 3), 2.0), WIRE["black"], 0.9, "head", ends=("strip", None))      # 12-16: port 0 is the capacitor's (C1 -)
+    add_wire("x9v_park", cross(we("A", 0), -2.0, True), WIRE["red"], 0.9, "head", ends=("strip", "strip"))
+    add_wire("xgnd_park", cross(we("B", 3), 2.0, True), WIRE["black"], 0.9, "head", ends=("strip", "strip"))
     mcol = ["black", "green", "red", "blue"]
     for i, pn in enumerate(["2B", "2A", "1A", "1B"]):
         a = tmc_pin(pn)
@@ -1598,7 +1592,6 @@ BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico
           "adxl_pins", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
 XMOT = [f"xmot{i}" for i in range(4)]                                   # the motor cable, its plug on the TMC2209 (from C15 on)
 XMOT_LOOSE = [n + "_loose" for n in XMOT]                               # ... while its plug lies beside the TMC2209 (C14, C15)
-XWIRES = ["x9v", "xgnd"] + XMOT_LOOSE                                   # the 6 wires laid through the hollow shaft in C14
 BWIRES = ["b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3"]            # the 6 wires from the head: their parts in the tower groove (F4)
 BW_LO = [n + "_lo" for n in BWIRES]                                     # ... from the head on the table to the deck's drop hole (F1-F3)
 BW_DROP = [n + "_drop" for n in BWIRES]                                 # ... through the drop hole into the front strip (F1)
@@ -1616,15 +1609,8 @@ LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail
     + ["wilk1", "wilk2", "wilk1_adp", "att2", "jplugs"]
 SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1"]     # the SP16T shelf with what sits on it
 SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                                  # wires from the box up to the shelf
-# 12-22: C14 -> C15: the shelf is taken off its lips and held 3 cm up (on two rulers across the box walls, say), with the
-# loose motor plug that lies on its end: under it are WAGO B and four of the five ports of WAGO C (plate x -40..27, board
-# x -37..23), which take P3 (C14) and the two red 5 V wires (C15)
-SHELF_UP = SPG + ["motor_plug_tmc_loose"]
-SHELF_HOLD = 30.0
 # 12-15: wires whose one end rides on a lifted part: name -> (the part, True if the moving end is the wire's last point)
-STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "pw_xh_loose": ("sp16t", True),        # 12-22: C14, C15 (shelf held up)
-           **{n: ("sp16t", False) for n in XMOT_LOOSE},                                      # ... their plug lies on the shelf end
-           "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
+STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
            **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP},
            "spring": ("@nod", True), "cord_tied": ("@nod", True)}     # 12-19 night: they follow the nod once the cord is tied
 GUIDES_LO = ["guide_spine_lo", "guide_hole_lo", "guide_hole_lid", "guide_drop_lo"]
@@ -1763,7 +1749,7 @@ STEPS = [
       ops=[("fly", "pico", (0, 0, 50), 0.0, 1.0), ("fly", "pico_pins", (0, 0, 50), 0.0, 1.0)] + screws("S5", 4, 1.2, 4.0)
       + [("fly", "usb_plug_micro", (0, -20, 0), 4.2, 4.8), ("grow", "usb_pico", 4.8, 6.2), ("fly", "usb_plug_a", (20, 0, 0), 6.0, 6.6)],
       labels=[("Pico 1번 핀", pico_pin(1)), ("ㄱ자 USB-A", (CX1 + 10.0, CY1 - 28.0, Z_CTOP + 8.0))]),
-    S("C5", "C5. TMC2209 · 누름쇠 N8, ADXL345 · N9 (M3 × 6) 2개", "넣기 전에 책상 위에서 PD 트리거만, Vref(15 V 먼저, 그다음 Pico), 벅만 차례로 재 두고(배선표 2.5절), VM 핀 옆 구석에 빨간 점을 찍습니다. 드라이버는 방열판 없이 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 살 두 줄에 얹고, 누름쇠(H20)를 대어 N8로 조입니다. 센서는 핀이 위, x 화살표가 방 쪽을 보게 2 mm 기둥에 얹어 N9 2개로 조입니다.", 7.5, V_PICO,
+    S("C5", "C5. TMC2209 · 누름쇠 N8, ADXL345 · N9 (M3 × 6) 2개", "넣기 전에 책상 위에서 PD 트리거(+ 단자 · 15 V), Vref(15 V 먼저, 그다음 Pico), 벅(트리거에 이어 5.0~5.25 V, 선에 이름표)을 차례로 재 둡니다(배선표 2.5절. 상자 안에서는 5 V를 다시 재지 않음). VM 핀 옆 구석에 빨간 점을 찍고, 드라이버는 방열판 없이 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 살 두 줄에 얹어 누름쇠(H20)와 N8로 조입니다. 센서는 핀이 위, x 화살표가 방 쪽을 보게 2 mm 기둥에 얹어 N9 2개로 조입니다.", 7.5, V_PICO,
       ops=[("fly", "tmc", (0, 0, 40), 0.3, 1.3), ("fly", "tmc_pins", (0, 0, 40), 0.3, 1.3), ("fly", "H20_tmc_finger", (0, 0, 30), 1.5, 2.3),
            ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8)]
       + screws("N9", 2, 5.0, 7.0),
@@ -1778,17 +1764,17 @@ STEPS = [
     S("C8", "C8. 신호선 ② TMC2209 · ADXL345", "핀 15 EN · 16 STEP · 17 DIR · 18 GND → TMC, 핀 36 3.3 V(Y 갈래) → TMC VDD · ADXL VCC, 19 SDA · 20 SCL · 38 GND → ADXL.", 12.6, V_PICO,
       ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5)
       + review(8.0, 4.4)),
-    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력(이름표대로), TMC VM · GND(와고에 넣기 전에 검정 끝이 Pico GND와 통하는지 봄). U2와 X1은 검정만 D에 꽂고, 빨강 둘은 끝을 테이프로 감싸 빼 둡니다(벅 출력을 잰 뒤 C15에서 C에). 콘덴서는 다리마다 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다.", 14.8, V_POWER,
-      ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_usbcg", "pw_usbc_park",
-                                                              "pw_xhg_park", "pw_xh_loose_park", "pw_cap", "pw_capg"], 1.0, 9.0) + review(9.9, 4.7),
+    S("C9", "C9. 전원선 모두 (와고 A · B · C · D, 축으로 나갈 15 V · GND까지)", "와고가 다 보이는 지금 전원선을 모두 꽂습니다: 벅 입·출력(이름표대로), TMC VM · GND(넣기 전에 검정 끝이 Pico GND와 통하는지 봄), 콘덴서(피복 관, 띠 무늬 − 다리가 B), U2와 X1(빨강 C · 검정 D), 축으로 나갈 P2(A) · P3(B). P2 · P3은 방열판 위에 눕혀 끝을 왼쪽 벽 구멍 밖으로 빼 둡니다. 그다음 전원 없이 도통을 봅니다(통하면 안 됨: P2 끝과 P3 끝, X1 플러그의 + 와 −, P2 끝과 X1 플러그 +. 통해야 함: P3 끝과 X1 플러그 −).", 16.5, V_POWER,
+      ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_cap", "pw_capg",
+                                                              "pw_usbc", "pw_usbcg", "pw_xh_park", "pw_xhg_park", "x9v_park", "xgnd_park"], 1.0, 10.8)
+      + review(11.5, 4.7),                      # 12-22 night: every power wire in this step, P2 and P3 too (the shelf of C10 covers WAGO B and C)
       labels=[("40핀: 비워 둠", hdr40_pin(4)),
-              ("U2 빨강 끝: 테이프로 감싸 둠", (34.6, 7.5, FLOOR + 38.5), dict(t0=6.4, side="left")),       # 12-22: they wait for C15
-              ("X1 + 끝: 테이프로 감싸 둠", (35.6, -8.4, FLOOR + 38.5), dict(t0=7.7, side="left")),
-              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=8.4))]),
-    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다(앞 끝은 뚜껑 기둥이 누름). 헤더의 +5V · +3.3V 핀을 테이프로 막은 뒤 빼 둔 선을 헤더와 XH 소켓(옆에서 밀어 넣음, − 핀 확인)에 꽂습니다. X1 + 선 끝은 그대로 둡니다.", 13.4, V_SP10,
+              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=5.2)),
+              ("P2 · P3: 방열판 위로, 끝은 벽 구멍 밖", (0.0, -14.0, FLOOR + 21.0), dict(t0=9.4))]),
+    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다(앞 끝은 뚜껑 기둥이 누름. 밑에 눕힌 P2 · P3이 끼지 않았는지 봄). 헤더의 +5V · +3.3V 핀을 테이프로 막은 뒤 빼 둔 선을 헤더와 XH 소켓(옆에서 밀어 넣음, − 핀 확인)에 꽂습니다.", 13.4, V_SP10,
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
-      + [("swap", "pw_xh_loose_park", "pw_xh_loose", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
+      + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
       labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
@@ -1804,22 +1790,19 @@ STEPS = [
       ops=screws("S1", 4, 0.4, 4.0) + [("screw_part", "S2", 4.2, 5.1, 0.6), ("screw_part", "S2b", 5.4, 6.3, 0.6)],
       labels=[("D 구멍(감속기 축)", (0, 88.5, ZP)), ("S2", (0, 85.6, ZP + 16), dict(t0=4.2)), ("S2b", (14.5, 85.6, ZP - 4.0), dict(t0=5.4)),
               ("BP1 · BP2 (볼만 약 1 mm 나옴)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 1.0, ZP + P.PLUNGER_R * 0.5), dict(t0=0.3, t1=4.2))]),
-    S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
-      ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
-    S("C14", "C14. 축을 건너는 선 6가닥", "선반이 와고 B · C를 덮으니 먼저 방 쪽으로 3.5 mm 당겨 턱에서 빼고 3 cm쯤 들어 괴어 둡니다(선은 꽂힌 채, C15에서 다시 걸기). 와고 A · B에 15 V(빨강) · GND(검정)를 꽂고 모터 선 4가닥과 함께 속 빈 축으로 뺍니다(커넥터는 길게 세워서).", 11.4, V_BOX,
-      ops=[("lift_to", SHELF_UP, 0.0, SHELF_HOLD, 0.2, 1.0),       # 12-22: the shelf covers WAGO B and four ports of WAGO C
-           ("fly", "motor_plug_tmc_loose", (0, 0, 18), 2.3, 3.0)] + grow(XWIRES, 1.1, 6.9) + review(7.3, 3.9),
-      labels=[("속 빈 축", (0, -86, ZP + 12)),
-              ("선반을 3 cm쯤 들어 둠 (와고 B · C가 드러남)", ("on", "H3_sp16t_bridge", (-37.0, 30.0, Z_SHELF + 8.0)), dict(t0=0.4, t1=3.4))]),
-    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고 먼저 전압만 잽니다: 와고 A–B 14.3~15.7 V, C–D 5.0~5.25 V. 맞으면 보조배터리를 빼고 U2 빨강과 X1 + 선을 와고 C에 꽂은 뒤, 선반을 다시 걸고 켭니다. 이어서 TMC2209 EN 전압(펌웨어 전 약 2.4~2.6 V, 뒤 약 3.3 V), get_throttled 0x0, I2C 0x53, Vref(책상에서 맞춘 값. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V. 고칠 때는 바닥 밑 구멍으로)를 봅니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 11.5, V_TEST,
-      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5),
-           ("swap", "pw_usbc_park", "pw_usbc", 3.3), ("swap", "pw_xh_loose", "pw_xh", 4.1),   # 12-22: after the buck output is measured
-           ("lift_to_at", SHELF_UP, SHELF_HOLD, 0.0, 4.7, 5.5),                              # ... and the shelf goes back (held up since C14)
-           ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 9.5),
-           ("show_at", XMOT, 9.5), ("fly", "motor_plug_tmc", (0, 0, 10), 9.5, 10.3)],    # 12-21: the plug goes on after the test
-      note=[(1.5, "✓ 15 V (A–B)"), (2.2, "✓ 5 V (C–D)"), (3.0, "→ 끄고 빨강 2개 꽂기 · 선반 걸기"), (5.7, "→ 다시 켜기"),
-            (6.3, "✓ CM4 · Pico 켜짐"), (6.9, "✓ TMC EN 전압"), (7.5, "✓ get_throttled 0x0"), (8.1, "✓ ADXL345 0x53"),
-            (8.7, "✓ Vref(모터 라벨 값)"), (9.5, "→ 끄고 모터 선 꽂기")]),
+    S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "C9에서 벽 구멍 밖으로 빼 둔 15 V · GND 선 끝을 먼저 축 구멍에 넣어 아래 틈으로 빼냅니다. 그다음 넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
+      ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4),
+           ("swap", "x9v_park", "x9v", 1.4), ("swap", "xgnd_park", "xgnd", 1.5)]       # 12-22 night: the trunnion is threaded over P2 and P3
+      + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6),
+      labels=[("15 V · GND 선: 축 구멍에 넣어 아래 틈으로", (0.0, -99.0, FLOOR + 21.2), dict(t1=2.6, side="left"))]),
+    S("C14", "C14. 모터 선 4가닥을 속 빈 축으로", "모터 선의 모터 쪽 커넥터를 상자 안에서 속 빈 축 구멍으로 길게 세워 밀어 내보냅니다. 드라이버 쪽 4핀 커넥터는 아직 꽂지 않고 TMC2209 옆에 둡니다(C15 시험 뒤에 꽂음). C13에서 꿴 15 V · GND와 함께 6가닥이 축 아래 틈으로 나오게 정리합니다. 선반은 건드리지 않습니다.", 9.6, V_BOX,
+      ops=[("fly", "motor_plug_tmc_loose", (0, 0, 18), 1.2, 1.9)] + grow(XMOT_LOOSE, 0.3, 4.5) + review(5.1, 4.1),
+      labels=[("속 빈 축", (0, -86, ZP + 12))]),
+    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "밖으로 나온 15 V · GND 선 끝을 PD 트리거(딥 스위치 15 V) 출력 단자에 잠시 잇습니다(빨강을 표시해 둔 + 단자에). 보조배터리를 꽂고 그 단자에서 14.3~15.7 V를 잽니다. 이어서 TMC2209 EN 전압(펌웨어 전 약 2.4~2.6 V, 뒤 약 3.3 V), get_throttled 0x0(5 V가 모자라면 여기 나옴), I2C 0x53, Vref(책상에서 맞춘 값. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V. 고칠 때는 바닥 밑 구멍으로)를 봅니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_TEST,
+      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.9),
+           ("show_at", XMOT, 6.9), ("fly", "motor_plug_tmc", (0, 0, 10), 6.9, 7.7)],     # 12-21: the plug goes on after the test
+      note=[(1.6, "✓ 15 V (PD 트리거 단자)"), (2.4, "✓ CM4 · Pico 켜짐"), (3.2, "✓ TMC EN 전압"), (4.0, "✓ get_throttled 0x0 (5 V)"),
+            (4.8, "✓ ADXL345 0x53"), (5.6, "✓ Vref(모터 라벨 값)"), (6.9, "→ 끄고 모터 선 꽂기")]),
     S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LEGS,
       ops=[("hide", ["test_bank", "test_pd", "test_9v"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], 70.0),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.2)] + [("fly", n, (0, 0, 120), 1.3 + 0.4 * i, 2.1 + 0.4 * i) for i, n in enumerate(POSTS)]
@@ -2523,14 +2506,15 @@ def overlay(img, step, t, idx, n_steps, head_pos=None, st=None):
         fn = font(17, True)
         rows = wire_list(step)
         wd = max(d.textlength(s, font=fn) for _, s, _ in rows) + 46
+        pitch = 31 if len(rows) <= 12 else 28                # 12-22 night: the 14 rows of C9 end above the colour legend
         for j, (t1, s, c) in enumerate(rows):
             if t < t1:
                 continue
-            yy = 100 + 31 * j
+            yy = 100 + pitch * j
             d.rounded_rectangle((W - 30 - wd, yy, W - 30, yy + 27), 7, fill=(255, 255, 255, 236), outline=(40, 140, 80, 255), width=2)
             d.rounded_rectangle((W - 30 - wd + 8, yy + 8, W - 30 - wd + 26, yy + 19), 3, fill=rgb255(c), outline=(60, 60, 60, 255))
             d.text((W - 30 - wd + 34, yy + 1), s, font=fn, fill=(20, 90, 40, 255))
-        y_right = 100 + 31 * len(rows) + 8
+        y_right = 100 + pitch * len(rows) + 8
     if st is not None and wire_events(step):
         wire_overlay(d, step, t, head_pos, st, boxes)
     part_cards(img, d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes + later)
@@ -2697,7 +2681,9 @@ def part_cards(img, d, step, t, y0, y_max, avoid=()):
     """12-21: a small card with the photo and the name of each bought part that is put in for the first time in this step.
     It comes once the camera has arrived (1.3 s) and then stays where it is: on the right under the check list, or, when it
     does not fit there or would cover a label (avoid: their boxes), on the left under the title, else in a bottom corner."""
-    parts = STEP_PARTS.get(step["code"], [])[:3]
+    # 12-22 night: two cards at most in a step that labels the ends of its wires (C9 would have three, and the third one
+    # covered the labels of the ends in WAGO A)
+    parts = STEP_PARTS.get(step["code"], [])[:2 if step["code"] in WIRE_ENDS else 3]
     if not parts or t < 1.3:
         return
     fn, fh, fs = font(16, True), font(15, True), font(12)

@@ -7,9 +7,11 @@ Usage: python3 localization_3d/score_exam_room_ladder.py <head> <variant> <out.n
            see score_exam_room_desks.py)
   variant  design | real2
            real2_no_snr | real2_no_cal | real2_no_pose | real2_no_sweep | real2_no_agc | real2_no_order | real2_no_mix |
-           real2_no_leak   one real2 element back to its design value (VARIANTS below)
+           real2_no_leak | real2_no_pad   one real2 element back to its design value (VARIANTS below; no_pad added on
+           2026-12-22, plan simulation/계획_2026-12-22_추정기_끄덕임_이동과_계산_오류_네_가지.md)
            real2_ref_level | real2_ref_level_port   other row rules (synthesize_csi.py order_proc)
            real2_weighted_mean   the S2 text of ai SPEC-002: weighted conjugate mean instead of the trimmed mean
+           real2_trim_weighted   (2026-12-22) the packets the trimmed mean keeps, combined by the weighted conjugate mean
 Environment: as score_exam_room_desks.py: NEC_FILES, DATA_ROOT (ray-traced files under DATA_ROOT/base), EXAM_SCENES,
              EXAM_SEEDS, PYTHONHASHSEED=0 ENG_RNG=v2 OMP_NUM_THREADS=1 (ENG_GPU=0 for the CPU)
 Only the two front-wall spots are synthesised and scored.  Their random streams stay those of the whole file (Scene.spot_ids
@@ -32,7 +34,7 @@ import score_exam_room_desks as D  # noqa: E402  registers P0, P0r and XT40W40r_
 
 VARIANTS = ("design", "real2", "real2_no_snr", "real2_no_cal", "real2_no_pose", "real2_no_sweep", "real2_no_agc",
             "real2_no_order", "real2_no_mix", "real2_no_leak", "real2_ref_level", "real2_ref_level_port",
-            "real2_weighted_mean")
+            "real2_weighted_mean", "real2_no_pad", "real2_trim_weighted")
 
 
 def variant_cond(name, band):
@@ -40,7 +42,8 @@ def variant_cond(name, band):
     its design value: snr (-4 dB), cal (port 8 deg / 0.6 dB and anchor 6 deg / 0.5 dB), pose (8 / 4 cm, 3 deg yaw, 2 deg
     levelling, 1 deg nod), sweep (6 sweeps per look), agc (per-chain gain states and level jitter), order (rows ordered by
     RSS: without it the rows are always right, an upper bound for any row rule), mix (5 % packets labelled with a
-    neighbouring port, with the edge guard), leak (switch isolation -30 dB)."""
+    neighbouring port, with the edge guard), leak (switch isolation -30 dB), pad (attenuator 2 at the chain-B input,
+    6 dB, counted in the noise)."""
     des = E.cond_params("design", band, exam=True)
     if name == "design":
         return des
@@ -72,6 +75,10 @@ def variant_cond(name, band):
         kw["order_proc"] = "ref_level_port"
     elif name == "real2_weighted_mean":
         kw["agg"] = "mean"                                        # synth_looks passes agg_mode="conj"
+    elif name == "real2_no_pad":
+        kw["sw_pad_db"] = 0.0
+    elif name == "real2_trim_weighted":
+        kw["agg"] = "trim_weighted"
     else:
         raise ValueError(name)
     return c

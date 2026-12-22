@@ -3,7 +3,9 @@ estimated position (dense grid of candidate spots, localization_3d/raytrace_dens
 Plan: simulation/계획_2026-12-01_3차원_최선_구조.md, section "추가 1" (rule fixed before any result).
 
 Usage: python3 localization_3d/run_move_closer.py <A|names> <design|real2> <band> <seeds> <cfg,cfg> <tag>
-  env: NEC_FILES, DATA_ROOT, OUT_ROOT, ENG_RNG (default v2), HOME_POL (default "four:2,pair:2"), HOME_REFINE=1
+  env: NEC_FILES, DATA_ROOT, OUT_ROOT, ENG_RNG (default v2), HOME_POL (default "four:2,pair:2"), HOME_REFINE=1,
+       HOME_SEE=1 with HOME_BOXES (object boxes under DATA_ROOT, default boxes_nop.npy; boxes_nop_nocam.npy = without
+       the boxes that hide the camera, localization_3d/make_object_boxes.py)
 Next spot for a camera whose present estimate is p:
   dense spots 0.5 .. 1.3 m from p in the horizontal plane (not used before by this camera); the height layer nearest
   to p; in that layer the spot whose horizontal distance is nearest to 0.8 m.  From the second close spot on, spots
@@ -133,7 +135,7 @@ def run_one(path, dpath, nec, name, cond_name, out_dir, rng_mode, policies, cach
         out[f"est_{g}"] = E.to_np(gx[E.xp.argmax(fused[g], axis=1)]).astype(np.float32)
     boxes = None
     if SEE:
-        boxes = np.load(os.path.join(os.path.dirname(os.path.dirname(dpath)), "boxes_nop.npy"),
+        boxes = np.load(os.path.join(os.path.dirname(os.path.dirname(dpath)), os.environ.get("HOME_BOXES", "boxes_nop.npy")),
                         allow_pickle=True).item()[(sc.scene_id, sc.seed)]
     t1 = time.time()
     for start, K in policies:

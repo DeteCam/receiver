@@ -39,8 +39,7 @@ import head_config  # noqa: E402,F401  registers XT40W40r_p2
 import realistic_rooms as R  # noqa: E402
 import room_metadata as M  # noqa: E402
 
-X.register("P0", looks=X.nod("d120_16_H4"), est={})
-X.register("P0r", looks=X.nod("d120_16rk2i_H4"), est={})
+X.register("P0", looks=X.nod("d120_16_H4"), est={})          # P0r is registered by head_config.py
 X.register("XT40W40r_p0", looks=X.nod("d120_16xrk2j_H4", (40,)), est={})
 SCENES = os.environ.get("EXAM_SCENES", "exam_s,lecture_c,seminar_g").split(",")
 SEEDS = [int(v) for v in os.environ.get("EXAM_SEEDS", "0,1,2").split(",")]
@@ -94,22 +93,26 @@ def spot_groups(sc_id):
 
 
 def eval_maps_chunked(sc, nec_db, looks, cond, est_kw, grid, pats_x, pats_np, chunk=9000):
+    est_kw, use_disp = E.est_options(est_kw)
     dims_est, pos_est, head_est = sc.pose(cond, len(looks), "v2")
     Xs, stats, df = E.synth_looks(sc, nec_db, looks, cond, "v2", pats_np)
     n, nc, C = sc.n_spot, sc.n_cam, len(grid)
     spot_ll = np.zeros((nc, n, C), dtype=np.float32)
     for li, look in enumerate(looks):
-        key, yoff, _ = E.look_parts(look)
+        key, yoff, disp = E.look_parts(look)
+        if not use_disp:
+            disp = None
         pk = (key, sc.band)
         if pk not in pats_x:
             pats_x[pk] = E.PatX(nec_db[pk], sc.fc)
         for i in range(n):
             Xg = E.xp.asarray(Xs[li][:, i])
             lf = np.zeros((nc, C), dtype=np.float32)
+            yaw_t = sc.yaw[i] + np.radians(yoff) + head_est[i]
             for c0 in range(0, C, chunk):
                 gx = E.xp.asarray(grid[c0:c0 + chunk])
                 Cc = len(grid[c0:c0 + chunk])
-                est = E.Est(gx, pos_est[i], dims_est, pats_x[pk], sc.yaw[i] + np.radians(yoff) + head_est[i], df, **est_kw)
+                est = E.Est(gx, E.look_centre(pos_est[i], yaw_t, disp), dims_est, pats_x[pk], yaw_t, df, **est_kw)
                 bs = max(1, int(E.GPU_MEM / (Cc * est.R * (Xg.shape[2] + 4.0 * est.Ftc.shape[1]) * 8.0)))
                 for b0 in range(0, nc, bs):
                     lf[b0:b0 + bs, c0:c0 + Cc] = E.to_np(est.ll(Xg[b0:b0 + bs]))

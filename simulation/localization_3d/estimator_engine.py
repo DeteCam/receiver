@@ -30,7 +30,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from antenna_pattern_3d import make_pattern  # noqa: E402
-from synthesize_csi import synth_risk  # noqa: E402
+from synthesize_csi import draw_cal, synth_risk  # noqa: E402
 
 C0 = 299792458.0
 xp = np
@@ -109,10 +109,22 @@ class RotPat:
 
 class NearPat:
     """Spherical wave fronts for the synthesis (plan "추가 8"): every path is taken to come from a point at distance
-    L = c * delay in its arrival direction, so element n at q_n (room axes, including the turn of the head and the
-    shift of the ring centre in a nod) sees the phase k (|L u - q_n| - L) instead of the plane-wave -k u.q_n, and the
-    amplitude L / |L u - q_n|.  Wraps the turned pattern (RotPat / YawPat); the paths handed over by the synthesis
-    (a subset of the link's paths) are matched to their lengths by direction."""
+    L = c * delay in its arrival direction u, both seen from the spot.  A nod moves the whole head rigidly, so the head
+    is looked at from its own ring centre `cen` (the look's displacement turned by the true orientation): the source
+    sits at w = L u - cen, in the direction u' = w / |w| at the distance L' = |w|.  Element n at q_n from the ring centre
+    (room axes) answers with its far-field envelope at u', the phase -k (|L' u' - q_n| - L) and the amplitude
+    L / |L' u' - q_n|; both are relative to the wave at the spot, which carries the path's amplitude and delay, so the
+    plane-wave factor exp(j k u.d) of synth_looks is not applied on top.  The path's field vector stays fixed in space
+    and is written in the (theta, phi) basis of u'.
+    2026-12-22: until then the envelope was read at u (the direction seen from the spot) for every look, so the
+    parallax between the looks was in the element positions but not in the envelopes, and the data carried only about
+    two thirds of it (simulation/계획_2026-12-22_평평한_고리와_지금_머리_비교.md, section 2).  A look without a
+    displacement is computed exactly as before.
+    Still simplified: inside the head every element's envelope is the one of the ring centre's direction u', not of
+    the direction seen from the element itself (up to 7 degrees apart at 0.5 m), as in the estimator's own spherical
+    steering (PatX.resp).
+    Wraps the turned pattern (RotPat / YawPat); the paths handed over by the synthesis (a subset of the link's paths)
+    are matched to their lengths by direction."""
     def __init__(self, p, d, fc, th_all, ph_all, L_all, Rt, disp=None):
         self.p, self.n_elem = p, p.n_elem
         self.k0 = 2.0 * np.pi * float(fc) / C0
@@ -120,9 +132,10 @@ class NearPat:
         if xyz is None:
             xyz = np.hstack([np.asarray(d["elem_xy_m"]), np.zeros((self.n_elem, 1))])
         ref = np.asarray(d.get("ref_xyz_m", [0.0, 0.0, float(d["ref_dz_m"])]), dtype=np.float64)
-        sh = np.zeros(3) if disp is None else np.asarray(disp, dtype=np.float64)
-        qh = np.vstack([np.asarray(xyz, dtype=np.float64), ref[None, :]]) + sh[None, :]          # head frame (N + 1, 3)
-        self.q = qh @ np.asarray(Rt, dtype=np.float64)                                           # room axes
+        Rt = np.asarray(Rt, dtype=np.float64)
+        self.q = np.vstack([np.asarray(xyz, dtype=np.float64), ref[None, :]]) @ Rt     # from the ring centre, room axes (N + 1, 3)
+        sh = None if disp is None else np.asarray(disp, dtype=np.float64)
+        self.cen = None if sh is None or not np.any(sh) else sh @ Rt                   # ring centre of this look from the spot
         self.th_all = np.asarray(th_all, dtype=np.float64)
         self.ph_all = np.asarray(ph_all, dtype=np.float64)
         self.L_all = np.maximum(np.asarray(L_all, dtype=np.float64), 0.05)
@@ -130,14 +143,32 @@ class NearPat:
     def element_responses(self, th, ph, aV=None, aH=None):
         if aV is None:
             return self.p.element_responses(th, ph)
-        g, r = self.p.element_responses(th, ph, aV, aH)
+        th_in, ph_in = th, ph
         th = np.asarray(th, dtype=np.float64).ravel()
         ph = np.asarray(ph, dtype=np.float64).ravel()
         dph = np.abs((ph[:, None] - self.ph_all[None, :] + np.pi) % (2.0 * np.pi) - np.pi)
         L = self.L_all[np.argmin(np.abs(th[:, None] - self.th_all[None, :]) + dph, axis=1)][None, :]
-        u = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], axis=0)       # (3, P)
+        st, ct, sp, cp = np.sin(th), np.cos(th), np.sin(ph), np.cos(ph)
+        u = np.stack([st * cp, st * sp, ct], axis=0)                                               # (3, P)
+        if self.cen is None:
+            g, r = self.p.element_responses(th_in, ph_in, aV, aH)
+            L2 = L
+        else:
+            w = L * u - self.cen[:, None]                                                          # source from the ring centre
+            L2 = np.maximum(np.sqrt(np.sum(w ** 2, axis=0)), 1e-3)[None, :]
+            u = w / L2
+            th2, ph2 = np.arccos(np.clip(u[2], -1.0, 1.0)), np.arctan2(u[1], u[0])
+            aV, aH = np.asarray(aV).ravel(), np.asarray(aH).ravel()
+            ex = aV * (ct * cp) - aH * sp                                                          # field vector, room axes
+            ey = aV * (ct * sp) + aH * cp
+            ez = -aV * st
+            st2, ct2, sp2, cp2 = np.sin(th2), np.cos(th2), np.sin(ph2), np.cos(ph2)
+            shp = np.shape(th_in)
+            g, r = self.p.element_responses(th2.reshape(shp), ph2.reshape(shp),
+                                            (ex * (ct2 * cp2) + ey * (ct2 * sp2) - ez * st2).reshape(shp),
+                                            (ey * cp2 - ex * sp2).reshape(shp))
         uq = self.q @ u                                                                            # (N + 1, P)
-        dist = np.sqrt(np.maximum(L ** 2 - 2.0 * L * uq + np.sum(self.q ** 2, axis=1)[:, None], 1e-6))
+        dist = np.sqrt(np.maximum(L2 ** 2 - 2.0 * L2 * uq + np.sum(self.q ** 2, axis=1)[:, None], 1e-6))
         c = np.exp(-1j * self.k0 * (dist - (L - uq))) * (L / dist)
         return g * c[:-1].reshape(g.shape), r * c[-1].reshape(np.shape(r))
 
@@ -344,7 +375,9 @@ DEFAULT_COND = dict(snr_db=16.5, anchor_alpha=0.67, cal_phase_deg=4.5, cal_amp_d
                     sig_tilt=1.0,      # levelling error of the unit: pitch and roll, 1 sigma each (deg)
                     sig_nod=0.5,       # error of each look's nod angle (deg)
                     use_disp=True,     # a nod moves the ring centre (the axis is under the ring): path phases change
-                    cal_share=True)    # one device: the calibration residual is the same in all looks of a camera / spot
+                    cal_share=True,    # one device: the calibration residual is the same in all looks of a camera / spot
+                    cal_per_unit=False)  # one receiver: the same residual at every spot and for every camera as well
+#                                       (2026-12-22; off = every camera / spot pair draws its own, as all results so far)
 ANCHOR_H4 = {"2g4": (0.67, 0.35, 16.5), "5g": (0.56, 0.285, 15.0)}     # exp_final.ANCHOR["H4"]: alpha, g, chain-A SNR
 REAL2_KW = dict(order_model="rss", order_proc="naive", sw_pad_db=6.0,
                 agc=dict(mode="indep", step_db=2.0, ph_sig_deg=7.0, amp_sig_db=0.3, lvl_jit_db=2.0, raw=True, fix="table"),
@@ -361,6 +394,8 @@ def cond_params(cond, band, exam=False):
                  synth_kw=dict(REAL2_KW), dyn_frac=(0.35 if exam else 0.20), sig_tilt=2.0, sig_nod=1.0)
     elif cond != "design":
         raise ValueError(cond)
+    if os.environ.get("ENG_CAL_PER_UNIT") == "1":
+        c["cal_per_unit"] = True
     return c
 
 
@@ -448,6 +483,25 @@ def look_parts(look):
     return key, float(yoff), disp
 
 
+def est_options(est_kw):
+    """Estimator keywords split into those of Est and the switch look_disp (2026-12-22): True puts every look's
+    steering model at the ring centre of that look (look_centre) instead of the spot position for all looks.
+    Off by default: the plane-wave synthesis has no parallax between the looks, so its data match the unshifted model.
+    Switch it on together with the spherical-wave synthesis (cond near; head_config.py) and on the real unit."""
+    kw = dict(est_kw or {})
+    return kw, bool(kw.pop("look_disp", False))
+
+
+def look_centre(pos_est, yaw_total, disp):
+    """Ring centre of a look as the estimator believes it: the estimated spot position plus the look's designed
+    displacement (head frame, see look_parts) turned by the believed heading.  The true levelling and nod errors of
+    the synthesis are not read."""
+    if disp is None:
+        return pos_est
+    c, s = np.cos(yaw_total), np.sin(yaw_total)
+    return pos_est + np.array([c * disp[0] - s * disp[1], s * disp[0] + c * disp[1], disp[2]])
+
+
 def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
     """Observations X[look][cam, spot] (M, K) and per-link stats[look][cam, spot] = (direct-path power share, sign
     accuracy, kept packets with the wrong reference row, packets dropped by the row rule; the last two since 2026-12-18).
@@ -468,6 +522,8 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
     v2 = rng_mode != "legacy"
     pitch, roll, nodd = sc.tilt_err(cond, len(looks), rng_mode)
     share = v2 and cond.get("cal_share", True)
+    per_unit = share and cond.get("cal_per_unit", False)
+    unit_cal = None      # cal_per_unit: the receiver's residual, from a stream of its own (the other draws do not move)
     out, stats = [], []
     cal = {}
     mask = sc.pair_mask
@@ -484,7 +540,8 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
             else:
                 p = YawPat(pats_np[key], yaw_i)
             shift = None
-            if v2 and cond.get("use_disp", True) and disp is not None:
+            moved = v2 and cond.get("use_disp", True) and disp is not None
+            if moved and not cond.get("near"):       # plane waves: the move is one phase per path (near: NearPat has it)
                 d = np.array([np.cos(yaw_i) * disp[0] - np.sin(yaw_i) * disp[1],
                               np.sin(yaw_i) * disp[0] + np.cos(yaw_i) * disp[1], disp[2]])
                 t_, p_ = th[:, i].astype(np.float64), ph[:, i].astype(np.float64)
@@ -500,12 +557,18 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
                 else:
                     prn = (a[r, i, 0] * shift[r], a[r, i, 1] * shift[r], tau[r, i], th[r, i], ph[r, i])
                 ci = cal.get((r, i)) if share else None
+                if per_unit:
+                    if unit_cal is None:
+                        unit_cal = draw_cal(np.random.default_rng(crc("cal", sc.scene_id, sc.band, sc.seed)), p.n_elem,
+                                            cond["cal_phase_deg"], cond["cal_amp_db"],
+                                            **{k: skw[k] for k in ("alpha_err_deg", "alpha_err_db") if k in skw})
+                    ci = unit_cal
                 pr = p
                 if cond.get("near"):
                     cy_, sy_ = np.cos(yaw_i), np.sin(yaw_i)
                     Rt = p.Rt if isinstance(p, RotPat) else np.array([[cy_, sy_, 0.0], [-sy_, cy_, 0.0], [0.0, 0.0, 1.0]])
                     pr = NearPat(p, nec_db[(key, sc.band)], sc.fc, th[r, i], ph[r, i], tau[r, i] * C0, Rt,
-                                 disp if v2 else None)
+                                 disp if moved else None)
                 X, st = synth_risk(prn, sc.cams[r], sc.nodes[i], pr, df, rng, cal_in=ci, **skw)
                 if share and (r, i) not in cal and "cal_out" in st:
                     cal[(r, i)] = st["cal_out"]
@@ -525,8 +588,9 @@ def eval_maps(sc, nec_db, looks, cond, est_kw=None, rng_mode="v2", grid=None, es
               batch_bytes=None, X_pre=None, keep_looks=False):
     """Per-spot log-likelihood maps: sum over the spot's looks of (ll - max ll).
     est_looks: tables the estimator believes in (default: the true ones).
+    est_kw: keywords of Est, and look_disp (est_options).
     Returns dict(grid, spot_ll (n_cam, n_spot, C) backend float32, pos_est, dims_est, X, df, [look_ll])."""
-    est_kw = dict(est_kw or {})
+    est_kw, use_disp = est_options(est_kw)
     batch_bytes = batch_bytes or GPU_MEM
     pats_x = {} if pats_x is None else pats_x
     pats_np = {} if pats_np is None else pats_np
@@ -542,7 +606,9 @@ def eval_maps(sc, nec_db, looks, cond, est_kw=None, rng_mode="v2", grid=None, es
     look_ll = [] if keep_looks else None
     gx = xp.asarray(grid)
     for li, look in enumerate(est_looks or looks):
-        key, yoff, _ = look_parts(look)
+        key, yoff, disp = look_parts(look)
+        if not use_disp:
+            disp = None
         pk = (key, sc.band)
         if pk not in pats_x:
             pats_x[pk] = PatX(nec_db[pk], sc.fc)
@@ -550,7 +616,8 @@ def eval_maps(sc, nec_db, looks, cond, est_kw=None, rng_mode="v2", grid=None, es
         for i in range(n):
             if sc.pair_mask is not None and not sc.pair_mask[:, i].any():
                 continue
-            est = Est(gx, pos_est[i], dims_est, pats_x[pk], sc.yaw[i] + np.radians(yoff) + head_est[i], df, **est_kw)
+            yaw_t = sc.yaw[i] + np.radians(yoff) + head_est[i]
+            est = Est(gx, look_centre(pos_est[i], yaw_t, disp), dims_est, pats_x[pk], yaw_t, df, **est_kw)
             if sc.pair_mask is None:
                 ci, X = None, xp.asarray(Xs[li][:, i])
             else:
@@ -577,6 +644,7 @@ def refine(sc, nec_db, looks, cond, est_kw, res, spots, centers, half=0.30, step
     """Second pass on a fine local grid round each camera's centre point (n_cam, 3) for the spots of one group: the
     same observations, the same estimator, summed over the group's spots and looks.  Returns refined points."""
     pats_x = {} if pats_x is None else pats_x
+    est_kw, use_disp = est_options(est_kw)
     batch_bytes = batch_bytes or GPU_MEM
     Xs, _, df = res["X"]
     dims_est, pos_est, head_est = res["dims_est"], res["pos_est"], res["head_est"]
@@ -591,17 +659,20 @@ def refine(sc, nec_db, looks, cond, est_kw, res, spots, centers, half=0.30, step
     flat = np.clip(pts, lo, hi).reshape(-1, 3)
     tot = xp.zeros((nc, P), dtype=xp.float32)
     for li, look in enumerate(est_looks or looks):
-        key, yoff, _ = look_parts(look)
+        key, yoff, disp = look_parts(look)
+        if not use_disp:
+            disp = None
         pk = (key, sc.band)
         if pk not in pats_x:
             pats_x[pk] = PatX(nec_db[pk], sc.fc)
         for i in spots:
+            yaw_t = sc.yaw[i] + np.radians(yoff) + head_est[i]
             # one estimator for a block of cameras' local grids; each camera is scored on its own block only
             cb = max(1, int(batch_bytes / (P * 40 * 60 * 8.0)))
             for c0 in range(0, nc, cb):
                 c1 = min(nc, c0 + cb)
-                est = Est(xp.asarray(flat[c0 * P:c1 * P]), pos_est[i], dims_est, pats_x[pk],
-                          sc.yaw[i] + np.radians(yoff) + head_est[i], df, **est_kw)
+                est = Est(xp.asarray(flat[c0 * P:c1 * P]), look_centre(pos_est[i], yaw_t, disp), dims_est, pats_x[pk],
+                          yaw_t, df, **est_kw)
                 X = xp.asarray(Xs[li][c0:c1, i])
                 for r in range(c1 - c0):
                     # score only this camera's block: slice the precomputed operators
@@ -620,6 +691,7 @@ def refine_tot(sc, nec_db, looks, cond, est_kw, res, spots, centers, half=0.25, 
     scenes (hand-placed spots + 'move closer' spots) can be added because all use the same points.
     Returns (tot (n_cam, P) numpy, pts (n_cam, P, 3), inside (n_cam, P))."""
     pats_x = {} if pats_x is None else pats_x
+    est_kw, use_disp = est_options(est_kw)
     Xs, _, df = res["X"]
     dims_est, pos_est, head_est = res["dims_est"], res["pos_est"], res["head_est"]
     ax = np.arange(-half, half + 1e-9, step)
@@ -632,23 +704,26 @@ def refine_tot(sc, nec_db, looks, cond, est_kw, res, spots, centers, half=0.25, 
     flat = np.clip(pts, lo, hi)
     tot = np.zeros((nc, P), dtype=np.float64)
     for li, look in enumerate(est_looks or looks):
-        key, yoff, _ = look_parts(look)
+        key, yoff, disp = look_parts(look)
+        if not use_disp:
+            disp = None
         pk = (key, sc.band)
         if pk not in pats_x:
             pats_x[pk] = PatX(nec_db[pk], sc.fc)
         if isinstance(spots, str):                      # pair scene: camera r was measured from its own spot r only
             for r in range(nc):
-                est = Est(xp.asarray(flat[r]), pos_est[r], dims_est, pats_x[pk],
-                          sc.yaw[r] + np.radians(yoff) + head_est[r], df, **est_kw)
+                yaw_t = sc.yaw[r] + np.radians(yoff) + head_est[r]
+                est = Est(xp.asarray(flat[r]), look_centre(pos_est[r], yaw_t, disp), dims_est, pats_x[pk], yaw_t, df, **est_kw)
                 tot[r] += to_np(est.ll(xp.asarray(Xs[li][r:r + 1, r])))[0]
                 del est
             continue
         cb = max(1, int(GPU_MEM / (P * 40 * 60 * 8.0)))  # one estimator for a block of cameras' local grids
         for i in spots:
+            yaw_t = sc.yaw[i] + np.radians(yoff) + head_est[i]
             for c0 in range(0, nc, cb):
                 c1 = min(nc, c0 + cb)
-                est = Est(xp.asarray(flat[c0:c1].reshape(-1, 3)), pos_est[i], dims_est, pats_x[pk],
-                          sc.yaw[i] + np.radians(yoff) + head_est[i], df, **est_kw)
+                est = Est(xp.asarray(flat[c0:c1].reshape(-1, 3)), look_centre(pos_est[i], yaw_t, disp), dims_est, pats_x[pk],
+                          yaw_t, df, **est_kw)
                 X = xp.asarray(Xs[li][c0:c1, i])
                 for r in range(c1 - c0):
                     tot[c0 + r] += to_np(_ll_block(est, X[r:r + 1], r * P, (r + 1) * P))[0]

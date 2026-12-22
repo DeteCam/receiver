@@ -111,14 +111,14 @@ def sections(M):
     zb = M.FLOOR + 10.0                                         # board underside (the board lies upside down)
     ex = tlo[0] + 0.0                                           # 39.85: the short edge at the EN / VM end (trimmer)
     ey0, ey1 = 58.4, 73.6                                       # long edges: motor row (y 59.65) / logic row
-    fy0, fy1 = P.TMC_LUG[1] - P.TMC_FINGER_HALF, P.TMC_LUG[1] + P.TMC_FINGER_HALF
+    sy1 = P.TMC_SINGLE[1][1]                                    # 12-23: the far one of the two single pins (chip side)
     px = M.tmc_pin("1B")[0]
     cards.append(C("tmc", "TMC2209 (뒤집어 가변저항 쪽)", ["tmc", "tmc_pins"], [
         D((ex, ey0, zb), (ex + 6.0, ey0, zb), "① 6 안", off=(0, -5.0, 0)),
-        D((thi[0], fy0, zb), (thi[0], fy1, zb), "② 띠 7.4 ~ 10.9", off=(5.0, 0, 0)),
+        D((thi[0], 59.65, zb), (thi[0], sy1, zb), "② 7.6 · 10.2", off=(5.0, 0, 0)),
         D((px, 59.65, zb), (px, 59.65, zb - 2.5), "③ 2.5까지", off=(0, -5.0, 0))],
         ["① 가변저항이 짧은 변에서 6 mm 안(아니면 두 살 사이 5.6 mm 틈)",
-         "② 칩 쪽 낱개 핀이 누름쇠 띠(모터 줄 쪽 긴 변에서 7.4 ~ 10.9 mm) 밖",
+         "② 칩 쪽 낱개 핀 두 개: 모터 핀 줄에서 7.6 · 10.2 mm(누름쇠의 홈으로 지남)",
          "③ 핀의 공장 납땜 자국 2.5 mm까지"],
         "03판 받침 틀(살 두 줄)과 누름쇠(H20). 방열판은 쓰지 않는다", "살 · 누름쇠 자리를 옮겨 03판을 다시 만든다",
         ctx=["H20_tmc_finger"], frame=["tmc"], az=235.0, el=-32.0))

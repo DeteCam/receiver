@@ -40,7 +40,7 @@ F = P.FLOOR
 BOUGHT = {
     # ---- base (does not nod)
     "worm gearbox 5840": ("base", 190.0, (0.0, P.GB_PLANE + 15.4, (P.GB_TOP + P.GB_BOT) / 2.0), (20, 15.4, 29), "estimate: set 0.50-0.60 kg (sellers), 48 mm NEMA17 about 0.38 kg"),
-    "NEMA17 48 mm": ("base", 380.0, (0.0, P.GB_PLANE + 15.4, (P.GB_BOT + P.MOTOR_BOT) / 2.0), (21, 21, 24), "estimate: 17HS19 class 0.35-0.40 kg"),
+    "NEMA17 48 mm": ("base", 380.0, (0.0, P.MOTOR_Y, (P.GB_BOT + P.MOTOR_BOT) / 2.0), (21, 21, 24), "estimate: 17HS19 class 0.35-0.40 kg"),
     "power bank 20,000 mAh": ("base", 350.0, (0.0, P.BANK_Y0 + P.BANK[1] / 2.0, P.PL_Z0 + P.PL_FLOOR + 1.0 + P.BANK[2] / 2.0), (35, 54.5, 14), "estimate 300-400 g (seller page has no weight in text)"),
     "PD trigger, switch, WAGO E, P1 cable, base wires": ("base", 45.0, (50.0, 20.0, P.PL_Z0 + 15.0), (10, 60, 8), "estimate"),
     "rubber feet x4": ("base", 12.0, (0.0, 22.0, P.PL_Z0 - 5.0), (45, 106, 5), "estimate"),
@@ -52,7 +52,7 @@ BOUGHT = {
     "SP16T board": ("head", 60.0, ((P.SP_X[0] + P.SP_X[1]) / 2.0, 0.0, P.SP_Z0 + 1.0), (30, 50, 3), "estimate from the board size and 17 SMA jacks"),
     "17 SMA - U.FL adapters": ("head", 50.0, (-14.0, 0.0, P.SP_ZM), (35, 60, 4), "2.94 g each (comparable brand data sheet)"),
     "2 attenuators + 4 RG316 jumpers": ("head", 51.0, (0.0, 0.0, -108.0), (45, 55, 10), "4.3 g each, jumpers about 16 g/m + plugs: estimate"),
-    "2 Wilkinson boards": ("head", 26.0, (-2.0, -1.0, P.SPLIT_Z), (33, 52, 4), "estimate"),
+    "2 Wilkinson boards": ("head", 26.0, (-2.0, -1.0, P.SPLIT_MID), (33, 52, 4), "estimate"),
     "pigtails, Pico H, TMC2209, ADXL345": ("head", 20.0, (30.0, 30.0, F + 9.0), (40, 45, 6), "estimate (Pico 5-6 g, GY-291 1.5 g)"),
     "5 V buck (potted)": ("head", 45.0, (P.BUCK_C[0], P.BUCK_C[1], F + P.BUCK_PAD + 9.0), (23, 16, 9), "estimate (a comparable 5 V 5 A sealed buck: about 50 g)"),
     "4 WAGO 221-415": ("head", 16.2, (-13.0, 2.0, F + 4.2), (48, 22, 4.2), "4.05 g each (WAGO data sheet)"),
@@ -181,7 +181,7 @@ def axis_loads(its, mu=0.35):
     md = sum(i[2] for i in drive) / 1000.0
     yd = sum(i[2] * i[3][1] for i in drive) / (md * 1000.0)
     y_l = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
-    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH) / 2.0
+    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - P.GB_HUB - 0.2 - P.SHAFT_BRG_CH) / 2.0
     w_h, w_d = mh * G0, md * G0
     f_r = (w_h * (ch[1] - y_l) + w_d * (yd - y_l)) / (y_r - y_l)
     f_l = w_h + w_d - f_r
@@ -219,7 +219,7 @@ def friction(its, deg, f_p=PLUNGER_F, mu=0.35, **kw):
     f_l, f_r, _ = axis_loads(its, mu)
     t = spring_force(deg, **kw)
     y_l = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
-    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH) / 2.0
+    y_r = (P.TOWER_R_Y0 + P.GB_PLANE - P.GB_HUB - 0.2 - P.SHAFT_BRG_CH) / 2.0
     t_r = t * (P.CORD_Y - y_l) / (y_r - y_l)
     t_l = t - t_r
     n_v = (f_l + t_l + f_p) / (2.0 * math.cos(math.radians(P.V_HALF)))

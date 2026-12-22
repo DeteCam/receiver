@@ -1,0 +1,3 @@
+(sym_lib_table
+  (lib (name "detecam_modules")(type "KiCad")(uri "${KIPRJMOD}/detecam_modules.kicad_sym")(options "")(descr "DeteCam receiver module symbols"))
+)

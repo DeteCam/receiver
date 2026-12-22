@@ -1,0 +1,18 @@
+* TMC2209 EN pin before the Pico firmware runs: 20 kohm pull-up to VIO on the MKS board (R2), RP2040 GP11 reset pull-down
+* 50..80 kohm (estimate). Calculated, not measured. Run:  ngspice -b en_pin_levels.cir
+Vio vio 0 3.3
+Rpu vio en 20k
+Rpd en  0  50k
+.control
+foreach r 50k 65k 80k
+  alter Rpd $r
+  op
+  echo "pull-down $r :"
+  print v(en)
+end
+alter Vio 0
+op
+echo "Pico off (VIO = 0 V):"
+print v(en)
+.endc
+.end

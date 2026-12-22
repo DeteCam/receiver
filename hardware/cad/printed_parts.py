@@ -79,9 +79,12 @@ RAIL_TOP = UP_Z0            # rail shoulder on the upper plate (12-19: was 0.2 m
 CPIN_Z = -24.0              # centre-fin cross pin (plastic M3 x 20) through the column, under the film (film ends -17.5)
 CFIN_TAIL = -28.0
 # splitters (parts list 3 and 4: 65 x 36 mm board, 3 SMA, seller picture) slide into guides under the lid
-SPLIT_L, SPLIT_W, SPLIT_T, SPLIT_G = 65.0, 36.0, 1.6, 1.1   # SPLIT_G: half height of the guide groove
-SPLIT_Z = -101.6            # board mid plane (SMA bodies about +-4.3). 12-15 (GC-12): was -101.5; the guide groove now ends on
+# 12-23: the board is thin. Two photos of the seller, each with the 65 x 36 mm outline as the scale, give 0.62 .. 0.68 mm
+# (the drawing has no thickness; 1.6 mm was an assumption). The groove keeps its 2.2 mm; the pillars SPLIT_PIL hold the board
+SPLIT_L, SPLIT_W, SPLIT_T, SPLIT_G = 65.0, 36.0, 0.65, 1.1  # SPLIT_G: half height of the guide groove
+SPLIT_Z = -101.6            # middle of the groove. 12-15 (GC-12): was -101.5; the guide groove now ends on
                             # 0.2 mm layers of the upside-down lid (print z 11.6 and 13.8)
+SPLIT_MID = SPLIT_Z - SPLIT_G + SPLIT_T / 2.0   # -102.375: board mid plane = axis of its SMA jacks (it lies on the jaw)
 SPLIT_Y = ((14.5, 50.5), (-52.5, -16.5))     # W1 (reference splitter), W2 (combiner)
 SPLIT_X = (-32.5, 32.5)
 # 12-03 fit re-check: the second 6 dB attenuator goes back onto the W2 sum port (with the right-angle plug of J4), and W2
@@ -106,9 +109,16 @@ SP_Y = 50.0
 # plugs on the header keep 3.4 mm to the lid (was 4.9; 3 mm are needed to bend the wires).
 SP_Z0 = -113.4                                  # board underside
 SP_ZM = SP_Z0 + 0.8                             # board mid plane = axis of the SMA jacks
-SP_PORTS_B = tuple(-39.2 + 11.2 * k for k in range(8))          # y of the 8 back-edge ports
-SP_PORTS_S = tuple(SP_X[0] + d for d in (13.0, 24.5, 35.0, 45.5))   # x of the 4 ports on each short edge
+# 12-23: read again on the seller's photo taken straight from above (60 x 100 mm board as the scale, about +-0.4 mm):
+# 10.5 mm between the back-edge ports (was 11.2), the short-edge ports 14.8 / 25.2 / 35.6 / 46.0 mm from the back edge (was
+# 13.0 / 24.5 / 35.0 / 45.5), the header 16.3 mm. The +5 V XH socket sits on the common-port edge, 18 mm from the short edge
+# of RF1..RF4 (y -50, the side of the hollow trunnion), and takes its plug from the side. The opening of the shelf for the
+# adapter nuts keeps its size (SH_NUTS): it covers the new places
+SP_PORTS_B = tuple(-36.75 + 10.5 * k for k in range(8))         # y of the 8 back-edge ports
+SP_PORTS_S = tuple(SP_X[0] + d for d in (14.8, 25.2, 35.6, 46.0))   # x of the 4 ports on each short edge
 SP_HDR_X = SP_X[0] + 16.0                       # x of the control header centre
+SP_PWR_Y = -31.8                                # y of the +5 V socket on the common-port edge
+SH_NUTS = (SP_X[0] + 7.5, SP_X[0] + 50.5)       # x range of the shelf openings under the nuts of the short edges
 SH_Z0, SH_Z1 = -118.0, -116.0                   # shelf plate (2.6 mm under the board)
 SH_X = (-40.0, 27.0)                            # shelf plate x range (lips at the -x end, screws near the +x end)
 CLIP_GAP = 0.2                                  # 12-15 (MECH-03): underside of the clips' snap edge over the board top (was 0.05)
@@ -125,11 +135,21 @@ RA_AT = 26.6                                    # centre of the right-angle plug
 WALL_T, LID_T = 2.5, 3.0
 Z_RIM = Z_TOP - LID_T                       # -91.9 top of the tray walls
 FLOOR = Z_BOT + WALL_T                      # -142.65 inside floor of the box
-# right drive: 5840 worm gearbox (seller drawing WL5840: 58 x 40 x 30.8 body, 35.8 over the bosses, D8 x 15 output
-# 20.2 mm from the far end) over a NEMA17 (42 x 42 x 48); output shaft on the pivot axis
-GB_PLANE = 94.5                             # y of the gearbox mounting plane (pads / shaft boss) = face of the wall
+# right drive: 5840 worm gearbox over a NEMA17 (42 x 42 x 48); output shaft on the pivot axis
+# 12-23: numbers from the maker's drawing on the page of the bought item ("Wl5840 single axis size", AliExpress
+# 1005008325671689, read 12-23): body 58 x 40 x 26.8; six flat bosses (7.8 mm, four of them with the M6 holes) stand
+# 2.0 mm over each body face (30.8 over them); a round boss on the output axis (18.5 mm) stands 2.5 mm over the flat
+# bosses (35.8); the D8 x 15 shaft is counted from the round boss, 20.2 mm from the far end; the worm (= motor) axis is
+# 9.15 mm from the far body face. Until then the wall had a square relief that ended 3 mm below the top of the round
+# boss, so the gearbox would have stood 2.5 mm off its seat, and the shaft was drawn 2.5 mm longer than it is. The
+# whole drive is now 2.5 mm further out (+y): the shaft ends where the hub H4 always expected it (y 79.5).
+GB_PLANE = 97.0                             # y of the wall face that the flat bosses of the gearbox rest on
+GB_PAD, GB_BODY, GB_HUB = 2.0, 26.8, 2.5    # flat bosses over the body face, body thickness, round boss over the flat ones
+GB_HUB_R, GB_HUB_SEAT = 9.25, 10.2          # round boss: radius on the drawing; radius of its round recess in the wall
+GB_SHAFT_END = GB_PLANE - GB_HUB - 15.0     # 79.5: free end of the output shaft, in the bore of the hub H4
 GB_TOP, GB_BOT = ZP + 20.2, ZP - 37.8       # -96.825, -154.825
 MOTOR_BOT = GB_BOT - 48.0                   # -202.825
+MOTOR_Y = GB_PLANE + GB_PAD + GB_BODY - 9.15    # 116.65: motor axis
 HUB_FACE = 88.5                             # outer face of the right hub (1 mm from the tower wall at 89.5)
 TOWER_R_Y0, TOWER_R_Y1 = 89.3, 141.0        # right tower, wall side .. open side (closed by the cover). 12-19: 89.5 -> 89.3,
                                             # the hub face now stands 0.8 mm from the wall (gap gauge T1, ball plungers 0.2 mm in)
@@ -170,6 +190,15 @@ GRIP_C = 6.0                                # 12-02 exterior: 45 deg chamfer alo
 FOOT_HOLE, FOOT_SEAT_R, FOOT_SEAT_D = 1.7, 9.3, 0.0   # 12-03: no recess (its ring ceiling printed as a 7.6 mm cantilever)
 FEET = ((-64.0, -84.0), (64.0, -84.0), (-64.0, 133.0), (64.0, 133.0))   # 12-12: as far out as the flat bottom allows
 FLARE_R = 14.0                              # 12-02 exterior: concave flare where the towers meet the deck
+# 12-23: room for the motor plug. On every photo of the bought set (three views) the connector of the motor looks to
+# the side: with the shaft toward the head and the motor down, it looks to the back (-x), where the cavity left 1.85 mm.
+# Measured on a photo with the drawing as the scale: the socket stands about 6 mm and the plug about 8.4 mm over the motor
+# side, 2 to 9 mm over the rear end (the size of a JST PH 6-pin). The foot of the right tower is now a bell with a pocket
+# on both sides (the front one is for a motor mounted the other way round), open to the tray through the deck and to +y,
+# so that the set slides in with its plug on. S-curve from the tower wall to the skirt; 45 deg roof inside.
+PLUG_X, PLUG_Y0 = 37.0, 101.0               # pocket: outer end (|x|), inner end (y); 14 mm beside the motor plug side
+PLUG_Z = -192.0                             # height of the pocket at its outer wall (the roof rises 45 deg from there)
+BELL_X, BELL_Z = 39.4, (-191.0, -166.0)     # outside of the bell: half width of the skirt, z of its S-curve (foot, top)
 # 12-02 power switch (user request): KCD1-type 2-pin rocker (bezel 21 x 15 mm) on the front face of the tray at the right
 # end. Cut-out for a 2.0-3.0 mm panel: 19.6 x 13.0 mm (Wuerth WS-RSTV 21 x 15 drawing: 19.4-19.8 for 2-3 mm panels).
 LID_SX, LID_SY, LID_BOSS_R = 61.5, 72.75, 4.5   # 12-02: lid screws 3.5 mm from both inner walls
@@ -195,11 +224,12 @@ TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tow
 # nod axis (8.2 mm round, 45 deg pointed top so that it prints without a bridge, 0.4 mm entry chamfer on the gearbox
 # side), and two crush ribs on each side wall of the pocket hold the body without a gap (0.15 mm into the 40 mm body).
 SHAFT_BRG_R = 4.1                           # right bearing in the tower wall: D8 shaft, 0.1 mm gap on the radius
-SHAFT_BRG_CH = 0.4                          # entry chamfer on the gearbox side (the bearing is y 89.3..91.4, 2.1 mm long)
+SHAFT_BRG_CH = 0.4                          # entry chamfer on the gearbox side (12-23: the bearing is y 89.3..93.9, 4.6 mm long)
 GB_RIB_Z = (ZP + 14.0, ZP - 30.0)           # heights of the crush ribs on the pocket side walls (two per wall)
 GB_RIB_H = 0.4                              # rib height: tip at x +-19.85, 0.15 mm into the body (58 x 40 x 30.8)
 GB_RIB_FLAT = 0.6                           # flat top of a rib (3 layers of 0.2 mm touch the body, 45 deg flanks)
-GB_RIB_Y = (97.0, 124.0, 128.0)             # full height from the 1st to the 2nd value, lead-in to the 3rd (insertion side)
+GB_RIB_Y = (97.0, 124.0, 128.0)             # full height from the 1st to the 2nd value, lead-in to the 3rd (insertion side);
+                                            # the body itself is y 99.0..125.8
 HUB_S2B_DEG = 345.0                         # second set screw S2b in the hub (0 = +x, 90 = up): front, a little low
 # 12-19 evening (user request: nothing may rattle when the receiver is shaken by hand with every screw tight, or when the
 # motor runs; only parts that are sold as they are, no torsion spring). The worm gearbox has 0.5-2 deg of backlash, and
@@ -243,10 +273,11 @@ PEG_LEAD = 1.5      # ... tapering to PEG_D at the tip over this length, so that
 SLOT_RIB = 0.2      # fin slots: two ribs on the tab-side face reach 0.2 mm into the 0.15 mm gap (0.05 mm press)
 COL_RIB = 0.25      # column holes of the lid (r 6.15) and the centre strip (r 8.15): 3 ribs reach 0.25 mm in (0.1 mm press)
 SOF_TRI = 1.15      # soffit pin holes: triangles with this inradius for the r 1.2 pins (0.05 mm press on 3 faces)
-SPLIT_RIDGE = 0.8   # splitter grooves: 2 crush ridges per rail hang 0.8 mm (4 layers) from the groove roof. The groove is
-                    # 2.2 mm for a 1.6 mm board, so they press 0.2 mm (0.04..0.36 for a 1.44..1.76 mm board) and the board
-                    # edge shaves them to its own thickness when it slides in (12-19 night: 0.4 mm left a 0.2 mm gap)
-SPLIT_RIDGE_L = 3.0  # ... flat length of each ridge along x (45 deg ends); short, so that the board still slides in by hand
+SPLIT_GAP = 0.4     # splitter grooves (12-23, before: ridges on the groove roof for a 1.6 mm board): two pillars per rail stand on the
+                    # inner face of the rail and end 0.4 mm (2 layers) over the plane of the jaw, just beside the jaw. They
+                    # press a 0.65 mm board by 0.25 mm (0.15..0.4 for 0.55..0.8 mm); its edge shaves them to its own
+                    # thickness when it slides in. A thicker board needs their tips cut back with a knife
+SPLIT_PIL = (3.0, 1.05, 1.9)    # ... flat length of a tip along x (45 deg ends), y range from the board edge (the jaw ends at 1.0)
 BANK_LEAF = (12.0, 28.0, 0.8)    # bank frame B6: 4 leaves in its top: width, root to post centre, nominal press on the bank
 BANK_LEAF_X = 20.0               # ... x of the leaf centre lines (on the flat top of the bank, clear of its rounded edges)
 DECK_POCKET = 1.5                # pockets in the deck underside over the leaf ends (room for the leaves to bend up)
@@ -610,32 +641,49 @@ TMC_RIBS = ((-4.0, -2.8), (2.8, 4.0))       # 12-16: x of the two ribs under the
 TMC_RIB_HALF = 4.6                          # 12-16: the ribs touch the board within this of the seat centre in y (pin rows at 6.35)
 TMC_LUG = (30.5, 67.5)                      # x0 of the lug, y of the hold-down finger (12-16: 1.5 mm toward the EN row,
                                             # away from the extra pin at the VM corner)
-TMC_FINGER_HALF = 1.75                      # 12-16: half width of the finger over the board (was 2.0)
+# 12-23, read on two straight photos of the bought MKS TMC2209 V2.0 (its 2.54 mm pin grid as the scale): the board is about
+# 19.7 x 14.9 mm, the trimmer reaches 3.4 mm in from the short edge, and two single pins stand on the chip side in the
+# column of VM and EN, three and four steps from the motor row
+TMC_SINGLE = ((41.11, 67.27), (41.11, 69.81))
+TMC_SPACER_TOP = 14.1                       # top of the pin spacers over the floor: ribs 10.0 + board 1.6 + spacer 2.5
 SHELF_SCREWS = ((24.4, -72.0), (24.4, 69.5))   # where the lid pillars press on the shelf (12-02: shelf screws N7, no longer used)
 
 
 def tmc_finger():
-    """H20: hold-down finger for the TMC2209 (12-02 night, no tape). Lies in the lug channel and touches the board only
-    on its two short-edge strips between the pin rows (raised 2 mm over the chip); one plastic M3 x 10 into the lug nut."""
+    """H20: clamp of the TMC2209 on the lug beside its seat; one plastic M3 x 10 into the lug nut.
+    12-23: the photos of the bought driver (MKS TMC2209 V2.0) show two single pins with their spacer at the VM/EN edge, where
+    the old finger came down, and small capacitors all along the DIR edge, where its end pressed. The clamp now rests on the
+    plastic spacers of the pins only: on the spacer of the two single pins (they stand in a notch) and on the inner 0.6 mm of
+    the EN row beside the free pins MS1 .. NC. It leaves the plugs, the chip and the capacitors alone. A heel at the far end
+    and 0.6 mm of air under the screw let it follow a board of 1.2 .. 2.0 mm (1.6 mm by design)."""
     lx0, ly = TMC_LUG
-    z0 = FLOOR + 10.6
-    zt = FLOOR + 11.6                               # top of the PCB in its seat
-    x0, x1 = TMC_SEAT[0], TMC_SEAT[1]
-    hw = TMC_FINGER_HALF
-    s = U(B(lx0, x0 - 1.5, ly - 3.0, ly + 3.0, z0, z0 + 4.0),
-          B(x0 - 1.5 - 0.01, x1 - 1.0, ly - hw, ly + hw, zt, zt + 3.0))
-    s = D(s, B(x0 + 2.5, x1 - 3.0, ly - hw - 0.1, ly + hw + 0.1, zt - 0.1, zt + 2.0),        # relief over the chip
-          C(1.7, (lx0 + 3.5, ly, z0 - 0.1), (lx0 + 3.5, ly, z0 + 4.1)))
-    return s
+    xs = lx0 + 3.5                                  # the screw
+    z0 = FLOOR + 10.6                               # floor of the lug channel
+    zc, zt = FLOOR + TMC_SPACER_TOP, FLOOR + TMC_SPACER_TOP + 2.5
+    zh = FLOOR + 14.6                               # under the screw head (as deep as before, so the screw fills the nut)
+    x1 = TMC_SEAT[0] - 1.5
+    (px, pa), (_, pb) = TMC_SINGLE
+    en = pb + 2.54                                  # y of the EN row
+    s = U(B(lx0, lx0 + 1.2, ly - 3.0, ly + 3.0, z0, zc),                                     # heel
+          B(lx0, x1, ly - 3.0, ly + 3.0, z0 + 0.6, zc),                                      # in the channel
+          B(lx0 - 0.6, x1 + 0.3, ly - 4.5, ly + 4.5, FLOOR + 12.2, zt),                      # over the lug
+          XY([(x1, pa - 4.8), (47.0, pa - 4.8), (47.0, pa - 0.7), (49.0, en - 3.75), (px + 13.54, en - 3.75),
+              (px + 13.54, en - 0.65), (px + 1.54, en - 0.65), (px + 1.54, en - 1.7), (x1, en - 1.7)], zc, zt))
+    head = C(3.2, (xs, ly, zh), (xs, ly, zt + 0.1))
+    # printed on its flat top, the head recess closes over two layers bridged crosswise before the round hole starts
+    slot = C(3.2, (xs, ly, zh - 0.2), (xs, ly, zh + 0.1)).intersect(B(xs - 1.7, xs + 1.7, ly - 4.0, ly + 4.0, zh - 0.3, zh + 0.2))
+    return D(s, B(px - 0.65, px + 0.65, pa - 0.65, en, zc - 0.1, zt + 0.1),                  # notch for the two single pins
+             C(1.7, (xs, ly, z0 - 0.1), (xs, ly, zt + 0.1)), head, slot,
+             B(xs - 1.7, xs + 1.7, ly - 1.7, ly + 1.7, zh - 0.4, zh))
 
 
 def box_lid(press=True):
     """H2: lid; carries the column, the two rails, the three posts and the bundle hole.
     12-02 night: post feet held by plastic flat-head screws from under the lid (countersunk, nothing hangs down), rail
     tenons, and two pairs of guides underneath that take the Wilkinson splitters (slid in from the front before the lid
-    goes on). 12-19 night: two crush ridges per rail (SPLIT_RIDGE) press each board onto the jaw of its groove; the
-    0.45 mm bump at the open end is gone (it only makes the board lift at its end; press=False keeps it for the clearance
-    sweeps)."""
+    goes on). 12-19 night: two crush points per rail press each board onto the jaw of its groove; the 0.45 mm bump at
+    the open end is gone (it only makes the board lift at its end; press=False keeps it for the clearance sweeps).
+    12-23: they are pillars beside the jaw (SPLIT_GAP), because the board turned out to be 0.65 mm thin."""
     s = B(-BX, BX, -BY, BY, Z_RIM, Z_TOP, rz=6.0, rtop=2.0)        # 12-02 exterior: top edge R2
     add, cut = [], [C(6.15, (0, 0, Z_RIM - 1), (0, 0, Z_TOP + 1))]               # column tenon
     for y0, y1 in RAILS:
@@ -675,20 +723,21 @@ def box_lid(press=True):
             rail = D(rail, B(sx0 - st, sx1 + 1.6, g0, g1, SPLIT_Z - SPLIT_G, SPLIT_Z + SPLIT_G))
             rail = U(rail, YZ([(web - sgn * 0.01, zj - 0.01), (web + sgn * fl, zj - 0.01), (web + sgn * fl, zj),
                                (web, zj + fl), (web - sgn * 0.01, zj + fl)], sx0 - st, sx1 + 1.5))
-            if not press:                                                        # 12-19: the crush ridges hold the board; the
+            if not press:                                                        # 12-19: the crush points hold the board; the
                 rail = U(rail, B(sx1 + 0.45, sx1 + 1.5, g0 - 0.01, g1 + 0.01, SPLIT_Z - SPLIT_G - 0.01,   # end bump would
                                  SPLIT_Z - SPLIT_G + 0.45))                      # make the board lift 0.45 mm at its end
             add.append(rail)
-            if press:
-                # 12-19: two ridges on the groove roof (the face nearer the lid) hang SPLIT_RIDGE (4 layers, on the grid)
-                # and press the board 0.2 mm onto the jaw; on the open side of the groove, so they reach the board edge
-                # wherever it lies in its 0.9 mm side play; 45 deg ends, the board slides in along x
-                zr0, zr1 = SPLIT_Z + SPLIT_G - SPLIT_RIDGE, SPLIT_Z + SPLIT_G + 0.01
-                ya_, yb_ = (ya + 0.5, ya + 1.1) if sgn > 0 else (yb - 1.1, yb - 0.5)
-                hl = SPLIT_RIDGE_L / 2.0
-                for xc in (sx0 + 12.0, sx1 - 12.0):
-                    ridges.append(XZ([(xc - hl - SPLIT_RIDGE, zr1), (xc - hl, zr0), (xc + hl, zr0),
-                                      (xc + hl + SPLIT_RIDGE, zr1)], ya_, yb_))
+            # 12-23: two pillars on the inner face of the rail, from the lid down to SPLIT_GAP over the jaw plane (on the layer
+            # grid). They stand beside the jaw, not over it, so in the upside-down print nothing hangs over their tips; they
+            # reach the board wherever it lies in its 0.9 mm side play; 45 deg ends, the board slides in along x
+            zt_, zr1 = zj + (SPLIT_GAP if press else SPLIT_T + 0.01), SPLIT_Z + SPLIT_G
+            fl_, o0, o1 = SPLIT_PIL
+            ye, hl, hw = (ya if sgn > 0 else yb), fl_ / 2.0, fl_ / 2.0 + zr1 - zt_
+            ya_, yb_ = sorted((ye + sgn * o0, ye + sgn * o1))
+            yc_, yd_ = sorted((ye + sgn * 0.9, ye + sgn * o1))
+            for xc in (sx0 + 12.0, sx1 - 12.0):
+                ridges += [XZ([(xc - hw, zr1 + 0.01), (xc - hl, zt_), (xc + hl, zt_), (xc + hw, zr1 + 0.01)], ya_, yb_),
+                           B(xc - hw, xc + hw, yc_, yd_, zr1, Z_RIM + 0.01)]
     # 12-03: two pillars hold the SP16T shelf down at its screw points (12-19: 0.1 mm over the plate, on the layer grid;
     # spring tongues of the shelf press up on them)
     for (x, y) in SHELF_SCREWS:
@@ -717,10 +766,11 @@ def sp16t_bridge(press=True):
            B(SH_X[0] - 1, xb0 + 0.5, -45.0, 45.0, z0 - 1, z1 + 1),               # behind the back edge (8 jacks)
            B(xb1 - 0.5, SH_X[1] + 1, -5.0, 5.0, z0 - 1, z1 + 1),                  # under the common jack
            B(-9.5, 9.5, yl - 1.0, yl + 5.0, z0 - 1, z1 + 1),                      # wires at the trunnion
-           B(25.0, SH_X[1] + 1, -38.0, -17.0, z0 - 1, z1 + 1)]                    # RJ45 while the shelf is lowered
+           B(25.0, SH_X[1] + 1, -38.0, -17.0, z0 - 1, z1 + 1),                    # RJ45 while the shelf is lowered
+           B(25.4, SH_X[1] + 1, -55.0, -37.0, z0 - 1, z1 + 1)]                    # 12-23: USB-A too (x 29.7 in the maker's STEP)
     for sy in (-1, 1):                                                           # adapter nuts on the short edges
         ya, yb = sorted((sy * (SP_Y - 0.5), sy * (SP_Y + 16.0)))
-        cut.append(B(SP_PORTS_S[0] - 5.5, SP_PORTS_S[-1] + 5.0, ya, yb, z0 - 1, z1 + 1, rz=2.0))
+        cut.append(B(SH_NUTS[0], SH_NUTS[1], ya, yb, z0 - 1, z1 + 1, rz=2.0))
     if press:
         # 12-19: four spring tongues (slots 0.8 mm) with bumps on top: two at the +x end under the lid pillars (the old
         # N7 holes are gone), two at the -x end under the lips. A tongue deflects into a 0.6 mm pocket of the ledge or
@@ -1559,9 +1609,20 @@ def _left_fairing_pts():
     return pts
 
 
+def _bell_pts(z_foot):
+    """12-23: foot of the right tower and of its cover (x-z outline, both sides): a skirt at |x| = BELL_X from z_foot up to
+    BELL_Z[0], then an S-curve (vertical at both ends) in to the tower wall (|x| = 25) at BELL_Z[1]."""
+    side = [(BELL_X, z_foot)]
+    for i in range(0, 25):
+        t = i / 24.0
+        side.append((25.0 + (BELL_X - 25.0) * (1.0 + math.cos(math.pi * t)) / 2.0, BELL_Z[0] + (BELL_Z[1] - BELL_Z[0]) * t))
+    return side + [(-x, z) for (x, z) in reversed(side)]
+
+
 def deck_towers():
     """B2: deck (lid of the tray) with the right drive tower and the left trunnion tower.
-    12-02 exterior: round plan R18 with a 2 mm top edge, concave flares at the foot of both towers, smooth left fairing."""
+    12-02 exterior: round plan R18 with a 2 mm top edge, concave flares at the foot of both towers, smooth left fairing.
+    12-23: the foot of the right tower is a bell that holds the pockets of the motor plug."""
     deck = B(-PL_X, PL_X, PL_Y0, PL_Y1, DECK_Z0, DECK_Z1, rz=PLAN_R, rtop=2.0)
     # right tower: gearbox pocket open to +y (closed by B3), motor cavity below, wall with the shaft hole
     zt, rr = TOWER_R_TOP, 9.0                          # top of the tower, radius of its rounded top edges
@@ -1570,7 +1631,7 @@ def deck_towers():
            C(rr, (-25.0 + rr, TOWER_R_Y0, zt - rr), (-25.0 + rr, TOWER_R_Y1, zt - rr)),
            C(rr, (25.0 - rr, TOWER_R_Y0, zt - rr), (25.0 - rr, TOWER_R_Y1, zt - rr)),
            B(-25.0, 25.0, 82.0, TOWER_R_Y0 + 1.0, DECK_Z1 - 0.1, GB_BOT - 0.3),        # lower part to the head side
-           _flare(25.0, 1, 82.0, TOWER_R_Y1), _flare(-25.0, -1, 82.0, TOWER_R_Y1))
+           XZ(_bell_pts(DECK_Z1 - 0.1), 82.0, TOWER_R_Y1))
     # left tower: block up to the pivot (the cap B5 closes the bearing), smooth front fairing with the wire tunnel,
     # back flare
     arm = B(-22.0, 22.0, TOWER_L_Y0, TOWER_L_Y1, DECK_Z1 - 0.1, ZP)
@@ -1585,12 +1646,22 @@ def deck_towers():
     cut = []
     # gearbox pocket (58 x 40 profile + 0.3), relief for the bosses on its mounting face, shaft hole
     cut.append(B(-GB_POCKET_X, GB_POCKET_X, GB_PLANE, TOWER_R_Y1 + 1, GB_BOT - 0.3, GB_TOP + GB_ROOF_GAP))   # roof is a 40 mm bridge: room for sag
-    cut.append(B(-12.5, 12.5, GB_PLANE - 2.7, GB_PLANE + 0.1, ZP - 23.9, ZP + 6.3))
+    # 12-23: round recess for the round boss (0.2 mm deeper; its top is a 45 deg roof cut flat 1 mm over the circle, a 7 mm
+    # bridge), 0.6 mm less wall behind the two middle flat bosses (so that the four corner ones carry), 1 mm for the
+    # heads of the four screws of the gearbox lid
+    ys = GB_PLANE - GB_HUB - 0.2
+    th = GB_HUB_SEAT / math.sqrt(2.0)
+    cut.append(C(GB_HUB_SEAT, (0, ys, ZP), (0, GB_PLANE + 0.1, ZP)))
+    cut.append(XZ([(-th, ZP + th), (th, ZP + th), (2.0 * th - GB_HUB_SEAT - 1.0, ZP + GB_HUB_SEAT + 1.0),
+                   (GB_HUB_SEAT + 1.0 - 2.0 * th, ZP + GB_HUB_SEAT + 1.0)], ys, GB_PLANE + 0.1))
+    cut.append(B(-10.5, 10.5, GB_PLANE - 0.6, GB_PLANE + 0.1, ZP - 20.5, ZP - 5.0))
+    for (x, z) in ((-17.2, 17.3), (17.2, 17.3), (-17.2, -34.9), (17.2, -34.9)):
+        cut.append(C(3.6, (x, GB_PLANE - 1.0, ZP + z), (x, GB_PLANE + 0.1, ZP + z)))
     # 12-19: the output shaft rests in the wall (right bearing of the nod axis; it was a 10 mm hole that it hung in)
     tp = SHAFT_BRG_R / math.sqrt(2.0)
     cut.append(C(SHAFT_BRG_R, (0, TOWER_R_Y0 - 1, ZP), (0, GB_PLANE + 0.1, ZP)))
     cut.append(XZ([(-tp, ZP + tp), (0.0, ZP + 2.0 * tp), (tp, ZP + tp), (0.0, ZP)], TOWER_R_Y0 - 1, GB_PLANE + 0.1))
-    cut.append(K(SHAFT_BRG_R, SHAFT_BRG_R + SHAFT_BRG_CH + 0.01, (0, GB_PLANE - 2.7 - SHAFT_BRG_CH, ZP), (0, GB_PLANE - 2.69, ZP)))
+    cut.append(K(SHAFT_BRG_R, SHAFT_BRG_R + SHAFT_BRG_CH + 0.01, (0, ys - SHAFT_BRG_CH, ZP), (0, ys + 0.01, ZP)))
     # motor cavity (through the deck into the tray). 12-15 (GC-01): full width up to MOTOR_CAV_Z[0], then 45 deg in to
     # the pocket width beside the gearbox; full width up to MOTOR_CAV_Z[1] under the wall in front of the gearbox
     mz0, mz1 = MOTOR_CAV_Z
@@ -1598,6 +1669,14 @@ def deck_towers():
     cut.append(B(MOTOR_CAV[0], MOTOR_CAV[1], MOTOR_CAV[2], GB_PLANE, mz0 - 0.01, mz1))
     cut.append(XZ([(MOTOR_CAV[0], mz0 - 0.01), (MOTOR_CAV[1], mz0 - 0.01), (MOTOR_CAV[1], mz0), (GB_POCKET_X, mz1),
                    (-GB_POCKET_X, mz1), (MOTOR_CAV[0], mz0)], GB_PLANE - 0.01, TOWER_R_Y1 + 1))
+    # 12-23: the wall over the cavity starts as a 46 mm bridge. Its gearbox side stands 1 mm back there and comes out at
+    # 45 deg up to the lower flat bosses, so that the recesses of the two lower screw heads do not cut the first bridge lines
+    cut.append(YZ([(GB_PLANE - 1.0, mz1 - 0.1), (GB_PLANE + 0.1, mz1 - 0.1), (GB_PLANE + 0.1, mz1 + 2.3), (GB_PLANE - 1.0, mz1 + 1.2)],
+                  -GB_POCKET_X, GB_POCKET_X))
+    # 12-23: pockets for the motor plug beside the cavity, through the deck (the cable drops into the tray)
+    for sx in (-1, 1):
+        cut.append(XZ([(sx * 22.9, DECK_Z0 - 1), (sx * PLUG_X, DECK_Z0 - 1), (sx * PLUG_X, PLUG_Z), (sx * 22.9, PLUG_Z + PLUG_X - 22.9)],
+                      PLUG_Y0, TOWER_R_Y1 + 1))
     # cover screws into the tower walls (nuts from the inside of the pocket walls)
     for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):   # M3 self-tapping
         cut.append(C(1.4, (x, TOWER_R_Y1 - 10.0, z), (x, TOWER_R_Y1 + 0.1, z)))
@@ -1621,7 +1700,8 @@ def deck_towers():
     # horizontal run: its roof rises 45 deg toward the open face so that it prints without a long bridge (12-02)
     cut.append(YZ([(ya, rz0), (yb, rz0), (yb, rz1), (ya, rz1 + (yb - ya))], -TOWER_GROOVE_X, WIRE_RUN_X1))
     cut.append(B(WIRE_DROP_X[0], WIRE_DROP_X[1], ya, yb, DECK_Z0 - 1, rz1))
-    cut.append(B(-25.2, 25.2, TOWER_R_Y1 - 0.01, PL_Y1 + 1, DECK_Z0 - 1, DECK_Z1 + 1))   # room for the cover B3
+    cut.append(B(-PLUG_X, PLUG_X, TOWER_R_Y1 - 0.01, PL_Y1 + 1, DECK_Z0 - 1, DECK_Z1 + 1))   # room for the cover B3 (12-23: and
+                                                                                            # the way in for the motor plug)
     # deck screws (countersunk)
     for (x, y) in BOSS_PTS:
         cut.append(C(1.7, (x, y, DECK_Z0 - 1), (x, y, DECK_Z1 + 1)))
@@ -1693,8 +1773,9 @@ def tower_cap():
 
 def tower_cover():
     """B3: cover on the open side of the right tower and the motor opening of the tray.
-    12-02 exterior: same outline as the tower (round top R9, flares on the deck). 12-15 (GC-02): 0.4 mm taller with
-    the tower (TOWER_R_TOP)."""
+    12-02 exterior: same outline as the tower (round top R9). 12-15 (GC-02): 0.4 mm taller with the tower (TOWER_R_TOP).
+    12-23: the foot follows the bell of the tower; two tongues fill the gaps of the deck beside the tray opening, where
+    the motor plug slides in (they stand 0.15 mm over the end wall of the tray)."""
     zt, rr = TOWER_R_TOP, 9.0
     y0, y1 = TOWER_R_Y1, COVER_Y1
     zb = PL_Z0 + PL_FLOOR + 0.2
@@ -1702,7 +1783,8 @@ def tower_cover():
           B(-25.0 + rr, 25.0 - rr, y0, y1, zt - rr - 0.01, zt),
           C(rr, (-25.0 + rr, y0, zt - rr), (-25.0 + rr, y1, zt - rr)),
           C(rr, (25.0 - rr, y0, zt - rr), (25.0 - rr, y1, zt - rr)),
-          _flare(25.0, 1, y0, y1, z_base=DECK_Z1 + 0.15), _flare(-25.0, -1, y0, y1, z_base=DECK_Z1 + 0.15))   # sits on the deck
+          XZ(_bell_pts(DECK_Z1 + 0.15), y0, y1),                                 # stands on the deck
+          B(-PLUG_X + 0.2, PLUG_X - 0.2, y0, y1, DECK_Z0 + 0.15, DECK_Z1 + 0.2))
     cut = []
     for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):
         cut.append(C(1.7, (x, TOWER_R_Y1 - 0.1, z), (x, COVER_Y1 + 0.1, z)))

@@ -29,7 +29,7 @@ F  weight, centre of mass, nod torque against the motor, tip-over on the table, 
    (hardware/cad/weight_torque_tipover.py; calculated from design values and seller data, nothing measured).
 G  rattle (12-19 night, user request: nothing rattles when the receiver is shaken by hand with every screw tight, or
    when the motor turns): the presses and springs that replace the fit gaps (twist-ring pegs, fin slot ribs, column
-   ribs, soffit pin triangles, splitter ridges, SP16T shelf tongues and board pads, rails, power bank leaves) press
+   ribs, soffit pin triangles, splitter pillars, SP16T shelf tongues and board pads, rails, power bank leaves) press
    by the planned amount on the 0.2 mm layer grid, with the force and the root stress of each spring (PLA E 3.5 GPa,
    estimates). The bias cord, pulleys, spring, hub plungers and the left V bearing are checked in A (bias_checks).
 Run: python3 hardware/cad/check_part_geometry.py [A] [B] [C] [D] [E] [F] [G]   (no argument = all; prints a table; exits 1 if a check fails; WARN
@@ -183,9 +183,9 @@ def head_rooms():
              ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
              ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
              ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
-             ("USB-A (to the Pico)", (cx0 + 70.0, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
+             ("USB-A (to the Pico)", (cx0 + 68.6, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
              ("USB-A angled plug", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
-             ("RJ45", (cx0 + 67.8, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
+             ("RJ45", (cx0 + 65.5, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
              ("Pico H board (upside down)", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO, F + P.PICO_SO + 1.0)),
              ("Pico pins + dupont plugs", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO + 1.0, F + P.PICO_SO + 1.0 + 2.5 + 14.0)),
              ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
@@ -197,14 +197,21 @@ def head_rooms():
               (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[0] + 5.4, P.TMC_SEAT[2] + 2.5, P.TMC_SEAT[2] + 9.0, F + 10.0 - 2.5, F + 10.0)),
              ("TMC2209 soldered pin tails under the motor row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 60.9, F + 10.0 - 2.0, F + 10.0)),
              ("TMC2209 soldered pin tails under the EN row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.1, 73.6, F + 10.0 - 2.0, F + 10.0)),
-             ("TMC2209 extra pin + spacer at the VM corner, up (seller photo, estimated)",
-              (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[0] + 3.4, 61.0, 65.0, F + 11.6, F + 11.6 + 8.5)),
-             ("TMC2209 pin rows + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
-             ("TMC2209 pin rows + plugs ", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.0, 73.6, F + 11.6, F + 28.1)),
+             # 12-23: from the photos of the bought driver (P.TMC_SINGLE): the two single pins and their spacer, the EN row
+             # with plugs on EN, STEP and DIR only (MS1 .. NC stay free), the capacitors of the chip side
+             ("TMC2209 spacer of the two single pins", (39.84, 42.38, 66.0, 71.08, F + 11.6, F + P.TMC_SPACER_TOP)),
+             ("TMC2209 single pin 1, up", (40.76, 41.46, 66.92, 67.62, F + 11.6, F + 20.1)),
+             ("TMC2209 single pin 2, up", (40.76, 41.46, 69.46, 70.16, F + 11.6, F + 20.1)),
+             ("TMC2209 motor row + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
+             ("TMC2209 spacers of the EN row", (39.84, 60.16, 71.08, 73.62, F + 11.6, F + P.TMC_SPACER_TOP)),
+             ("TMC2209 plug on EN", (39.84, 42.4, 71.05, 73.62, F + 11.6, F + 28.1)),
+             ("TMC2209 free pins MS1 .. NC", (43.3, 54.16, 72.0, 72.7, F + 11.6, F + 20.1)),
+             ("TMC2209 plugs on STEP and DIR", (55.06, 60.16, 71.05, 73.62, F + 11.6, F + 28.1)),
+             ("TMC2209 chip and capacitors", (42.6, 60.0, 61.2, 71.0, F + 11.6, F + 13.4)),
              ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
              ("ADXL345 pins up + plugs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[2] + 3.4, F + P.ADXL_SO + 1.6, F + P.ADXL_SO + 1.6 + 2.5 + 14.0))]
     for (ya, yb), (sx0, sx1) in zip(P.SPLIT_Y, P.SPLIT_XS):
-        rooms.append((f"splitter board y {ya:.1f}..{yb:.1f}", (sx0, sx1, ya, yb, P.SPLIT_Z - P.SPLIT_T / 2, P.SPLIT_Z + P.SPLIT_T / 2)))
+        rooms.append((f"splitter board y {ya:.1f}..{yb:.1f}", (sx0, sx1, ya, yb, P.SPLIT_MID - P.SPLIT_T / 2, P.SPLIT_MID + P.SPLIT_T / 2)))
     # 12-03 fit re-check: M.2 adapter (broken at 51 mm) and AX210 under the carrier; the adapter tail rests on its post,
     # the AX210 box covers a 2.25..4.2 mm socket and 1 mm more stack than estimated
     u0, v, ln, w = P.M2_U0, P.M2_V, P.M2_LEN, P.M2_W
@@ -436,7 +443,7 @@ def rf_parts():
     out.append(("dupont plugs on the SP16T header + 3 mm to bend the wires", P.B(P.SP_HDR_X - 2.6, P.SP_HDR_X + 2.6, -10.3, 10.3, top, top + 16.5 + 3.0)))
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
     (x10, x11), (x20, x21) = P.SPLIT_XS
-    z = P.SPLIT_Z
+    z = P.SPLIT_MID
     ra = (3.5, 11.5, 4.6)
     out.append(("W1 sum + reference adapter + U.FL plug", P.U(*_chain((x11, (w1a + w1b) / 2, z), (1, 0, 0), [jack, hx, back, ufl, cable]))))
     # 12-03: the W1 split plugs turn toward -y (J1 and J2 run toward W2 and the pigtail holder). 12-12: the W2 plug of J2
@@ -470,7 +477,7 @@ def rf_lengths():
     F = P.FLOOR
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
     (x10, x11), (x20, x21) = P.SPLIT_XS
-    z = P.SPLIT_Z
+    z = P.SPLIT_MID
     ex = lambda x0, y: (x0 - 7.5, y - 10.0, z)                   # exit of a right-angle plug turned to -y
     w1p = [ex(x10, w1a + 9.0), ex(x10, w1b - 9.0)]
     w2p = [(x20 - 7.5, w2b - 9.0 + 10.0, z), ex(x20, w2a + 9.0)]   # 12-12: the J2 plug on W2 points to +y
@@ -565,7 +572,8 @@ def _turn_corner(a, b, t):
 WIRES_MM2 = 2 * 1.7 ** 2 + 4 * 1.3 ** 2
 WIRES_NEED = math.ceil(WIRES_MM2 / 0.40)  # 32 mm2: every part of the path is given 1 / 0.40 times the wires (fill 40 %)
 BUNDLE = (4.0, 4.0)                      # the 6 wires as one bundle (12-02: 4 mm round), taken as a 4 x 4 mm square
-MOTOR_PLUG = (13.9, 4.5, 6.0)            # 6-pin housing of the motor cable (JST PH series value, not confirmed for this motor)
+MOTOR_PLUG = (13.9, 4.5, 6.0)            # 6-pin housing of the motor cable (JST PH series value; 12-23: agrees with the photos of the
+                                        # bought set within the reading error, not yet held against the part itself)
 
 
 def wire_path_checks(W):
@@ -708,7 +716,7 @@ def drive_checks(W):
     body is held by four crush ribs, and two set screws clamp the D shaft in the hub H4 with thread to spare."""
     b2, h4 = W["B2_deck_towers"], W["H4_hub_right"]
     # (1) right bearing: nothing inside the bore, full material under the shaft over the bearing length, D flat on top
-    y1 = P.GB_PLANE - 2.7 - P.SHAFT_BRG_CH
+    y1 = P.GB_PLANE - P.GB_HUB - 0.2 - P.SHAFT_BRG_CH
     bore = b2.intersect(P.C(P.SHAFT_BRG_R - 0.01, (0, P.TOWER_R_Y0 - 0.1, P.ZP), (0, P.GB_PLANE + 0.1, P.ZP))).Volume()
     under = b2.intersect(P.B(-1.0, 1.0, P.TOWER_R_Y0, y1, P.ZP - P.SHAFT_BRG_R - 0.4, P.ZP - P.SHAFT_BRG_R - 0.02)).Volume()
     full = 2.0 * (y1 - P.TOWER_R_Y0) * 0.38
@@ -718,13 +726,14 @@ def drive_checks(W):
        f"(y {P.TOWER_R_Y0:.1f}..{y1:.1f}, {P.SHAFT_BRG_CH} mm entry chamfer), 45 deg pointed top; the flat stays {flat_edge:.1f} deg or more over "
        f"the horizontal at +-{P.NOD_MAX:.0f} deg, so the round part carries the load. Before 12-19: a 10 mm hole, the gearbox and motor "
        f"hung on the shaft and the head sagged about 1 mm")
-    # (2) the gearbox body (58 x 40 x 30.8) touches B2 only at the four ribs; elsewhere the side gap is kept
-    body = P.B(-20.0, 20.0, P.GB_PLANE, P.GB_PLANE + 30.8, P.GB_BOT, P.GB_TOP)
+    # (2) the gearbox (12-23: body, flat bosses, round boss, lid screws and shaft as on the maker's drawing) touches B2 only
+    # at the four ribs and with its flat bosses on the wall; elsewhere the side gap is kept
+    body = gearbox_solid()
     ov_all = b2.intersect(body).Volume()
     ov_rib = sum(b2.intersect(body.intersect(P.B(-21.0, 21.0, P.GB_PLANE, P.GB_PLANE + 31.0, z - 1.0, z + 1.0))).Volume()
                  for z in P.GB_RIB_Z)
     inter = 20.0 - (P.GB_POCKET_X - P.GB_RIB_H)
-    want = 4 * (inter ** 2 + P.GB_RIB_FLAT * inter) * (P.GB_RIB_Y[1] - P.GB_RIB_Y[0])
+    want = 4 * (inter ** 2 + P.GB_RIB_FLAT * inter) * (P.GB_RIB_Y[1] - P.GB_PLANE - P.GB_PAD)
     gap = max(b2.intersect(P.B(min(sx * 20.001, sx * 20.24), max(sx * 20.001, sx * 20.24), 100.0, 120.0,
                                P.ZP - 20.0, P.ZP + 5.0)).Volume() for sx in (-1, 1))       # between the ribs
     ok(ov_all - ov_rib < 0.01 and 0.9 * want <= ov_rib <= 1.2 * want and gap < 0.001,
@@ -733,6 +742,21 @@ def drive_checks(W):
        f"({ov_rib:.2f} mm3 of designed overlap, {ov_all - ov_rib:.3f} mm3 anywhere else); between the ribs the walls keep "
        f"{P.GB_POCKET_X - 20.0:.2f} mm, 0.3 mm under the body, {P.GB_ROOF_GAP} mm under the roof. Before 12-19: 0.25 mm each side, "
        f"the body could turn about 0.4 deg on its shaft. Measure the body width on receipt (README section 8)")
+    # (2b) 12-23: the seat. The four corner bosses stand on full wall, the round boss, the two middle bosses and the lid
+    # screws stay free of it, and the shaft ends inside the bore of the hub
+    seat = min(b2.intersect(P.C(3.8, (x, P.GB_PLANE - 0.5, P.ZP + z), (x, P.GB_PLANE - 0.01, P.ZP + z))).Volume()
+               for (x, z) in GB_PADS[:4]) / (math.pi * 3.8 ** 2 * 0.49)
+    hub_ = P.C(P.GB_HUB_R, (0, P.GB_PLANE - P.GB_HUB, P.ZP), (0, P.GB_PLANE + 0.05, P.ZP))
+    mid = P.U(*[P.C(3.9, (x, P.GB_PLANE, P.ZP + z), (x, P.GB_PLANE + 1.0, P.ZP + z)) for (x, z) in GB_PADS[4:]])
+    d_hub, d_mid = b2.distance(hub_), b2.distance(mid)
+    bore_end = P.HUB_FACE - bbox(h4.intersect(P.B(-1.0, 1.0, P.BY - 5.0, P.HUB_FACE + 0.5, P.ZP - 1.0, P.ZP + 1.0)))[3] \
+        if h4.intersect(P.B(-1.0, 1.0, P.BY - 5.0, P.HUB_FACE + 0.5, P.ZP - 1.0, P.ZP + 1.0)).Volume() > 0.01 else 9.3
+    engaged, tip = P.HUB_FACE - P.GB_SHAFT_END, P.GB_SHAFT_END - (P.HUB_FACE - bore_end)
+    ok(seat > 0.95 and d_hub >= 0.15 and d_mid >= 0.5 and engaged >= 8.5 and tip >= 0.2,
+       "gearbox seated as on the maker's drawing (Wl5840)", f"the four corner bosses rest on the wall face y {P.GB_PLANE:.1f} "
+       f"({seat * 100:.0f} % backed), the round boss ({2 * P.GB_HUB_R:.1f} mm, {P.GB_HUB} mm over them) keeps {d_hub:.2f} mm in its recess, the "
+       f"middle bosses {d_mid:.2f} mm; the shaft ends at y {P.GB_SHAFT_END:.1f}: {engaged:.1f} mm of it in the hub, {tip:.1f} mm before the end of "
+       f"the bore. Before 12-23 the relief ended 3 mm under the top of the round boss and the gearbox would have stood 2.5 mm off the wall")
     # (3) hub set screws: S2 (M3 x 12, on the flat) and S2b (M3 x 10, round part) reach the shaft with thread to spare
     ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
     boss_r = bbox(h4.intersect(P.B(-0.2, 0.2, ys + 1.4, ys + 1.6, P.ZP, P.ZP + 30.0)))[5] - P.ZP     # beside the pilot hole
@@ -783,27 +807,42 @@ def _dist(segs, solid):
     return min(s.distance(solid) for s in segs)
 
 
-MOTOR_PLACES = (109.9, 118.65)          # motor centre y: centred on the gearbox (plug toward +y) / 8.75 mm toward +y (plug toward -y)
 MOTOR_HALF = 21.15                      # NEMA17 42.3 mm, taken with square corners (the real corners are chamfered)
+# 12-23: the flat bosses on the face of the gearbox (x, z from the output axis): four round the corners, two in the middle
+GB_PADS = ((-13.85, 11.05), (13.85, 11.05), (-13.85, -28.65), (13.85, -28.65), (-5.76, -15.3), (5.76, -15.3))
+# 12-23: the connector of the motor, measured on a photo of the seller with the drawing as the scale (JST PH 6-pin size):
+# how far socket + plug stand over the motor side, their half width along y, their height range over the rear end, and the
+# room for the bend of the four wires behind the plug
+MOTOR_CONN = (8.4, 7.2, (1.7, 8.6), 6.5)
+
+
+def gearbox_solid():
+    """The 5840 worm gearbox in its seat, as on the maker's drawing (printed_parts.py, GB_PLANE): body, six flat bosses,
+    round boss on both sides, output shaft, the heads of the four lid screws (about 1.8 mm, from a photo)."""
+    y0, y1 = P.GB_PLANE + P.GB_PAD, P.GB_PLANE + P.GB_PAD + P.GB_BODY
+    parts_ = [P.C(3.9, (x, P.GB_PLANE, P.ZP + z), (x, y0 + 0.1, P.ZP + z)) for (x, z) in GB_PADS]
+    parts_ += [P.C(P.GB_HUB_R, (0, P.GB_PLANE - P.GB_HUB, P.ZP), (0, y0 + 0.1, P.ZP)),
+               P.C(P.GB_HUB_R, (0, y1 - 0.1, P.ZP), (0, y1 + P.GB_PAD + P.GB_HUB, P.ZP)),
+               P.C(4.0, (0, P.GB_SHAFT_END, P.ZP), (0, P.GB_PLANE, P.ZP))]
+    parts_ += [P.C(3.0, (x, y0 - 1.8, P.ZP + z), (x, y0 + 0.1, P.ZP + z)) for x in (-17.2, 17.2) for z in (17.3, -34.9)]
+    return P.U(P.B(-20.0, 20.0, y0, y1, P.GB_BOT, P.GB_TOP), *parts_)
 
 
 def motor_cable_rooms(zf):
-    """Room the motor cable P4 takes in the base for each motor place: the plug on the side face that looks toward the
-    free end of the cavity, the cable down to the tray floor, along the floor through the tie point TIE_P4 and on to the
-    front strip (x 41 and more), where the slack is coiled and tied (TIE_COIL). Boxes x0, x1, y0, y1, z0, z1."""
-    out = {}
-    for yc in MOTOR_PLACES:
-        if yc < 115.0:                                      # plug toward +y
-            y0 = yc + MOTOR_HALF
-            plug = (-7.5, 7.5, y0, y0 + 8.0, P.MOTOR_BOT, P.MOTOR_BOT + 18.0)
-            drop = (-5.0, 5.0, y0 + 2.0, min(y0 + 10.0, P.TOWER_R_Y1 - 0.2), zf, P.MOTOR_BOT)
-        else:                                               # plug toward -y
-            y0 = yc - MOTOR_HALF
-            plug = (-7.5, 7.5, y0 - 8.0, y0, P.MOTOR_BOT, P.MOTOR_BOT + 18.0)
-            drop = (-5.0, 5.0, y0 - 10.0, y0 - 2.0, zf, P.MOTOR_BOT)
-        yt = P.TIE_P4[1]
-        run = (-5.0, P.TIE_P4[0] + 4.0, min(drop[2], yt - 4.0), max(drop[3], yt + 4.0), zf, zf + 8.0)
-        out[yc] = {"plug": plug, "drop": drop, "floor run": run,
+    """Room the motor cable P4 takes in the base: the plug on the side of the motor (sx -1: toward the back, as on the
+    photos of the bought set; +1: a motor mounted the other way round), the bend of the wires behind it, down through the
+    pocket to the tray floor, along the floor under the motor through the tie point TIE_P4 and on to the front strip
+    (x 41 and more), where the slack is coiled and tied (TIE_COIL). Boxes x0, x1, y0, y1, z0, z1."""
+    out, (h, w, (z0, z1), bend) = {}, MOTOR_CONN
+    yt = P.TIE_P4[1]
+    for sx in (-1, 1):
+        def bx(a, b):
+            return min(sx * a, sx * b), max(sx * a, sx * b)
+        xe = MOTOR_HALF + h + bend
+        plug = (*bx(MOTOR_HALF, MOTOR_HALF + h), P.MOTOR_Y - w, P.MOTOR_Y + w, P.MOTOR_BOT + z0, P.MOTOR_BOT + z1)
+        drop = (*bx(MOTOR_HALF + 2.0, xe), P.MOTOR_Y - 5.5, P.MOTOR_Y + 5.5, zf, P.MOTOR_BOT + z1 - 1.0)
+        run = (min(drop[0], P.TIE_P4[0] - 4.0), max(drop[1], P.TIE_P4[0] + 4.0), yt - 4.0, P.MOTOR_Y + 5.5, zf, zf + 8.0)
+        out[sx] = {"plug": plug, "drop": drop, "floor run": run,
                    "to the front strip": (P.TIE_P4[0] - 4.0, P.BAY_X + 12.0, yt - 6.0, yt + 6.0, zf, zf + 8.0)}
     return out
 
@@ -915,9 +954,9 @@ def bias_checks(W):
        f"bore r {P.DRUM_R[0]} on the r 13 boss, key notch {drum.distance(kb):.2f} mm from the rib at {P.KEY_DEG:.0f} deg on each side "
        f"(the cord pull keeps it on one face); S1 pan heads {d_s1:.2f} mm from their pockets; S2 / S2b heads {d_s2:.1f} mm from the ring "
        f"(they stay in its opening, the hex key reaches them as before)")
-    # (5) the motor at both places, the motor cable and the wires of the base
+    # (5) the motor, the motor cable (plug toward the back or the front) and the wires of the base
     drop = _tube(dict(P.cord_path(0))["drop"], rc)
-    d_mot = {yc: _dist(drop, P.B(-MOTOR_HALF, MOTOR_HALF, yc - MOTOR_HALF, yc + MOTOR_HALF, P.MOTOR_BOT, P.GB_BOT)) for yc in MOTOR_PLACES}
+    d_mot = _dist(drop, P.B(-MOTOR_HALF, MOTOR_HALF, P.MOTOR_Y - MOTOR_HALF, P.MOTOR_Y + MOTOR_HALF, P.MOTOR_BOT, P.GB_BOT))
     system = []
     for deg in (-40, 40):
         for name, pts_ in P.cord_path(deg):
@@ -931,15 +970,17 @@ def bias_checks(W):
     spring = {deg: P.C(od, (P.SPRING_X, P.ANCHOR_Y[0] + 4.0, P.CORD_Z), (P.SPRING_X, P.spring_hook_y(deg), P.CORD_Z)) for deg in (-40, 40)}
     system += [brg1, brg2] + list(spring.values())
     rooms = motor_cable_rooms(zf)
-    d_cab = {yc: min(_dist(system, P.B(*b)) for b in r.values()) for yc, r in rooms.items()}
+    d_cab = {sx: min(_dist(system, P.B(*b)) for b in r.values()) for sx, r in rooms.items()}
     strip = P.B(P.BAY_X + 1.6, P.PL_X - P.PL_WALL, P.PL_Y0 + P.PL_WALL, P.PL_Y1 - P.PL_WALL, zf, P.DECK_Z0)
     d_strip = _dist(system, strip)
-    ok(min(d_mot.values()) >= 1.5 and min(d_cab.values()) >= 8.0 and d_strip >= 40.0,
+    ok(d_mot >= 1.5 and min(d_cab.values()) >= 8.0 and d_strip >= 40.0,
        "bias cord, pulleys and spring away from the motor and from every wire of the base",
-       "cord to the motor body (42.3 mm square, square corners taken) " + ", ".join(f"{d:.1f} mm (motor centre y {yc})" for yc, d in d_mot.items()) +
+       f"cord to the motor body (42.3 mm square, square corners taken) {d_mot:.1f} mm"
        "; cord, bearings and spring to the room of the motor cable P4 (plug, drop, floor run through the tie point, on to the front strip) "
-       + ", ".join(f"{d:.1f} mm (y {yc})" for yc, d in d_cab.items()) + f" (need 8); to the front strip with P1, P2, P3, SW1, SW2, the PD trigger "
-       f"and WAGO E {d_strip:.0f} mm. Every wire of the base stays on the +x side, the bias parts on the -x side (back strip)")
+       + ", ".join(f"{d:.1f} mm (plug toward the {'back' if sx < 0 else 'front'})" for sx, d in d_cab.items()) +
+       f" (need 8); to the front strip with P1, P2, P3, SW1, SW2, the PD trigger "
+       f"and WAGO E {d_strip:.0f} mm. The motor cable drops at y {rooms[-1]['drop'][2]:.0f} or more and crosses to the +x side on the floor under the "
+       f"motor; every other wire of the base stays on the +x side, the bias parts on the -x side (back strip, y {P.PUL1_CHEEK_Y1:.0f} or less)")
     # (6) spring and bearings in their seats
     b1, b2 = W["B1_plinth_tray"], W["B2_deck_towers"]
     d_spr = min(min(s.distance(W[n]) for n in bn if n != "B1_plinth_tray") for s in spring.values())
@@ -1116,21 +1157,21 @@ def rattle_checks(W, Wc):
     ok(min(vv) > 0.01 and P.SOF_PIN[2] - P.SOF_TRI > 0.0, "soffit pins pressed into triangular holes",
        f"pin r {P.SOF_PIN[2]} on 3 faces at {P.SOF_TRI} mm: {P.SOF_PIN[2] - P.SOF_TRI:.2f} mm press; overlap {vv[0]:.2f} / {vv[1]:.2f} mm3 "
        f"(the cover foot holds them down)")
-    # 5. splitter boards: crush ridges on the groove roof press the board onto the jaw
+    # 5. splitter boards: crush pillars beside the jaw press the board onto it (12-23: the board is about 0.65 mm thin)
     lid = W["H2_box_lid"]
     zj = P.SPLIT_Z - P.SPLIT_G
-    press = P.SPLIT_T + P.SPLIT_RIDGE - 2.0 * P.SPLIT_G
+    press = P.SPLIT_T - P.SPLIT_GAP
     vv, hits = [], 0.0
     for (ya, yb), (sx0, sx1) in zip(P.SPLIT_Y, P.SPLIT_XS):
         board = P.B(sx0, sx1, ya, yb, zj, zj + P.SPLIT_T)
         vv.append(lid.intersect(board).Volume())
         hits += Wc["H2_box_lid"].intersect(board).Volume()
-    zr = P.Z_TOP - (P.SPLIT_Z + P.SPLIT_G - P.SPLIT_RIDGE)
+    zr = P.Z_TOP - (zj + P.SPLIT_GAP)
     ok(min(vv) > 0.1 and hits < 0.01 and grid(zr) and 0.1 <= press <= 0.3,
-       "splitter boards pressed onto the jaw by crush ridges",
-       f"ridges {P.SPLIT_RIDGE} mm under the roof of the {2 * P.SPLIT_G:.1f} mm groove: {press:.2f} mm on a {P.SPLIT_T} mm board "
-       f"({press - 0.16:.2f}..{press + 0.16:.2f} for +-0.16 mm), ridge face at print z {zr:.1f} (on the layers); overlap per board "
-       f"{min(vv):.2f}..{max(vv):.2f} mm3 (4 ridges, {P.SPLIT_RIDGE_L} mm flat); without the ridges the board is clear ({hits:.3f} mm3)")
+       "splitter boards pressed onto the jaw by crush pillars",
+       f"pillar tips {P.SPLIT_GAP} mm over the plane of the jaw in the {2 * P.SPLIT_G:.1f} mm groove: {press:.2f} mm on a {P.SPLIT_T} mm board "
+       f"(photo estimate; {0.55 - P.SPLIT_GAP:.2f}..{0.8 - P.SPLIT_GAP:.2f} for 0.55..0.8 mm), tips at print z {zr:.1f} (on the layers); overlap per board "
+       f"{min(vv):.2f}..{max(vv):.2f} mm3 (4 pillars, {P.SPLIT_PIL[0]} mm flat); with the tips at the board top it is clear ({hits:.3f} mm3)")
     # 6. SP16T shelf: bumps on spring tongues under the lid pillars and the lips
     sh, tray = W["H3_sp16t_bridge"], W["H1_box_tray"]
     vp, vlp = lid.intersect(sh).Volume(), tray.intersect(sh).Volume()
@@ -1308,8 +1349,8 @@ def section_a(W, films, allfilm):
     ok(d_own >= 5.0 and d_other >= 5.0, "cables 5 mm or more from the film edges (Molex application specification)",
        f"own film after the first 5 mm of cable: {d_own:.1f} mm; films of other elements: {d_other:.1f} mm")
     # metal: gearbox, motor, power bank
-    gearbox = (-20.0, 20.0, P.GB_PLANE, P.GB_PLANE + 35.8, P.GB_BOT, P.GB_TOP)
-    motor = (-21.0, 21.0, 97.65, 139.65, P.MOTOR_BOT, P.GB_BOT)
+    gearbox = (-20.0, 20.0, P.GB_PLANE - P.GB_HUB, P.GB_PLANE - P.GB_HUB + 35.8, P.GB_BOT, P.GB_TOP)
+    motor = (-MOTOR_HALF, MOTOR_HALF, P.MOTOR_Y - MOTOR_HALF, P.MOTOR_Y + MOTOR_HALF, P.MOTOR_BOT, P.GB_BOT)
     zf = P.PL_Z0 + P.PL_FLOOR
     # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, ordered 12-02): 70 x 109 x 28 mm (seller picture),
     # on the bay floor at the door end, ports toward the door
@@ -1343,14 +1384,23 @@ def section_a(W, films, allfilm):
        f"door pegs end at y {pegs:.1f} (bank {bank[2]:.1f}); {bay[3] - bank[3]:.1f} mm behind the bank, filled by the stop bar and the "
        f"top legs of B6 (B6 ends {bay[3] - sl[3]:.1f} mm from the bay end wall; play of the bank along y {play:.1f} mm, held by the "
        f"press of the leaves, section G); overlap bank {hit:.3f} mm3, frame {v6:.3f} mm3")
-    # motor connector (NEMA17 side plug, about 16 x 8 x 10 mm): the worm axis position on the 5840 box is not on the
-    # seller drawing we saw, so the motor centre may sit anywhere from y 109.9 (centred on the box) to 118.65
-    room = []
-    for yc in (109.9, 118.65):
-        room.append(max((yc - 21.0) - P.MOTOR_CAV[2], P.MOTOR_CAV[3] - (yc + 21.0)))
-    ok(min(room) >= 9.0, "motor plug has room on one side (turn the motor on its flange)",
-       f"free space beside the motor along y: {room[0]:.1f} mm (centred) / {room[1]:.1f} mm (offset); "
-       f"along x only {P.MOTOR_CAV[1] - 21.0:.1f} mm, so the plug must face +y or -y")
+    # motor connector. 12-23: the maker's drawing gives the motor axis (P.MOTOR_Y) and the photos show the connector on the
+    # side that looks to the back; the pockets of the tower foot take it on either side. The set slides in from +y with
+    # its plug on, so the way in is checked too
+    v_room, v_way, d_plug = 0.0, 0.0, 1e9
+    near_ = [W[n] for n in ("B1_plinth_tray", "B2_deck_towers", "B3_tower_cover")]
+    for sx, r in motor_cable_rooms(zf).items():
+        for b in (r["plug"], (*r["drop"][:4], zf + 4.0, r["drop"][5])):       # over the tie point on the floor (3.4 mm high)
+            v_room += sum(P.B(*b).intersect(w).Volume() for w in near_)
+        x0, x1, y0, y1, z0, z1 = r["plug"]
+        d_plug = min([d_plug] + [P.B(*r["plug"]).distance(w) for w in near_])
+        xe = sorted((r["drop"][0], r["drop"][1]), key=abs)[1]
+        xa, xb = min(x0, xe), max(x1, xe)
+        v_way += sum(P.B(xa, xb, y0, P.COVER_Y1 + 40.0, P.DECK_Z0 + 0.05, z1).intersect(w).Volume() for w in near_[:2])
+    ok(v_room < 0.01 and v_way < 0.01 and d_plug >= 2.0, "motor plug in the pocket of the tower foot (either side), way in from +y",
+       f"plug {MOTOR_CONN[0]} mm over the motor side and {MOTOR_CONN[3]} mm to bend its wires: overlap {v_room:.3f} mm3, nearest part to the plug "
+       f"{d_plug:.1f} mm; sliding in with the plug on {v_way:.3f} mm3. Before 12-23 the cavity had {P.MOTOR_CAV[1] - MOTOR_HALF:.2f} mm there, "
+       f"and the plug alone needs {MOTOR_CONN[0]}")
     # power switch (12-02): the room behind the front wall must be empty (no boss, bay wall, cavity wall in it)
     sw = P.B(P.PL_X - P.PL_WALL - P.SW_BODY[0], P.PL_X - P.PL_WALL - 0.05, P.SW_Y - P.SW_BODY[1] / 2, P.SW_Y + P.SW_BODY[1] / 2,
              P.SW_Z - P.SW_BODY[2] / 2, P.SW_Z + P.SW_BODY[2] / 2)
@@ -1410,16 +1460,16 @@ def section_a(W, films, allfilm):
        f"inside the flat band; nothing in front of the windows (also on the wall bracket)")
     drive_checks(W)
     bias_checks(W)
-    # 12-15 (GC-01): the motor as a solid at both places it may have (centred on the gearbox / 8.75 mm toward +y) against
-    # the printed parts round it. The old cavity top was a flat ledge that cut 18.3 mm3 into the top corners of the motor
-    mot = [P.B(-21.0, 21.0, yc - 21.0, yc + 21.0, P.MOTOR_BOT, P.GB_BOT) for yc in (109.9, 118.65)]
+    # 12-15 (GC-01): the motor as a solid against the printed parts round it (12-23: at the place of the maker's drawing). The
+    # old cavity top was a flat ledge that cut 18.3 mm3 into the top corners of the motor
+    mot = [P.B(*motor)]
     hitm = max(sum(m.intersect(W[n]).Volume() for n in ("B2_deck_towers", "B1_plinth_tray", "B3_tower_cover")) for m in mot)
     dm = min(m.distance(W["B2_deck_towers"]) for m in mot)
     ok(motor[4] >= P.PL_Z0 + P.PL_FLOOR and motor[0] >= P.MOTOR_CAV[0] and motor[1] <= P.MOTOR_CAV[1]
        and motor[2] >= P.MOTOR_CAV[2] and motor[3] <= P.MOTOR_CAV[3] and hitm < 0.01 and dm >= 1.0,
-       "NEMA17 fits the motor cavity", f"bottom {motor[4]:.2f} over the floor {P.PL_Z0 + P.PL_FLOOR:.2f}; the 42 x 42 x 48 mm body at "
-       f"both possible places overlaps no printed part ({hitm:.2f} mm3), nearest face of B2 {dm:.2f} mm (the cavity top is a 45 deg "
-       f"slope from z {P.MOTOR_CAV_Z[0]:.3f} to {P.MOTOR_CAV_Z[1]:.3f})")
+       "NEMA17 fits the motor cavity", f"bottom {motor[4]:.2f} over the floor {P.PL_Z0 + P.PL_FLOOR:.2f}; the 42.3 x 42.3 x 48 mm body at "
+       f"y {motor[2]:.2f}..{motor[3]:.2f} overlaps no printed part ({hitm:.2f} mm3), nearest face of B2 {dm:.2f} mm (the cavity top is a 45 deg "
+       f"slope from z {P.MOTOR_CAV_Z[0]:.3f} to {P.MOTOR_CAV_Z[1]:.3f}), {P.TOWER_R_Y1 - motor[3]:.1f} mm to the cover B3")
     roof = bbox(W["B2_deck_towers"].intersect(P.B(-5.0, 5.0, 110.0, 120.0, P.GB_TOP, P.GB_TOP + 10.0)))
     tops = (bbox(W["B2_deck_towers"])[5], bbox(W["B3_tower_cover"])[5])
     ok(abs(roof[4] - P.GB_TOP - P.GB_ROOF_GAP) < 0.01 and P.GB_ROOF_GAP >= 1.2 and abs(tops[0] - tops[1]) < 0.01,

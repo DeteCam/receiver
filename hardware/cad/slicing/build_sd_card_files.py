@@ -29,18 +29,18 @@ PLATE_DIR = Path(args[1])   # hardware/cad/print/plates
 OUT_DIR = Path(args[2])
 
 TEXTURED = "텍스처 PEI"                                 # every plate (2026-12-16: the smooth-plate 06 file was dropped)
-NOW, DONE, MEASURE, LAST = "지금 뽑아도 됨", "12-15에 뽑음", "부품을 잰 뒤", "맨 나중"
+NOW, DONE, CHECK, LAST = "지금 뽑아도 됨", "12-15에 뽑음", "확인한 뒤", "맨 나중"
 # card name, GitHub plate name, Korean name, parts on the plate, build plate, when to print,
-# note: what to measure first (MEASURE plates) or what to look at when printing (other plates)
+# note: what to check first (CHECK plates) or what to look at when printing (other plates)
 PLATES = [
-    ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", TEXTURED, MEASURE,
-     "전원 스위치, 와고 커넥터, 623VV 베어링(바깥 12 mm, 두께 4 mm). 종이 표식 시험도 먼저 합니다"),
+    ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", TEXTURED, CHECK,
+     "종이 표식 시험을 먼저 합니다(표식 크기가 정해집니다). 산 부품 치수는 확인했습니다."),
     ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑", "B2 덮개판과 두 탑, B5, H4, H5, H6, H23 줄 감는 고리, T1 틈 게이지(조립 도구)",
-     TEXTURED, MEASURE, "감속기(몸 너비 40 mm, 출력축 8 mm), 모터, 볼 플런저의 볼이 몸 끝에서 나온 길이(1.0 mm)"),
-    ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 선반, H20 누름쇠", TEXTURED, MEASURE,
-     "CM4와 캐리어 보드, AX210, SP16T의 높이와 TMC2209의 가변저항 자리"),
-    ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 띠, H12 받침", TEXTURED, MEASURE,
-     "분배기(윌킨슨) 단자와 기판 두께(1.6 mm)"),
+     TEXTURED, NOW, "감속기 칸 천장이 1 mm 넘게 처졌으면 감속기를 넣기 전에 다듬습니다."),
+    ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 선반, H20 누름쇠", TEXTURED, CHECK,
+     "아직 오지 않은 CM4 보드(IO BASE), M.2 어댑터, SP16T가 오면 자리를 한 번 맞춰 보고 뽑습니다."),
+    ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 띠, H12 받침", TEXTURED, NOW,
+     "분배기 기판이 손힘으로 안 들어가면 홈 천장의 누름 기둥 끝을 칼로 조금 깎습니다."),
     ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", TEXTURED, NOW,
      "너트가 안 들어가면 홈을 다듬습니다."),
     ("06_fins", "06판_날개", "06판 날개", "H10 날개 17장", TEXTURED, NOW,
@@ -53,15 +53,15 @@ PLATES = [
     ("10_lock_rings", "10판_잠금고리", "10판 잠금 고리", "H17 위 잠금 고리, H18 아래 잠금 고리", TEXTURED, NOW,
      "핀 아래 꼭짓점이 뭉개지면 칼로 다듬습니다."),
     ("11_bank_frame_tower_cover", "11판_배터리틀_탑덮개", "11판 배터리 틀 · 탑 덮개", "B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개",
-     TEXTURED, MEASURE, "보조배터리(70 × 109 × 28 mm)"),
+     TEXTURED, NOW, "보조배터리 두께가 27.6 ~ 28.4 mm(판매 글 28 mm)면 그대로 맞습니다."),
     ("12_head_cover", "12판_머리덮개", "12판 머리 덮개", "H21 머리 덮개, H22 처마 밑 판 2장", TEXTURED, LAST,
      "벽 선을 넓게(0.65 mm) 찍는 첫 판이라 처음 몇 층과 잔줄 벽을 지켜봅니다. 첫 층이 덮개 지붕의 겉면입니다(5절)."),
 ]
 # recommended printing order (plate numbers) inside each group
-ORDER_NOW = ["08", "05", "10", "06"]
-ORDER_MEASURE = ["03", "04", "02", "01", "11"]
+ORDER_NOW = ["08", "05", "10", "06", "04", "02", "11"]
+ORDER_CHECK = ["01", "03"]
 ORDER_LAST = ["12", "09"]
-BLUE = ["02", "01", "11", "09"]                         # recommended colours (2026-12-22, two rolls): base and towers blue, head white
+BLUE = ["02", "01", "11", "09"]                         # colours (user decision 2026-12-22, two rolls): base and towers blue, head white
 HIDDEN = ["05", "06", "07", "08", "10"]                 # inside the head cover: the colour does not show
 REMADE = ["01", "02", "03", "04", "05", "09", "10", "11", "12"]   # made again after the first card (design or print settings changed)
 SAME_AS_OLD_CARD = ["07", "08"]                         # G-code byte-identical to the 2026-12-15 card
@@ -71,6 +71,8 @@ OLD_06 = ["06_fins_textured_plate", "06_fins_smooth_plate"]   # the two 06 files
 KEEP_FROM_FIRST_1216 = ["04", "05", "07", "08", "10", "11", "12"]   # unchanged since the first 2026-12-16 card
 AFTER_PARTS_REPORT = ["03"]                             # made again after the parts-spec report (2026-12-16, TMC2209 cradle)
 AFTER_RATTLE = ["01", "02", "03", "04", "05", "10", "11"]   # made again after the anti-rattle work (2026-12-19 evening/night)
+AFTER_SIZES = ["02", "03", "04", "11"]                  # made again for the sizes of the bought parts (2026-12-23)
+CARD_1222_02_TIME = "6시간 27분"                        # 02_deck_towers of the 2026-12-22 card
 DRIVE_FIX_02_TIME = "6시간 13분"                        # 02_deck_towers of the 2026-12-19 day card (drive fix only)
 TMC_FIX_TIME = "4시간 47분"                             # 03_box_tray after the TMC2209 cradle fix: tells the last 2026-12-16 card
 OLD_NAME_OF_PRINTED = "05_P07_column"                   # name of the already printed file on the card before this one
@@ -200,6 +202,7 @@ def readme(rows):
     out.append("- " + ", ".join(REMADE) + "번은 설계나 출력 설정을 고쳐 다시 만든 파일입니다. "
                + ", ".join(SAME_AS_OLD_CARD) + "번은 예전 카드와 G-code가 같습니다.")
     out.append("  03번과 06번은 아래 \"2026-12-16에 바뀐 것\"을, " + ", ".join(AFTER_RATTLE) + "번은 \"2026-12-19에 바뀐 것\"도 봅니다.")
+    out.append("  " + ", ".join(AFTER_SIZES) + "번은 맨 뒤의 \"2026-12-23에 바뀐 것\"을 꼭 봅니다.")
     out.append("  예전 카드에 있던 같은 판의 파일은 쓰지 않습니다.")
     out.append("")
     out.append("2026-12-16에 바뀐 것")
@@ -234,8 +237,16 @@ def readme(rows):
     out.append(f"  쓰고 있으면 {nums}번과 이 글, md5_list.txt를 바꿉니다. {keep}번은 그대로입니다.")
     out.append("  그보다 앞선 카드면 위 2026-12-16 줄대로 06을 바꾼 뒤 이 7개도 바꿉니다.")
     out.append("")
+    out.append("2026-12-23에 바뀐 것")
+    nums = ", ".join(AFTER_SIZES)
+    out.append(f"- 산 부품의 제조사 도면과 판매 사진에 맞춰 {nums}번을 다시 만들었습니다.")
+    out.append("  02: 감속기가 닿는 면, 모터 옆 커넥터가 들어갈 칸, 출력축 축받이.  11: 탑 덮개의 발(02와 같은 모양).")
+    out.append("  04: 분배기 기판(약 0.65 mm)을 누르는 기둥.  03: 모터 드라이버 누름쇠, SP16T 선반의 앞 가장자리.")
+    out.append(f"- 2026-12-22 카드(02_deck_towers가 {CARD_1222_02_TIME})를 쓰고 있으면 {nums}번과 이 글, md5_list.txt를 바꿉니다.")
+    out.append("  그 카드의 02, 04, 11번으로는 뽑지 않습니다(산 부품과 맞지 않습니다). 나머지 " + str(len(PLATES) - len(AFTER_SIZES)) + "개는 그대로입니다.")
+    out.append("")
     out.append("2. 파일 목록")
-    out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + pad("추천 색", 10) + "언제 뽑나")
+    out.append(pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("판 종류", 22) + pad("시간", 13) + pad("필라멘트", 10) + pad("색", 10) + "언제 뽑나")
     missing = []
     for card, plate, kname, parts, bed, when, measure in PLATES:
         if card in rows:
@@ -245,7 +256,7 @@ def readme(rows):
             t, g = "-", "-"
             missing.append(card)
         out.append(pad(num(card), 6) + pad(card, 28) + pad(kname, 26) + pad(bed, 22) + pad(t, 13) + pad(g, 10)
-                   + pad("-" if when == DONE else "파란색" if num(card) in BLUE else "흰색", 10) + when)
+                   + pad("파란색" if when == DONE or num(card) in BLUE else "흰색", 10) + when)
     if missing:
         out.append("(시간과 필라멘트가 - 인 파일은 아직 이 폴더에 없습니다: " + ", ".join(missing) + ")")
     out.append("")
@@ -261,10 +272,10 @@ def readme(rows):
     for n in ORDER_NOW:
         if note(n):
             out.append(f"    - {n} {name_of[n]}: {note(n)}")
-    out.append("(3) 사 온 부품을 먼저 재 보고 뽑는 판: " + arrow(ORDER_MEASURE))
-    for n in ORDER_MEASURE:
-        out.append(f"    - {n} {name_of[n]}: {note(n)}")
-    out.append("    잰 값이 설계와 다르면 뽑지 말고 설계부터 고칩니다.")
+    out.append("    08, 05, 10, 06, 04는 흰색, 02와 11은 파란색입니다. 04 다음에 필라멘트를 파란색으로 갈아 끼웁니다.")
+    out.append("(3) 한 가지를 확인한 뒤에 뽑는 판")
+    for n in ORDER_CHECK:
+        out.append(f"    - {n} {name_of[n]}({'파란색, 11 다음' if n in BLUE else '흰색, 12 앞'}): {note(n)}")
     out.append("(4) 맨 나중에 뽑는 판: " + arrow(ORDER_LAST))
     for n in ORDER_LAST:
         if note(n):
@@ -288,9 +299,9 @@ def readme(rows):
         out.append("- 무게는 Bambu Studio의 Generic PLA 밀도(1.24 g/cm³)로 셈한 값입니다. 가진 PLA의 밀도는 모르고,")
         out.append("  무광 PLA는 더 무거울 수 있어서 실제로는 최대 약 6 % 더 들 수 있습니다(추정, 밀도 1.31 g/cm³일 때).")
         weight = lambda nums: sum(rows[c][1] for c in allc if num(c) in nums)
-        order = [n for n in ORDER_NOW + ORDER_MEASURE + ORDER_LAST if n not in BLUE]
+        order = [n for n in ORDER_NOW + ORDER_CHECK + ORDER_LAST if n not in BLUE]
         blue = [n for n in BLUE if n != "09"]
-        out.append("- 1 kg 한 롤로는 모자라서 파란색과 흰색 두 롤로 나눠 뽑습니다. 추천은 받침과 탑이 파란색, 머리가 흰색입니다.")
+        out.append("- 1 kg 한 롤로는 모자라서 파란색과 흰색 두 롤로 나눠 뽑습니다. 받침과 탑은 파란색, 머리는 흰색입니다.")
         out.append(f"  파란색: {', '.join(blue)} = {weight(blue):,.0f} g (벽 거치대 09까지 뽑으면 {weight(BLUE):,.0f} g)")
         out.append(f"  흰색: {', '.join(order)} = {weight(order):,.0f} g (07은 12-15에 뽑은 것을 그대로 씁니다)")
         out.append(f"  {', '.join(HIDDEN)}은 머리 덮개 안에 숨어 무슨 색이든 겉에서 보이지 않습니다. 한 판 안에서 색을 바꾸는 일은 없습니다.")

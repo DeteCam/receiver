@@ -1,0 +1,33 @@
+name: csi-capture-tests
+# 원본 소스를 받아 우리 패치를 붙이고, 패치 앞뒤를 견주는 시험과 계산 도구의 시험을 돌린다. csi_capture/가 바뀔 때만 돈다
+on:
+  pull_request:
+    paths: ['csi_capture/**', '.github/workflows/csi-capture-tests.yml']
+  push:
+    branches: [main]
+    paths: ['csi_capture/**', '.github/workflows/csi-capture-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: 라이브러리 설치
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends gcc make flex bison pkg-config \
+            libnl-3-dev libnl-genl-3-dev libconfig-dev
+          pip install -q numpy
+      - name: 원본을 받아 패치 붙이기
+        working-directory: csi_capture
+        run: ./fetch_sources.sh
+      - name: 시험
+        working-directory: csi_capture
+        run: python -m unittest discover -v tests

@@ -60,7 +60,8 @@
 | 보정표 만들기 | [보정_절차.md](hardware/보정_절차.md) |
 | 출력 부품의 모양과 치수 고치기 | [CAD 안내](hardware/cad/README.md) |
 | 회로도 파일 열고 고치기 | [회로도 안내](hardware/schematic/README.md) |
-| Pico에 펌웨어 넣고 시험하기 | 펌웨어 안내(`firmware/README.md`) |
+| Pico에 펌웨어 넣고 시험하기 | [펌웨어 안내](firmware/README.md) |
+| CM4에 CSI 소프트웨어를 설치하고 받기 | [CSI 소프트웨어 안내](csi_capture/README.md) |
 | 조립 영상과 3D 뷰어 다시 만들기 | [조립 영상 안내](hardware/assembly_visuals/README.md) |
 | 시뮬레이션 다시 돌리기 | [시뮬레이션 안내](simulation/README.md) |
 | 머리 덮개의 영향 확인 | [머리 덮개 결과](simulation/결과_머리_덮개.md) |
@@ -73,9 +74,10 @@
 | `specs/` | 스펙. 지금 유효한 것은 SPEC-002 하나 |
 | `hardware/` | 회로, 배선, 조립, 보정, CAD와 출력 파일 |
 | `firmware/` | Pico 펌웨어, CM4나 노트북에서 Pico와 통신하는 Python 모듈, 시험 |
+| `csi_capture/` | 공개된 CSI 프로그램과 드라이버에 붙이는 패치, 위상 차를 계산하는 도구, 시험 |
 | `simulation/` | 위치 추정과 머리 덮개 계산 |
 
-Pico 펌웨어는 에뮬레이터 시험을 통과했고 실물 시험은 아직입니다. CM4에서 도는 프로그램은 아직 없습니다. 무엇을 어떤 규칙으로 만드는지는 [plan.md](specs/002-switch-ring-receiver/plan.md) 4절에 있습니다.
+Pico 펌웨어는 에뮬레이터 시험을, CSI 소프트웨어는 PC 시험을 통과했습니다. 둘 다 실물 시험은 아직입니다. 이 둘을 묶어 측정을 이끌고 앱에 답하는 프로그램은 아직 없습니다. 무엇을 어떤 규칙으로 만드는지는 [plan.md](specs/002-switch-ring-receiver/plan.md) 4절에 있습니다.
 
 SPEC-001(칩 안테나 기판 수신기, v6)은 버린 설계입니다. 커밋 [`75b2f11`](https://github.com/DeteCam/receiver/tree/75b2f11)에만 있고, 그 문서의 성능 숫자는 쓰지 않습니다.
 

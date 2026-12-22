@@ -1,0 +1,144 @@
+Subject: iwlwifi: mvm: keep the next CSI record when one is incomplete
+
+The firmware sends a CSI record as a header and up to 16 chunks. The driver
+has room for one record. If a notification of it gets lost, the leftovers
+are still there when the next header comes, and then
+
+ - iwl_mvm_csi_steal() throws away the leftovers and the new header as well,
+   so the next record is lost too,
+ - two WARN_ON() print a stack trace for each lost record while the worker
+   holds mvm->mutex.
+
+Let a header always start a new record, drop only the incomplete one, and
+count it in debugfs (iwlmvm/csi_incomplete) instead of warning.
+
+Also accept the 16th chunk: idx already skips the header in entry 0, so the
+"- 1" in the check made every record of 16 chunks impossible to complete.
+
+Changed by the DeteCam project on 2026-12-23.
+Applies to https://github.com/KuskoSoft/FeitCSI-iwlwifi
+        commit 729678ca0bbcd0234a68d8e3859dfa6ac98e1a38
+License: that of the changed files, GPL-2.0 (vendor-cmd.c and debugfs.c:
+GPL-2.0 OR BSD-3-Clause). Their copyright notices stay as they are.
+---
+diff --git a/drivers/net/wireless/intel/iwlwifi/mvm/debugfs.c b/drivers/net/wireless/intel/iwlwifi/mvm/debugfs.c
+index 7b5fde8..abb25e7 100644
+--- a/drivers/net/wireless/intel/iwlwifi/mvm/debugfs.c
++++ b/drivers/net/wireless/intel/iwlwifi/mvm/debugfs.c
+@@ -2661,6 +2661,8 @@ void iwl_mvm_dbgfs_register(struct iwl_mvm *mvm)
+ 		MVM_DEBUGFS_ADD_FILE(csi_count, mvm->debugfs_dir, 0600);
+ 		MVM_DEBUGFS_ADD_FILE(csi_timeout, mvm->debugfs_dir, 0600);
+ 		MVM_DEBUGFS_ADD_FILE(csi_frame_types, mvm->debugfs_dir, 0600);
++		debugfs_create_u32("csi_incomplete", 0400, mvm->debugfs_dir,
++				   &mvm->csi_incomplete);
+ 		debugfs_create_u32("csi_rate_n_flags_val", 0600,
+ 				   mvm->debugfs_dir,
+ 				   &mvm->csi_cfg.rate_n_flags_val);
+diff --git a/drivers/net/wireless/intel/iwlwifi/mvm/mvm.h b/drivers/net/wireless/intel/iwlwifi/mvm/mvm.h
+index fd1d179..5c51671 100644
+--- a/drivers/net/wireless/intel/iwlwifi/mvm/mvm.h
++++ b/drivers/net/wireless/intel/iwlwifi/mvm/mvm.h
+@@ -1366,6 +1366,9 @@ struct iwl_mvm {
+ 	/* we store up to some number of chunks, plus the first notification */
+ 	struct iwl_csi_data_buffer csi_data_entries[IWL_CSI_MAX_EXPECTED_CHUNKS + 1];
+ 
++	/* records dropped because one of their notifications never came */
++	u32 csi_incomplete;
++
+ 	unsigned int csi_portid;
+ 
+ 	struct list_head list;
+diff --git a/drivers/net/wireless/intel/iwlwifi/mvm/vendor-cmd.c b/drivers/net/wireless/intel/iwlwifi/mvm/vendor-cmd.c
+index b043ab2..0310ac9 100644
+--- a/drivers/net/wireless/intel/iwlwifi/mvm/vendor-cmd.c
++++ b/drivers/net/wireless/intel/iwlwifi/mvm/vendor-cmd.c
+@@ -2179,15 +2179,21 @@ static void iwl_mvm_csi_free_pages(struct iwl_mvm *mvm)
+ 	}
+ }
+ 
++/*
++ * There is room for one record only, so a record that misses a notification
++ * has to go before the next one can start. Count it instead of warning: the
++ * stack trace of a WARN_ON() for every such record holds up this worker,
++ * and with it all the records that are still waiting in its list.
++ */
++static void iwl_mvm_csi_drop_incomplete(struct iwl_mvm *mvm)
++{
++	mvm->csi_incomplete++;
++	iwl_mvm_csi_free_pages(mvm);
++}
++
+ static void iwl_mvm_csi_steal(struct iwl_mvm *mvm, unsigned int idx,
+ 			      struct iwl_rx_cmd_buffer *rxb)
+ {
+-	/* firmware is ... confused */
+-	if (WARN_ON(mvm->csi_data_entries[idx].page)) {
+-		iwl_mvm_csi_free_pages(mvm);
+-		return;
+-	}
+-
+ 	mvm->csi_data_entries[idx].page = rxb_steal_page(rxb);
+ 	mvm->csi_data_entries[idx].page_order = rxb->_rx_page_order;
+ 	mvm->csi_data_entries[idx].offset = rxb->_offset;
+@@ -2195,10 +2201,14 @@ static void iwl_mvm_csi_steal(struct iwl_mvm *mvm, unsigned int idx,
+ 
+ void iwl_mvm_rx_csi_header(struct iwl_mvm *mvm, struct iwl_rx_cmd_buffer *rxb)
+ {
++	/* a header starts a new record, whatever became of the last one */
++	if (mvm->csi_data_entries[0].page)
++		iwl_mvm_csi_drop_incomplete(mvm);
++
+ 	iwl_mvm_csi_steal(mvm, 0, rxb);
+ }
+ 
+-static void iwl_mvm_csi_complete(struct iwl_mvm *mvm)
++static void iwl_mvm_csi_complete(struct iwl_mvm *mvm, unsigned int num)
+ {
+ 	struct iwl_rx_packet *hdr_pkt;
+ 	struct iwl_csi_data_buffer *hdr_buf = &mvm->csi_data_entries[0];
+@@ -2216,10 +2226,12 @@ static void iwl_mvm_csi_complete(struct iwl_mvm *mvm)
+ 	BUILD_BUG_ON(ARRAY_SIZE(data) < ARRAY_SIZE(mvm->csi_data_entries));
+ 	BUILD_BUG_ON(ARRAY_SIZE(len) < ARRAY_SIZE(mvm->csi_data_entries));
+ 
+-	/* need at least the header and first fragment */
+-	if (WARN_ON(!hdr_buf->page || !mvm->csi_data_entries[1].page)) {
+-		iwl_mvm_csi_free_pages(mvm);
+-		return;
++	/* need every chunk, a gap would shift the subcarriers behind it */
++	for (i = 1; i <= num; i++) {
++		if (!mvm->csi_data_entries[i].page) {
++			iwl_mvm_csi_drop_incomplete(mvm);
++			return;
++		}
+ 	}
+ 
+ 	hdr_pkt = (void *)((unsigned long)page_address(hdr_buf->page) +
+@@ -2279,14 +2291,25 @@ void iwl_mvm_rx_csi_chunk(struct iwl_mvm *mvm, struct iwl_rx_cmd_buffer *rxb)
+ 		return;
+ 	}
+ 
+-	/* -1 to account for the header we also store there */
+-	if (WARN_ON_ONCE(idx >= ARRAY_SIZE(mvm->csi_data_entries) - 1))
++	/* idx already skips the header in entry 0, so all 16 chunks fit */
++	if (WARN_ON_ONCE(idx >= ARRAY_SIZE(mvm->csi_data_entries)))
+ 		return;
+ 
++	/* the same chunk twice means that a header got lost in between */
++	if (mvm->csi_data_entries[idx].page)
++		iwl_mvm_csi_drop_incomplete(mvm);
++
++	/* without their header, the chunks of a record are of no use */
++	if (!mvm->csi_data_entries[0].page) {
++		if (num == idx)
++			mvm->csi_incomplete++;
++		return;
++	}
++
+ 	iwl_mvm_csi_steal(mvm, idx, rxb);
+ 
+ 	if (num == idx)
+-		iwl_mvm_csi_complete(mvm);
++		iwl_mvm_csi_complete(mvm, num);
+ }
+ 
+ void iwl_mvm_send_roaming_forbidden_event(struct iwl_mvm *mvm,

@@ -1,0 +1,95 @@
+Subject: csi: write the records that are left when the capture is stopped
+
+The consume thread ended as soon as Ctrl-C was pressed and left the records
+in the two ring buffers behind. Let it go on until the capture thread has
+ended and both buffers are empty.
+
+If the disk takes only a part of a record, take that part back, or the
+records behind it cannot be read. Print at the end how many records were
+lost in the netlink buffer, in the ring buffer, and while writing.
+
+Changed by the DeteCam project on 2026-12-23.
+Applies to https://github.com/technicaluserx/vespercsi
+        commit 707e6bcc59ae2a7e7b6b7b61db20fdd205902776 (1.0.0-alpha.83)
+License: GPL-3.0, like VesperCSI (by TechnicalUserX, a fork of FeitCSI by
+Miroslav Hutar).
+---
+diff --git a/src/vespercsi/csi.c b/src/vespercsi/csi.c
+index e06fa3a..833f925 100644
+--- a/src/vespercsi/csi.c
++++ b/src/vespercsi/csi.c
+@@ -17,6 +17,12 @@ LISTPOOL_TEMPLATE_DEFINITION(vespercsi_csi_ringbuffer, VESPERCSI_CSI_RINGBUFFER,
+ 
+ atomic_int vespercsi_capture_dirty_flag = ATOMIC_VAR_INIT(0);
+ 
++atomic_bool vespercsi_csi_capture_finished = ATOMIC_VAR_INIT(false);
++
++// Valid records that never reached the file
++static uint64_t vespercsi_csi_ringbuffer_dropped = 0;
++static uint64_t vespercsi_csi_write_failed = 0;
++
+ void vespercsi_csi_controller_init(vespercsi_csi_controller_t* controller){
+ 
+     if(vespercsi_netlink_init(&vespercsi_csi_controller.netlink) == VESPERCSI_FAIL){
+@@ -55,6 +61,7 @@ void vespercsi_csi_capture_start(void){
+ void vespercsi_csi_capture_stop(void){
+     LOG_VERBOSE(VERBOSITY_1, DEBG, "Capture Runner stopping");
+     pthread_join(vespercsi_csi_controller.runner_capture_thread, NULL);
++    atomic_store_explicit(&vespercsi_csi_capture_finished, true, memory_order_release);
+     LOG_VERBOSE(VERBOSITY_2, DEBG, "Capture Runner stopped");
+ }
+ 
+@@ -67,6 +74,8 @@ void vespercsi_csi_consume_stop(void){
+     LOG_VERBOSE(VERBOSITY_1, DEBG, "Consume Runner stopping");
+     pthread_join(vespercsi_csi_controller.runner_consume_thread, NULL);
+     LOG_VERBOSE(VERBOSITY_2, DEBG, "Consume Runner stopped");
++    LOG(INFO, "Records lost: %u in the netlink buffer, %lu in the ring buffer, %lu while writing",
++        vespercsi_netlink_dropped(&vespercsi_csi_controller.netlink), vespercsi_csi_ringbuffer_dropped, vespercsi_csi_write_failed);
+ }
+ 
+ static inline void vespercsi_csi_ringbuffer_swap_handler(void){
+@@ -127,9 +136,12 @@ void* vespercsi_csi_consume_runner(void* arg){
+ 
+     static uint64_t counter = 0;
+ 
+-    while(!vespercsi_signal_shutdown_flag){
++    while(true){
+         vespercsi_csi_t csi = {0};
+-        
++
++        // Read this before the buffers: once it is set, nothing more is added to them
++        bool capture_finished = atomic_load_explicit(&vespercsi_csi_capture_finished, memory_order_acquire);
++
+         vespercsi_csi_ringbuffer_listpool_status_t status = vespercsi_csi_ringbuffer_listpool_pop_back(vespercsi_csi_ringbuffer_consume, &csi);
+ 
+         if(status == VESPERCSI_CSI_RINGBUFFER_LISTPOOL_STATUS_SUCCESS){
+@@ -162,6 +174,11 @@ void* vespercsi_csi_consume_runner(void* arg){
+                     LOG_VERBOSE(VERBOSITY_2, INFO,"Consume: CSI with size %ld written to file %s", io_write_size, vespercsi_options.out_file_path);
+                 }else{
+                     LOG_VERBOSE(VERBOSITY_2, WARN, "Consume: CSI with size %ld data not written: %s", io_write_size, strerror(errno));
++                    vespercsi_csi_write_failed++;
++                    // The disk took only a part (it is full). Take it back, or no record behind it can be read
++                    if(s > 0 && ftruncate(vespercsi_csi_controller.vespercsi_csi_out_file, lseek(vespercsi_csi_controller.vespercsi_csi_out_file, 0, SEEK_CUR) - s) != 0){
++                        LOG(FAIL, "Consume: Partial record left in %s: %s", vespercsi_options.out_file_path, strerror(errno));
++                    }
+                 }
+             }
+ 
+@@ -176,6 +193,9 @@ void* vespercsi_csi_consume_runner(void* arg){
+                 vespercsi_csi_ringbuffer_swap_handler();
+                 atomic_flag_clear_explicit(&vespercsi_csi_ringbuffer_lock, memory_order_release);
+             
++            }else if(capture_finished){
++                // Both buffers are empty and stay empty
++                break;
+             }else{
+                 // STILL TRULY EMPTY. Flag is 0.
+                 #if defined(__aarch64__) || defined(__arm__)
+@@ -332,6 +352,7 @@ int vespercsi_csi_capture_handler(struct nl_msg *msg, void *arg){
+                 }
+ 
+                 vespercsi_csi_ringbuffer_listpool_remove(vespercsi_csi_ringbuffer_capture, vespercsi_csi_ringbuffer_capture->back);
++                vespercsi_csi_ringbuffer_dropped++;
+             }
+             vespercsi_csi_ringbuffer_listpool_status_t status = vespercsi_csi_ringbuffer_listpool_push_front(vespercsi_csi_ringbuffer_capture, &csi);
+             

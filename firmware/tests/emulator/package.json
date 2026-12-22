@@ -1,0 +1,12 @@
+{
+  "name": "detecam-head-emulator",
+  "private": true,
+  "type": "module",
+  "description": "Runs the real head firmware on an emulated RP2040 with a model of the head around it",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "rp2040js": "1.4.4"
+  }
+}

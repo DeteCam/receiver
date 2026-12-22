@@ -1299,7 +1299,7 @@ function jumpAct(i) {
 function renderPlates(p) {
   p.append(el('p', 'hint', '판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. 뽑는 차례(hardware/cad/print/README.md의 판 목록)로 적었고, 앞의 번호는 SD 카드 파일 번호(판 번호)입니다.'));
   const ol = el('ol', 'rows');
-  let ten = 0, eleven = 0, all = 0;
+  let white = 0, blue = 0, wall = 0, all = 0;
   for (const pl of D.plates) {
     const li = el('li');
     const b = el('button', 'row plate' + (pl.order ? '' : ' later'));
@@ -1307,7 +1307,7 @@ function renderPlates(p) {
     b.append(el('span', 'no', pl.order ? String(pl.order).padStart(2, '0') : '나중'));
     const tx = el('span', 'tx', pl.name.replace(/^(\d+판)_/, '$1 · ').replace(/_/g, ' '));
     tx.append(el('small', '', `${pl.what}`));
-    tx.append(el('small', '', `${pl.sheet}${pl.sd ? ' · SD ' + pl.sd : ''}${pl.later ? ' · ' + pl.later : ''}`));
+    tx.append(el('small', '', `추천 색 ${pl.color} · ${pl.sheet}${pl.sd ? ' · SD ' + pl.sd : ''}${pl.later ? ' · ' + pl.later : ''}`));
     b.append(tx, el('span', 'end', `${pl.time}\n${pl.grams}`));
     b.querySelector('.end').style.whiteSpace = 'pre';
     b.addEventListener('click', () => {
@@ -1320,14 +1320,16 @@ function renderPlates(p) {
     if (pl.order) {
       const g = parseFloat(pl.grams.replace(/,/g, ''));
       all += g;
-      if (pl.key !== '12판' && pl.key !== '09판') ten += g;
-      if (pl.key !== '09판') eleven += g;
+      if (pl.key === '09판') wall += g;
+      else if (pl.color.startsWith('흰색')) white += g;
+      else if (pl.color.startsWith('파란색')) blue += g;
     }
     li.append(b);
     ol.append(li);
   }
   p.append(ol);
-  const note = el('p', 'hint', `12판과 09판을 뺀 10판 합계 ${ten.toFixed(1)} g, 12판까지 ${eleven.toFixed(1)} g, 09판까지 모두 ${all.toFixed(1)} g(Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). 머리 덮개(12판)와 벽 거치대(09판)는 둘째 롤에서 뽑습니다.`);
+  const gram = (x) => `${Math.round(x).toLocaleString('en-US')} g`;
+  const note = el('p', 'hint', `두 롤로 나눠 뽑습니다. 흰색 롤에서 ${gram(white)}, 파란색 롤에서 ${gram(blue)}(벽 거치대 09판까지 ${gram(blue + wall)})이 듭니다. 수신기 11판은 ${gram(all - wall)}, 벽 거치대까지 모두 ${gram(all)}입니다(Bambu Studio 계산값. 무광 PLA 밀도 1.31이면 약 6 % 더 무겁습니다). "숨음"은 머리 덮개 안에 들어가 겉에서 보이지 않는 판입니다.`);
   note.style.marginTop = '10px';
   p.append(note);
   const link = el('a', '', '출력 설정 · 판 그림: hardware/cad/print/README.md');

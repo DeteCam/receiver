@@ -122,6 +122,26 @@ code { font-size: 0.92em; }
 .actnow .m { font-size: 15px; font-weight: 700; line-height: 1.4; }
 .actnow .s { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
 
+/* 12-21: wires in their colours: a swatch, the list of wires plugged so far, what the colours mean, the parts of this step */
+.sw { display: inline-block; width: 13px; height: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.55); margin-right: 6px; vertical-align: baseline; flex: none; }
+.notes .n.w { color: var(--ink); border-color: var(--line); border-width: 1.5px; font-weight: 600; font-size: 13px; padding: 2px 9px; }
+.extras { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.wlegend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; background: color-mix(in srgb, var(--card) 92%, transparent);
+  border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600;
+}
+.wlegend b { color: var(--muted); }
+.wlegend .lg { white-space: nowrap; }
+.wlegend .lg .sw { margin-right: 3px; }
+.wlegend .lg .sw:last-of-type { margin-right: 6px; }
+.sparts { background: color-mix(in srgb, var(--card) 94%, transparent); border: 2px solid var(--ok); border-radius: 10px; padding: 6px 10px 6px; max-width: 300px; }
+.sparts .h { color: var(--ok); font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+.sparts .r { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.sparts .r img { width: 58px; height: 58px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; flex: none; }
+.sparts .f { color: var(--muted); font-size: 12px; }
+.panel .sparts, .panel .wlegend { margin: 0 0 10px; max-width: none; }
+.panel .wlegend { display: none; }        /* the stage shows it; on a phone it stands here instead */
+
 .icard {
   position: absolute; right: 12px; top: 12px; z-index: 2; width: clamp(270px, var(--cardw, 35%), 460px); max-height: calc(100% - 24px); overflow: auto;
   background: color-mix(in srgb, var(--card) 95%, transparent); border: 2px solid var(--kc, var(--accent)); border-radius: 14px;
@@ -298,6 +318,8 @@ code { font-size: 0.92em; }
   .actnow .k { font-size: 12px; }
   .actnow .m { font-size: 14px; }
   .actnow .s { display: none; }
+  .extras { display: none; }              /* on a phone the legend stands on top of the '이 단계' list */
+  .panel .wlegend { display: flex; }
   .notes { top: auto; bottom: 8px; right: 8px; }
   .notes .n { font-size: 13px; padding: 2px 8px; }
   .notes.many { left: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }

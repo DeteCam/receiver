@@ -1,7 +1,11 @@
 """Bake the assembly steps of make_assembly_video.py into one data file for the web viewer in hardware/assembly_visuals/web_viewer/.  Design values.
 
 Geometry: every item that make_assembly_video.build() draws, as triangles (positions as uint16 inside the item's box, uint16 or
-uint32 indices).  Wires keep their polyline and radius; the viewer makes the tube, grows it and bends it.  A wire whose
+uint32 indices; an item painted in several colours also gets one colour per point).  Wires keep their polyline and radius;
+the viewer makes the tube, grows it and bends it, and puts on its two ends what make_assembly_video.FITTINGS says (plug
+housing, stripped end).  A photo on a part's face (make_assembly_video.photo_face()) goes along as a picture and four corners.
+Wires of a step: when each electric wire goes in (the viewer draws that one thicker and the others paler, as the video
+does), the list of wires plugged so far, the bought parts that come in first in the step (photo and name).  A wire whose
 one end rides on a lifted part (make_assembly_video.STRETCH) also gets the weights make_assembly_video.stretch_w() gives its points.
 Motion: each step is sampled RATE times a second through make_assembly_video.apply(), with make_assembly_video.place() replaced by a
 recorder.  For each item the viewer gets what place() was given (offset, turn about the screw or ring axis), whether it is
@@ -50,7 +54,7 @@ TOL_RIG = (0.1, 0.1, 0.1, 0.1, 0.1, 0.1)
 TOL_POINT = (0.1, 0.1, 0.1)
 # ops that only change the state (no action of their own in the list of the step)
 STATE_OPS = {"ring_set", "show", "hide", "hide_all", "hide_at", "drive_set", "opacity", "opacity_at", "lift", "away_head",
-             "orbit", "show_final", "print_bed", "show_at"}
+             "orbit", "review", "show_final", "print_bed", "show_at"}
 
 
 def num(x, nd=2):
@@ -72,7 +76,9 @@ def mesh_arrays(pd):
     used = np.unique(tri)                                  # drop points that no triangle uses
     remap = np.full(len(pts), -1, np.int64)
     remap[used] = np.arange(len(used))
-    return pts[used], remap[tri]
+    rgb = o.GetPointData().GetArray("rgb")                 # 12-21: make_assembly_video.paint(): one colour per point
+    col = None if rgb is None else np.ascontiguousarray(vtk_to_numpy(rgb)[used, :3].astype(np.uint8))
+    return pts[used], remap[tri], col
 
 
 def geometry():
@@ -86,7 +92,7 @@ def geometry():
             d["hd"] = [num(x, 3) for x in it.head]
             d["len"] = num(it.length, 3)
         if it.wire is not None:
-            d["w"] = [[num(x) for x in p] for p in it.wire]
+            d["w"] = [[num(x) for x in p] for p in it.curve]        # 12-21: the smooth curve the video draws
             if base_name(n) in I.BASE_WIRES:                # 12-16: one part of a base wire: what its two ends are
                 m = VARIANT_RE.search(n)
                 v = m.group(1) if m else ""
@@ -95,14 +101,18 @@ def geometry():
                 if eb:
                     d["eb"] = eb
             d["r"] = num(it.wire_r, 3)
+            if n.endswith("_loose"):                        # 12-21: its first end waits for a later step: the viewer says so
+                d["ea"] = M.loose_text("end", n)
+            if it.wcol is not None:                         # 12-21: an electric wire: what sits on its two ends (FITTINGS)
+                d["en"] = [e or "" for e in it.ends]
             if n in M.STRETCH:
                 part, at_end = M.STRETCH[n]
-                w = it.sw if it.sw is not None else M.stretch_w(it.wire, at_end)   # 12-19 night: own weights (spring, cord)
+                w = it.sw if it.sw is not None else M.stretch_w(it.curve, at_end)   # 12-19 night: own weights (spring, cord)
                 d["sw"] = [num(x, 4) for x in w]
                 if it.sdir is not None:                     # ... and the way the moving end goes (else +z)
                     d["sd"] = [num(x, 4) for x in it.sdir]
         else:
-            pts, tri = mesh_arrays(it.pd)
+            pts, tri, col = mesh_arrays(it.pd)
             lo, hi = pts.min(0), pts.max(0)
             span = np.where(hi - lo > 1e-9, hi - lo, 1.0)
             q = np.round((pts - lo) / span * 65535.0).astype(np.uint16)
@@ -118,6 +128,14 @@ def geometry():
             blob += idx.tobytes()
             d.update(nv=int(len(pts)), ni=int(idx.size), iw=4 if wide else 2, lo=[num(x, 4) for x in lo],
                      hi=[num(x, 4) for x in hi])
+            if col is not None:
+                d["co"] = len(blob)
+                blob += col.tobytes()
+        if it.face is not None:                             # 12-21: a seller photo on a flat face (in the file itself, so that
+            pic, quad = it.face                             # the page also works when opened from the disk)
+            with open(os.path.join(HERE, "web_viewer", pic), "rb") as f:
+                src = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode("ascii")
+            d["face"] = dict(src=src, q=[[num(x) for x in q] for q in quad])
         items.append(d)
     return items, bytes(blob)
 
@@ -405,6 +423,8 @@ def action_text(a, info, of):
     if k == "wire":
         if n.endswith("_park"):
             return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 위로 빼 두기"
+        if n.endswith("_loose"):                            # 12-21: laid now, the plug on its first end in a later step
+            return M.loose_text("act", n)
         m = VARIANT_RE.search(n)
         if m and m.group(1) in I.VARIANT_TEXT:              # one part of a base wire (F1-F7)
             key = m.group(1) + ("_motor" if n.startswith("bmot") and m.group(1) + "_motor" in I.VARIANT_TEXT else "")
@@ -517,6 +537,10 @@ def main():
     items, blob = geometry()
     for d in items:
         d["k"] = of[d["n"]]
+    M.INTRO.update(intro_cards(M.SCENE, info))           # 12-21: as make_assembly_video.render() does, for the parts of each step
+    M.INTRO.update(M.measure_intro())
+    M.STEP_PARTS.update(M.step_parts())
+    names = list(M.SCENE)
     motion = sample_steps()
     cards = intro(info, list(M.SCENE))                   # after the sampling: intro_scene() changes the actors
     steps, first = [], {}
@@ -536,6 +560,20 @@ def main():
             e["cards"] = cards[step["code"]]
         if step.get("measure"):
             e["measure"] = 1
+        wev = [[num(t0, 3), num(t1, 3), names.index(n)] for t0, t1, n in M.wire_events(step)]
+        if wev:                                           # 12-21: when each electric wire goes in, the list of those plugged
+            e["wev"] = wev
+            rows = M.wire_list(step)
+            if rows and not e["note"]:
+                e["wl"] = [[num(t, 3), txt, [num(x, 3) for x in c]] for t, txt, c in rows]
+        rv = next((op for op in step["ops"] if op[0] == "review"), None)
+        if rv is not None:                                # ... the look around at the end of a wiring step
+            e["rv"] = [num(rv[1], 3), num(rv[2], 3)]
+        if M.STEP_PARTS.get(step["code"]):                # ... the bought parts that come in first in this step
+            e["parts"] = [[nm, ph] for nm, ph, _ in M.STEP_PARTS[step["code"]][:3]]
+            for _, ph in e["parts"]:
+                if not os.path.exists(os.path.join(HERE, "web_viewer", ph)):
+                    raise SystemExit(f"step {step['code']}: photo {ph} is not in web_viewer/")
         steps.append(e)
     for key, code in first.items():
         info[key]["first"] = code
@@ -550,8 +588,11 @@ def main():
         plate_list.append(e)
     video = dict(w=M.W, h=M.H, win=[num(x, 4) for x in M.WIN_C], card=M.CARD_X0,
                  kinds={k: "#%02x%02x%02x" % tuple(v) for k, v in M.KIND_COL.items()})
-    data = dict(made=datetime.date.today().isoformat(), rate=RATE, zp=num(M.ZP, 3), fov=30, video=video, items=items, info=info,
-                steps=steps, plates=plate_list, bin=base64.b64encode(blob).decode("ascii"))
+    wires = dict(fit={k: [[u0, u1, hw, sides, [num(x, 3) for x in c]] for u0, u1, hw, sides, c in v] for k, v in M.FITTINGS.items()},
+                 dim=[num(x, 3) for x in M.WIRE_DIM], dimf=M.WIRE_DIM_F, hold=M.WIRE_HOLD,
+                 legend=[[txt, [[num(x, 3) for x in c] for c in cs]] for txt, cs in M.LEGEND])
+    data = dict(made=datetime.date.today().isoformat(), rate=RATE, zp=num(M.ZP, 3), fov=30, video=video, wires=wires, items=items,
+                info=info, steps=steps, plates=plate_list, bin=base64.b64encode(blob).decode("ascii"))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("// made by hardware/assembly_visuals/export_web_viewer_data.py from make_assembly_video.py and the hardware documents (design values). Do not edit by hand.\n")

@@ -1,12 +1,15 @@
-"""Step 1b of the simulation: ray-traced paths to a dense grid of receiver spots in the realistic rooms, the places the
-close measurement can choose from (run_move_closer.py).
+"""Step 1b of the simulation: ray-traced paths to the receiver spots the close measurement can choose from.
 Room, cameras, concealment and solver settings are those of raytrace_rooms.py; only the receiver spots differ:
-  x, y every 0.6 m (centred in the room, at least 0.25 m from the walls), heights 0.6 / 1.25 / 1.9 m, kept when a 0.3 m
-  cube around the point touches no object and the column down to the floor is free (a stand can be put there).
-Output: <root>/dense_<variant>/<scene>_<band>_s<seed>.npy  (same keys as raytrace_rooms.py; node_yaw = 0, set at use).
+  --spots grid  points in the air for run_move_closer.py: x, y every 0.6 m (centred in the room, at least 0.25 m from the
+                walls), heights 0.6 / 1.25 / 1.9 m, kept when a 0.3 m cube around the point touches no object and the
+                column down to the floor is free
+  --spots real  furniture tops and wall mounts for run_move_closer_real_spots.py (rules: real_spots.py)
+Output: <root>/dense_<variant>/<scene>_<band>_s<seed>.npy for the grid, <root>/real_<variant>/... for the real spots
+        (same keys as raytrace_rooms.py; node_yaw = 0, set at use).
         A file that exists is kept and named on the screen.  --limit n (a quick test with the first n spots) writes
         <scene>_<band>_s<seed>_first<n>.npy, which no other script reads.
 Run:    PYTHONHASHSEED=0 python3 localization_3d/raytrace_dense_spots.py --scenes motel_a,... --bands 2g4 --seeds 0,1,2
+        [--spots real]
         --scenes: A | B | C | D | all | room names separated by commas"""
 import argparse
 import os
@@ -18,11 +21,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scene_builder as G  # noqa: E402
+import real_spots  # noqa: E402
 import realistic_rooms as R  # noqa: E402
 from path_tracing import trace_links  # noqa: E402
 from room_metadata import scene_rng  # noqa: E402
 
 PITCH, HEIGHTS, WALL = 0.6, R.DENSE_HEIGHTS, 0.25
+FOLDER = {"grid": "dense", "real": "real"}
 
 
 def dense_nodes(dims, boxes):
@@ -46,7 +51,11 @@ def dense_nodes(dims, boxes):
     return np.array(out, dtype=np.float64)
 
 
-def trace(scene_id, band, seed, variant, root, limit=None):
+def spots_of(kind, scene_id, dims, boxes):
+    return dense_nodes(dims, boxes) if kind == "grid" else real_spots.spots_for(scene_id)["pos"]
+
+
+def trace(scene_id, band, seed, variant, root, kind="grid", limit=None):
     fc = R.BANDS[band]
     t0 = time.time()
     with tempfile.TemporaryDirectory(prefix="detecam_dense_") as mdir:
@@ -58,25 +67,27 @@ def trace(scene_id, band, seed, variant, root, limit=None):
             D0 = np.load(ref, allow_pickle=True).item()
             assert np.allclose(D0["cams"], cams, atol=1e-9), "cameras differ from the stored file"
         scene = b.finalize()
-        nodes = dense_nodes(dims, boxes)
+        nodes = spots_of(kind, scene_id, dims, boxes)
         if limit:
             nodes = nodes[:limit]
         paths = trace_links(scene, cams, oris, nodes)
     D = dict(scene_id=scene_id, band=band, fc=fc, seed=seed, dims=np.array(dims, dtype=np.float64), nodes=nodes,
              node_yaw=np.zeros(len(nodes)), node_labels=[f"g{j}" for j in range(len(nodes))],
              node_types=["G"] * len(nodes), node_notes=[None] * len(nodes), variant=variant, cams=np.asarray(cams),
-             cam_types=types, conceal=conceal, user_reflectors=refl, dense=dict(pitch=PITCH, heights=HEIGHTS, wall=WALL),
-             paths=paths)
-    od = os.path.join(root, f"dense_{variant}")
+             cam_types=types, conceal=conceal, user_reflectors=refl, paths=paths)
+    if kind == "grid":
+        D["dense"] = dict(pitch=PITCH, heights=HEIGHTS, wall=WALL)
+    od = os.path.join(root, f"{FOLDER[kind]}_{variant}")
     os.makedirs(od, exist_ok=True)
     fp = os.path.join(od, f"{scene_id}_{band}_s{seed}{f'_first{limit}' if limit else ''}.npy")
     np.save(fp + ".tmp.npy", D, allow_pickle=True)
     os.replace(fp + ".tmp.npy", fp)
-    print(f"[RT-dense {variant}] {scene_id:13s} {band} s{seed} | spots {len(nodes)} | {time.time() - t0:6.1f}s", flush=True)
+    print(f"[RT-{FOLDER[kind]} {variant}] {scene_id:13s} {band} s{seed} | spots {len(nodes)} | {time.time() - t0:6.1f}s", flush=True)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--spots", default="grid", choices=tuple(FOLDER))
     ap.add_argument("--variant", default="nop")
     ap.add_argument("--scenes", default="motel_a,pension_a,restroom_d,fitting_a")
     ap.add_argument("--bands", default="2g4")
@@ -94,12 +105,13 @@ if __name__ == "__main__":
                     with tempfile.TemporaryDirectory(prefix="detecam_dense_") as mdir:
                         b, dims, spots, cams, types, refl, boxes, conceal = R.build_real(
                             sc, 2.437e9, scene_rng(sc, s), mdir, args.variant)
-                        n = dense_nodes(dims, boxes)
-                        print(sc, s, dims, "spots", len(n), "per height", [int(np.sum(np.isclose(n[:, 2], z))) for z in HEIGHTS])
+                        n = spots_of(args.spots, sc, dims, boxes)
+                        print(sc, s, dims, "spots", len(n), "per height",
+                              {float(z): int(c) for z, c in zip(*np.unique(np.round(n[:, 2], 2), return_counts=True))})
                     continue
-                fp = os.path.join(args.root, f"dense_{args.variant}", f"{sc}_{bd}_s{s}.npy")
+                fp = os.path.join(args.root, f"{FOLDER[args.spots]}_{args.variant}", f"{sc}_{bd}_s{s}.npy")
                 if os.path.exists(fp) and not args.limit:
                     print("kept (exists)", fp, flush=True)
                     continue
-                trace(sc, bd, s, args.variant, args.root, limit=args.limit or None)
-    print("RT_DENSE_DONE", args.variant, args.scenes, args.bands, args.seeds, flush=True)
+                trace(sc, bd, s, args.variant, args.root, args.spots, limit=args.limit or None)
+    print("RT_DENSE_DONE", args.spots, args.variant, args.scenes, args.bands, args.seeds, flush=True)

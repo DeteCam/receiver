@@ -296,7 +296,7 @@ class Item:
         self.sdir = None                       # ... and the direction it moves in (else +z)
         self.curve, self.knot = None, None     # 12-21: the wire as a smooth curve (dense points), index of each given point
         self.wcol = None                       # ... colour of an electric wire (its plugs are drawn with it, FITTINGS)
-        self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl"
+        self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "jst", "ufl", "tape"
         self.kids = []                         # ... actors that go with this item (the photo on a board's top face)
         self.face = None                       # ... that photo: (picture path under web_viewer/, its four corners)
 
@@ -314,14 +314,17 @@ def add(name, pd, color, opacity=1.0, group="", spec=0.25):
 
 # 12-21: what sits on the end of a wire, as (from, to, half width, sides, colour) along the way the end points (mm from the
 # wire's end point, + = beyond it).  Sizes: Dupont housing 2.54 x 2.54 x 14 mm on a 6 mm pin, WAGO 221 strip length 11 mm,
-# JST XH housing about 5.8 mm high, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes, not measured)
+# JST XH housing about 5.8 mm high, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes, not measured).
+# 12-22: "tape" = a stripped end wrapped in masking tape while it waits for a later step (the two red 5 V wires, C9 -> C15)
 HOUSING = (0.11, 0.11, 0.12)
 COPPER = (0.82, 0.50, 0.24)
+TAPE = (0.93, 0.84, 0.60)
 FITTINGS = {"dupont": [(-8.0, 6.0, 1.8, 4, HOUSING)],
             "strip": [(-0.3, 9.0, 0.42, 8, COPPER)],
             "xh": [(-6.0, 1.0, 1.75, 4, (0.93, 0.93, 0.90))],
             "jst": [(-5.0, 1.0, 1.0, 4, (0.93, 0.93, 0.90))],
-            "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)]}
+            "ufl": [(-1.6, 0.6, 1.3, 12, GOLD)],
+            "tape": [(-2.5, 10.5, 1.3, 8, TAPE)]}
 WIRE_DIM = (0.80, 0.81, 0.84)                 # wires already plugged are mixed with this (30 %) while another one is being plugged
 WIRE_DIM_F = 0.3
 
@@ -1128,9 +1131,18 @@ def build():
     add("usbc_plug", painted((box(uc[0] - 16.0, uc[0] - 5.0, uc[1] - 5.0, uc[1] + 5.0, uc[2] - 3.4, uc[2] + 3.4), BLACK),
                              (box(uc[0] - 5.0, uc[0] + 1.5, uc[1] - 4.2, uc[1] + 4.2, uc[2] - 1.3, uc[2] + 1.3), STEEL)),
         BLACK, group="head")
-    add_wire("pw_usbc", [uc + [-16.0, -0.8, 0], fz(-59.8, -28.8, 11.5), fz(-60.6, -23.0, 9.0), fz(-57.0, -17.4, 7.4), fz(-30.0, -17.2, 7.4),
-                         fz(-4.0, -17.2, 7.4), fz(0.7, -16.2, 7.3), fz(1.7, -12.5, 7.2), fz(1.7, 1.5, 7.2), fz(2.3, 7.2, 7.6),
-                         fz(6.8, 10.4, 8.4), fz(10.9, 9.6, 6.8)] + into("C", 1), red, 0.8, "head", ends=bare)
+    u2_way = [uc + [-16.0, -0.8, 0], fz(-59.8, -28.8, 11.5), fz(-60.6, -23.0, 9.0), fz(-57.0, -17.4, 7.4), fz(-30.0, -17.2, 7.4),
+              fz(-4.0, -17.2, 7.4), fz(0.7, -16.2, 7.3), fz(1.7, -12.5, 7.2), fz(1.7, 1.5, 7.2), fz(2.3, 7.2, 7.6)]
+    add_wire("pw_usbc", u2_way + [fz(6.8, 10.4, 8.4), fz(10.9, 9.6, 6.8)] + into("C", 1), red, 0.8, "head", ends=bare)
+    # 12-22 (circuit design review): the two red 5 V wires to the boards, U2(+) and X1(+), go into WAGO C only after the buck
+    # output has been measured in the first power test (C15).  Until then their stripped ends are wrapped in masking tape
+    # and stand up beside the +x edge of the shelf, one on each side of the place of attenuator 1 (y -4..4, C11), clear of
+    # the shelf while it is lowered 3.5 mm further to +x (C10), of the Pico and of the two wires to the TMC2209.  U2(+)
+    # waits as pw_usbc_park (past the ports of WAGO C, under the wire to the TMC2209 GND); X1(+) as pw_xh_loose_park while
+    # its plug is parked too (C9) and as pw_xh_loose once the plug is in the XH socket (C10).  The exact places are a
+    # suggestion: hardware/조립_순서.md C9 only says "taped, standing between the +x edge of the shelf and the Pico"
+    add_wire("pw_usbc_park", u2_way + [fz(8.0, 8.6, 9.2), fz(20.0, 8.2, 9.6), fz(28.5, 7.6, 11.0), fz(32.8, 7.0, 16.0), fz(34.4, 7.4, 27.0),
+                                       fz(34.6, 7.5, 38.0)], red, 0.8, "head", ends=(None, "tape"))
     add_wire("pw_usbcg", [uc + [-16.0, 0.8, 0], fz(-59.0, -26.8, 10.5), fz(-59.3, -22.5, 7.5), fz(-56.0, -17.4, 5.6), fz(-30.0, -17.2, 5.6),
                           fz(-4.0, -17.2, 5.6), fz(0.7, -16.2, 5.6), fz(1.7, -12.5, 5.6), fz(1.7, 1.5, 5.6), fz(2.8, 8.5, 7.6),
                           fz(7.6, 13.6, 9.0), fz(11.6, 18.2, 8.0), fz(13.0, 22.5, 5.0)] + into("D", 1), blk, 0.8, "head", ends=bare)
@@ -1160,6 +1172,11 @@ def build():
         y = XH_PIN[nm]
         add_wire(nm, low + up + [(xm + 3.5, y, xz), (xm - 2.5, y, xz)], WIRE[c], 0.7, "head", ends=("strip", "xh"))
         add_wire(nm + "_park", low + park, WIRE[c], 0.7, "head", ends=("strip", "xh"))
+        if nm == "pw_xh":                        # 12-22: its WAGO end waits, taped (see pw_usbc_park): it leaves the way of
+            # the pair at the shelf edge, crosses over X1(-) and stands up on the -y side of the place of attenuator 1
+            wait = [fz(35.6, -8.4, 38.0), fz(35.5, -8.8, 31.0), fz(34.7, -10.2, 28.4), fz(33.1, -12.2, 27.6)]
+            add_wire(nm + "_loose", wait + up + [(xm + 3.5, y, xz), (xm - 2.5, y, xz)], WIRE[c], 0.7, "head", ends=("tape", "xh"))
+            add_wire(nm + "_loose_park", wait + park, WIRE[c], 0.7, "head", ends=("tape", "xh"))
     # wires that cross the axis: inside the box (head) and in the base (static). 12-16: they leave the hollow trunnion
     # downward through the slot in its underside, inside the bearing (printed_parts.WIRE_SLOT_Y), straight into the tower
     # groove (before, the drawing took them out past the end of the trunnion, through the place of the groove cover B8)
@@ -1599,8 +1616,15 @@ LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail
     + ["wilk1", "wilk2", "wilk1_adp", "att2", "jplugs"]
 SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1"]     # the SP16T shelf with what sits on it
 SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                                  # wires from the box up to the shelf
+# 12-22: C14 -> C15: the shelf is taken off its lips and held 3 cm up (on two rulers across the box walls, say), with the
+# loose motor plug that lies on its end: under it are WAGO B and four of the five ports of WAGO C (plate x -40..27, board
+# x -37..23), which take P3 (C14) and the two red 5 V wires (C15)
+SHELF_UP = SPG + ["motor_plug_tmc_loose"]
+SHELF_HOLD = 30.0
 # 12-15: wires whose one end rides on a lifted part: name -> (the part, True if the moving end is the wire's last point)
-STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
+STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "pw_xh_loose": ("sp16t", True),        # 12-22: C14, C15 (shelf held up)
+           **{n: ("sp16t", False) for n in XMOT_LOOSE},                                      # ... their plug lies on the shelf end
+           "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
            **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP},
            "spring": ("@nod", True), "cord_tied": ("@nod", True)}     # 12-19 night: they follow the nod once the cord is tied
 GUIDES_LO = ["guide_spine_lo", "guide_hole_lo", "guide_hole_lid", "guide_drop_lo"]
@@ -1728,7 +1752,7 @@ STEPS = [
       + [("fly", "N8n", (0, -20, 0), 5.0, 5.6)] + nuts("N9n", 2, 5.7, 6.6, (0, 0, -20)) + nuts("N10n", 2, 6.7, 7.6, (0, 0, -20)),
       labels=[("N1 너트(나일론)", (P.LID_SX, P.LID_SY, Z_RIM - 7.8)), ("벅 너트(N10, 바닥 밑)", (P.BUCK_C[0], P.BUCK_C[1], FLOOR + 3.0)),
               ("피그테일 받침", (P.PIG_X, P.PIG_Y[1], FLOOR + 18.0))]),
-    S("C2", "C2. CM4 보드 준비 (M.2 어댑터는 51 mm 선에서 꺾음)", "어댑터를 첫 번째 점선(‘2242’ 고리, 51 mm)에서 꺾어 끊고 뒷면 M.2에 꽂습니다. AX210을 어댑터 위 기둥에 M2 나사로, 두 단자에 MHF4 피그테일(딸깍). microSD를 꽂고, 앞면에 CM4를 꽂은 뒤 1.0 mm 열전도 패드를 사이에 두고 방열판을 얹습니다.", 8.0, V_CARRIER,
+    S("C2", "C2. CM4 보드 준비 (M.2 어댑터는 51 mm 선에서 꺾음)", "어댑터를 첫 점선(‘2242’ 고리, 51 mm)에서 꺾어 끊고 뒷면 M.2에 꽂습니다(흰 USB 2핀 단자는 비워 둠). AX210을 어댑터 기둥에 M2 나사로, 두 단자에 MHF4 피그테일(딸깍). microSD와 앞면의 CM4를 꽂고 1.0 mm 열전도 패드, 방열판을 얹습니다.", 8.0, V_CARRIER,
       ops=[("fly", "carrier", (0, 0, 90), 0.0, 1.0), ("fly", "hdr40_pins", (0, 0, 90), 0.0, 1.0), ("fly", "ax210", (-60, 0, 0), 1.2, 2.4),
            ("fly", "cm4", (0, 0, 40), 2.6, 3.8), ("fly", "heatsink", (0, 0, 40), 4.0, 5.0), ("grow", "pigtails", 5.2, 7.0)],
       labels=[("어댑터 꼬리 → 바닥 받침", (CX0 + P.M2_U0 - P.M2_LEN, CY1 - P.M2_V, FLOOR + 4.0))]),
@@ -1739,7 +1763,7 @@ STEPS = [
       ops=[("fly", "pico", (0, 0, 50), 0.0, 1.0), ("fly", "pico_pins", (0, 0, 50), 0.0, 1.0)] + screws("S5", 4, 1.2, 4.0)
       + [("fly", "usb_plug_micro", (0, -20, 0), 4.2, 4.8), ("grow", "usb_pico", 4.8, 6.2), ("fly", "usb_plug_a", (20, 0, 0), 6.0, 6.6)],
       labels=[("Pico 1번 핀", pico_pin(1)), ("ㄱ자 USB-A", (CX1 + 10.0, CY1 - 28.0, Z_CTOP + 8.0))]),
-    S("C5", "C5. TMC2209 · 누름쇠 N8, ADXL345 · N9 (M3 × 6) 2개", "드라이버는 방열판 없이 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 살 두 줄에 얹고, 누름쇠(H20)를 대어 N8로 조입니다. 넣기 전에 책상 위에서 15 V를 넣고 Vref를 먼저 맞춥니다(배선표 2.5절). 센서는 핀이 위, x 화살표가 방 쪽을 보게 2 mm 기둥에 얹어 N9 2개로 조입니다.", 7.5, V_PICO,
+    S("C5", "C5. TMC2209 · 누름쇠 N8, ADXL345 · N9 (M3 × 6) 2개", "넣기 전에 책상 위에서 PD 트리거만, Vref(15 V 먼저, 그다음 Pico), 벅만 차례로 재 두고(배선표 2.5절), VM 핀 옆 구석에 빨간 점을 찍습니다. 드라이버는 방열판 없이 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 살 두 줄에 얹고, 누름쇠(H20)를 대어 N8로 조입니다. 센서는 핀이 위, x 화살표가 방 쪽을 보게 2 mm 기둥에 얹어 N9 2개로 조입니다.", 7.5, V_PICO,
       ops=[("fly", "tmc", (0, 0, 40), 0.3, 1.3), ("fly", "tmc_pins", (0, 0, 40), 0.3, 1.3), ("fly", "H20_tmc_finger", (0, 0, 30), 1.5, 2.3),
            ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8)]
       + screws("N9", 2, 5.0, 7.0),
@@ -1754,15 +1778,17 @@ STEPS = [
     S("C8", "C8. 신호선 ② TMC2209 · ADXL345", "핀 15 EN · 16 STEP · 17 DIR · 18 GND → TMC, 핀 36 3.3 V(Y 갈래) → TMC VDD · ADXL VCC, 19 SDA · 20 SCL · 38 GND → ADXL.", 12.6, V_PICO,
       ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5)
       + review(8.0, 4.4)),
-    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력, TMC VM · GND, CM4 보드 USB-C 전원선(U2) 빨강 → C · 검정 → D. 콘덴서는 다리마다 남는 22 AWG 검정 선에서 속 가닥을 뺀 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다(선반 아래 높이가 모자람).", 14.8, V_POWER,
-      ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_usbc", "pw_usbcg",
-                                                              "pw_cap", "pw_capg", "pw_xh_park", "pw_xhg_park"], 1.0, 9.0) + review(9.9, 4.7),
+    S("C9", "C9. 전원선 (와고 A · B · C · D, CM4는 USB-C로)", "벅 입·출력(이름표대로), TMC VM · GND(와고에 넣기 전에 검정 끝이 Pico GND와 통하는지 봄). U2와 X1은 검정만 D에 꽂고, 빨강 둘은 끝을 테이프로 감싸 빼 둡니다(벅 출력을 잰 뒤 C15에서 C에). 콘덴서는 다리마다 피복 관을 씌워 끝 11 mm만 드러내고, 와고 A · B가 마주 보는 끝 구멍에 꽂습니다(띠 무늬 − 다리가 B). 40핀 헤더에는 꽂지 않습니다.", 14.8, V_POWER,
+      ops=[("fly", "usbc_plug", (-20, 0, 0), 0.2, 1.0)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_usbcg", "pw_usbc_park",
+                                                              "pw_xhg_park", "pw_xh_loose_park", "pw_cap", "pw_capg"], 1.0, 9.0) + review(9.9, 4.7),
       labels=[("40핀: 비워 둠", hdr40_pin(4)),
-              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=6.2))]),
-    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다(앞 끝은 뚜껑 기둥이 누름). 빼 둔 선을 헤더와 XH 소켓(보드 옆에서 밀어 넣음)에 꽂습니다. XH는 꽂기 전에 − 핀을 확인합니다.", 13.4, V_SP10,
+              ("U2 빨강 끝: 테이프로 감싸 둠", (34.6, 7.5, FLOOR + 38.5), dict(t0=6.4, side="left")),       # 12-22: they wait for C15
+              ("X1 + 끝: 테이프로 감싸 둠", (35.6, -8.4, FLOOR + 38.5), dict(t0=7.7, side="left")),
+              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=8.4))]),
+    S("C10", "C10. SP16T 선반: 3.5 mm 앞에 내려놓고 뒤로 밀기 (나사 없음)", "SP16T를 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼웁니다(8포트 긴 변이 벽 쪽). 선반을 방 쪽으로 3.5 mm 밀어 둔 채 내려놓고 뒤로 밀어 걸림 턱 밑에 넣습니다(앞 끝은 뚜껑 기둥이 누름). 헤더의 +5V · +3.3V 핀을 테이프로 막은 뒤 빼 둔 선을 헤더와 XH 소켓(옆에서 밀어 넣음, − 핀 확인)에 꽂습니다. X1 + 선 끝은 그대로 둡니다.", 13.4, V_SP10,
       ops=[("fly2", ["H3_sp16t_bridge", "sp16t", "sp_pins", "sp16t_sma"], (3.5, 0, 70), (3.5, 0, 0), 0.2, 1.8, 2.6)]
       + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
-      + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
+      + [("swap", "pw_xh_loose_park", "pw_xh_loose", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
       labels=[("걸림 턱", (-31.5, -75.0, -113.6)), ("CTRL 헤더", sp_pin(1, "L") + [0, 0, 4]), ("XH 5 V", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H))]),
     S("C11", "C11. 어댑터 16개 · 6 dB 감쇠기 1", "포트 16개에 SMA–U.FL 어댑터, 공통 포트에 6 dB 감쇠기 1을 손으로 돌려 끼웁니다. 감쇠기 2는 뚜껑의 윌킨슨 2에 답니다(D5).", 6.0, V_SP,
       ops=[("fly", "adapters", (0, 0, 40), 0.3, 2.3), ("fly", "att1", (30, 0, 0), 2.6, 3.8)]),
@@ -1780,14 +1806,20 @@ STEPS = [
               ("BP1 · BP2 (볼만 약 1 mm 나옴)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 1.0, ZP + P.PLUNGER_R * 0.5), dict(t0=0.3, t1=4.2))]),
     S("C13", "C13. 왼쪽 속 빈 축 · S3 (M3 × 10 접시머리) 3개", "넓은 판을 왼쪽 바깥에 대고 바깥에서 3개를 넣어 안쪽 너트에 조입니다.", 6.0, V_TRUN,
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4)] + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6)),
-    S("C14", "C14. 축을 건너는 선 6가닥", "와고 A · B의 15 V(빨강) · GND(검정), 모터 선 4가닥을 속 빈 축 구멍으로 밖으로 뺍니다. 모터 커넥터는 길게 세워 통과.", 11.4, V_BOX,
-      ops=[("fly", "motor_plug_tmc_loose", (0, 0, 18), 1.6, 2.3)] + grow(XWIRES, 0.3, 6.5) + review(7.1, 4.1),
-      labels=[("속 빈 축", (0, -86, ZP + 12))]),
-    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고: 와고 A–B 14.3~15.7 V, C–D 5.0~5.25 V, TMC2209 EN 전압(펌웨어 넣기 전 약 2.4~2.6 V, 넣은 뒤 약 3.3 V), 몇 분 일한 뒤 get_throttled 0x0, I2C 0x53. Vref는 넣기 전에 책상 위에서 맞춰 둔 값(모터 라벨로 정함. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V)인지 15 V가 들어온 채로 확인하고, 고칠 때는 상자 앞을 책상 밖으로 4 cm 내밀어 바닥 밑 구멍으로 돌립니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 9.5, V_TEST,
-      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.2),
-           ("show_at", XMOT, 6.2), ("fly", "motor_plug_tmc", (0, 0, 10), 6.2, 7.0)],     # 12-21: the plug goes on after the test
-      note=["✓ 15 V (A–B)", "✓ 5 V (C–D)", "✓ CM4 · Pico 켜짐", "✓ TMC EN 전압", "✓ get_throttled 0x0", "✓ ADXL345 0x53", "✓ Vref(모터 라벨 값)",
-            "→ 끄고 모터 선 꽂기"]),
+    S("C14", "C14. 축을 건너는 선 6가닥", "선반이 와고 B · C를 덮으니 먼저 방 쪽으로 3.5 mm 당겨 턱에서 빼고 3 cm쯤 들어 괴어 둡니다(선은 꽂힌 채, C15에서 다시 걸기). 와고 A · B에 15 V(빨강) · GND(검정)를 꽂고 모터 선 4가닥과 함께 속 빈 축으로 뺍니다(커넥터는 길게 세워서).", 11.4, V_BOX,
+      ops=[("lift_to", SHELF_UP, 0.0, SHELF_HOLD, 0.2, 1.0),       # 12-22: the shelf covers WAGO B and four ports of WAGO C
+           ("fly", "motor_plug_tmc_loose", (0, 0, 18), 2.3, 3.0)] + grow(XWIRES, 1.1, 6.9) + review(7.3, 3.9),
+      labels=[("속 빈 축", (0, -86, ZP + 12)),
+              ("선반을 3 cm쯤 들어 둠 (와고 B · C가 드러남)", ("on", "H3_sp16t_bridge", (-37.0, 30.0, Z_SHELF + 8.0)), dict(t0=0.4, t1=3.4))]),
+    S("C15", "C15. 뚜껑 닫기 전 첫 전원 시험 (15 V)", "PD 트리거(딥 스위치 15 V)에 잠시 잇고 먼저 전압만 잽니다: 와고 A–B 14.3~15.7 V, C–D 5.0~5.25 V. 맞으면 보조배터리를 빼고 U2 빨강과 X1 + 선을 와고 C에 꽂은 뒤, 선반을 다시 걸고 켭니다. 이어서 TMC2209 EN 전압(펌웨어 전 약 2.4~2.6 V, 뒤 약 3.3 V), get_throttled 0x0, I2C 0x53, Vref(책상에서 맞춘 값. 0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V. 고칠 때는 바닥 밑 구멍으로)를 봅니다. 끈 뒤 모터 선을 TMC에 꽂습니다.", 11.5, V_TEST,
+      ops=[("show", ["test_bank", "test_pd"]), ("grow", "test_9v", 0.3, 1.5),
+           ("swap", "pw_usbc_park", "pw_usbc", 3.3), ("swap", "pw_xh_loose", "pw_xh", 4.1),   # 12-22: after the buck output is measured
+           ("lift_to_at", SHELF_UP, SHELF_HOLD, 0.0, 4.7, 5.5),                              # ... and the shelf goes back (held up since C14)
+           ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 9.5),
+           ("show_at", XMOT, 9.5), ("fly", "motor_plug_tmc", (0, 0, 10), 9.5, 10.3)],    # 12-21: the plug goes on after the test
+      note=[(1.5, "✓ 15 V (A–B)"), (2.2, "✓ 5 V (C–D)"), (3.0, "→ 끄고 빨강 2개 꽂기 · 선반 걸기"), (5.7, "→ 다시 켜기"),
+            (6.3, "✓ CM4 · Pico 켜짐"), (6.9, "✓ TMC EN 전압"), (7.5, "✓ get_throttled 0x0"), (8.1, "✓ ADXL345 0x53"),
+            (8.7, "✓ Vref(모터 라벨 값)"), (9.5, "→ 끄고 모터 선 꽂기")]),
     S("D1", "D1. 다리 3개를 뚜껑에 · N4 (M3 × 10 플라스틱 접시머리) 3개", "다리 발의 홈에 나일론 너트를 넣고 다리를 뚜껑 위 제자리에 세운 뒤, 뚜껑 아래에서 접시머리 나사를 조입니다. 머리는 뚜껑 아랫면과 같은 높이로 들어갑니다.", 7.0, V_LEGS,
       ops=[("hide", ["test_bank", "test_pd", "test_9v"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], 70.0),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.2)] + [("fly", n, (0, 0, 120), 1.3 + 0.4 * i, 2.1 + 0.4 * i) for i, n in enumerate(POSTS)]
@@ -1907,7 +1939,7 @@ STEPS = [
               ("묶음 자리 1: 모터 칸 앞 바닥", (P.TIE_P4[0], P.TIE_P4[1], P.PL_Z0 + P.PL_FLOOR + 8.0), dict(base=True, t0=12.0)),
               ("묶음 자리 2: 남는 길이를 감아 묶기", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=12.8, side="left"))],
       note=[(4.0, "✓ P3 → PD −"), (5.5, "✓ P2 → 와고 E"), (6.6, "✓ SW1 → 와고 E"), (8.2, "✓ SW2 → PD +"), (13.4, "✓ 모터 선 묶음 2곳")]),
-    S("F3", "F3. 전압 재기 · 줄 끝 위로 · 덮개판 덮고 S6 6개", "보조배터리를 문 쪽에서 배터리 틀 안으로 잠시 밀어 넣고 P1을 꽂습니다. 스위치를 끈 채(O) 와고 E와 PD 트리거 출력 − 사이가 0 V인지, 켜면(I) 14.3~15.7 V인지 잽니다. 끄고 P1과 배터리를 뺀 뒤, 집게에서 푼 줄 끝을 덮개판 모터 칸의 뒤쪽 가장자리로 밑에서 위로 꿰면서 덮개판을 덮고, 줄 끝을 탑 위에 다시 물려 둡니다. S6(M3 × 12 접시머리) 6개로 조입니다.", 12.5,
+    S("F3", "F3. 전압 재기 · 줄 끝 위로 · 덮개판 덮고 S6 6개", "보조배터리를 배터리 틀에 잠시 넣고 P1을 꽂습니다. 스위치를 끈 채(O) 와고 E와 PD 트리거 출력 − 사이가 0 V인지 잽니다(아니면 켜지 않고 P3 · SW2를 다시 봄). 켠 전압 14.3~15.7 V는 P1을 뺀 뒤 스위치를 켜고(I) P1을 다시 꽂아 잽니다. 끄고 P1과 배터리를 뺀 뒤, 줄 끝을 덮개판 모터 칸 뒤쪽으로 꿰면서 덮고 탑 위에 다시 물린 다음 S6 6개로 조입니다.", 12.5,
       fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, P.DECK_Z1)) + [(-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0)], 160, 60, (40, 92, 940, 520)),
       # 12-22: the whole deck with its six S6 and the clip on the tower, left of the list and over the caption of four lines (before: cam((10, 25, -218), 160, 60, 540), one S6 behind the caption)
       ops=[("fly", "bank", (0, -200, 0), 0.3, 1.5), ("fly", "bank_label", (0, -200, 0), 0.3, 1.5),
@@ -1968,7 +2000,7 @@ STEPS = [
            ("opacity_at", "B2_deck_towers", 1.0, 4.4), ("opacity_at", "B1_plinth_tray", 1.0, 4.4)],
       labels=[("판스프링 기둥 4개가 배터리 윗면을 누름", (P.BANK_LEAF_X, -20.0, P.PL_Z0 + P.PL_FLOOR + P.BANK[2]), dict(base=True, t0=1.6, t1=4.4))],
       note=[(5.2, "✓ 흔들어도 덜컹거리지 않음")]),
-    S("G1a", "G1a. 켜기 · 켤 때 튐 보기 · 0° → +5° → 0°", "보조배터리를 꽂고 앞면 스위치를 켭니다(I). 켤 때 머리가 튀지 않는지 세 번 보고(ADXL345 각도가 0.1° 안에서 같아야 함), 모터를 0° → +5° → 0°로 조금 돌려 본 뒤 SP16T 17상태 시험을 합니다(배선표 4절 7 · 8단계). 스위치를 끈 채 0 V, 켜면 14.3~15.7 V인지는 F3에서 이미 쟀습니다.", 6.5, V_NOD,
+    S("G1a", "G1a. 켜기 · 켤 때 튐 보기 · 0° → +5° → 0°", "스위치를 켜 둔 채(I) 보조배터리 케이블을 꽂아 켭니다(드라이버 전원이 오르는 빠르기를 재서 권고 안인 것을 본 뒤에는 스위치로 켭니다, 배선표 2.4절). 켤 때 머리가 튀지 않는지 세 번 보고(ADXL345 각도가 0.1° 안에서 같아야 함), 모터를 0° → +5° → 0°로 조금 돌려 본 뒤 SP16T 17상태 시험을 합니다(배선표 4절 7 · 8단계).", 6.5, V_NOD,
       ops=[("nod_path", [(0.5, 0.0), (2.0, 5.0), (3.6, 5.0), (5.0, 0.0)])],
       note=[(1.0, "✓ 켤 때 튐 없음 (세 번)"), (5.2, "✓ 0° · +5° · 0°"), (6.0, "✓ SP16T 17상태")]),
     S("G1b", "G1b. 줄 묶기 (−40°에서)", "머리를 −40°(위를 보는 쪽 끝)로 보내고 드라이버를 켠 채 둡니다. 탑 위에 물려 둔 줄 끝을 풀어 위로 곧게 살짝 당기고(0.5 kg보다 약하게), 고리 끝 블록의 트인 쪽 면에 맞춰 줄에 표시합니다. 표시 자리에 8자 매듭을 두 번 겹쳐 짓고, 줄을 고리 홈에 감아 매듭 앞의 줄을 블록 틈에 밀어 넣습니다. 머리를 +40°까지 천천히 보내면 줄이 고리에 약 30 mm 더 감기며 스프링을 늘입니다.", 16.8,
@@ -2527,7 +2559,7 @@ def loose_text(kind, n):
     """12-21: the words for a wire whose first end waits for a later step (name_loose, web_viewer_notes.LOOSE_TEXT)."""
     base = n[:-len("_loose")]
     lab, a, b = NOTES.WIRES[base][:3]
-    return NOTES.LOOSE_TEXT[kind].format(label=lab, a=a, b=b, step=NOTES.LOOSE_STEP[base])
+    return NOTES.LOOSE_TEXT[kind].format(label=lab, a=a, b=b, step=NOTES.LOOSE_STEP[base], at=NOTES.LOOSE_AT[base])
 
 
 def wire_list(step):
@@ -2540,7 +2572,8 @@ def wire_list(step):
                 if w is None:
                     continue
                 if n.endswith("_loose"):                      # laid in this step, the plug on its first end in a later one
-                    rows.append((t1, "✓ " + loose_text("row", n), SCENE[n].wcol))
+                    s = "✓ " + loose_text("row", n)
+                    rows.append((t1, re.sub(r" \([^)]*\)", "", s) if len(s) > 40 else s, SCENE[n].wcol))
                     continue
                 if n.endswith("_park"):                       # only its first end is plugged in this step
                     s = f"✓ {w[0]} · {w[1]}"

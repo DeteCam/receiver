@@ -16,7 +16,7 @@ V_PD = 15.0                 # USB PD contract asked by the trigger's DIP switch
 BANK_A, BANK_W = 3.0, 45.0  # power bank: 15 V x 3 A = 45 W (판매 표기)
 V_AB_MIN, V_AB_MAX = 14.3, 15.7     # accepted window at Wago A-B on first power-up (배선표 4절)
 V_5 = 5.0
-V_CD_MIN = 5.0              # accepted window at Wago C-D on first power-up is 5.0 ... 5.3 V (배선표 4절)
+V_CD_MIN = 5.0              # accepted window at Wago C-D on first power-up is 5.0 ... 5.25 V (배선표 4절)
 CM4_MIN_V, CM4_MAX_V = 4.75, 5.25   # CM4 datasheet: +5V input 4.75 ... 5.25 V
 BUCK_A = 5.0                # buck module: 5 V 5 A, input 8 ... 36 V (판매 표기)
 BUCK_IN_MIN, BUCK_IN_MAX = 8.0, 36.0

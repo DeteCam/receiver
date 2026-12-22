@@ -513,8 +513,8 @@ def build_power():
         ["P1 케이블 · PD 트리거 A1", "전류 정격 미확인", "15 V · %.2f A" % worst["i15"], "판정 못 함 → 받은 뒤 확인"],
         ["전원 스위치 S1 · 달린 선", "미확인 (같은 꼴 KCD1 일반 자료: AC 250 V 6 A, DC 정격 없음)", "DC 15 V · %.2f A" % worst["i15"],
          "판정 못 함 → 받은 뒤 확인"],
-        ["와고 221-415 · 221-412", "32 A · 450 V (221-415 데이터시트)", "%.2f A (A · B · E) · %.2f A (C · D)" % (worst["i15"], worst["i5"]),
-         "정격의 %d %% 아래" % (100 * worst["i5"] / 32 + 1)],
+        ["와고 221-415 · 221-412", "IEC 450 V · 32 A, UL 600 V · 20 A (데이터시트)", "%.2f A (A · B · E) · %.2f A (C · D)" % (worst["i15"], worst["i5"]),
+         "IEC의 %d %% 아래 · UL 20 A의 %d %%" % (100 * worst["i5"] / 32 + 1, round(100 * worst["i5"] / 20))],
         ["22 AWG 실리콘선 P2 · P3", "7 A (어림표, 공기 중 한 가닥. 산 선의 정격은 미확인)", "%.2f A" % worst["i15"],
          "어림표의 %d %%" % round(100 * worst["i15"] / 7)],
         ["콘덴서 C1 100 µF 35 V", "35 V (판매 표기). 리플 전류 · ESR 미확인", "15 V (맞는 범위의 위 끝 %.1f V)" % pb.V_AB_MAX,
@@ -525,7 +525,7 @@ def build_power():
          "출력의 %d %%" % round(100 * worst["i5"] / pb.BUCK_A)],
         ["U2 전원선 → CM4 보드 A6", "선 5 V 2 A (판매 표기) · 보드 5 V 2.5 A (위키)", "보통 %.2f A · 최대 %.2f A" % (typ["i_board"], worst["i_board"]),
          "최대 칸은 선 표기를 %.1f A 넘음" % (worst["i_board"] - 2)],
-        ["XH 하네스 X1 · Pico 3V3(OUT)", "XH 3 A (JST 데이터시트) · 3V3 300 mA (Pico 데이터시트)", "%.2f A (가정) · 약 5 mA (추정)" % worst["i_sp16t"],
+        ["XH 하네스 X1 · Pico 3V3(OUT)", "XH 3 A · 3V3 권장 300 mA 아래 (JST · Pico 데이터시트)", "%.2f A (가정) · 약 5 mA (추정)" % worst["i_sp16t"],
          "%d %% · 2 %%" % round(100 * worst["i_sp16t"] / 3)]], size=1.4, rh=1.4)
     s.text("참조 번호: BT 배터리 · A 모듈 · S 스위치 · TB 와고 · C 콘덴서.  선 이름(P1 · SW1 · L1 · U2 · X1 …)은 배선표 3절의 이름이다.  "
            "A1 · A2 · A4의 단자는 판에 인쇄된 이름만 적었다 (핀 번호: 받은 뒤 확인).", 8, 111.7, 1.5)
@@ -603,7 +603,7 @@ def build_control():
     s.power(V33, 94, row(21))
     s.nc(*[s.tip("A5", p) for p in ("CS", "SDO", "INT1", "INT2")])
     s.text("D14는 Y 갈래 점퍼(암 1 → 암 2, 주황)다: Pico 핀 36 → A4 VDD(VIO)와 A5 VCC. 그림에서는 +3V3 기호 둘로 나타냈다.\n"
-           "D14: %s (추정. ADXL345 0.14 mA는 데이터시트) · Pico 3V3(OUT)에서 꺼낼 수 있는 전류는 300 mA까지 (Pico 데이터시트)"
+           "D14: %s (추정. ADXL345 0.14 mA는 데이터시트) · Pico 3V3(OUT)에서 꺼내는 전류는 300 mA 아래를 권장 (Pico 데이터시트)"
            % wire_va("D14"), 100, 92.5, 1.5)
     s.text("전압 · 주의\n"
            "· Pico GP 핀 · SP16T CTRL · TMC2209 EN · STEP · DIR · ADXL345 SDA · SCL에는 3.3 V 신호만 간다\n"
@@ -623,7 +623,7 @@ def build_control():
          "EN 판 풀업 20 kΩ · DIR 칩 풀다운 → 충분"],
         ["SDA · SCL (D16 · D17)", "Pico GP14 · GP15 (I2C1)", "ADXL345: 높음 ≥ 2.31 V · 낮음 ≤ 0.99 V, 견디는 전압 3.9 V",
          "풀업 필요 (판의 풀업 미확인) → 5 V 금지"],
-        ["VDD(VIO) · VCC (D14)", "Pico 3V3(OUT) · 300 mA까지", "TMC2209 VIO 3.3~5 V · ADXL345 VS 2.0~3.6 V", "3.3 V 전원 → 맞다"],
+        ["VDD(VIO) · VCC (D14)", "Pico 3V3(OUT) · 권장 300 mA 아래", "TMC2209 VIO 3.3~5 V · ADXL345 VS 2.0~3.6 V", "3.3 V 전원 → 맞다"],
         ["U1 VBUS", "CM4 보드 USB-A 5 V", "Pico VBUS 5 V ± 10 %", "5 V 전원 → 맞다"]])
     s.text("5 V를 넣으면 안 되는 핀: Pico의 GP 핀 전부 · SP16T CTRL1~9 · ADXL345의 모든 핀 · TMC2209 EN · STEP · DIR (VIO가 3.3 V이므로).",
            8, 108.7, 1.6, True)

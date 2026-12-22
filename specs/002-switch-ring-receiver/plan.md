@@ -32,7 +32,7 @@
 
 1. 받은 부품 재기: 크기와 무게를 [hardware/cad/README.md](../../hardware/cad/README.md) 8절 순서로 잰다(U25 · U28). CM4 방열판(1.0 mm 패드 포함)을 얹은 높이, TMC2209 가변저항 자리(방열판은 쓰지 않음, 2026-12-16), AX210 소켓 높이를 잰 뒤에 상자 통(3판)을 뽑는다. 감속기를 받으면 조립하기 전에 자기 잠김을 맨 먼저 본다(8번, 2026-12-22)
 2. 호스트 첫 부팅: `lspci`로 AX210 인식, 펌웨어(ucode) 번호, `rfkill list`. CSI 드라이버 빌드 · 적재. 처음 부팅되는 날 카드 이미지를 한 벌 백업한다. 드라이버까지 올린 뒤에는 루트를 읽기 전용 겹침 파일 시스템으로 바꾸고, 기록은 따로 둔 쓰기 파티션에 둔다(FR-11). 아래는 docs [조사 문서](https://github.com/DeteCam/docs/blob/main/research/소프트웨어_AI_개선과_사전_검증.md) 표 9~11의 점검을 옮긴 것이다(2026-12-19). 드라이버 · VesperCSI 항목은 x86 PC(4번 관문)에도 같다.
-   - CM4는 `cmdline.txt`에 `pcie_aspm=off`를 처음부터 넣고, 초기화가 가끔 실패하면 `config.txt`에 `dtparam=pcie_tperst_clk_ms=5`를 더한다. `lspci`에 AX210이 안 보이면 소프트웨어로는 고칠 수 없으므로 어댑터 핀 통전(M 50 ↔ E 52, M 52 ↔ E 53, E 56)을 멀티미터로 본다
+   - CM4는 `cmdline.txt`에 `pcie_aspm=off`를 처음부터 넣고, 초기화가 가끔 실패하면 `config.txt`에 `dtparam=pcie_tperst_clk_ms=5`를 더한다(두 파일은 `/boot/firmware/`에 있다). Pico가 붙는 USB 2.0은 Raspberry Pi OS가 `config.txt`의 `[cm4]`에 넣어 둔 `otg_mode=1`로 켜진다. `lsusb`에 Pico가 없으면 그 줄이 있는지 본다([회로 설계](../../hardware/회로_설계.md) 6.2절, 2026-12-22. 우리 이미지에서는 미확인). `lspci`에 AX210이 안 보이면 소프트웨어로는 고칠 수 없으므로 어댑터 핀 통전(M 50 ↔ E 52, M 52 ↔ E 53, E 56)을 멀티미터로 본다
    - 드라이버는 바쁜 채널 수정 두 군데를 넣고 빌드하며, 펌웨어는 -83이나 -89를 쓴다. 커널과 헤더 패키지는 6.12 계열에 묶는다(`apt-mark hold`, 6.16 이상에서는 빌드 실패)
    - VesperCSI는 빌드하기 전에 설정에 `CONFIG_VESPERCSI_CSI_LIMITS=y`("Set Internal Limits")가 없는지 본다. 켜면 받을 수신 체인 수의 기본 상한이 1이 되어 두 체인 기록을 버린다
    - `dmesg | grep -i regulatory`로 규제 데이터베이스 서명 문구를 보고, `iw reg set KR` 뒤 `iw reg get`에 KR이 나오는지 본다

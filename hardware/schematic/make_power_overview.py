@@ -82,7 +82,7 @@ def draw():
             color=SUB, fontsize=8.6, linespacing=1.3)
     # bottom row
     box(60, low_y, 19, 14, "SP16T 스위치 A7", "XH 단자 5 V\n전류 미확인 (가정)")
-    box(93, low_y, 19, 14, "Pico H A3", "USB 5 V를 받아\n3V3(OUT) 3.3 V를 냄\n한도 300 mA (데이터시트)")
+    box(93, low_y, 19, 14, "Pico H A3", "USB 5 V를 받아\n3V3(OUT) 3.3 V를 냄\n권장 300 mA 아래 (데이터시트)")
     box(121, low_y, 13, 14, "TMC2209 VIO\nADXL345 VCC", "\n신호 전원")
     ax.plot([89, 89], [mid_y + 7, low_y + 7], color=BLUE, lw=3, solid_capstyle="butt")
     ax.plot([89], [mid_y + 7], marker="o", ms=7, color=BLUE)

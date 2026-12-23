@@ -4,10 +4,10 @@ import math
 import cadquery as cq
 
 from dimensions import (
-    COV_BEVEL_T, COV_BOSS_R, COV_EMB, COV_LIP_X, COV_RIBS, COV_RIB_H, COV_ROOF, COV_ROOF_IN, COV_R_IN, COV_SEAT, COV_SK_H,
-    COV_SK_R, COV_SK_X, COV_SK_Y, COV_STYLE, COV_WALL, COV_WALL_GAP, COV_WELL_R, LID_SX, LID_SY, NOD_MAX, SOF_PIN, SOF_R,
-    SOF_T, SOF_X, SOF_Y, WALL_X, ZP, Z_TOP)
-from solids import B, C, D, K, U, XY, XZ, rotz
+    COV_BEVEL_T, COV_BOSS_R, COV_EMB, COV_LIP_X, COV_LIP_Y, COV_RIBS, COV_RIB_H, COV_ROOF, COV_ROOF_IN, COV_R_IN,
+    COV_SEAT, COV_SK_H, COV_SK_R, COV_SK_X, COV_SK_Y, COV_STYLE, COV_WALL, COV_WALL_GAP, COV_WELL_R, LID_SX, LID_SY,
+    NOD_MAX, SOF_PIN, SOF_R, SOF_T, SOF_X, SOF_Y, WALL_X, ZP, Z_TOP)
+from solids import B, C, D, K, U, XY, XZ, YZ, rotz
 
 
 def _cov_limit(z_roof, lim, z0, r_big):
@@ -43,7 +43,9 @@ def cover_wells():
 def head_cover(style=None):
     """H21: head cover. One thin shell, printed upside down (roof on the bed, no supports): roof with the ring emblem,
     top bevel that follows the wall-bracket line, ribbed drum, and below the belt line a skirt that flares out to the
-    outline of the box. It slides on from above (no part of it is inside r 72.5), stands on the lid only (never
+    outline of the box. A 45 deg lip inside the foot stiffens its free edges: a finger that pushes the middle of a
+    side breaks the 1.2 mm wall along a layer at 39 N, and at 11 N without the lip (calculated, 13 MPa across layers).
+    The cover slides on from above (no part of it is inside r 72.5), stands on the lid only (never
     on the antenna frame) and is held by the four lid screws N1 through the bosses in its corners. The two soffit strips
     (H22) sit in the 1.2 mm reliefs of its foot."""
     style = style or COV_STYLE
@@ -58,10 +60,14 @@ def head_cover(style=None):
     # inside of the skirt: the outline moved in by the wall, except the corner bosses and the lip under the eaves
     ri = r_top - t * math.sqrt(2.0)
     xi = COV_SK_X - t
-    lip = XZ([(-(COV_LIP_X - 1.0), z0 - 1.0), (COV_LIP_X - 1.0, z0 - 1.0), (xi, z0 + xi - COV_LIP_X), (xi, zs + 2.0),
-              (-xi, zs + 2.0), (-xi, z0 + xi - COV_LIP_X)], -COV_SK_Y, COV_SK_Y)
-    room = B(-xi, xi, -(COV_SK_Y - t), COV_SK_Y - t, z0 - 1.0, zs + 1.0, rz=COV_SK_R - t).intersect(
-        K(ri + COV_SK_H + 1.0, ri - 1.0, (0, 0, z0 - 1.0), (0, 0, zs + 1.0))).intersect(lip)
+    yi = COV_SK_Y - t
+
+    def lip(inner, edge):                           # the room over a 45 deg lip that closes the foot in to `edge`
+        return [(-(edge - 1.0), z0 - 1.0), (edge - 1.0, z0 - 1.0), (inner, z0 + inner - edge), (inner, zs + 2.0),
+                (-inner, zs + 2.0), (-inner, z0 + inner - edge)]
+    room = B(-xi, xi, -yi, yi, z0 - 1.0, zs + 1.0, rz=COV_SK_R - t).intersect(
+        K(ri + COV_SK_H + 1.0, ri - 1.0, (0, 0, z0 - 1.0), (0, 0, zs + 1.0))).intersect(
+        XZ(lip(xi, COV_LIP_X), -COV_SK_Y, COV_SK_Y)).intersect(YZ(lip(yi, COV_LIP_Y), -COV_SK_X, COV_SK_X))
     room = D(room, *[C(COV_BOSS_R, (x, y, z0 - 2.0), (x, y, zs + 2.0)) for (x, y) in cover_wells()])
     hole = C(COV_R_IN, (0, 0, z0 - 2.0), (0, 0, z_roof + 5.0))
     cut = [hole.intersect(_cov_limit(COV_ROOF_IN, lim - COV_BEVEL_T, z0 - 3.0, r_max + 10.0)), room]

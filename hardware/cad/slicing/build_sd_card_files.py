@@ -19,31 +19,26 @@ import argparse, datetime, hashlib, io, re, unicodedata, zipfile
 from pathlib import Path
 from PIL import Image
 
-NOW, DONE, CHECK, LAST, WALL = "지금 뽑아도 됨", "이미 뽑음", "확인한 뒤", "맨 나중", "벽에 걸 때만"
+NOW, DONE, LAST, WALL = "지금 뽑아도 됨", "이미 뽑음", "맨 나중", "벽에 걸 때만"
 # card name, GitHub plate name, Korean name, parts on the plate, when to print,
-# note: what to check first (CHECK, LAST and WALL plates) or what to look at when printing (NOW plates).
+# note: what to check first (LAST and WALL plates) or what to look at when printing (NOW plates).
 # Order, colours and conditions are those of hardware/cad/print/README.md, sections 1, 2 and 5
 PLATES = [
-    ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", CHECK,
-     "두 가지를 먼저 시험합니다.\n"
-     "종이 표식 시험: 휴대폰이 18 mm AR 표식을 읽는지 봅니다. 각도 오차가 1.5°를 넘으면 표식을 다시 정해야 합니다.\n"
-     "보조배터리 시험: 스위치를 끄고 10분 뒤 다시 켰을 때 15 V가 나오는지 봅니다. 안 나오면 배터리 버튼에 손이\n"
-     "닿게 받침을 고쳐야 합니다."),
+    ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", NOW,
+     "배터리 문 밑면의 오목한 곳이 처지지 않았는지, 문이 닫히는지 봅니다."),
     ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑",
      "B2 덮개판과 두 탑, B5 축받이 뚜껑, H4 허브, H5 속 빈 축, H6 축 고리, H23 줄 감는 고리, T1 틈 게이지(조립 도구)", NOW,
      "감속기 칸 천장이 1 mm 넘게 처졌으면 감속기를 넣기 전에 다듬습니다."),
-    ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠", CHECK,
-     "CM4 보드, M.2 어댑터, SP16T 스위치를 자리에 대 보고 뽑습니다.\n"
-     "소켓과 포트의 자리를 사진에서 읽었기 때문입니다."),
+    ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠", NOW,
+     "프린터에 뜨는 시간이 5시간 12분인지 먼저 봅니다. 4시간 56분이면 옛 파일입니다.\n"
+     "네 귀퉁이 너트 홈이 막히지 않았는지, 바람구멍에 실이 걸리지 않았는지 봅니다."),
     ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 가운데 띠, H12 레일 받침", NOW,
      "분배기 기판이 손힘으로 안 들어가면 홈 천장의 누름 기둥 끝을 칼로 조금 깎습니다."),
-    ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", NOW,
-     "너트가 안 들어가면 홈을 다듬습니다."),
+    ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", DONE, ""),
     ("06_fins", "06판_날개", "06판 날개", "H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개", NOW,
-     "다림질한 윗면이 필름 붙일 면이니 긁히지 않게 둡니다(5절)."),
+     "다림질한 윗면이 필름 붙일 면이니 긁히지 않게 둡니다(5절). 한 장을 05의 홈에 끼워 봅니다."),
     ("07_column", "07판_기둥", "07판 기둥", "H7 가운데 기둥, H11 기둥 덧대", DONE, ""),
-    ("08_legs", "08판_다리", "08판 다리", "H13 다리 3개", NOW,
-     "먼저 뽑아, 나사를 조여 보고 너트가 홈에 들어가는지 봅니다."),
+    ("08_legs", "08판_다리", "08판 다리", "H13 다리 3개", DONE, ""),
     ("09_wall_bracket", "09판_벽거치대", "09판 벽 거치대", "W1 벽 거치대", WALL, "벽에 걸 때만 뽑습니다."),
     ("10_lock_rings", "10판_잠금고리", "10판 잠금 고리", "H17 위 잠금 고리, H18 아래 잠금 고리", NOW,
      "핀 아래 꼭짓점이 뭉개졌으면 칼로 다듬습니다."),
@@ -54,12 +49,11 @@ PLATES = [
      "덮개 없이 동작을 확인한 다음에 씌우므로 맨 나중에 뽑습니다. 첫 층이 지붕의 겉면이니, 걸기 전에 노즐에서\n"
      "나오는 실이 완전히 흰지 봅니다. 처음 몇 층과 잔줄 벽이 매끈한지 지켜봅니다."),
 ]
-# printing order (plate numbers), group by group
-ORDER_NOW = ["08", "05", "10", "06", "04", "02", "11"]
-ORDER_CHECK = ["01", "03"]
+# printing order (plate numbers): one list per colour, so that two printers can work side by side
+ORDER_WHITE = ["10", "06", "04", "03"]
+ORDER_BLUE = ["01", "02", "11"]
 ORDER_LAST = ["12", "09"]
-BLUE = ["02", "11", "01", "09"]                         # base and towers blue, head white
-PRINTED_BLUE = ["07"]                                   # already printed, in blue
+BLUE = ["01", "02", "11", "09", "07"]                   # base and towers blue, head white
 HIDDEN = ["05", "06", "07", "08", "10"]                 # inside the head cover: the colour does not show
 ONLY_NEW_FILES = ["02", "03", "04", "11"]               # older files of these plates do not fit the bought parts
 FILES_OF = "2026-12-23"                                 # ... date of the files that do
@@ -195,7 +189,9 @@ def section_files():
             f"- 판 {len(PLATES)}개가 모두 들어 있고, 판 하나에 파일 하나입니다.",
             "- 모든 파일이 텍스처 PEI 판(Textured PEI Plate)용입니다.",
             f"- {new}번은 {FILES_OF}에 만든 파일로만 뽑습니다. 그 전 파일은 산 감속기, 모터, 무선 커넥터와 맞지 않습니다.",
-            "  프린터에 뜨는 시간이 2절 표의 시간과 같으면 맞는 파일입니다."]
+            "  프린터에 뜨는 시간이 2절 표의 시간과 같으면 맞는 파일입니다.",
+            "- 03은 그날 저녁에 한 번 더 고쳤습니다. 산 SP16T 보드의 단자 높이에 맞추고 바람구멍을 넓혔습니다.",
+            "  4시간 56분이라고 뜨는 03은 고치기 전 파일이니 뽑지 않습니다."]
 
 
 def section_list(rows, missing):
@@ -203,7 +199,7 @@ def section_list(rows, missing):
            pad("번호", 6) + pad("파일 이름", 28) + pad("판 이름", 26) + pad("시간", 13) + pad("필라멘트", 10) + pad("색", 14) + "언제 뽑나"]
     for card, _, name, _, when, _ in PLATES:
         t, g = (hm(rows[card][0]), "%.1f g" % rows[card][1]) if card in rows else ("-", "-")
-        color = ("파란색" if num(card) in BLUE + PRINTED_BLUE else "흰색") + ("(숨음)" if num(card) in HIDDEN else "")
+        color = ("파란색" if num(card) in BLUE else "흰색") + ("(숨음)" if num(card) in HIDDEN else "")
         out.append(pad(num(card), 6) + pad(card, 28) + pad(name, 26) + pad(t, 13) + pad(g, 10) + pad(color, 14) + when)
     if missing:
         out.append("(시간과 필라멘트가 - 인 파일은 아직 이 폴더에 없습니다: " + ", ".join(missing) + ")")
@@ -213,18 +209,19 @@ def section_list(rows, missing):
 
 
 def section_order():
+    done = ", ".join(f"{num(card)} {NAME_OF[num(card)]}" for card, *_, when, _ in PLATES if when == DONE)
     out = ["3. 뽑는 순서",
-           "(1) 07 기둥은 이미 뽑았습니다. 다시 뽑지 않습니다.",
-           "(2) 지금 뽑아도 되는 판: " + ", ".join(f"{n} {NAME_OF[n]}" for n in ORDER_NOW) + " 순서"]
-    for n in ORDER_NOW:
-        out += note_lines(n)
-    out.append("(3) 먼저 확인할 것이 있는 판")
-    for n in ORDER_CHECK:
-        out += note_lines(n, "(파란색, 11 다음)" if n in BLUE else "(흰색, 12 앞)")
+           f"(1) 이미 뽑은 판: {done}. 다시 뽑지 않습니다."]
+    for k, (color, order) in enumerate((("흰색", ORDER_WHITE), ("파란색", ORDER_BLUE)), start=2):
+        out.append(f"({k}) {color}으로 뽑는 판: " + ", ".join(f"{n} {NAME_OF[n]}" for n in order) + " 순서")
+        for n in order:
+            out += note_lines(n)
     out.append("(4) 맨 나중에 뽑는 판")
     for n in ORDER_LAST:
-        out += note_lines(n)
-    out += ["필라멘트는 04 다음에 파란색으로, 01 다음에 흰색으로 갈아 끼웁니다. 09까지 뽑으면 12 다음에 한 번 더 갈아 끼웁니다.",
+        out += note_lines(n, "(파란색)" if n in BLUE else "(흰색)")
+    out += ["프린터가 두 대면 흰색과 파란색을 한 대씩 맡겨 함께 뽑습니다.",
+            f"한 대면 {ORDER_WHITE[-1]} 다음에 파란색으로, {ORDER_BLUE[-1]} 다음에 흰색으로 갈아 끼웁니다.",
+            "09까지 뽑으면 12 다음에 한 번 더 갈아 끼웁니다.",
             "뽑기 전에 확인할 것은 GitHub의 hardware/cad/print/README.md 2절 표에, 뽑은 뒤에 볼 것은 같은 문서의 5절 표에 있습니다."]
     return out
 
@@ -234,8 +231,8 @@ def section_filament(rows, missing):
     if missing:
         return out + [f"- 합계는 파일 {len(PLATES)}개가 모두 들어온 뒤에 적습니다."]
     every = [num(card) for card, *_ in PLATES]
-    left = [n for n in ORDER_NOW + ORDER_CHECK + ORDER_LAST if n != "09"]                  # still to print, without the wall bracket
-    blue, white = [n for n in BLUE if n in left], [n for n in left if n not in BLUE]
+    left = [n for n in ORDER_WHITE + ORDER_BLUE + ORDER_LAST if n != "09"]        # still to print, without the wall bracket
+    blue, white = [n for n in left if n in BLUE], [n for n in left if n not in BLUE]
 
     def line(text, numbers):
         sec, grams = total(rows, numbers)
@@ -244,16 +241,17 @@ def section_filament(rows, missing):
     dense = int(round(g_blue * 1.31 / 1.24, -1))
     heavy = sorted(sorted(left, key=lambda n: -total(rows, [n])[1])[:3])
     return out + [
-        line("수신기 전체(09를 뺀 11판, 이미 뽑은 07 포함)", [n for n in every if n != "09"]),
+        line("수신기 전체(09를 뺀 11판, 이미 뽑은 판 포함)", [n for n in every if n != "09"]),
         line("거기서 12(머리 덮개)도 뺌", [n for n in every if n not in ("09", "12")]),
         line("09(벽 거치대)까지 12판 모두", every),
         "- 1 kg 한 롤로는 모자라서 파란색과 흰색 두 롤로 나눠 뽑습니다. 받침은 파란색, 머리는 흰색입니다.",
-        "  " + line("파란색에서 더 뽑을 것 " + ", ".join(blue), blue)[2:] + f" (09까지 뽑으면 {total(rows, BLUE)[1]:,.0f} g)",
+        "  " + line("파란색에서 더 뽑을 것 " + ", ".join(blue), blue)[2:] + f" (09까지 뽑으면 {total(rows, blue + ['09'])[1]:,.0f} g)",
         "  " + line("흰색에서 뽑을 것 " + ", ".join(white), white)[2:],
         "- 무게는 밀도 1.24 g/cm³로 계산했습니다. 무광 PLA는 1.31일 수 있어 약 6 % 더 들 수 있습니다(추정).",
         "- 큰 판(" + ", ".join(heavy) + ")을 걸기 전에 스풀을 저울에 답니다. 빈 스풀 무게를 뺀 남은 양이 그 판과 뒤에 남은 판에",
         "  드는 양보다 넉넉히 많아야 합니다.",
-        f"  예: 02를 걸 때 02, 11, 01에 {g_blue:,.0f} g(밀도 1.31이면 약 {dense} g)이 드니, 파란색이 {dense + 10} g보다 넉넉히 남아 있어야 합니다."]
+        f"  예: {blue[0]}을 걸 때 {', '.join(blue)}에 {g_blue:,.0f} g(밀도 1.31이면 약 {dense} g)이 드니,",
+        f"  파란색이 {dense + 10} g보다 넉넉히 남아 있어야 합니다."]
 
 
 SECTION_PRINTING = """5. 뽑을 때
@@ -274,7 +272,8 @@ SECTION_PRINTING = """5. 뽑을 때
   텍스처 판에 닿았던 무늬 면에는 붙이지 않습니다. 붙이기 전에 작은 홈 네 곳이 표시하는 9 × 35 mm 자리를 알코올로 닦고
   말립니다. 먼저 한 장만 붙여 하루 두고, 들뜨면 그 자리를 #1000, #2000 물사포로 문지른 뒤 다시 붙입니다
   (GitHub의 hardware/조립_순서.md B1).
-- 이 파일들은 설계값으로 만든 것이고, 07 기둥 말고는 아직 뽑아 본 것이 없습니다."""
+- 방에 바람이 통하게 하고, 뽑는 동안 프린터 바로 옆에 오래 있지 않습니다.
+- 이 파일들은 설계값으로 만든 것입니다. 지금까지 뽑아 본 것은 07 기둥, 08 다리, 05 고리 판입니다."""
 
 
 def readme(rows):

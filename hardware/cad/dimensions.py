@@ -60,7 +60,9 @@ CFIN_TAIL = -28.0
 # no thickness). The groove is 2.2 mm high; the pillars SPLIT_PIL hold the board in it
 SPLIT_L, SPLIT_W, SPLIT_T, SPLIT_G = 65.0, 36.0, 0.65, 1.1  # SPLIT_G: half height of the guide groove
 SPLIT_Z = -101.6            # middle of the groove; its faces lie on 0.2 mm layers of the upside-down lid (print z 11.6, 13.8)
-SPLIT_MID = SPLIT_Z - SPLIT_G + SPLIT_T / 2.0   # -102.375: board mid plane = axis of its SMA jacks (it lies on the jaw)
+SPLIT_MID = SPLIT_Z - SPLIT_G + SPLIT_T / 2.0   # -102.375: board mid plane (it lies on the jaw)
+SPLIT_JACK = SPLIT_MID + SPLIT_T / 2.0 + 0.5    # -101.55: axis of its SMA jacks. Their pins lie on the side with the traces (seller
+                                                # photo), and this side looks up to the lid: more room over the nuts of the SP16T
 SPLIT_Y = ((14.5, 50.5), (-52.5, -16.5))     # W1 (reference splitter), W2 (combiner)
 SPLIT_PORT = 9.0            # the two split ports of a board sit this far in from its long edges
 SPLIT_X = (-32.5, 32.5)
@@ -73,28 +75,30 @@ SPLIT_FILLET = 0.9          # 45 deg fillet in the groove corner at the jaw (the
                             # and with the fillet only 1.0 mm of the jaw hangs free instead of 1.9 mm
 # SP16T Core Board (parts list 2): 60 x 100 mm board, edge-mount SMA jacks that hang 2.4 mm under the board, 8 on the back long
 # edge, 4 on each short edge, the common port in the middle of the front edge, the 2 x 8 control header about 16 mm from the
-# back edge (read on the seller's photos: measure on arrival). The board stands 2.6 mm over the shelf plate on 4 corner posts
+# back edge. The board stands 2.6 mm over the shelf plate on 4 corner posts
 # and 2 ribs, so that the jacks, their legs and the through-hole pins clear the plate; the plate is open under the adapter
 # nuts of the short edges.
 # x position: the attenuator and the right-angle plug on the common port are 47.25 mm long together (ATT_LEN and RA_BODY in
 # rf_cabling.py). The plug ends 1.25 mm before the front wall, the U.FL plugs behind the back edge 2.3 mm before the back wall
 SP_X = (-43.5, 16.5)
 SP_Y = 50.0
-# height: the CM4 heat sink (the professor's, with its own pad: up to 7 mm together) may reach 13.6 mm over the carrier (CM4 on
-# 3.0 mm stacking connectors). Its top then stays 0.45 mm under the shelf plate and 1.25 mm under the adapter nuts. The dupont
-# plugs on the header keep 3.4 mm to the lid (3 mm are needed to bend the wires)
-SP_Z0 = -113.4                                  # board underside
-SP_ZM = SP_Z0 + 0.8                             # board mid plane = axis of the SMA jacks
-# read on the seller's photo taken straight from above (60 x 100 mm board as the scale, about +-0.4 mm): 10.5 mm between the
-# back-edge ports, the short-edge ports 14.8 / 25.2 / 35.6 / 46.0 mm from the back edge, the header 16.3 mm. The +5 V XH socket
-# sits on the common-port edge, 18 mm from the short edge of RF1..RF4 (y -50, the side of the hollow trunnion), and takes its
-# plug from the side
+# height: a CM4 heat sink may reach 12.6 mm over the carrier. Its top then stays 0.45 mm under the shelf plate. The one in use (the
+# professor's, 14 x 14 mm with its own pad) reaches 11.0 +-0.3 mm, read on two photos of the bought boards. The dupont plugs on the
+# header keep 4.4 mm to the lid (3 mm are needed to bend the wires). Upward the hex nut of the adapter on RF6 (y -26.25) limits the
+# board: the nut of the plug J2b on splitter 2 is right over it, and with a corner of each nut toward the other 1.5 mm are left
+SP_Z0 = -114.4                                  # board underside
+SP_ZM = SP_Z0 + 2.1                             # axis of the SMA jacks: 0.5 mm over the top of the board, where the pin of the
+                                                # jack lies on the board (0.4 .. 1.0 mm on a photo of the bought board)
+# read on the seller's photo taken straight from above (60 x 100 mm board as the scale, about +-0.4 mm) and found again within 1 mm
+# on the bought board: 10.5 mm between the back-edge ports, the short-edge ports 14.8 / 25.2 / 35.6 / 46.0 mm from the back edge,
+# the header 16.3 mm. The +5 V XH socket sits on the common-port edge, 18 mm from the short edge of RF1..RF4 (y -50, the side of
+# the hollow trunnion), and takes its plug from the side
 SP_PORTS_B = tuple(-36.75 + 10.5 * k for k in range(8))         # y of the 8 back-edge ports
 SP_PORTS_S = tuple(SP_X[0] + d for d in (14.8, 25.2, 35.6, 46.0))   # x of the 4 ports on each short edge
 SP_HDR_X = SP_X[0] + 16.0                       # x of the control header centre
 SP_PWR_Y = -31.8                                # y of the +5 V socket on the common-port edge
 SH_NUTS = (SP_X[0] + 9.0, SP_X[0] + 50.5)       # x range of the shelf openings under the nuts of the short edges
-SH_Z0, SH_Z1 = -118.0, -116.0                   # shelf plate (2.6 mm under the board)
+SH_Z0, SH_Z1 = -119.0, -117.0                   # shelf plate (2.6 mm under the board)
 SH_X = (-46.0, 27.0)                            # shelf plate x range; it lies on a rest block near each corner (SHELF_BLK)
 CLIP_GAP = 0.2                                  # underside of the clips' snap edge over the board top: one 0.2 mm layer
 
@@ -218,12 +222,15 @@ PUL2 = (SPRING_X + PUL_R, PUL_Y - PUL_R)                                # (-51.2
 PUL2_POST_R = 6.0                                                       # post under pulley 2 (cord pull up to 34 N)
 PUL1_BOSS, PUL1_CHEEK_Y1 = 1.0, 95.0                                    # pulley 1: boss on the bay side of the end wall, cheek end
 SPRING = (10.0, 1.2, 75.0, 0.60, 5.49)      # extension spring: OD, wire, length over the hooks, rate N/mm, initial tension N
+                                            # (MISUMI AUS10-75). 70 mm of the same wire pulls the same, the cord gets 5 mm longer
 ANCHOR_Y = (-35.0, -40.0, -45.0)            # three holes for the far hook; the first is the normal one
 ANCHOR_TOP = CORD_Z - 0.72                  # the far hook lies flat on the anchor block (wire centre on the spring axis)
-PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.15   # M5 x 8 ball plungers through the hub, set from the back
+PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.15   # M5 ball plungers through the hub, set from the back
+PLUNGER_L = 10.0                            # longest body that fits: the hub is 9.75 mm thick, so this body goes flush with its box
+                                            # side and stands 0.25 mm out of the hub face (a body of 8 mm goes flush with the hub face)
 V_HALF = 45.0                               # left bearing: two flats at +-45 deg from the bottom, tangent to r 9.0
 GAUGE_T = 0.8                               # gap gauge T1 between the hub face and the tower wall while S2 / S2b are tightened:
-                                            # the hub plungers (bodies flush with the hub face, balls 1.0 mm proud) go 0.2 mm in
+                                            # the balls of the hub plungers (1.0 mm proud) go 0.2 mm in with 8 mm bodies, 0.45 with 10
 TIE_P4 = (32.0, 112.0)                      # tie point on the tray floor for the motor cable (it then runs on to the front strip)
 # press and spring features against rattle (design values, PLA; checked in checks/rattle.py). A face that sets a press across the
 # print layers lies on the 0.2 mm layer grid (checked in checks/print_rules.py)
@@ -240,7 +247,7 @@ SPLIT_PIL = (3.0, 1.05, 1.9)    # ... flat length of a tip along x (45 deg ends)
 BANK_LEAF = (12.0, 28.0, 0.8)    # bank frame B6: 4 leaves in its top: width, root to post centre, nominal press on the bank
 BANK_LEAF_X = 20.0               # ... x of the leaf centre lines (on the flat top of the bank, clear of its rounded edges)
 DECK_POCKET = 1.5                # pockets in the deck underside over the leaf ends (room for the leaves to bend up)
-SHELF_BUMP = 0.2    # SP16T shelf: 1-layer bumps on 4 spring tongues press up on the lid pillars (pillar end 0.1 over the plate)
+SHELF_BUMP = 1.2    # SP16T shelf: pads this high on 4 spring tongues press up on the lid pillars (they end LID_PIN_GAP over the plate)
 BOARD_PAD = 0.2     # SP16T board: 1-layer pads on the 4 corner posts lift it to the snap edges of the clips
 TIE_COIL = (54.0, 5.0)                      # tie point in the front strip for the coiled slack of the motor cable
 # power bank (parts list 21, ValueM PD 45W prime 20,000 mAh, seller picture 2026-12-02): 70 x 109 x 28 mm, ports on a
@@ -293,8 +300,19 @@ ADXL_BOARD = (5.0, 25.4, 49.1, 64.9)        # GY-291 20.4 x 15.8 mm, holes 3 mm,
 ADXL_HOLES = ((7.7, 62.4), (22.7, 62.4))
 ADXL_SO = 2.0                               # standoffs; plastic M3 x 6 into nuts pressed into the floor from below
 
-# TMC2209 cradle and the exhaust slots of the box
-VENT_HI = (-106.0, -96.0)                   # z range of the exhaust slots (4.1 mm of wall left under the rim)
+# air vents of the box: upright slots with round ends (estimate_box_temperature.py says how warm the box gets with them). Cool air
+# comes in through a low row in the back and the left wall and through the floor under the CM4. Warm air leaves through a high row
+# in the back wall and both side walls: with the cover on, the holes of the lid do not lead outside. The front wall stays closed
+# for its look, and at the right wall the motor driver and the motor WAGO would stand in front of a low row. The slots keep clear of
+# the hub, the trunnion flange, the rest blocks of the shelf (SHELF_BLK) and the lid bosses. If the box still gets too warm, a 40 mm
+# fan (holes 32 mm apart) can be screwed on from outside: its M3 screws go through the slots of the back wall (five pitches apart)
+VENT_W, VENT_PITCH = 4.0, 6.5
+VENT_LO, VENT_HI = (-140.5, -122.5), (-111.5, -95.5)                # z of the two rows (3.6 mm of wall left under the rim)
+VENT_BACK_Y = tuple(VENT_PITCH * k for k in range(-8, 9))           # back wall, both rows: y of the slots
+VENT_LEFT_X = tuple(s * x for s in (-1, 1) for x in (31.0, 37.5, 50.5, 57.0))               # left wall, low row: x of the slots
+VENT_SIDE_X = tuple(s * x for s in (-1, 1) for x in (24.5, 31.0, 37.5, 44.0, 50.5))         # both side walls, high row
+VENT_FLOOR = ((-25.0, 11.0), tuple(-62.0 + 6.0 * k for k in range(6)), 2.5)                 # floor: x range, y of the slots, width
+# TMC2209 cradle
 TMC_SEAT = (39.45, 60.55, 57.95, 74.05)     # PCB seat of the TMC2209 cradle
 TMC_RIBS = ((-4.0, -2.8), (2.8, 4.0))       # x of the two ribs under the TMC2209, from the seat centre
 TMC_RIB_HALF = 4.6                          # the ribs touch the board within this of the seat centre in y (pin rows at 6.35)
@@ -320,23 +338,24 @@ SHELF_SPRINGS = (((24.4, -62.0), (14.0, SH_X[1]), (-64.25, -59.75), "x0"),
                  ((-43.4, 69.5), (SH_X[0], -34.0), (67.5, 71.5), "x1"))
 SHELF_PINS = tuple(q[0] for q in SHELF_SPRINGS)     # where the lid pillars press on the shelf
 SHELF_STOP = 0.3                            # gap between the shelf ends and the ridges on the blocks that keep it in place in x
-CM4_SINK = 13.6                             # highest top of the CM4 heat sink over the carrier top (see SP_Z0)
+CM4_SINK = 12.6                             # highest top of the CM4 heat sink over the carrier top (see SP_Z0)
 PICO_SO = 6.0                               # Pico H standoffs (board upside down, micro-USB plug under it)
 # under the carrier: Waveshare M.2 M-key -> A-key adapter (parts list 19, Waveshare size drawing):
 # 22.5 mm wide, 80 mm long, break lines at 51 mm (through the "2242" ring) and 60 mm, A-key socket
 # 11.5 mm and the AX210 stud 42 mm from the gold fingers; made for 2260/2280 M-key slots. The CM4-IO-BASE-A slot is on
-# the underside (Waveshare photo: socket about 61.5 mm from the USB-C edge, 2230/2242 nuts toward the USB-C edge, card
-# axis about 26 mm from the 40-pin edge). The adapter is broken at the 51 mm line; its tail then rests on a floor post
-# (the socket spring presses it down onto the post; the card may tilt up to about 2 deg if the socket is lower than
-# 4.2 mm), and the AX210 + its MHF4 plugs hang under it over a 1.6 mm pocket in the floor (the stack height is an
-# estimate: socket 2.25..4.2 + adapter 0.8 + stud 2 + card 0.8 + shield / plugs 1.5 mm).
-M2_U0, M2_V, M2_LEN, M2_W = 61.0, 26.0, 51.0, 22.5   # gold-finger edge u, axis v (u from the USB-C edge, v from the 40-pin edge)
-M2_POST = (-28.0, -24.0, -47.0, -41.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
+# the underside. The adapter is broken at the 51 mm line; its tail then rests on a floor post: the socket spring presses it down
+# onto the post, tilted by about 2 deg, and the AX210 + its MHF4 plugs hang under it over a 1.6 mm pocket in the floor.
+# read on a photo of the bought boards from below (the four holes of the carrier as the scale, about +-0.5 mm): the gold fingers
+# end 61.9 mm from the USB-C edge, the axis of the adapter runs 26.6 mm from the 40-pin edge there and 27.2 mm at its tail. The
+# side with the parts lies 3.2 mm under the carrier at the socket, the AX210 5.0..5.5 mm, its shield 6.7 mm (9 mm to the floor).
+# The white 2-pin socket of the adapter (3 mm high) ends 22.4 mm from the 40-pin edge, 1.6 mm beside the post
+M2_U0, M2_V, M2_LEN, M2_W = 61.9, 26.6, 51.0, 22.5   # gold-finger edge u, axis v (u from the USB-C edge, v from the 40-pin edge)
+M2_POST = (-28.0, -24.0, -48.0, -42.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
 AX_POCKET = (-23.0, 14.0, -57.0, -31.0, 1.6)         # x0, x1, y0, y1, depth (0.9 mm floor left, the vents stay open)
 
 # the lid holds the shelf down with four pillars, one near each corner (SHELF_PINS), so the shelf needs no screw and can be put in
 # after the antenna cables are on the SP16T. It goes straight down: the box has no room to slide it
-LID_PIN_R, LID_PIN_GAP = 3.5, 0.1        # pillar end over the plate (print z 27.0, on the layer grid); the shelf tongues press up on it
+LID_PIN_R, LID_PIN_GAP = 3.5, 1.1        # pillar end over the plate (print z 27.0, on the layer grid); the shelf tongues press up on it
 # base front strip: PD trigger (parts list 14; seller text: board 11 x 28 mm, USB-C at one end, a 2-pole screw
 # terminal at the other) between two low walls, one cable tie over its middle through a floor channel; USB-C toward
 # the battery door, so that the straight plug of P1 and its bend fit before the deck boss; WAGO E in a pocket

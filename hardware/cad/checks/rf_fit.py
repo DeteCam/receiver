@@ -69,7 +69,7 @@ def rf_parts():
     out, plugs = shelf_load(), P.rf_plugs()
     (w1a, w1b), (w2a, w2b) = P.SPLIT_Y
     (x10, x11), (x20, x21) = P.SPLIT_XS
-    z = P.SPLIT_MID
+    z = P.SPLIT_JACK
     out.append(("W1 sum + reference adapter + U.FL plug", _adapter((x11, (w1a + w1b) / 2, z), (1, 0, 0))))
     for key, x0, y, sx in (("J1a", x10, w1a + P.SPLIT_PORT, -1), ("J2a", x10, w1b - P.SPLIT_PORT, -1), ("J2b", x20, w2b - P.SPLIT_PORT, -1),
                            ("J3b", x20, w2a + P.SPLIT_PORT, -1), ("J4a", x21, (w2a + w2b) / 2, 1)):

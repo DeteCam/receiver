@@ -10,7 +10,7 @@ def head_rooms():
     top = F + 9.0 + 1.6
     rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
              ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
-             ("CM4 + heat sink (worst case 13.6 mm over the carrier: 3.0 mm stacking, 3.6 mm parts, 7 mm sink with its pad)",
+             (f"CM4 + heat sink (room up to {P.CM4_SINK} mm over the carrier; the sink in use reaches 11 mm)",
               (cx0 + 7.8, cx0 + 64.2, cy1 - 47.3, cy1 - 7.0, top, top + P.CM4_SINK)),
              ("USB-C (power in)", (cx0 - 2.0, cx0 + 6.0, cy1 - 15.3, cy1 - 6.2, top, top + 3.3)),
              # the bought right-angle plug (parts list 43), read on its photos with the 8.25 mm metal shell as the scale:

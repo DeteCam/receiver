@@ -284,8 +284,10 @@ def bias_checks(W):
                                  P.C(P.PLUNGER_HOLE + 0.01, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
                                      (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))))).Volume()
                 / (math.pi * ((P.PLUNGER_HOLE + 1.2) ** 2 - (P.PLUNGER_HOLE + 0.01) ** 2) * (P.HUB_FACE - P.BY - 1.0)) for a in P.PLUNGER_DEG)
-    ok(hole < 0.01 and wall_ > 0.98 and track / len(P.PLUNGER_DEG) > 0.999, "ball plungers in the hub (axial play)",
-       f"two M5 x 8 at r {P.PLUNGER_R}, {P.PLUNGER_DEG[0]:.0f} / {P.PLUNGER_DEG[1]:.0f} deg in {2 * P.PLUNGER_HOLE:.1f} mm through holes, "
+    proud = max(0.0, P.PLUNGER_L - (P.HUB_FACE - P.BY))                    # end of the longest body over the hub face
+    ok(hole < 0.01 and wall_ > 0.98 and track / len(P.PLUNGER_DEG) > 0.999 and P.GAUGE_T - proud >= 0.5, "ball plungers in the hub (axial play)",
+       f"two M5 at r {P.PLUNGER_R}, {P.PLUNGER_DEG[0]:.0f} / {P.PLUNGER_DEG[1]:.0f} deg in {2 * P.PLUNGER_HOLE:.1f} mm through holes, a body of "
+       f"{P.PLUNGER_L:.0f} mm stands {proud:.2f} mm out of the hub face and {P.GAUGE_T - proud:.2f} mm off the tower wall (need 0.5), "
        f"1.2 mm of full wall round each ({wall_ * 100:.0f} %); their balls run on a flat, solid part of the tower wall over +-{P.NOD_MAX:.0f} deg "
        f"({track / len(P.PLUNGER_DEG) * 100:.1f} %). Set from the back before the hub goes on the box (assembly guide C11)")
     # (9) left V bearing and the plunger in the cap. The wire slot of the trunnion turns with the head, so on each flat the

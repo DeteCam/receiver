@@ -1,0 +1,16 @@
+{
+  "about": "숙소에 카메라 한 대. 네 자리에서 찾고 멈춘다",
+  "scan_s": 12,
+  "measure_s": 8,
+  "compute_s": [4, 6, 8, 10],
+  "errors": [[-1.6, 1.1, -0.7], [-0.7, 0.5, -0.3], [0.25, -0.15, 0.1], [0.1, -0.08, 0.05]],
+  "spreads": [1.2, 0.55, 0.3, 0.2],
+  "devices": [
+    {"address": "02:00:00:00:00:01", "band": "2.4", "channel": 6, "packets_per_s": 28.4, "camera_prob": 0.91,
+     "judged": "camera", "reasons": ["올림 위주", "일정한 간격"], "after_s": 3, "at": [0.92, 0.62, 0.88]},
+    {"address": "02:00:00:00:00:02", "band": "2.4", "channel": 1, "packets_per_s": 6.2, "camera_prob": 0.08,
+     "judged": "other", "reasons": ["내림 위주"], "after_s": 1},
+    {"address": "02:00:00:00:00:03", "band": "5", "channel": 36, "packets_per_s": 14.0, "camera_prob": 0.47,
+     "judged": "unsure", "reasons": ["올림과 내림이 비슷함"], "after_s": 8, "at": [0.1, 0.3, 0.3]}
+  ]
+}

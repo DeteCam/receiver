@@ -111,7 +111,8 @@ class Program(unittest.TestCase):
         return len(records)
 
     def test_stopping_writes_every_record(self):
-        self.assertLess(self.records_written("original", 9000), 9000)
+        # The original loses them only if it is stopped before its writer has caught up, so it gets a few tries
+        self.assertTrue(any(self.records_written("original", 9000) < 9000 for _ in range(10)))
         self.assertEqual(self.records_written("patched", 9000), 9000)
 
     def test_takes_wide_packets(self):

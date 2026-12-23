@@ -1,0 +1,47 @@
+Subject: csi: take the records of wide packets
+
+VesperCSI threw away every record above 3904 bytes (244 subcarriers with two
+streams in two rows) and told so only with -v. A Wi-Fi 6 packet at 80 MHz
+has 996 subcarriers, 7968 bytes in two rows. So such a sender looked as if
+it were silent. Take everything that the card can give, up to two streams at
+160 MHz.
+
+The records in the ring buffers become larger, but their memory is only used
+where records lie. The consume thread cleared a whole record each time it
+looked for a new one; let it keep one instead.
+
+Changed by the DeteCam project on 2026-12-23.
+Applies to https://github.com/technicaluserx/vespercsi
+        commit 707e6bcc59ae2a7e7b6b7b61db20fdd205902776 (1.0.0-alpha.83)
+License: GPL-3.0, like VesperCSI (by TechnicalUserX, a fork of FeitCSI by
+Miroslav Hutar).
+---
+diff --git a/include/vespercsi/csi/defs.h b/include/vespercsi/csi/defs.h
+index 846666e..1ea9f14 100644
+--- a/include/vespercsi/csi/defs.h
++++ b/include/vespercsi/csi/defs.h
+@@ -16,7 +16,7 @@
+ #ifdef CONFIG_VESPERCSI_CSI_SUPPORTED_SUBCARRIERS_MAX
+     #define VESPERCSI_CSI_SUPPORTED_SUBCARRIERS_MAX CONFIG_VESPERCSI_CSI_SUPPORTED_SUBCARRIERS_MAX
+ #else
+-    #define VESPERCSI_CSI_SUPPORTED_SUBCARRIERS_MAX 244
++    #define VESPERCSI_CSI_SUPPORTED_SUBCARRIERS_MAX 2020 // HE at 160 MHz: 1992, and 28 empty ones that the firmware leaves in
+ #endif
+ // The max time difference between newest and oldest csi data in seconds
+ #ifdef CONFIG_VESPERCSI_CSI_SUPPORTED_TIME_FRAME_MAX
+diff --git a/src/vespercsi/csi.c b/src/vespercsi/csi.c
+index 833f925..00f5d28 100644
+--- a/src/vespercsi/csi.c
++++ b/src/vespercsi/csi.c
+@@ -136,9 +136,9 @@ void* vespercsi_csi_consume_runner(void* arg){
+ 
+     static uint64_t counter = 0;
+ 
+-    while(true){
+-        vespercsi_csi_t csi = {0};
++    static vespercsi_csi_t csi;     // not in the loop, which would clear it again and again while there is nothing to do
+ 
++    while(true){
+         // Read this before the buffers: once it is set, nothing more is added to them
+         bool capture_finished = atomic_load_explicit(&vespercsi_csi_capture_finished, memory_order_acquire);
+ 

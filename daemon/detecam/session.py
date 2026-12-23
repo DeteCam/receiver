@@ -33,7 +33,7 @@ class Session:
     def receive(self, fragment, mtu=SMALLEST_MTU):
         if self._wrong:
             return None
-        self._longest = longest_fragment(mtu)
+        self._longest = max(self._longest, longest_fragment(mtu))   # an MTU only grows, and BlueZ may forget it
         try:
             message = self._joiner.add(fragment)
         except TooLarge as error:

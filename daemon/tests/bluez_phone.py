@@ -4,6 +4,10 @@ Uses BlueZ as the Android app uses the Bluetooth of the phone, so that bluetooth
 """
 import asyncio
 import contextlib
+import ctypes
+import os
+import socket
+import struct
 import sys
 import time
 from pathlib import Path
@@ -30,9 +34,10 @@ class BluezError(Exception):
 class BluezPhone:
     """`link` of phone.py: write, mtu, received."""
 
-    def __init__(self, adapter, name, agrees=True):
-        """name: of the receiver to look for. agrees: the user says yes to the pairing."""
-        self._adapter, self._name = f"/org/bluez/{adapter}", name
+    def __init__(self, adapter, name, agrees=True, hides=False):
+        """name: of the receiver to look for. agrees: the user says yes to the pairing. hides: shows addresses that
+        change, as real phones do, and tells the true one only when it pairs."""
+        self._adapter, self._name, self._hides = f"/org/bluez/{adapter}", name, hides
         self.agent = _Agent(agrees)
         self.pairings = 0                       # how often this phone and the receiver have paired
         self._bus = self._device = self._requests = self._answers = None
@@ -50,6 +55,8 @@ class BluezPhone:
         await self._call("org.bluez.AgentManager1", "RegisterAgent", "os", [AGENT, "DisplayYesNo"], "/org/bluez")
         if not self.agent.agrees:               # the receiver uses the same BlueZ, which asks only the default agent
             await self._call("org.bluez.AgentManager1", "RequestDefaultAgent", "o", [AGENT], "/org/bluez")
+        await self.switch(False)                # or the kernel does not take the next setting
+        _set_privacy(int(self._adapter.rpartition("hci")[2]), self._hides)
         await self.switch(True)
         await self._set(ADAPTER, "Pairable", Variant("b", True), self._adapter)
 
@@ -94,6 +101,10 @@ class BluezPhone:
                        and interfaces[DEVICE]["Connected"].value]
         return advertisements, len(connections)
 
+    async def setting(self, name, adapter):
+        """Of another adapter of this computer."""
+        return await self._get(ADAPTER, name, f"/org/bluez/{adapter}")
+
     async def _is_heard(self):
         for path, interfaces in (await self._objects()).items():
             device = interfaces.get(DEVICE, {})
@@ -104,7 +115,7 @@ class BluezPhone:
         return False
 
     async def connect(self):
-        """Connects to the receiver that was heard. Does not pair by itself, but BlueZ does when a request needs it."""
+        """Connects to the receiver that was heard. BlueZ pairs by itself when a request needs it."""
         self.received = asyncio.Queue()
         await self._call(DEVICE, "Connect", "", [], self._device)
         self._connected = True
@@ -120,12 +131,9 @@ class BluezPhone:
                 elif uuid.value == ANSWER_UUID:
                     self._answers = path
         self.mtu = await self._get(GATT, "MTU", self._requests)
-
-    async def paired(self):
-        return await self._get(DEVICE, "Paired", self._device)
-
-    async def pair(self):
-        await self._call(DEVICE, "Pair", "", [], self._device)
+        if self._hides and not await self._get(DEVICE, "Paired", self._device):
+            # Otherwise the one BlueZ of both ends asks its agent twice at the same time, which it refuses.
+            await self._ask(DEVICE, "Pair", "", [], self._device)
 
     async def subscribe(self):
         await self._ask(GATT, "StartNotify", "", [], self._answers)
@@ -183,6 +191,23 @@ class BluezPhone:
         if reply.message_type is MessageType.ERROR:
             raise BluezError(f"{member}: {reply.error_name} {' '.join(map(str, reply.body))}")
         return reply.body
+
+
+def _set_privacy(adapter, hides):
+    key = os.urandom(16) if hides else bytes(16)
+    command = struct.pack("<HHHB16s", 0x2F, adapter, 17, hides, key)                # MGMT_OP_SET_PRIVACY
+    management = struct.pack("<HHH", 31, 0xFFFF, 3)     # struct sockaddr_hci: AF_BLUETOOTH, no adapter, control channel
+    with socket.socket(31, socket.SOCK_RAW, 1) as kernel:
+        kernel.settimeout(5)
+        if ctypes.CDLL(None).bind(kernel.fileno(), management, len(management)):    # Python's own bind has no channel
+            raise OSError("the kernel does not let us manage the Bluetooth")
+        kernel.send(command)
+        while True:
+            event, _, _, opcode, status = struct.unpack_from("<HHHHB", kernel.recv(1024).ljust(9, b"\0"))
+            if event in (1, 2) and opcode == 0x2F:      # the command is complete, or has failed
+                if status:
+                    raise OSError(f"setting the privacy: {status}")
+                return
 
 
 class _Agent(ServiceInterface):

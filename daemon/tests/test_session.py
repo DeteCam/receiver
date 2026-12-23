@@ -175,10 +175,18 @@ class Messages(SessionTest):
         self.error("too_large", self.ask("/long", {"letters": 21_400}, number=2))         # 3 bytes each in UTF-8
 
     async def test_fragments_fit_the_connection(self):
-        for mtu, longest in ((23, 20), (185, 182), (517, 512)):
+        for mtu, longest in ((23, 20), (185, 182), (517, 512)):         # in this order, because an MTU only grows
             with self.subTest(mtu=mtu), mock.patch.object(self.session, "_send") as send:
                 self.ask("/long", {"letters": 500}, mtu=mtu)
                 self.assertEqual(max(len(call.args[0]) for call in send.call_args_list), longest)
+
+    async def test_bluez_may_forget_the_mtu(self):
+        """It then says 0. The answer must arrive whole."""
+        self.ask("/a", mtu=23)
+        for fragment in split(2, b'{"method":"GET","path":"/long","body":{"letters":500}}', 20):
+            self.session.receive(fragment, 0)
+        self.assertEqual(max(map(len, self.sent)), 20)
+        self.assertEqual(self.answer(2), (0, {"data": "가" * 500}))
 
     async def test_the_number_0_belongs_to_the_alerts(self):
         self.ask("/a")

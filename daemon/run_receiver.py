@@ -56,7 +56,7 @@ async def run(args):
     await asyncio.wait([serving, asyncio.create_task(off.wait())], return_when=asyncio.FIRST_COMPLETED)
     if serving.done():
         serving.result()                # raises what went wrong
-    await radio.off()
+    await radio.close()
 
 
 def main():

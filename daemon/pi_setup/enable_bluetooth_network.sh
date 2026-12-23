@@ -41,7 +41,7 @@ bluetoothctl show | grep -E "Controller|Name|Discoverable:"
 read -r -p "Pair the laptop now (README.md, section 6), then press Enter here. "
 bluetoothctl discoverable off || true      # it ends by itself after 5 minutes
 
-# The receiver's program lets a paired laptop in by itself. A trusted one also gets in while the program is not running.
+# Anybody may pair with the receiver, but only a trusted device gets into the network.
 bluetoothctl devices Paired | awk '$1 == "Device" {print $2}' | while read -r address; do
     bluetoothctl trust "$address" < /dev/null
 done

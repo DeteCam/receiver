@@ -80,28 +80,44 @@ def libraries():
 
 
 @unittest.skipUnless(PROGRAM.exists() and shutil.which("gcc") and libraries(), "needs ./fetch_sources.sh and the libraries")
-class ProgramShutdown(unittest.TestCase):
-    def records_written(self, tree, count):
+class Program(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        unpatched = Path(cls.folder.name, "unpatched")
+        shutil.copytree(PROGRAM, unpatched)
+        run("git", "-C", unpatched, "checkout", "-q", "HEAD", "--", "src", "include")
+        shutil.rmtree(unpatched / "build/include", ignore_errors=True)
+        cls.checks = {"original": cls.build(unpatched), "patched": cls.build(PROGRAM)}
+
+    @classmethod
+    def build(cls, tree):
         if not (tree / "build/include/vespercsi").exists():
             run("./configure", "--targets=vespercsi", cwd=tree)
-        output = Path(self.folder, f"{tree.name}_{count}.csi")
+        check = Path(cls.folder.name, f"check_{tree.name}")
         sources = [path for path in sorted((tree / "src/vespercsi").glob("*.c")) if path.name != "vespercsi.c"]
         flags = run("pkg-config", "--cflags", "--libs", "libnl-3.0", "libnl-genl-3.0", "libconfig").split()
         run("gcc", "-Wall", *(f"-I{tree / part}" for part in ("include", "src", "lib", "build/include")), "-o",
-            output.with_suffix(".bin"), CHECKS / "program_shutdown.c", *sources, *flags, "-ldl", "-lpthread")
-        subprocess.run([output.with_suffix(".bin"), output, str(count)], check=True, capture_output=True, timeout=30)
+            check, CHECKS / "program_shutdown.c", *sources, *flags, "-ldl", "-lpthread")
+        return check
+
+    def records_written(self, name, count, subcarriers=56):
+        output = Path(self.folder.name, f"{name}_{count}_{subcarriers}.csi")
+        command = [self.checks[name], output, str(count), str(subcarriers)]
+        subprocess.run(command, check=True, capture_output=True, timeout=30)
         records, skipped = csi_record.read_file(output)
-        self.assertEqual(skipped, 0)
+        self.assertEqual((skipped, {record.csi.shape for record in records} - {(2, 1, subcarriers)}), (0, set()))
         return len(records)
 
     def test_stopping_writes_every_record(self):
-        with tempfile.TemporaryDirectory() as self.folder:
-            unpatched = Path(self.folder, "unpatched")
-            shutil.copytree(PROGRAM, unpatched)
-            run("git", "-C", unpatched, "checkout", "-q", "HEAD", "--", "src")
-            shutil.rmtree(unpatched / "build/include", ignore_errors=True)
-            self.assertLess(self.records_written(unpatched, 9000), 9000)
-            self.assertEqual(self.records_written(PROGRAM, 9000), 9000)
+        self.assertLess(self.records_written("original", 9000), 9000)
+        self.assertEqual(self.records_written("patched", 9000), 9000)
+
+    def test_takes_wide_packets(self):
+        for subcarriers in (996, 1992):
+            self.assertEqual(self.records_written("original", 50, subcarriers), 0)
+            self.assertEqual(self.records_written("patched", 50, subcarriers), 50)
 
 
 if __name__ == "__main__":

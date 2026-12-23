@@ -1,0 +1,13 @@
+96d8dfee151a207d9779928ff444e94d  00_READ_ME.txt
+a862f20868420a1e86e630c79a31f1e5  01_base_tray.gcode.3mf
+9dac6cd516a3ceaef912e08814741a14  02_deck_towers.gcode.3mf
+f69923b91e008698dd6eec82269f2815  03_box_tray_and_1_fin.gcode.3mf
+288eaa8d542a3ab2f5ae4598659eb599  04_box_lid.gcode.3mf
+f1c6efe5d12c93dc95824a1695551499  05_ring_plates.gcode.3mf
+43cf4606fad4e196f13163eb1743da86  06_fins.gcode.3mf
+f8cd0c54b629e08cbd89a8cea70497a7  07_column.gcode.3mf
+ca6342ac13f568d2720c6572430a8c64  08_legs.gcode.3mf
+f7e04df6d227ba282ff57997257f0eb4  09_wall_bracket.gcode.3mf
+2e2f8064410c37a4f1181cd62ec2d641  10_lock_rings.gcode.3mf
+59fbbbbe72c7bcdc1515e7d3f7c19365  11_bank_frame_tower_cover.gcode.3mf
+aa50882091b2c0713f680ed60847c573  12_head_cover.gcode.3mf

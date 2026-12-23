@@ -1,0 +1,58 @@
+name: daemon-tests
+# 수신기 프로그램(데몬)을 시험한다. 앱과의 계약, 다음 자리 고르기, 가상 블루투스 어댑터로 하는 연결까지 본다. daemon/이 바뀔 때만 돈다
+on:
+  pull_request:
+    paths: ['daemon/**', '.github/workflows/daemon-tests.yml']
+  push:
+    branches: [main]
+    paths: ['daemon/**', '.github/workflows/daemon-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: receiver
+      - name: 계약 문서 받기
+        uses: actions/checkout@v4
+        with:
+          repository: DeteCam/app
+          path: app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: 라이브러리 설치      # Raspberry Pi OS(Debian 13)에 든 판
+        run: pip install -q dbus-fast==2.44.1 numpy pyserial
+      - name: 시험
+        working-directory: receiver/daemon/tests
+        env:
+          APP_DOCS: ${{ github.workspace }}/app/docs
+        run: python -m unittest discover -v
+
+  bluetooth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: 라이브러리 설치
+        run: |
+          pip install -q dbus-fast==2.44.1 numpy pyserial
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends bluez bluez-test-tools dbus
+      - name: 가상 블루투스 시험      # 실행기의 커널에 가상 어댑터 모듈이 없으면 가상 머신에서 돌린다
+        working-directory: daemon/tests/virtual_bluetooth
+        run: |
+          if sudo modprobe hci_vhci; then
+            sudo PYTHON="$(which python)" ./run_tests.sh
+          else
+            sudo apt-get install -yq --no-install-recommends qemu-system-x86 busybox-static kmod zstd
+            sudo PYTHON="$(which python)" ./run_in_vm.sh
+          fi

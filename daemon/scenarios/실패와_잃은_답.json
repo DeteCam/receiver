@@ -1,0 +1,19 @@
+{
+  "about": "일부러 어긋나게 한다. 측정 번호 1은 시작의 답을 잃고, 2 · 4 · 5 · 6 · 7 · 8은 이유마다 하나씩 실패한다. 3번 자리는 지도가 흐리다",
+  "scan_s": 12,
+  "measure_s": 8,
+  "compute_s": [15, 6],
+  "errors": [[-1.6, 1.1, -0.7], [-0.7, 0.5, -0.3], [0.9, -0.6, 0.4], [0.3, -0.4, 0.2], [0.1, -0.1, 0.1]],
+  "spreads": [1.2, 0.8, 0.7, 0.5, 0.3],
+  "fail": {"2": "no_signal", "4": "few_packets", "5": "head_stuck", "6": "undervoltage", "7": "compute", "8": "internal"},
+  "lost_answers": [1],
+  "vague_spots": [3],
+  "devices": [
+    {"address": "02:00:00:00:02:01", "band": "2.4", "channel": 1, "packets_per_s": 12.8, "camera_prob": 0.79,
+     "judged": "camera", "reasons": ["올림 위주"], "after_s": 4, "at": [0.08, 0.7, 0.85]},
+    {"address": "02:00:00:00:02:02", "band": "2.4", "channel": 1, "packets_per_s": 21.0, "camera_prob": 0.74,
+     "judged": "camera", "reasons": ["올림 위주", "일정한 간격"], "after_s": 9, "at": [0.95, 0.2, 0.4]},
+    {"address": "02:00:00:00:02:03", "band": "2.4", "channel": 3, "packets_per_s": 8.0, "camera_prob": 0.66,
+     "judged": "unsure", "reasons": ["802.11b로만 보냄"], "after_s": 6, "csi_available": false}
+  ]
+}

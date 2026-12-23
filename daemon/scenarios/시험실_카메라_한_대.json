@@ -1,0 +1,16 @@
+{
+  "about": "시험실에 카메라 한 대. 앞벽 두 자리에서 재고 의심 책상 여덟 곳을 낸다. 응시자의 폰 두 대도 보인다",
+  "scan_s": 12,
+  "measure_s": 12,
+  "compute_s": [6, 10],
+  "errors": [[1.4, 0.9, -0.1], [0.5, -0.6, 0.0]],
+  "spreads": [1.6, 0.9],
+  "devices": [
+    {"address": "02:00:00:00:01:01", "band": "2.4", "channel": 11, "packets_per_s": 24.1, "camera_prob": 0.88,
+     "judged": "camera", "reasons": ["올림 위주", "일정한 간격"], "after_s": 5, "at": [0.55, 0.62, 0.3]},
+    {"address": "02:00:00:00:01:02", "band": "5", "channel": 149, "packets_per_s": 3.5, "camera_prob": 0.05,
+     "judged": "other", "reasons": ["내림 위주"], "after_s": 2},
+    {"address": "02:00:00:00:01:03", "band": "2.4", "channel": 11, "packets_per_s": 9.0, "camera_prob": 0.41,
+     "judged": "unsure", "reasons": ["올림과 내림이 비슷함"], "after_s": 7, "at": [0.3, 0.8, 0.3]}
+  ]
+}

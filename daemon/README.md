@@ -1,0 +1,137 @@
+# 수신기 데몬: 측정을 이끌고 앱에 답하는 프로그램
+
+> **이 문서로 알 수 있는 것**: 데몬이 하는 일, 수신기 없이 앱을 만들 때 쓰는 가짜 수신기를 켜는 법, 시나리오를 고르고 만드는 법, 파일마다 맡은 일, 시험하는 법.
+> **상태**: 2026-12-23 기준 앱과 블루투스(BLE)로 이야기하는 부분과 가짜 수신기를 만들었습니다. 가상 블루투스에서만 확인했고, Raspberry Pi와 실제 폰으로는 아직 돌리지 않았습니다. 실제로 재고 계산하는 부분은 아직 없습니다.
+
+데몬은 수신기 안의 CM4에서 늘 도는 프로그램입니다. 폰이 보낸 요청을 받아 주변 기기를 훑고, 자리마다 재게 하고, 계산한 위치와 다음 자리를 돌려줍니다. 주고받는 메시지는 app 저장소의 [API 계약](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_계약.md)과 [필드 문서](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_필드.md)를 따릅니다.
+
+**가짜 수신기**는 이 데몬을 시나리오 파일로 돌린 것입니다. 블루투스와 답하는 부분은 진짜와 같고, 재는 부품과 계산만 흉내 냅니다. 그래서 부품이 오기 전에도 앱을 처음부터 끝까지 만들어 볼 수 있습니다.
+
+## 1. 가짜 수신기 켜기
+
+Raspberry Pi 4B나 블루투스가 있는 리눅스 노트북에서 돌립니다. Python 3.11 이상이 필요합니다. Raspberry Pi OS 2026-04-13(Debian 13 계열)에서는 이렇게 준비합니다.
+
+```
+sudo apt install bluez python3-dbus-fast python3-numpy
+git clone https://github.com/DeteCam/receiver.git
+cd receiver/daemon
+sudo cp -b bluetooth_main.conf /etc/bluetooth/main.conf
+sudo systemctl restart bluetooth
+sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --serial DC-01 --pin 482913
+```
+
+`ready on /org/bluez/hci0 as DeteCam DC-01`이 나오면 켜진 것입니다. 앱은 이 이름으로 광고하는 수신기를 찾아 붙고, 첫 요청에 번호 `482913`을 넣습니다. 멈출 때는 Ctrl-C를 누릅니다. 폰이 붙어 있으면 연결을 끊고 끝나느라 3초쯤 걸립니다.
+
+| 옵션 | 뜻 |
+|---|---|
+| `--fake 파일` | 이 시나리오로 가짜 수신기를 돌립니다. 지금은 꼭 넣어야 합니다 |
+| `--speed 10` | 훑기, 재기, 계산을 열 배 빨리 합니다. 화면을 여러 번 볼 때 씁니다 |
+| `--serial`, `--pin` | 일련번호와 6자리 번호. 빼면 설정 파일에서 읽습니다 |
+| `--settings 파일` | 설정 파일. 기본은 `/etc/detecam/receiver.json` |
+| `--data 폴더` | 받은 판별 모델을 두는 곳. 기본은 `/var/lib/detecam` |
+| `--adapter hci0` | 블루투스 장치가 여럿일 때 고릅니다 |
+
+- `bluetooth_main.conf`는 리눅스의 블루투스 서비스(BlueZ)에 주는 설정입니다. 폰이 짝을 잊어도 다시 짝지을 수 있게 하고, 답이 빨리 가게 합니다. 원래 파일은 `main.conf~`로 남습니다.
+- 설정 파일은 `{"serial": "DC-01", "pin": "482913"}` 한 줄입니다.
+- `sudo`는 기본 폴더에 쓰려고 붙였습니다. `--data`에 내 폴더를 주면 일반 사용자로도 돌 것으로 봅니다(아직 확인하지 않음). BlueZ가 거절하면 그 사용자를 `bluetooth` 그룹에 넣습니다.
+- 앱에서 끄기를 누르면 프로그램이 끝납니다. 진짜 수신기가 꺼지는 것을 흉내 낸 것이므로 다시 켜면 됩니다.
+- 배포판에 `python3-dbus-fast`가 없으면 가상 환경에 `pip install dbus-fast numpy`로 넣습니다. dbus-fast 2.44.1(Raspberry Pi OS의 바탕인 Debian 13에 든 판)과 5.2로 시험을 돌려 보았습니다.
+
+## 2. 시나리오
+
+시나리오는 `scenarios/`의 JSON 파일 하나입니다. 주변에 무엇이 있고, 얼마나 걸리고, 무엇이 잘못되는지를 적습니다.
+
+| 파일 | 흉내 내는 것 |
+|---|---|
+| `숙소_카메라_한_대.json` | 숙소 방. 네 자리에서 끝나는 점검 |
+| `시험실_카메라_한_대.json` | 시험실. 앞벽 두 자리에서 재고 의심 책상을 냅니다 |
+| `실패와_잃은_답.json` | 측정이 이유마다 하나씩 실패하고, 시작의 답을 한 번 잃습니다 |
+
+새로 만들 때는 하나를 베껴 고칩니다.
+
+| 이름 | 뜻 |
+|---|---|
+| `about` | 무엇을 흉내 내는지 한 줄 |
+| `scan_s`, `measure_s` | 채널을 한 바퀴 훑는 시간과 한 자리를 재는 시간(초) |
+| `compute_s` | 계산하는 시간(초). 첫 자리, 둘째 자리의 차례로 적습니다 |
+| `errors` | 그 자리까지 합친 추정 위치가 참값에서 벗어난 만큼(m). `[x, y, z]`를 자리마다 하나씩 |
+| `spreads` | 합친 지도의 퍼짐(m). 자리마다 하나씩 |
+| `devices` | 주변 기기의 목록. 아래 표 |
+| `fail` | 실패할 측정 번호와 이유. 예: `{"2": "few_packets"}` |
+| `lost_answers` | 시작의 답을 잃을 측정 번호. 예: `[3]` |
+| `vague_spots` | 지도가 흐릿해 믿기 어려운 자리 번호 |
+| `turned_by` | 현장 각도 맞춤이 찾아낼 방향 차이(°). 빼면 1.4 |
+
+`compute_s`, `errors`, `spreads`는 마지막 값을 그 뒤의 자리에도 씁니다. `fail`부터 아래의 네 이름은 빼도 됩니다.
+
+| 기기의 이름 | 뜻 |
+|---|---|
+| `address` | 지어낸 MAC 주소. `02:`로 시작하게 적습니다. 실제 기기의 주소를 적지 않습니다 |
+| `band`, `channel`, `packets_per_s` | 대역, 채널, 초당 패킷 수 |
+| `camera_prob`, `judged`, `reasons` | 카메라 확률, 판정, 근거. 앱에 그대로 갑니다 |
+| `csi_available` | 위치를 잴 수 있는 기기인지. 빼면 `true` |
+| `after_s` | 훑기 시작하고 몇 초 뒤에 나타나는지 |
+| `at` | 숨은 자리. 방의 가로 · 세로 · 높이에 대한 비율(0 ~ 1)이라 어떤 방에도 맞습니다. 시험실에서는 가장 가까운 책상에 숨습니다 |
+
+결과는 지어낸 값입니다. 앱이 맞게 움직이는지만 보고, 성능으로 말하지 않습니다.
+
+## 3. 파일마다 맡은 일
+
+블루투스로 온 조각은 `session.py`가 요청 하나로 합칩니다. `api.py`는 요청의 필드를 꺼내 `receiver.py`에 시키고 답을 만듭니다. `receiver.py`는 재는 부품과 추정기를 차례로 부립니다. 재는 부품과 추정기는 `interfaces.py`에 적은 모습만 갖추면 되므로, 진짜와 가짜를 바꿔 끼울 수 있습니다.
+
+| 파일 | 맡은 일 |
+|---|---|
+| `run_receiver.py` | 설정을 읽고 아래 부분을 이어 켭니다 |
+| `bluetooth_main.conf` | BlueZ에 주는 설정 |
+| `detecam/contract.py` | 계약에서 정한 UUID, 한도, 고를 수 있는 값 |
+| `detecam/bluetooth.py` | 광고, 짝짓기, 조각 주고받기. 재는 동안 블루투스 끄기 |
+| `detecam/fragments.py` | 메시지를 조각으로 나누고 합치기 |
+| `detecam/session.py` | 연결 하나를 맡습니다. 번호 확인, 요청과 답, 받음 |
+| `detecam/api.py`, `fields.py` | 메시지 14가지를 처리하고 필드가 맞는지 보기 |
+| `detecam/receiver.py` | 점검을 이끕니다. 훑기, 재기, 계산의 차례 |
+| `detecam/inspection.py` | 점검 하나의 기억: 기기 번호, 자리, 측정 |
+| `detecam/room_frame.py` | 폰의 좌표를 벽에 맞춘 방의 좌표로 옮기고 되돌리기 |
+| `detecam/next_spot.py` | 다음에 놓을 자리 고르기 |
+| `detecam/models.py` | 폰이 가져온 판별 모델을 확인하고 보관 |
+| `detecam/interfaces.py` | 재는 부품과 추정기가 갖춰야 할 모습 |
+| `detecam/recording.py` | 자리마다 남기는 자료 파일(`.npz`)의 꼴 |
+| `detecam/fake.py` | 시나리오대로 재는 부품과 추정기를 흉내 내기 |
+
+**고칠 때 지킬 것**
+
+- `contract.py`의 값이나 메시지를 바꾸면 app의 계약 문서 두 개와 [서버 스펙](https://github.com/DeteCam/docs/blob/main/specs/001-server-cloud/spec.md)도 같은 변경에서 고칩니다.
+- **MAC 주소를 수신기 밖으로 내보내지 않습니다.** 폰에는 임시 번호와, 주소를 되돌려 알 수 없게 바꾼 값(해시)만 갑니다. 기록 파일과 로그에도 주소를 적지 않습니다.
+- 점검은 메모리에만 둡니다. 데몬이 다시 켜지면 폰이 다시 보냅니다(계약 5절).
+- `next_spot.py`의 규칙은 시뮬레이션이 채점받은 규칙과 같아야 합니다([놓을 수 있는 자리 결과](../simulation/결과_놓을_수_있는_자리.md)).
+
+## 4. 시험하기
+
+`daemon/`에서 돌립니다. 앞의 두 가지는 어느 컴퓨터에서나 됩니다.
+
+| 명령 | 보는 것 |
+|---|---|
+| `python3 -m unittest discover tests` | 블루투스 없이 메모리로 이은 앱과 수신기. 점검 한 번, 실패, 끊김, 방의 축, 다음 자리. 10초 안에 끝납니다 |
+| `APP_DOCS=../../app/docs python3 -m unittest discover tests` | 위에 더해, 계약 문서의 JSON 예를 그대로 보내 답의 꼴을 견줍니다. app 저장소를 receiver 옆에 받아 둡니다 |
+| `sudo tests/virtual_bluetooth/run_tests.sh` | 메모리에만 있는 블루투스 장치 셋을 만들어 가짜 수신기 프로그램을 통째로 시험합니다 |
+| `tests/virtual_bluetooth/run_in_vm.sh` | 바로 위와 같은 시험을 작은 가상 컴퓨터 안에서 합니다 |
+
+`run_tests.sh`가 도는 동안 그 컴퓨터의 블루투스는 꺼집니다. 커널에 `hci_vhci` 모듈이 없으면 `run_in_vm.sh`를 씁니다. 필요한 패키지는 두 파일의 머리글에 있습니다.
+
+## 5. 확인한 것과 남은 것
+
+**확인했습니다.** 모두 컴퓨터 안의 시험이고, 결과로 나온 위치는 지어낸 값입니다.
+
+- 숙소 방에서 벽 쪽 두 자리부터 멈추라는 답까지 점검 한 번이 이어집니다. 시험실에서는 의심 책상 여덟 곳이 나옵니다.
+- 폰의 좌표가 벽과 30°, −135° 어긋난 방에서도 결과와 다음 자리가 같습니다(U47).
+- 계약의 필드 문서에 있는 예시를 모두 보냈고, 답의 필드가 문서와 같습니다.
+- 가상 블루투스 장치와 BlueZ 5.72로 광고, 찾기, 짝짓기, 암호화, 요청과 답, 경보가 됩니다. 한 장치가 수신기, 다른 장치가 폰 노릇을 했습니다. 숙소 방 점검이 첫 자리부터 멈춤까지 이어지고, 끊고 다시 붙기를 20번 해도 다시 짝짓지 않습니다.
+
+**아직 못 했습니다.**
+
+- Raspberry Pi 4B와 실제 폰에서 돌려 보기. 주고받는 속도와 다시 붙기 100회의 실패 횟수도 그때 잽니다(U31).
+- 실제로 재는 흐름. Pico와 CSI 프로그램을 부려 자료 파일을 남기는 부분입니다. 아직 없습니다.
+- 추정기 잇기. 지금 계산 코드는 [`simulation/`](../simulation/README.md)에 있습니다. 아직 없습니다.
+- 채널을 돌며 주변 기기를 찾고 카메라를 가려내는 부분. 아직 없습니다.
+- 폰으로 속도를 재는 시험 페이지와 microSD를 준비하는 스크립트. 아직 없습니다.
+
+만드는 순서와 규칙은 [plan.md](../specs/002-switch-ring-receiver/plan.md) 4절에, 끝났다고 보는 조건은 [tasks.md](../specs/002-switch-ring-receiver/tasks.md)에 있습니다. U로 시작하는 번호는 [위험과 확인할 것](https://github.com/DeteCam/docs/blob/main/design/위험과_확인할_것.md)의 항목입니다.

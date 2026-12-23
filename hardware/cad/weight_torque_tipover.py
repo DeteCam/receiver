@@ -34,7 +34,8 @@ PLATES = {
     8: (tuple(f"H13_post_{i + 1}" for i in range(3)), 4, 1.00, 1.0020),
     9: (("W1_wall_bracket",), 4, 0.30, 1.0430),
     10: (("H17_lock_ring_upper", "H18_lock_ring_lower"), 4, 0.40, 0.8746),
-    11: (("B6_bank_sleeve", "B8_groove_cover"), 3, 0.20, 0.9107),
+    11: (("B8_groove_cover",), 3, 0.20, 0.9107),
+    "11, B6": (("B6_bank_sleeve",), 4, 1.00, 0.9753),       # solid; sliced alone on 2026-12-24
 }
 SOLID = ("H21_head_cover", "H22_cover_soffit", "H22_cover_soffit_back")  # thin shells: every line is wall, mass = volume x density
 # nod motor: label -> (rated current, A rms per phase; holding torque, N m; start Vref, V; upper Vref, V). The efficiency of the

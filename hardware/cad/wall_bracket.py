@@ -3,7 +3,7 @@ import math
 
 import cadquery as cq
 
-from dimensions import BASE_DEEPER, BASE_DROP, PEG_H, PEG_PTS, PEG_R, PEG_RIB_T, PEG_TIP, PL_Y0, PL_Y1, PL_Z0, WALL_X
+from dimensions import BASE_DEEPER, BASE_DROP, LEVER_NOTCH, PEG_H, PEG_PTS, PEG_R, PEG_RIB_T, PEG_TIP, PL_Y0, PL_Y1, PL_Z0, WALL_X
 from solids import B, C, D, U, XY, XZ, hexnut
 
 
@@ -19,6 +19,9 @@ def wall_bracket():
     """W1: wall bracket. Back on the wall (x = WALL_X), shelf under the base, pegs into the base, holes for two lever
     suction cups (the cups have an M6 female thread, so an M6 x 10 hex bolt goes in from the front with its head
     in the hex seat), two keyholes for screws / a hook, flat back (removable strips only if the wall needs them).
+    The lever of a cup turns about a pin 21 mm beside the bolt, and locked its cam stands 5 .. 9 mm proud of the plane the
+    plate rests on (seller photos). So the levers point away from each other: the lower one below the plate, the upper one
+    through a notch in the top edge (LEVER_NOTCH).
     The base stands on the shelf with its own bottom (the rubber feet are outside the shelf). It is 160 mm deep and ends 11 mm in
     front of the shelf. The two pegs keep it from sliding; a front lip instead would make the part 259 mm tall on the bed."""
     yc = (PL_Y0 + PL_Y1) / 2.0
@@ -49,5 +52,9 @@ def wall_bracket():
     for z in (-140.0 + dz, -250.0 + dz):                                         # suction-cup bolts (M6 x 10) + head seat
         cut.append(C(3.3, (WALL_X - 1, yc, z), (WALL_X + 7, yc, z)))
         cut.append(hexnut(WALL_X + 6.0 - 4.0, yc, z, "x", 4.1, af=10.2))
-    cut.append(C(2.5, (WALL_X - 1, yc, -118.0 + dz), (WALL_X + 7, yc, -118.0 + dz)))  # lanyard
+    w, z0 = LEVER_NOTCH                                                          # room for the lever of the upper cup
+    notch = B(WALL_X - 1, WALL_X + 7, yc - w / 2.0, yc + w / 2.0, -140.0 + dz + z0, -100.0 + dz)
+    cut.append(cq.Workplane(obj=notch).edges("|X and <Z").fillet(4.0).val())
+    for y in (yc - 44.0, yc + 44.0):                                             # lanyard, one hole in each upper corner
+        cut.append(C(2.5, (WALL_X - 1, y, -121.0 + dz), (WALL_X + 7, y, -121.0 + dz)))
     return D(s, *cut)

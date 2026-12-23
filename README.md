@@ -37,10 +37,10 @@
 | 안테나 선택 | SP16T 전자 스위치, Raspberry Pi Pico H가 제어 |
 | 수신과 계산 | Intel AX210, Raspberry Pi CM4(메모리 4 GB) |
 | 신호 기록 | VesperCSI(기록 프로그램)와 FeitCSI-iwlwifi(드라이버) |
-| 크기와 무게 | 가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.51 kg |
+| 크기와 무게 | 가로 23.8 × 세로 16 × 높이 31.1 cm, 약 2.54 kg |
 | 전원 | 보조배터리 20,000 mAh, USB PD 15 V |
 | 휴대폰 연결 | BLE. 재는 동안에는 끔 |
-| 부품값 | 711,589원(모르는 배송비 세 건은 빠짐). 벽 흡착판까지 사서 한도 70만 원을 11,589원 넘음 |
+| 부품값 | 약 70만 5천 원(모르는 배송비 한 건은 빠짐). 벽 흡착판까지 사서 한도 70만 원을 조금 넘음 |
 | 만드는 법 | 규격품과 PLA 3D 출력. 납땜과 접착제 없음 |
 
 이렇게 고른 이유와 버린 안은 [결정과 근거](https://github.com/DeteCam/docs/blob/main/design/결정과_근거.md)에 있습니다. 목표에 견준 계산 결과와 한계는 [위치 추정 결과](simulation/결과_위치_추정.md)에 있습니다.
@@ -56,6 +56,7 @@
 | 3D 출력 | [출력 안내](hardware/cad/print/README.md), [프린터 사용법](hardware/cad/print/X1_Carbon_사용법.md) |
 | 조립에 쓸 부품, 나사, 도구 챙기기 | [조립_준비물.md](hardware/조립_준비물.md) |
 | 조립 | [조립_순서.md](hardware/조립_순서.md) |
+| 벽에 걸기 | [벽에_걸기.md](hardware/벽에_걸기.md) |
 | 선 잇기 | [배선표.md](hardware/배선표.md) |
 | 회로가 이렇게 생긴 이유, 전원 계산 | [회로_설계.md](hardware/회로_설계.md) |
 | 보정표 만들기 | [보정_절차.md](hardware/보정_절차.md) |

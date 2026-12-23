@@ -13,7 +13,7 @@
 ## 설계와 하드웨어
 
 1. 수신기 설계의 기준은 [스펙](specs/002-switch-ring-receiver/spec.md)이다. 바꾸려면 스펙부터 고친다.
-2. 출력 부품의 모양을 바꾸면 STL, G-code, 그림, 조립 순서, 조립 영상도 함께 맞춘다.
+2. 출력 부품의 모양을 바꾸면 `hardware/cad/check_part_geometry.py`를 모두 돌려 다른 출력 부품, 산 부품과 맞는지 먼저 본다. 통과하면 STL, G-code, 그림, 조립 순서, 조립 영상도 함께 맞춘다.
 3. 사서 쓰는 부품의 치수와 근거는 docs의 [부품 치수와 무게](https://github.com/DeteCam/docs/blob/main/research/부품_치수와_무게.md)에 적는다. CAD가 그 표와 다른 값을 쓰면 [`hardware/cad/README.md`](hardware/cad/README.md) 4절에 이유와 함께 적는다.
 
 ## 시뮬레이션

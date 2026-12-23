@@ -6,8 +6,9 @@ import cadquery as cq
 
 from dimensions import (
     ANCHOR_Y, BY, CLIP_GROOVE, CORD_R, CORD_Y, CORD_Z, DRUM_ARC, DRUM_END, DRUM_R, DRUM_Y, GAUGE_T, GROOVE_R, GROOVE_Y,
-    HUB_FACE, HUB_S2B_DEG, KEY_DEG, KEY_R, KEY_W, NOD_MAX, PLUNGER_DEG, PLUNGER_HOLE, PLUNGER_R, PUL1, PUL2, PUL_R, PUL_Y,
-    S1_POCKET_R, S1_POCKET_Y, SLIT, SPRING, SPRING_X, TOWER_R_TOP, TRUN_END, WIRE_SLOT, WIRE_SLOT_TOP, WIRE_SLOT_Y, ZP)
+    HUB_FACE, HUB_R, HUB_S2B_DEG, KEY_DEG, KEY_R, KEY_W, NOD_MAX, PLUNGER_DEG, PLUNGER_HOLE, PLUNGER_R, PUL1, PUL2, PUL_R,
+    PUL_Y, S1_POCKET_R, S1_POCKET_Y, SLIT, SPRING, SPRING_X, TOWER_R_TOP, TRUN_END, TRUN_FLANGE_R, WIRE_SLOT, WIRE_SLOT_TOP,
+    WIRE_SLOT_Y, ZP)
 from solids import B, C, D, K, U, XZ, about_axis, sector, text
 
 
@@ -19,10 +20,10 @@ def hub_right():
     A key rib for the drum ring H23 (KEY_DEG) and two through holes for M5 ball plungers (PLUNGER_*):
     set from the back before the hub goes on the box, their balls press the tower wall, so the head is pushed toward -y
     and the output shaft and the gearbox body rest against the wall without axial play."""
-    s = U(C(20.0, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)),
+    s = U(C(HUB_R, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)),
           about_axis(B(12.8, KEY_R, BY + 4.0 - 0.01, HUB_FACE, ZP - KEY_W / 2.0, ZP + KEY_W / 2.0), KEY_DEG))
     cut = []
-    for a in PLUNGER_DEG:                                                        # M5 ball plungers, self-threading (4.3 mm)
+    for a in PLUNGER_DEG:                                                        # M5 ball plungers, self-threading
         x, z = PLUNGER_R * math.cos(math.radians(a)), ZP + PLUNGER_R * math.sin(math.radians(a))
         cut.append(C(PLUNGER_HOLE, (x, BY - 0.1, z), (x, HUB_FACE + 0.1, z)))
         cut.append(K(PLUNGER_HOLE + 0.4, PLUNGER_HOLE, (x, BY - 0.01, z), (x, BY + 0.4, z)))     # lead-in at the back
@@ -37,6 +38,9 @@ def hub_right():
     cut.append(C(1.3, (0, ys, ZP + 2.5), (0, ys, ZP + 13.1)))                    # S2: M3 x 12 set screw, self-tapping (2.6 mm)
     a = math.radians(HUB_S2B_DEG)                                                # S2b: M3 x 10, self-tapping (2.6 mm)
     cut.append(C(1.3, (3.5 * math.cos(a), ys, ZP + 3.5 * math.sin(a)), (13.1 * math.cos(a), ys, ZP + 13.1 * math.sin(a))))
+    for t in (math.radians(90.0), a):                    # their pan heads are up to 6.0 mm wide: a 0.4 mm hollow in the flange
+        u = (math.cos(t), math.sin(t))
+        cut.append(C(3.3, (13.0 * u[0], ys, ZP + 13.0 * u[1]), ((HUB_R + 1.0) * u[0], ys, ZP + (HUB_R + 1.0) * u[1])))
     return D(s, *cut)
 
 
@@ -112,7 +116,7 @@ def gap_gauge():
 
 def trunnion_left():
     """H5: hollow trunnion on the left wall: the 6 wires (15 V, GND, motor x 4) pass inside it."""
-    s = U(C(19.0, (0, -BY, ZP), (0, -BY - 3.0, ZP)), C(9.0, (0, -BY - 3.0, ZP), (0, TRUN_END, ZP)))
+    s = U(C(TRUN_FLANGE_R, (0, -BY, ZP), (0, -BY - 3.0, ZP)), C(9.0, (0, -BY - 3.0, ZP), (0, TRUN_END, ZP)))
     cut = [C(6.25, (0, -BY + 0.1, ZP), (0, TRUN_END - 0.1, ZP))]
     for a in (90, 210, 330):                                                     # M3 countersunk, nuts inside the box
         x, z = 15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))

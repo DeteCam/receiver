@@ -183,9 +183,11 @@ def head_box_parts(W, rooms):
        f"contact {a_rib:.1f} mm2 at x {bb_r[0]:.1f}..{bb_r[1]:.1f} (board x {tx0:.1f}..{tx1:.1f}), y {bb_r[2]:.1f}..{bb_r[3]:.1f}")
     gap_plug = (P.BX - P.WALL_T) - (cx1 + 5.0)
     gap_c = (cx0 - 2.0) - (-P.BX + P.WALL_T)
-    ok(gap_plug >= 13.0 and gap_c >= 16.7 + 6.65 + 0.5, "room for the plugs at both carrier ends",
-       f"USB-A face to the wall {gap_plug:.1f} mm (angled plug about 12 mm), USB-C face to the wall {gap_c:.1f} mm (right-angle "
-       f"power plug: body 16.7 mm behind the shell, 23.35 mm with the 6.65 mm shell while it is pushed in)")
+    gap_m = (P.BX - P.WALL_T) - 54.1
+    ok(gap_plug >= 13.8 and gap_m >= 6.0 + 1.75 and gap_c >= 16.7 + 6.65 + 0.5, "room for the plugs at both carrier ends",
+       f"USB-A face to the wall {gap_plug:.1f} mm (plug of U1 13.8 mm: it goes in before the board goes into the box), micro-USB plug of U1 "
+       f"to the wall {gap_m:.1f} mm (its 3.5 mm cable turns on r 6 mm without the ribbed neck), USB-C face to the wall {gap_c:.1f} mm "
+       f"(right-angle power plug: body 16.7 mm behind the shell, 23.35 mm with the 6.65 mm shell while it is pushed in)")
 
 
 def lid_pillars(W):

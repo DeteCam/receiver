@@ -6,7 +6,6 @@ For every case: the lines with the second at which each one comes, and the phase
 The numbers are examples, not measurements.  Needs numpy only.
 """
 import builtins
-import functools
 import json
 import os
 import sys
@@ -60,15 +59,15 @@ def run(name, table):
         points.extend(zip(np.linspace(0.0, 60.0, len(turned)).round(2).tolist(), turned.round(2).tolist()))
         return check(records, sources)
 
-    usual = builtins.print, program.check, fake_card.record_bytes
+    usual = builtins.print, program.check
     builtins.print = lambda *words, **_: lines.append((round(clock() - start, 1), " ".join(map(str, words))))
     program.check = note_down
-    fake_card.record_bytes = functools.partial(usual[2], rssi=levels)
+    fake.levels = lambda state, time_s: levels
     try:
         program.run_test(Capture(fake.folder, fake.launch, fake.debugfs, fake.cards), fake_card.CAMERA, Channel("2.4", 6),
                          note=note, table=table, clock=clock, sleep=clock.sleep)
     finally:
-        builtins.print, program.check, fake_card.record_bytes = usual
+        builtins.print, program.check = usual
         fake.close()
     return {"lines": lines, "points": points[::max(1, len(points) // MOST_POINTS)]}
 

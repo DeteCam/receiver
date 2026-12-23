@@ -64,6 +64,7 @@
 | Pico에 펌웨어 넣고 시험하기 | [펌웨어 안내](firmware/README.md) |
 | 수신기 없이 앱 시험하기(가짜 수신기) | [데몬 안내](daemon/README.md) |
 | AX210을 처음 켜서 두 안테나의 위상을 재기 | [첫 관문 시험](csi_capture/첫_관문_시험.md) |
+| 받은 안테나 스위치를 반품할지 정하기 | [SP16T 도착 시험](hardware/SP16T_도착_시험.md) |
 | Raspberry Pi의 microSD 카드 만들기 | [microSD 준비](daemon/pi_setup/README.md) |
 | 실제 폰으로 블루투스 시험하기 | [폰 시험](daemon/phone_test/README.md) |
 | CM4에 CSI 소프트웨어를 설치하고 받기 | [CSI 소프트웨어 안내](csi_capture/README.md) |

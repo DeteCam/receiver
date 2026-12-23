@@ -1,0 +1,33 @@
+Subject: iwlwifi: mld: build for a kernel that cannot sleep
+
+The kernel of Raspberry Pi OS comes without CONFIG_PM_SLEEP. mld/Makefile
+then leaves out d3.o, but iwl_mld_mac80211_stop() still calls a function
+from it, and the build of all modules ends with
+
+  ERROR: modpost: "iwl_mld_no_wowlan_suspend" [.../iwlmld.ko] undefined!
+
+Leave the question out where there is no sleep. mac80211 never stops the
+card for a suspend there, so the firmware is always stopped, as before.
+
+The AX210 is driven by iwlmvm and does not use this module.
+
+Changed by the DeteCam project on 2026-12-23.
+Applies to https://github.com/KuskoSoft/FeitCSI-iwlwifi
+        commit 729678ca0bbcd0234a68d8e3859dfa6ac98e1a38
+License: that of the changed file, GPL-2.0 OR BSD-3-Clause. Its copyright
+notice stays as it is.
+---
+diff --git a/drivers/net/wireless/intel/iwlwifi/mld/mac80211.c b/drivers/net/wireless/intel/iwlwifi/mld/mac80211.c
+index f7051fd..46da950 100644
+--- a/drivers/net/wireless/intel/iwlwifi/mld/mac80211.c
++++ b/drivers/net/wireless/intel/iwlwifi/mld/mac80211.c
+@@ -657,7 +657,9 @@ void iwl_mld_mac80211_stop(struct ieee80211_hw *hw, bool suspend)
+ 	/* if the suspend flow fails the fw is in error. Stop it here, and it
+ 	 * will be started upon wakeup
+ 	 */
++#ifdef CONFIG_PM_SLEEP
+ 	if (!suspend || iwl_mld_no_wowlan_suspend(mld))
++#endif
+ 		iwl_mld_stop_fw(mld);
+ 
+ 	/* Clear in_hw_restart flag when stopping the hw, as mac80211 won't

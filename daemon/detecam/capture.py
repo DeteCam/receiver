@@ -1,6 +1,7 @@
 """Runs VesperCSI for one measurement and reads its file while it grows (csi_capture/README.md, section 5)."""
 import logging
 import re
+import shutil
 import signal
 import subprocess
 from collections import Counter
@@ -164,8 +165,11 @@ class Capture:
         arrival = card + np.min(np.array([r.host_time_s for r in recent]) - card)
         return sum(r.source == address and kind(r) == usual for r, time_s in zip(recent, arrival) if time_s >= since_s)
 
-    def stop(self):
-        """Ends VesperCSI and returns how many records got lost on the way, or None if it did not say so."""
+    def stop(self, keep=None):
+        """Ends VesperCSI and returns how many records got lost on the way, or None if it did not say so.
+
+        keep: a file for the raw records. Otherwise they vanish, because they hold the addresses.
+        """
         if self._process is None:
             self._file.unlink(missing_ok=True)          # from a start that failed
             return None
@@ -181,6 +185,8 @@ class Capture:
         self.damaged_bytes += len(self._rest)
         self._reader.close()
         said = LOST.search(self._log.read_text(errors="replace"))
+        if keep is not None:
+            shutil.copyfile(self._file, keep)
         self._file.unlink(missing_ok=True)
         if said is None:
             return None

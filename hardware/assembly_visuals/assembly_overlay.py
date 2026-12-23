@@ -126,7 +126,7 @@ def change_times(step):
         ts |= {r[0] for r in wire_list(step)}
     for c in INTRO[step["code"]]["cards"] if step.get("intro") else []:
         ts |= {c["t0"]} | {dm["t0"] for dm in c.get("dims", [])}
-    ts |= {op[1] for op in step["ops"] if op[0] == "review"}
+    ts |= {op[1] for op in step["ops"] if op[0] == "review"} | set(step.get("changes", ()))
     return sorted(ts)
 
 

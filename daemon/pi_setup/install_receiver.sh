@@ -106,6 +106,17 @@ start_program() {
     systemctl restart detecam-receiver.service
 }
 
+install_csi() {
+    # Takes long. Without it the receiver still talks to the phone, so a failure is told and does not start all over.
+    local folder=$root$repository/csi_capture before
+    before=$(stat -c %Y "$folder/build/installed" 2> /dev/null || true)
+    if ! runuser -u "$LOGIN_USER" -- env HOME="/home/$LOGIN_USER" "$folder/install_csi.sh"; then
+        echo "The CSI driver is not installed. Look above, and then run $repository/csi_capture/install_csi.sh."
+    elif [ "$(stat -c %Y "$folder/build/installed")" != "$before" ]; then
+        new_driver=yes
+    fi
+}
+
 clean_card() {
     # The number and the Wi-Fi password are now where only the administrator can read them
     rm -rf "$card/detecam"
@@ -121,6 +132,16 @@ fetch_program
 keep_logs
 start_program
 clean_card
+new_driver=no
+[ "$ROLE" = fake-receiver ] || install_csi
 touch "$settings/setup-done"
 sleep 5                                     # a program that cannot start has stopped by then
 echo "Done. detecam-receiver.service is $(systemctl is-active detecam-receiver.service || true)."
+if [ "$new_driver" = yes ]; then
+    if [ -t 1 ]; then
+        echo "The CSI driver is new. Restart to use it: sudo reboot"
+    else
+        echo "Restarting once, because the CSI driver is new."
+        systemctl reboot
+    fi
+fi

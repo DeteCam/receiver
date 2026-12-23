@@ -34,7 +34,7 @@ hold_kernel() {
 install_packages() {
     local packages=(git bluez python3-dbus-fast python3-numpy python3-serial)
     if [ "$ROLE" = receiver ]; then
-        packages+=(build-essential flex bison libnl-3-dev libnl-genl-3-dev libconfig-dev iw)
+        packages+=(iw libconfig11)          # what VesperCSI needs. The third one, libnl, comes with iw
     fi
     export DEBIAN_FRONTEND=noninteractive
     dpkg --configure -a                     # finishes an installation that lost its power
@@ -88,6 +88,7 @@ keep_logs() {
     mkdir -p "$root/etc/systemd/journald.conf.d"
     printf '[Journal]\nStorage=persistent\nSystemMaxUse=200M\n' > "$root/etc/systemd/journald.conf.d/90-detecam.conf"
     systemctl restart systemd-journald
+    journalctl --flush                      # takes along what was written since the start
 }
 
 start_program() {
@@ -107,14 +108,9 @@ start_program() {
 }
 
 install_csi() {
-    # Takes long. Without it the receiver still talks to the phone, so a failure is told and does not start all over.
-    local folder=$root$repository/csi_capture before
-    before=$(stat -c %Y "$folder/build/installed" 2> /dev/null || true)
-    if ! runuser -u "$LOGIN_USER" -- env HOME="/home/$LOGIN_USER" "$folder/install_csi.sh"; then
+    # Without it the receiver still talks to the phone, so a failure is told and does not start all over
+    runuser -u "$LOGIN_USER" -- env HOME="/home/$LOGIN_USER" "$root$repository/csi_capture/install_csi.sh" ||
         echo "The CSI driver is not installed. Look above, and then run $repository/csi_capture/install_csi.sh."
-    elif [ "$(stat -c %Y "$folder/build/installed")" != "$before" ]; then
-        new_driver=yes
-    fi
 }
 
 clean_card() {
@@ -132,16 +128,10 @@ fetch_program
 keep_logs
 start_program
 clean_card
-new_driver=no
 [ "$ROLE" = fake-receiver ] || install_csi
 touch "$settings/setup-done"
+sync                                        # the plug may be pulled soon
 sleep 5                                     # a program that cannot start has stopped by then
-echo "Done. detecam-receiver.service is $(systemctl is-active detecam-receiver.service || true)."
-if [ "$new_driver" = yes ]; then
-    if [ -t 1 ]; then
-        echo "The CSI driver is new. Restart to use it: sudo reboot"
-    else
-        echo "Restarting once, because the CSI driver is new."
-        systemctl reboot
-    fi
-fi
+state=$(systemctl is-active detecam-receiver.service || true)
+echo "Done. detecam-receiver.service is $state."
+[ "$state" = active ] || journalctl -u detecam-receiver.service -n 20 --no-pager

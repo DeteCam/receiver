@@ -16,7 +16,8 @@ import logging
 from dbus_fast import BusType, DBusError, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 from dbus_fast.constants import PropertyAccess
-from dbus_fast.service import ServiceInterface, dbus_method, dbus_property
+from dbus_fast.service import ServiceInterface, dbus_property
+from dbus_fast.service import method as dbus_method         # its later name, which the version of Debian 13 has not yet
 
 from .contract import ANSWER_UUID, REQUEST_UUID, SERVICE_UUID
 from .session import SMALLEST_MTU

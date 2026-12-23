@@ -10,7 +10,8 @@ from pathlib import Path
 
 from dbus_fast import BusType, DBusError, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
-from dbus_fast.service import ServiceInterface, dbus_method
+from dbus_fast.service import ServiceInterface
+from dbus_fast.service import method as dbus_method
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from detecam.contract import ANSWER_UUID, REQUEST_UUID, SERVICE_UUID  # noqa: E402

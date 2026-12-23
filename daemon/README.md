@@ -35,7 +35,7 @@ sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --se
 - 설정 파일은 `{"serial": "DC-01", "pin": "482913"}` 한 줄입니다.
 - `sudo`는 기본 폴더에 쓰려고 붙였습니다. `--data`에 내 폴더를 주면 일반 사용자로도 돌 것으로 봅니다(아직 확인하지 않음). BlueZ가 거절하면 그 사용자를 `bluetooth` 그룹에 넣습니다.
 - 앱에서 끄기를 누르면 프로그램이 끝납니다. 진짜 수신기가 꺼지는 것을 흉내 낸 것이므로 다시 켜면 됩니다.
-- 배포판에 `python3-dbus-fast`가 없으면 가상 환경에 `pip install dbus-fast numpy`로 넣습니다. dbus-fast 2.46.4(Raspberry Pi OS에 든 판)와 5.2로 시험을 돌려 보았습니다.
+- 배포판에 `python3-dbus-fast`가 없으면 가상 환경에 `pip install dbus-fast numpy`로 넣습니다. dbus-fast 2.44.1(Raspberry Pi OS의 바탕인 Debian 13에 든 판)과 5.2로 시험을 돌려 보았습니다.
 
 ## 2. 시나리오
 

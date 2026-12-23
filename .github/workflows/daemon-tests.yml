@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: 라이브러리 설치      # Raspberry Pi OS(Debian 13)에 든 판
-        run: pip install -q dbus-fast==2.46.4 numpy pyserial
+        run: pip install -q dbus-fast==2.44.1 numpy pyserial
       - name: 시험
         working-directory: receiver/daemon/tests
         env:
@@ -44,7 +44,7 @@ jobs:
           python-version: '3.13'
       - name: 라이브러리 설치
         run: |
-          pip install -q dbus-fast==2.46.4 numpy pyserial
+          pip install -q dbus-fast==2.44.1 numpy pyserial
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends bluez bluez-test-tools dbus
       - name: 가상 블루투스 시험      # 실행기의 커널에 가상 어댑터 모듈이 없으면 가상 머신에서 돌린다

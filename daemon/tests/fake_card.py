@@ -100,6 +100,7 @@ class FakeCard:
         self.ring = {(pose, antenna + 1): 0.15 * np.exp(1j * phases[p, antenna])
                      for p, pose in enumerate((-40.0, 0.0, 40.0)) for antenna in range(16)}
         self.receiver = Receiver(self.rng, noise=0.05, weak_reference=0.0)
+        self.levels = lambda state, time_s: (47, 56)        # of the two ports, in -dBm
         self.true_state = {}            # card's time in us -> (state, degrees)
         self.code, self.command = None, None
         self._temporary = tempfile.TemporaryDirectory()
@@ -176,7 +177,7 @@ class FakeCard:
         rows = self.receiver.csi(state, 52 if old else 56)
         late = 0.0005 + self.rng.exponential(0.001) + (0.03 if self.rng.random() < 0.05 else 0)
         arrives = max([time_s + late] + [entry[0] for entry in self._waiting])      # records keep their order
-        record = record_bytes(rows, card_us, arrives, mac, 0x4100 if old else HT20)
+        record = record_bytes(rows, card_us, arrives, mac, 0x4100 if old else HT20, self.levels(state, time_s))
         heapq.heappush(self._waiting, (arrives, len(self.true_state), record))
 
     def _write(self, data):

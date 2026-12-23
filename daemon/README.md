@@ -125,6 +125,8 @@ sudo systemctl restart bluetooth
 | `detecam-receiver.service` | 켤 때마다 데몬을 돌리고, 멈추면 2초 뒤에 다시 켜는 서비스 |
 | `ai_version.conf` | 가져다 쓰기로 정한 ai 저장소의 커밋 |
 | `list_devices.py` | 폰 없이 주변 기기를 화면에 보여 주기. 벤치에서 씁니다 |
+| `record_two_ports.py` | [첫 관문 시험](../csi_capture/첫_관문_시험.md)에서 두 단자의 위상 차를 1분 재고 합격인지 말하기 |
+| `measure_switch.py` | [SP16T 도착 시험](../hardware/SP16T_도착_시험.md)에서 포트마다 손실과 격리를 재고 합격인지 말하기 |
 | `measure_estimator_time.py` | 위치 계산에 걸리는 시간과 메모리 재기 |
 | `pi_setup/` | Raspberry Pi의 microSD 카드를 만들고 데몬을 설치하는 스크립트 |
 | `phone_test/` | 안드로이드 폰의 크롬으로 가짜 수신기를 시험하는 페이지 |

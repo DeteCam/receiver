@@ -14,6 +14,8 @@ Usage: python3 localization_3d/run_move_closer_real_spots.py <rooms> <design|rea
        --first-on F     no wall mount for the first two spots either: the two furniture tops farthest apart, facing the
                         middle of the room; a camera with no unused furniture top left stops there
        --scan-error     what hides a spot from the estimate is taken from a map with the errors of a phone scan
+       --close-spots N  measure N close spots for every camera and never stop early.  The spots do not depend on when
+                        one stops, so score_real_spots.py --close gives the result of any closing rule up to N spots
 Input: <DATA_ROOT>/real_nop/<room>_2g4_s<seed>.npy (raytrace_dense_spots.py --spots real) and
        <DATA_ROOT>/boxes_nop_nocam.npy (make_object_boxes.py nop nocam)
 Output: <OUT_ROOT>/<tag>/<cfg>/<room>_2g4_s<seed>.npz (a file that exists is kept and named on the screen)
@@ -158,7 +160,7 @@ def first_two(pos, typ, dims, on_furniture):
     return [(int(f[i]), quant45(np.arctan2(dims[1] / 2 - pos[f[i], 1], dims[0] / 2 - pos[f[i], 0]))) for i in two]
 
 
-def run_one(room, seed, cond_name, name, data, boxes, out_dir, nec, cache, close_on, first_on, scan_error):
+def run_one(room, seed, cond_name, name, data, boxes, out_dir, nec, cache, close_on, first_on, scan_error, close_spots):
     t0 = time.time()
     cfg, sc, S = X.CFG[name], E.Scene(data), PS.spots_for(room)
     assert np.allclose(S["pos"], sc.nodes), "spots of the ray-traced file differ from real_spots.py"
@@ -171,14 +173,15 @@ def run_one(room, seed, cond_name, name, data, boxes, out_dir, nec, cache, close
     usable = np.isin(typ, list(close_on))
     taken = np.linalg.norm(sc.cams[:, None] - pos[None], axis=2) < CAM_CLEAR
     ar = np.arange(nc)
-    est, ref = np.zeros((STOP_MAX + 1, nc, 3)), np.full((STOP_MAX + 1, nc, 3), np.nan)
-    spot, level, nvis = (np.full((STOP_MAX + 1, nc), -1) for _ in range(3))
+    most = close_spots or STOP_MAX
+    est, ref = np.zeros((most + 1, nc, 3)), np.full((most + 1, nc, 3), np.nan)
+    spot, level, nvis = (np.full((most + 1, nc), -1) for _ in range(3))
     first = first_two(pos, typ, sc.dims, first_on == "F")
     maps.measure([(r, j, q) for j, q in first for r in ar])
     est[0] = maps.best(ar)
     used, close = [{j for j, _ in first} for _ in ar], [[] for _ in ar]
-    active, n_close = np.ones(nc, dtype=bool), np.full(nc, STOP_MAX)
-    for k in range(1, STOP_MAX + 1):
+    active, n_close = np.ones(nc, dtype=bool), np.full(nc, most)
+    for k in range(1, most + 1):
         est[k], ref[k] = est[k - 1], ref[k - 1]         # a camera that has stopped keeps its last estimate
         requests = []
         for r in np.nonzero(active)[0]:
@@ -200,13 +203,14 @@ def run_one(room, seed, cond_name, name, data, boxes, out_dir, nec, cache, close
         if k >= STOP_MIN:
             for r in rows:
                 ref[k, r] = maps.fine(r, est[k, r])
-            stop = rows[np.linalg.norm(est[k, rows] - est[k - 1, rows], axis=1) <= STOP_MOVE]
-            n_close[stop], active[stop] = k, False
+            if not close_spots:
+                stop = rows[np.linalg.norm(est[k, rows] - est[k - 1, rows], axis=1) <= STOP_MOVE]
+                n_close[stop], active[stop] = k, False
     dist = np.where(spot >= 0, np.linalg.norm(pos[spot] - sc.cams[None], axis=2), np.nan)
     out = dict(cams=sc.cams, spots=pos, typ=typ.astype(str), dims=sc.dims, scene=room, band=BAND, seed=seed, cfg=name,
                cond=cond_name, close_on=close_on, first_on=first_on, est_pair=est[0].astype(np.float32), kst=n_close,
                level=level, nvis=nvis, spot=spot, first=np.array(first), dist=dist, n_build=maps.n_build)
-    for k in range(STOP_MAX + 1):
+    for k in range(most + 1):
         out[f"est_pair_{k}"] = est[k].astype(np.float32)
         if k >= STOP_MIN:
             out[f"ref_pair_{k}"] = ref[k].astype(np.float32)
@@ -215,8 +219,9 @@ def run_one(room, seed, cond_name, name, data, boxes, out_dir, nec, cache, close
     np.savez(fp + ".tmp.npz", **out)
     os.replace(fp + ".tmp.npz", fp)
     share = lambda p: 100 * np.mean(np.linalg.norm(p - sc.cams, axis=1) <= 0.5)  # noqa: E731
+    last = "all spots" if close_spots else "closing rule"
     return (f"[{time.time() - t0:6.1f}s] {name} {room:12s} {BAND} s{seed} | 3D<=0.5 m % first two {share(est[0]):5.1f}  "
-            f"+1 {share(est[1]):5.1f}  +2 {share(ref[2]):5.1f}  closing rule {share(ref[n_close, ar]):5.1f} "
+            f"+1 {share(est[1]):5.1f}  +2 {share(ref[2]):5.1f}  {last} {share(ref[n_close, ar]):5.1f} "
             f"({2 + n_close.mean():.2f} spots)")
 
 
@@ -230,6 +235,7 @@ def main():
     ap.add_argument("--close-on", default="FW", choices=("FW", "F"))
     ap.add_argument("--first-on", default="P", choices=("P", "F"))
     ap.add_argument("--scan-error", action="store_true")
+    ap.add_argument("--close-spots", type=int, default=0, choices=range(0, 9), metavar="N")
     a = ap.parse_args()
     rooms = R.known("room with real spots", R.scenes_of(a.rooms, exam=False), [s for s in R.REAL_SCENES if s not in R.EXAM])
     R.known("condition", a.cond, E.CONDITIONS)
@@ -250,7 +256,8 @@ def main():
     boxes = None if a.scan_error else np.load(boxes, allow_pickle=True).item()
     nec, cache = X.load_nec(), {}
     for room, s, data in jobs:
-        print(run_one(room, s, a.cond, a.cfg, data, boxes, out_dir, nec, cache, a.close_on, a.first_on, a.scan_error), flush=True)
+        print(run_one(room, s, a.cond, a.cfg, data, boxes, out_dir, nec, cache, a.close_on, a.first_on, a.scan_error,
+                      a.close_spots), flush=True)
     print("REAL_SPOTS_DONE", a.tag, a.cfg, a.close_on, a.first_on, flush=True)
 
 

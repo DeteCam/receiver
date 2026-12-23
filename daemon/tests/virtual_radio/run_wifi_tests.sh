@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug
 modprobe mac80211_hwsim radios=5
 trap 'modprobe -r mac80211_hwsim' EXIT
+iw reg reload           # the kernel may have looked for the rules of the countries before wireless-regdb was installed
 
 cards() {
     for card in /sys/class/ieee80211/*; do

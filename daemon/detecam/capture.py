@@ -4,7 +4,7 @@ import re
 import signal
 import subprocess
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +18,7 @@ from csi_record import BYTES_PER_VALUE, HEADER, MAX_SUBCARRIERS, parse
 RUNNERS = neighbours.REPOSITORY / "csi_capture/program/runners.conf"        # which processor cores it uses
 RUN_FOLDER = Path("/run/detecam")           # in the memory: faster than the microSD, and the addresses vanish with it
 CARDS = Path("/sys/class/ieee80211")
+AX210 = "0x2725"                # what the card tells the computer about its kind
 WIDTHS = {"20": "20", "40+": "40", "40-": "HT40-", "80": "80", "160": "160"}        # ours -> VesperCSI's
 LARGEST_VALUES = BYTES_PER_VALUE * 2 * 2 * MAX_SUBCARRIERS
 RECENT = 200                    # records: the packets of one state, and enough of them to compare the two clocks
@@ -54,6 +55,28 @@ class Channel:
         lowest = first + (self.number - first) // channels * channels
         return 5000 + 5 * (lowest + channels // 2 - 2)
 
+    @property
+    def narrower(self):
+        """The next smaller width round the same main channel, or None."""
+        if self.width == "20":
+            return None
+        width = {"160": "80", "80": "40+" if self.centre_mhz(40) > self.main_mhz else "40-"}.get(self.width, "20")
+        return replace(self, width=width)
+
+
+def find_card(cards=CARDS):
+    """The folder of the AX210, or None. The Wi-Fi of a laptop often has the same driver, and it must be left alone."""
+    for number in sorted(Path(cards).glob("*/device/device")):
+        if number.read_text().strip() == AX210 and (number.parent / "driver").resolve().name == "iwlwifi":
+            return number.parents[1]
+    return None
+
+
+def switch_on(card):
+    """Ends a block of all Wi-Fi (rfkill). Under it no interface comes up, and VesperCSI waits forever."""
+    for block in card.glob("rfkill*/soft"):
+        block.write_text("0")
+
 
 class Capture:
     """The records of one measurement at a time: start(), then poll() again and again, then stop()."""
@@ -73,21 +96,22 @@ class Capture:
     @property
     def card_ready(self):
         """Is the card there, with the driver that gives CSI?"""
-        return self._card_address() is not None and any(self._debugfs.glob("*/iwlmvm/csi_enabled"))
+        return find_card(self._cards) is not None and any(self._debugfs.glob("*/iwlmvm/csi_enabled"))
 
     def start(self, addresses, channel):
         """Lets the card listen to these senders only. Returns at once; `running` tells when it listens."""
         self._begin()
-        card = self._card_address()
+        card = find_card(self._cards)
         if card is None:
-            raise CaptureError("no card with the iwlwifi driver")
+            raise CaptureError("no AX210 with the iwlwifi driver")
         if not set_addresses(addresses, self._debugfs):
             raise CaptureError("the driver does not give CSI")
+        switch_on(card)
         self._folder.mkdir(parents=True, exist_ok=True)
         self._file.write_bytes(b"")         # VesperCSI adds to a file that is there
         # -u keeps packets of every format. Without it, all but one kind would be thrown away in silence.
-        command = ["vespercsi", "-i", card, "-f", str(channel.main_mhz), "-w", WIDTHS[channel.width], "-u",
-                   "-c", str(RUNNERS), "-o", str(self._file)]
+        command = ["vespercsi", "-i", (card / "macaddress").read_text().strip(), "-f", str(channel.main_mhz),
+                   "-w", WIDTHS[channel.width], "-u", "-c", str(RUNNERS), "-o", str(self._file)]
         self._incomplete = self._incomplete_records()
         with open(self._log, "wb") as output:
             self._process = self._launch(command, stdout=output, stderr=subprocess.STDOUT)
@@ -161,14 +185,6 @@ class Capture:
         if said is None:
             return None
         return sum(map(int, said.groups())) + self._incomplete_records() - self._incomplete
-
-    # ------------------------------------------------------------ the card
-
-    def _card_address(self):
-        for address in sorted(self._cards.glob("*/macaddress")):
-            if (address.parent / "device/driver").resolve().name == "iwlwifi":
-                return address.read_text().strip()
-        return None
 
     def _incomplete_records(self):
         """Records of which the driver has got only a part, since it was loaded."""

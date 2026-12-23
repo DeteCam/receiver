@@ -88,12 +88,14 @@ CSI는 무선 카드가 패킷을 받을 때마다 재는 부반송파별 세기
 **첫 시험.** 스위치 없이 안테나 두 개로 합니다. 채널과 프레임 형식은 볼 송신기에 맞춥니다.
 
 ```
+sudo rfkill unblock wifi
 sudo iw reg set KR
 sudo python3 tools/card_filter.py <송신기 MAC>
 sudo vespercsi -i <카드 MAC> -f 2437 -w 20 -F HT -u -c program/runners.conf -o first.csi
 python3 tools/check_two_ports.py first.csi --source <송신기 MAC>
 ```
 
+- Wi-Fi가 꺼져 있으면(`rfkill`에서 `blocked`) `vespercsi`는 채널을 맞추지 못한 채 끝없이 기다립니다. 그래서 첫 줄에서 풉니다.
 - 1분쯤 뒤 Ctrl-C로 멈춥니다. 끝에 잃은 기록의 수가 나옵니다.
 - 파일 이름은 매번 새로 짓습니다. 있는 이름을 쓰면 그 뒤에 이어 적습니다.
 - `-u`를 빼면 정한 형식과 다른 기록을 말없이 버립니다.

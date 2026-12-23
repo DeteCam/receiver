@@ -137,6 +137,9 @@ class Estimator(Protocol):
     async def direction(self, job: Job, recording: Path) -> float:
         """Calibration: the yaw of the spot, from transmitters whose places are known. Raises MeasureError."""
 
+    def close(self) -> None:
+        """Drops whatever is still being calculated."""
+
 
 def distance(a, b):
     return float(np.linalg.norm(np.subtract(a, b)))

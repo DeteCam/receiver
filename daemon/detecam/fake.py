@@ -133,6 +133,9 @@ class FakeEstimator:
         await asyncio.sleep(self.expected_s(job))
         return job.spot.yaw + self._scenario.turned_by
 
+    def close(self):
+        pass
+
     def _true_place(self, address):
         place = np.array(self._scenario.places[address]) * self._room.size
         if not self._room.desks:

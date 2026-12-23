@@ -14,6 +14,9 @@ EnvironmentFile=-/etc/default/detecam-receiver
 ExecStart=/usr/bin/python3 /opt/detecam/receiver/daemon/run_receiver.py $OPTIONS
 Restart=always
 RestartSec=2
+# Core 0 has the interrupts of the wireless card, cores 2 and 3 VesperCSI. It chooses its cores itself, and so do the
+# processes that calculate (detecam/estimator_worker.py).
+CPUAffinity=1
 # Creates /var/lib/detecam for the model and the recordings, and /run/detecam in memory for the capture
 StateDirectory=detecam
 RuntimeDirectory=detecam

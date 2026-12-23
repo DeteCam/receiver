@@ -112,7 +112,11 @@ class FakeCard:
         (root / "iwlwifi").mkdir()
         (self.cards / "phy0/device").mkdir(parents=True)
         (self.cards / "phy0/device/driver").symlink_to(root / "iwlwifi")
+        (self.cards / "phy0/device/device").write_text("0x2725\n")
         (self.cards / "phy0/macaddress").write_text("02:00:00:00:00:aa\n")
+        (self.cards / "phy0/rfkill0").mkdir()
+        self._block = self.cards / "phy0/rfkill0/soft"
+        self._block.write_text("1\n")
 
     def close(self):
         self._temporary.cleanup()
@@ -124,7 +128,7 @@ class FakeCard:
         self._said, self._file = Path(stdout.name), Path(command[command.index("-o") + 1])
         self._begun, self._waiting, self._unwritten = self._clock(), [], b""
         self._next = {mac: self._begun + 0.5 + self.rng.exponential(1 / self._rate) for mac in self._senders}
-        if self._starts:
+        if self._starts and self._block.read_text().strip() == "0":
             self._said.write_text("\x1b[32m[INFO]\x1b[0m Capture Runner started\n")
         return self
 

@@ -16,6 +16,14 @@ mount -t tmpfs tmpfs /root/run
 mount -t tmpfs tmpfs /root/tmp
 
 option() { sed -n "s/.*\b$1=\([^ ]*\).*/\1/p" /proc/cmdline; }
+mkdir -p /root/lib/modules
+mount -o bind "/root$(option modules)" /root/lib/modules
+
+# The kernel fetches a module that it needs with a program, which it looks for outside of the files of the real computer
+printf '#!/bin/sh\nexec chroot /root /sbin/modprobe "$@"\n' > /bin/modprobe
+chmod +x /bin/modprobe
+echo /bin/modprobe > /proc/sys/kernel/modprobe
+
 chroot /root /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 \
     PYTHON="$(option python)" "$(option job)" $(option tests | sed 's/,/ /g')
 echo "JOB ENDED WITH $?"

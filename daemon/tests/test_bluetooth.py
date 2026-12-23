@@ -1,7 +1,7 @@
 """The fake receiver as a program of its own, and a phone that reaches it through BlueZ and a second Bluetooth adapter.
 
-Needs root, a running bluetoothd, and adapters that nobody else uses. virtual_bluetooth/run_tests.sh makes such adapters
-and names them in DETECAM_ADAPTERS: the receiver's first, then that of the phone. Two tests need two more.
+Needs root, a running bluetoothd, and adapters that nobody else uses. virtual_radio/run_bluetooth_tests.sh makes such
+adapters and names them in DETECAM_ADAPTERS: the receiver's first, then that of the phone. Two tests need two more.
 """
 import asyncio
 import base64

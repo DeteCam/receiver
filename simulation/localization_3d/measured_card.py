@@ -37,7 +37,7 @@ def receive(poses, band, card, stored_anchor, pad_db, rng, unit_rng):
     rng: of this spot, unit_rng: of the receiver.
 
     Returns value [pose, antenna, column] (the switched terminal over the reference, without the anchor), strength
-    [pose, column], and stats: one dict of shares for each pose."""
+    [pose, column], and stats: one dict for each pose, as _shares makes it."""
     pad = 10 ** (-pad_db / 20)
     ref, sw, pose, state = [], [], [], []
     for at, p in enumerate(poses):
@@ -63,34 +63,39 @@ def receive(poses, band, card, stored_anchor, pad_db, rng, unit_rng):
     signals = signals * 10 ** (rng.normal(0, card["jitter_db"], len(signals)) / 20)[:, None, None]
     flips = card_model.flips(time_s, rng, card["flips_per_s"])
     signals[:, 1] *= flips[:, None]
-    csi, gain, _ = card_model.write(signals[:, :, None], band, UNIT_DBM, unit_rng, card["table_deg"], card["table_db"])
+    csi, gain, rssi = card_model.write(signals[:, :, None], band, UNIT_DBM, unit_rng, card["table_deg"],
+                                       card["table_db"])
     second_first = np.mean(np.abs(signals[:, 1]) ** 2, axis=1) > np.mean(np.abs(signals[:, 0]) ** 2, axis=1)
+    each = [(pose == at, state, rssi[:, 0]) for at in range(len(poses))]
     if card["rule"] == "old":
-        return None, None, _old_rule(csi[:, :, 0], stored_anchor * pad, pose, state, second_first, flips, len(poses))
+        return None, None, _old_rule(csi[:, :, 0], stored_anchor * pad, each, second_first, flips)
     try:
         found = antenna_values(csi, gain, band, time_s, pose, state, stored_anchor * pad, poses=len(poses))
     except TooFewPackets:
         columns = csi.shape[-1]
+        nothing = np.zeros(len(state), bool)
         return (np.zeros((len(poses), ports, columns), complex), np.zeros((len(poses), columns)),
-                [dict(sign=0.0, group=0.0, row_wrong=0.0, unknown=1.0, missing=ports) for _ in poses])
-    stats = [_shares(pose == at, state, found.known, found.crossed != second_first, found.sign * flips,
-                     found.missing[at]) for at in range(len(poses))]
+                [_shares(*of, nothing, nothing, nothing) for of in each])
+    stats = [_shares(*of, found.known, found.crossed != second_first, found.sign * flips) for of in each]
     return found.value / pad, found.strength, stats
 
 
-def _shares(here, state, known, row_wrong, sign_right, missing):
-    """Of the packets with an antenna on: the right signs and the wrong rows among those that were used, and those that
-    could not be used.  group: of the antennas, those whose packets mostly have the right sign."""
+def _shares(here, state, rssi, known, row_wrong, sign_right):
+    """What became of the packets with an antenna on in one pose.
+    sign, row_wrong: the right signs and the wrong rows among those that were used.  unknown: those that were not used.
+    group: of the antennas, those whose packets mostly have the right sign.  missing: antennas without a used packet.
+    level: of the reference antenna at the card, in dBm."""
     here = here & (state > 0)
     used = here & known
-    groups = [np.mean(sign_right[used & (state == port)] > 0) > 0.5 for port in np.unique(state[used])]
+    ports = np.unique(state[used])
+    groups = [np.mean(sign_right[used & (state == port)] > 0) > 0.5 for port in ports]
     return dict(sign=float(np.mean(sign_right[used] > 0)) if used.any() else 0.0,
-                group=float(np.mean(groups)) if groups else 0.0,
                 row_wrong=float(np.mean(row_wrong[used])) if used.any() else 0.0,
-                unknown=float(np.mean(~known[here])), missing=int(np.count_nonzero(missing)))
+                unknown=float(np.mean(~known[here])), group=float(np.mean(groups)) if groups else 0.0,
+                missing=len(np.unique(state[here])) - len(ports), level=float(np.median(rssi[here])))
 
 
-def _old_rule(rows, anchor, pose, state, second_first, flips, poses):
+def _old_rule(rows, anchor, each, second_first, flips):
     """The receiver's rule before our first recordings: the larger row is the reference, and each packet gets the sign
     nearer to the anchor.  Only its shares, not its values."""
     larger = np.argmax(np.mean(np.abs(rows) ** 2, axis=2), axis=1)          # the row taken as the reference
@@ -99,5 +104,4 @@ def _old_rule(rows, anchor, pose, state, second_first, flips, poses):
     _, flipped, _ = restore_signs(np.sum(b * np.conj(a) * np.conj(anchor), axis=1), 1.0)
     row_wrong = larger != second_first                                      # second_first: the reference is in row 1
     sign_right = np.where(flipped, -1, 1) * flips
-    return [_shares(pose == at, state, np.ones(len(rows), bool), row_wrong, sign_right, np.zeros(16, bool))
-            for at in range(poses)]
+    return [_shares(*of, np.ones(len(rows), bool), row_wrong, sign_right) for of in each]

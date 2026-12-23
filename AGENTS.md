@@ -23,7 +23,7 @@
 6. 신호를 만드는 코드와 추정기는 서로의 내부 값을 읽지 않는다. 추정기는 사용자가 실제로 알 수 있는 방 정보만 받는다.
    - 방을 만드는 쪽: `realistic_rooms.py`, `scene_builder.py`, `make_object_boxes.py`, `real_spots.py`
    - 전파를 구하는 쪽: `raytrace_rooms.py`, `raytrace_dense_spots.py`, `path_tracing.py`
-   - CSI를 만드는 쪽: `synthesize_csi.py`, `signal_model.py`
+   - CSI를 만드는 쪽: `synthesize_csi.py`, `signal_model.py`, `measured_card.py`
    - 추정하는 쪽: `grid_estimator.py`
    - `estimator_engine.py`는 CSI를 만드는 쪽과 추정하는 쪽을 한 번에 불러오는 파일이다. 새 계산 코드를 여기에 넣지 않는다.
 7. 큰 데이터(`simulation/data_*/`, `simulation/results3d*/`, `*.npy`)는 올리지 않는다. 다시 만드는 명령을 적어 둔다.

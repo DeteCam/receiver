@@ -16,5 +16,5 @@ from array_backend import GPU, GPU_MEM, free_gpu, to_np, xp  # noqa: E402,F401
 from grid_estimator import (Est, PatX, est_options, eval_maps, grid_cart, look_centre, refine,  # noqa: E402,F401
                             refine_tot)
 from signal_model import (ANCHOR_H4, C0, CONDITIONS, DEFAULT_COND, EXAM_CONDITIONS, REAL2_KW, RNG_MODES,  # noqa: E402,F401
-                          NearPat, RotPat, Scene, YawPat,
+                          STATS, NearPat, RotPat, Scene, YawPat,
                           cond_params, crc, look_parts, make_df, pair_scene, synth_looks)

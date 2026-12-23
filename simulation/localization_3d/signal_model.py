@@ -24,6 +24,9 @@ EXAM_CONDITIONS = (*CONDITIONS, "real2_no_snr", "real2_no_cal", "real2_no_pose",
                    "real2_weighted_mean", "real2_no_pad", "real2_trim_weighted")     # score_exam_room_desks.variant_cond
 RNG_MODES = ("v2", "legacy")
 DYN_STD_DEG = {"2g4": 45.0, "5g": 90.0}   # phase spread of the paths that move with people (1 sigma)
+# columns of the stats of synth_looks: the direct path's share of the power, packets with the right sign, used packets
+# with the wrong row as the reference, packets that were not used; the others only with `card` (measured_card._shares)
+STATS = ("los", "sign", "row_wrong", "unknown", "group", "missing", "level")
 
 
 def crc(*a):
@@ -266,8 +269,7 @@ def look_parts(look):
 
 
 def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
-    """Observations X[look][cam, spot] (M, K) and per-link stats[look][cam, spot] = (direct-path power share, sign
-    accuracy, kept packets with the wrong reference row, packets dropped by the row rule).
+    """Observations X[look][cam, spot] (M, K) and per-link stats[look][cam, spot] with the columns of STATS.
     Random streams: crc("sig", scene, band, seed, cam, look * n_spot + spot)."""
     n, nc = sc.n_spot, sc.n_cam
     df = make_df(cond["bw_hz"])
@@ -299,7 +301,7 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
         if key not in pats_np:
             pats_np[key] = make_pattern(nec_db[(key, sc.band)], sc.fc)
         Xl = None
-        st_l = np.zeros((nc, n, 4), dtype=np.float32)    # los_frac, sign_acc, row_wrong_kept, row_dropped
+        st_l = np.zeros((nc, n, len(STATS)), dtype=np.float32)
         for i in range(n):
             yaw_i = sc.yaw[i] + np.radians(yoff)
             if v2 and (cond["sig_tilt"] > 0 or cond["sig_nod"] > 0):
@@ -346,8 +348,8 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
                     Xl = np.zeros((nc, n) + X.shape, dtype=np.complex64)
                 Xl[r, i] = X
                 if "sign_acc" in st:
-                    st_l[r, i] = (st["los_frac"], st["sign_acc"],
-                                  st.get("row_wrong_kept", 0.0), st.get("row_dropped", 0.0))
+                    st_l[r, i, :4] = (st["los_frac"], st["sign_acc"],
+                                      st.get("row_wrong_kept", 0.0), st.get("row_dropped", 0.0))
         out.append(Xl)
         stats.append(st_l)
     for (r, i), seen in poses.items():
@@ -367,4 +369,4 @@ def _through_the_card(sc, cond, r, i, seen, out, stats):
             size = np.sqrt(np.mean(strength[li] ** 2))
             X = np.vstack([value[li] * st["pads"], np.full((1, value.shape[2]), st["cal_out"]["c_ref"])])
             out[li][r, i] = X * (strength[li] / size if size > 0 else 0.0)
-        stats[li][r, i] = (st["los_frac"], shares[li]["sign"], shares[li]["row_wrong"], shares[li]["unknown"])
+        stats[li][r, i] = [st["los_frac"]] + [shares[li][name] for name in STATS[1:]]

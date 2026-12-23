@@ -3,10 +3,10 @@
     python3 measure_gain_steps.py recording.csi another.csi        (all of one band)
 
 The table STEP_PHASE_DEG in terminals.py comes from here. The card chooses the steps itself, by the level at each
-terminal. While nothing moves, the phase difference of the two terminals stays as it is, but for the flips by 180 degrees
-and for these steps. So two packets of the same sender that come shortly after each other, between which the step of only
-one terminal changes, show how far these two steps lie apart. All such pairs together give the angle of every step,
-counted from the most common one.
+terminal. While nothing moves, the phase difference of the two terminals stays as it is, but for the flips by 180
+degrees and for these steps. So two packets of the same sender that come shortly after each other, between which the
+step of only one terminal changes, show how far these two steps lie apart. All such pairs together give the angle of
+every step, counted from the most common one.
 
 A level near a border, where the card goes back and forth between two steps, joins them. Steps that no pair joins are
 printed as groups of their own, and how far the groups lie apart stays unknown.

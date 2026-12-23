@@ -213,10 +213,11 @@ def big_terminal(title, lines, bottom=575.0, size=15.0):
     return lambda d, t: S.terminal(d, (70, 96, 1210, bottom), title, lines, t, size)
 
 
-PREPARE = "python3 daemon/pi_setup/prepare_card.py /media/$USER/bootfs --role receiver"
+PREPARE = "python3 daemon/pi_setup/prepare_card.py --role receiver"
 CARD_LINES = [(0.0, "dim", "# 노트북에서, receiver 저장소 폴더에서"), (0.8, "$", "$ ", PREPARE)]
 CARD_LINES += [(3.6, k, w) for k, w in (
-    ("", ""), ("good", "The card is ready (receiver, image of 2026-04-13, commit d4fef7c313)."), ("", ""), ("", "    serial number     DC-01"),
+    ("", ""), ("good", "The card is ready (receiver, image of 2026-04-13, commit d4fef7c313)."), ("", ""),
+    ("", "    card              /media/me/bootfs"), ("", "    serial number     DC-01"),
     ("key", "    6-digit number    482913      write it under the base now: it is not shown again"), ("", ""),
     ("", "Eject the card, put it into the Raspberry Pi, connect the network cable and switch it on."),
     ("", "It downloads and installs the program by itself. To watch:"), ("", ""), ("", "    ssh detecam@detecam-01.local"),
@@ -317,13 +318,13 @@ STEPS = [
       11.0, V_TWO, BEFORE + ["camera"], lambda t: {"camera": shift(*camera_at(0.5)), "waves": waves(t, camera_at(0.5) + LENS, 640.0, 230.0, 0.5, 0.0, 10.4)},
       labels=[("카메라 (잴 때는 1 m 넘게 뗌)", camera_at(0.5) + LENS + [0.0, 0.0, 36.0], dict(side="left"))], draw=lambda d, t: S.two_waves(d, (810, 120, 1240, 430), t), changes=ticks((0.0, 11.5)), cut=True),
     T("준비물", "준비물",
-      "새로 온 보드와 어댑터, AX210 세트(안테나와 케이블 포함), CM4, 방열판, 새 microSD 32 GB, 절연 테이프, 랜선, 5 V 3 A USB-C 전원, 책 두 권과 작은 상자입니다.",
+      "새로 온 보드와 어댑터, AX210 세트(안테나와 케이블 포함), CM4, 방열판, microSD 16 GB 이상, 절연 테이프, 랜선, 5 V 3 A USB-C 전원, 책 두 권과 작은 상자입니다.",
       10.0, V_PARTS, TABLE + ["books", "board", "cm4", "sink", "adapter", "card", "memory", "reader", "bracket", "plug_A", "plug_B", "part_cable_A", "part_cable_B", "foot_A", "stick_A", "foot_B", "stick_B", "roll", "charger", "power", "power_cable_laid", "lan",
                             "lan_cable_laid"],
       lay_parts, labels=[tag("17 CM4", -114.0, 150.0), tag("방열판", -114.0, 85.0), tag("18 보드", -101.0, 0.0), tag("19 어댑터 (자르지 않음)", -200.0, 132.0), tag("8 AX210", -204.0, 74.0),
                          tag("20 microSD와 리더기", -210.0, 14.0), tag("안테나 케이블과 받침", -200.0, -130.0), tag("안테나 2개", -289.0, 90.0), tag("절연 테이프", -266.0, -62.0),
                          tag("5 V 3 A 전원", -108.0, -118.0), tag("랜선", -262.0, -150.0)], cut=True),
-    T("굽기", "카드 굽기 (노트북)", "3D 프린터에 쓰는 카드는 미리 빼 둡니다. '디스크' 앱에서 새 32 GB 카드를 고르고 운영체제 파일을 굽습니다. 카드에 있던 것은 모두 지워집니다.",
+    T("굽기", "카드 굽기 (노트북)", "3D 프린터에 쓰는 카드는 미리 빼 둡니다. '디스크' 앱에서 microSD 카드를 고르고 운영체제 파일을 굽습니다. 암호를 물으면 노트북의 로그인 암호를 넣습니다. 카드에 있던 것은 모두 지워집니다.",
       14.0, V_LAPTOP, TABLE + ["room", "laptop_idle", "reader", ("reader_card", 0.0, 2.2)], lambda t: {"reader": shift(0.0, ramp(t, 2.4, 4.0, 90.0, 0.0), 0.0), "reader_card": shift(0.0, 90.0 + ramp(t, 0.6, 2.0, 34.0, 0.0), 0.0)},
       draw=lambda d, t: S.disks(d, (560, 100, 1230, 420), t, 6.0, 7.6, 9.4, 12.6) if t > 4.4 else None, changes=[4.4, 6.0, 7.6, 9.4] + ticks((9.4, 12.8)), cut=True),
     T("준비", "카드에 설정 넣기 (노트북)", "카드를 뺐다가 다시 꽂고 이 명령을 실행합니다. 화면에 나오는 6자리 숫자는 한 번만 보이니 꼭 적어 둡니다. (숫자는 예시)",

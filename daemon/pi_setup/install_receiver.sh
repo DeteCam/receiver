@@ -7,6 +7,7 @@ set -euo pipefail
 root=${DETECAM_ROOT:-}                      # the tests install into an empty folder
 settings=$root/etc/detecam
 repository=/opt/detecam/receiver
+programs=$root/opt/detecam
 units=$root/etc/systemd/system
 card=$root/boot/firmware
 # shellcheck source=/dev/null
@@ -41,26 +42,45 @@ install_packages() {
     apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
-fetch_program() {
-    local folder=$root$repository
+fetch() {                                   # NAME COMMIT FOLDER...: those folders of our repository of that name
+    local name=$1 commit=$2 whole=$programs/$1 folder=$programs/$1
+    shift 2
     if [ ! -d "$folder" ]; then
         # Under another name until it is complete, so that a broken download is not taken for the real thing
-        folder=$folder.part
+        folder=$whole.part
         rm -rf "$folder"
         git init -q "$folder"
-        git -C "$folder" remote add origin https://github.com/DeteCam/receiver
+        git -C "$folder" remote add origin "https://github.com/DeteCam/$name"
     fi
-    # The drawings are large, and of the simulation only the estimator is needed
-    git -C "$folder" sparse-checkout set daemon firmware csi_capture simulation/localization_3d
-    git -C "$folder" fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
-    git -C "$folder" checkout -q --detach FETCH_HEAD
+    # Git does not trust the folder of another user unless it is told to
+    local git=(git -c "safe.directory=*" -C "$folder")
+    "${git[@]}" sparse-checkout set "$@"
+    "${git[@]}" fetch -q --depth 1 --filter=blob:none origin "$commit"
+    "${git[@]}" checkout -q --detach FETCH_HEAD
+    echo "Program: $name $("${git[@]}" log -1 --format='%H %s')"
     # The CSI programs refuse to be built by the administrator
     chown -R "$LOGIN_USER" "$folder"
-    [ "$folder" = "$root$repository" ] || mv "$folder" "$root$repository"
+    [ "$folder" = "$whole" ] || mv "$folder" "$whole"
+}
+
+fetch_program() {
+    # The drawings are large, and of the simulation only the estimator is needed
+    fetch receiver "$COMMIT" daemon firmware csi_capture simulation/localization_3d
+    if [ "$ROLE" = receiver ]; then         # the fake one does not have to tell cameras from other devices
+        # shellcheck source=../ai_version.conf
+        . "$root$repository/daemon/ai_version.conf"
+        fetch ai "$AI_COMMIT" model
+    fi
     # The next change of the program uses the script that came with this one
     install -D -m 755 "$root$repository/daemon/pi_setup/install_receiver.sh" \
         "$root/usr/local/sbin/detecam-install-receiver"
-    echo "Program: $(git -c safe.directory='*' -C "$root$repository" log -1 --format='%H %s')"
+}
+
+reserve_card() {
+    # Otherwise NetworkManager uses the AX210 to look for networks while the receiver measures with it
+    mkdir -p "$root/etc/NetworkManager/conf.d"
+    printf '[keyfile]\nunmanaged-devices+=driver:iwlwifi\n' > "$root/etc/NetworkManager/conf.d/90-detecam.conf"
+    systemctl reload NetworkManager
 }
 
 keep_logs() {
@@ -97,6 +117,7 @@ wait_for_clock
 [ "$ROLE" = fake-receiver ] || hold_kernel
 install_packages
 fetch_program
+[ "$ROLE" = fake-receiver ] || reserve_card
 keep_logs
 start_program
 clean_card

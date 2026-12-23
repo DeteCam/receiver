@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes four Bluetooth adapters that exist only in memory and hear only each other, and runs test_bluetooth.py on them.
 #
-#   sudo ./run_tests.sh [test names]        PYTHON=... chooses another Python
+#   sudo ./run_bluetooth_tests.sh [test names]      PYTHON=... chooses another Python
 #
 # Needs: bluez, bluez-test-tools, dbus, and the kernel module hci_vhci. run_in_vm.sh helps where the kernel has no such
 # module. While it runs, the Bluetooth of this computer is off.

@@ -69,9 +69,9 @@ class GrowingFile(unittest.TestCase):
         (self.card.driver / "csi_addresses").unlink()
         with self.assertRaisesRegex(CaptureError, "driver"):
             self.capture.start([CAMERA], Channel("2.4", 6))
-        (self.card.cards / "phy0/macaddress").unlink()
+        (self.card.cards / "phy0/device/device").write_text("0x51f1\n")         # the Wi-Fi of a laptop
         self.assertFalse(self.capture.card_ready)
-        with self.assertRaisesRegex(CaptureError, "no card"):
+        with self.assertRaisesRegex(CaptureError, "no AX210"):
             self.capture.start([CAMERA], Channel("2.4", 6))
 
 
@@ -85,6 +85,15 @@ class Frequencies(unittest.TestCase):
                 (Channel("5", 157, "80"), 80, 5775), (Channel("5", 165), 20, 5825),
                 (Channel("5", 100, "160"), 160, 5570)):
             self.assertEqual(channel.centre_mhz(packet_mhz), middle, (channel, packet_mhz))
+
+    def test_narrower_channels(self):
+        for number, half in ((36, "40+"), (48, "40-"), (100, "40+"), (136, "40-"), (149, "40+"), (161, "40-")):
+            channel, widths = Channel("5", number, "160"), []
+            while channel := channel.narrower:
+                self.assertEqual(channel.number, number)
+                widths.append(channel.width)
+            self.assertEqual(widths, ["80", half, "20"])
+        self.assertEqual(Channel("2.4", 6, "40-").narrower, Channel("2.4", 6))
 
     def test_subcarriers_lie_evenly_around_the_middle(self):
         counts = {("legacy", 20): 52, ("HT", 20): 56, ("HT", 40): 114, ("VHT", 80): 242, ("VHT", 160): 484,

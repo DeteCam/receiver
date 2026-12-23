@@ -17,6 +17,7 @@ from .interfaces import Job, MeasureError, Spot, Target, distance
 HANG_UP_S = 2.0                     # BlueZ takes this long to end a connection before the recording can begin
 GRACE_S = 5.0                       # recordings end by themselves after max_s; this is for one that does not
 SCAN_PAUSE_S = 1.0                  # between two rounds through the channels
+SCAN_RETRY_S = 10.0                 # after a round that has failed
 
 log = logging.getLogger(__name__)
 
@@ -213,13 +214,17 @@ class Receiver:
 
     async def _listen(self, inspection, before):
         await _ended(before)
+        failure = None
         while True:
             try:
                 await self.instruments.scan(lambda device: self._found(inspection, device))
                 self.scanned = True
-            except Exception:
-                log.exception("a scan failed")
-            await asyncio.sleep(SCAN_PAUSE_S)
+                failure, pause_s = None, SCAN_PAUSE_S
+            except Exception as error:
+                if repr(error) != failure:          # once is enough, as long as nothing changes
+                    log.exception("a scan failed")
+                failure, pause_s = repr(error), SCAN_RETRY_S
+            await asyncio.sleep(pause_s)
 
     def _found(self, inspection, device):
         number, new_camera = inspection.devices.add(device)

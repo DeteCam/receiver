@@ -8,7 +8,7 @@
 | 역할 | 보드 | 켜면 하는 일 |
 |---|---|---|
 | `fake-receiver` | Raspberry Pi 4B | 가짜 수신기를 돌립니다. 부품이 오기 전에 앱을 만들 때 씁니다([데몬 README](../README.md)) |
-| `receiver` | CM4 | 진짜 수신기의 바탕을 깝니다. 커널을 묶고, CSI 프로그램을 빌드할 패키지까지 넣습니다 |
+| `receiver` | CM4 | 진짜 수신기를 돌립니다. 커널을 묶고, CSI 프로그램을 빌드할 패키지까지 넣습니다. 빌드는 손으로 합니다(5절) |
 
 ## 1. 준비물
 
@@ -90,7 +90,9 @@ sudo detecam-install-receiver main
 4. 상자에 넣기 전에 6절의 블루투스 네트워크를 켭니다. 상자에 넣으면 랜선을 꽂을 수 없습니다.
 5. 여기까지 되면 카드 이미지를 한 벌 백업합니다. 루트를 읽기 전용으로 바꾸는 일은 그다음입니다([할 일](../../specs/002-switch-ring-receiver/tasks.md)).
 
-- **데몬은 아직 CM4에서 돌지 않습니다.** 실제로 재는 부분이 없어서 켜지자마자 멈추고, 설치의 마지막 줄에도 `active`가 나오지 않습니다. CM4를 가짜 수신기로 쓰려면 `--role fake-receiver`로 카드를 만듭니다.
+- 데몬은 처음 켤 때부터 돕니다. 3번을 하기 전에는 재지 못하고, 앱의 상태 화면에 AX210이 고장으로 나옵니다. CSI 프로그램이나 `list_devices.py`를 손으로 돌릴 때는 `sudo systemctl stop detecam-receiver`로 데몬부터 멈춥니다. 카드는 한 번에 한 프로그램만 쓸 수 있습니다.
+- 설치 스크립트는 네트워크 관리 프로그램(NetworkManager)이 AX210을 쓰지 않게 해 둡니다. 설정은 `/etc/NetworkManager/conf.d/90-detecam.conf`에 있습니다.
+- CM4를 가짜 수신기로 쓰려면 `--role fake-receiver`로 카드를 만듭니다.
 - 코어를 나누는 설정은 [`runners.conf`](../../csi_capture/program/runners.conf)에 시작값이 있습니다. 재 보고 정합니다.
 
 ## 6. 블루투스로 SSH 들어가기
@@ -143,6 +145,7 @@ ssh detecam@10.55.0.1
 | `Permission denied (publickey)` | 카드를 만든 노트북이 맞는지 봅니다. 아니면 그 노트북에서 스크립트를 다시 돌립니다 |
 | `detecam-setup`이 되풀이해 실패한다 | `journalctl -u detecam-setup`의 마지막 줄을 봅니다. 인터넷이 안 되거나 시계가 맞지 않으면 30초마다 다시 합니다 |
 | 설치는 끝났는데 앱에 안 보인다 | `systemctl status detecam-receiver bluetooth`와 `journalctl -u detecam-receiver`를 봅니다. `rfkill`에서 `bluetooth`가 `blocked`이면 `sudo rfkill unblock bluetooth`로 풉니다 |
+| 앱에 기기가 하나도 안 나온다 | `journalctl -u detecam-receiver`에서 `a scan failed` 아래를 봅니다. `no AX210`이면 `lspci`에 카드가 보이는지부터 봅니다 |
 | 설정을 바꾸고 싶다 | 카드를 노트북에 꽂고 3절을 다시 합니다. 새로 굽지 않아도 됩니다. 다음에 켤 때 처음부터 다시 설정합니다. 시나리오만 바꿀 때는 아래의 방법이 빠릅니다 |
 
 가짜 수신기의 시나리오는 `/etc/default/detecam-receiver`의 `OPTIONS`에 적혀 있습니다. Raspberry Pi에서 `sudo nano /etc/default/detecam-receiver`로 고치고 `sudo systemctl restart detecam-receiver`를 합니다. 빨리 돌리려면 같은 줄 끝에 `--speed 10`을 붙입니다.

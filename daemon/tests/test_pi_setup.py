@@ -26,27 +26,30 @@ class Folder(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
 
-    def git(self, *arguments):
+    def git(self, *arguments, repository="receiver"):
         names = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main"]
-        return subprocess.run(["git", *names, "-C", str(self.folder / "receiver"), *arguments], check=True,
+        return subprocess.run(["git", *names, "-C", str(self.folder / repository), *arguments], check=True,
                               capture_output=True, text=True).stdout.strip()
 
-    def make_repository(self, missing=None):
-        """A small copy of the receiver repository with one commit."""
-        repository = self.folder / "receiver"
-        files = {"daemon/run_receiver.py": "", f"daemon/scenarios/{SCENARIO}": "{}", "daemon/bluetooth_main.conf": "",
-                 "daemon/detecam-receiver.service": "[Service]\nExecStart=real\n", "firmware/README.md": "",
-                 "csi_capture/README.md": "", "simulation/localization_3d/grid_estimator.py": "",
-                 "simulation/images/large_picture": "x", "hardware/large_drawing": "x"}
-        for name, text in files.items():
-            if name != missing:
-                (repository / name).parent.mkdir(parents=True, exist_ok=True)
-                (repository / name).write_text(text, encoding="utf-8")
-        shutil.copytree(SETUP, repository / "daemon/pi_setup", ignore=shutil.ignore_patterns("__pycache__"))
-        self.git("init", "-q")
-        self.git("add", ".")
-        self.git("commit", "-qm", "first")
-        return self.git("rev-parse", "HEAD")
+    def make_repositories(self):
+        """Small copies of the two repositories with one commit each. Returns the commit of the receiver's."""
+        shutil.copytree(SETUP, self.folder / "receiver/daemon/pi_setup", ignore=shutil.ignore_patterns("__pycache__"))
+        ai = self.make_repository("ai", {"model/camera_judge.py": "", "evaluation/large_table": "x"})
+        return self.make_repository("receiver", {
+            "daemon/run_receiver.py": "", f"daemon/scenarios/{SCENARIO}": "{}", "daemon/bluetooth_main.conf": "",
+            "daemon/detecam-receiver.service": "[Service]\nExecStart=real\n", "daemon/ai_version.conf":
+            f"AI_COMMIT={ai}\n", "firmware/README.md": "", "csi_capture/README.md": "",
+            "simulation/localization_3d/grid_estimator.py": "", "simulation/images/large_picture": "x",
+            "hardware/large_drawing": "x"})
+
+    def make_repository(self, name, files):
+        for file, text in files.items():
+            path = self.folder / name / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        for command in ("init", "-q"), ("add", "."), ("commit", "-qm", "first"):
+            self.git(*command, repository=name)
+        return self.git("rev-parse", "HEAD", repository=name)
 
 
 class CardTest(Folder):
@@ -159,7 +162,7 @@ class CardTest(Folder):
         self.refuses("No SSH public key")
 
     def test_commit_must_be_on_github(self):
-        commit = self.make_repository()
+        commit = self.make_repositories()
         script = self.folder / "receiver/daemon/pi_setup/prepare_card.py"
         self.refuses("is not on GitHub", commit=None, script=script)
         self.git("update-ref", "refs/remotes/origin/main", commit)
@@ -192,7 +195,7 @@ esac
 class InstallTest(Folder):
     def setUp(self):
         super().setUp()
-        self.commit = self.make_repository()
+        self.commit = self.make_repositories()
         self.root, self.calls, programs = self.folder / "root", self.folder / "calls", self.folder / "programs"
         for name in ("etc/detecam", "etc/default", "etc/systemd/system", "etc/bluetooth", "opt/detecam",
                      "boot/firmware/detecam"):
@@ -203,12 +206,15 @@ class InstallTest(Folder):
         for name in ("apt-get", "apt-mark", "dpkg", "dpkg-query", "systemctl", "timedatectl", "chown", "sleep"):
             (programs / name).write_text(STAND_IN)
             (programs / name).chmod(0o755)
-        # git takes the small copy instead of GitHub
-        address = (self.folder / "receiver").as_uri()
+        # git takes the small copies instead of GitHub, and it trusts only them
+        settings, lines = self.folder / "gitconfig", []
+        for name in ("receiver", "ai"):
+            lines += [f'[url "{(self.folder / name).as_uri()}"]', f"insteadOf = https://github.com/DeteCam/{name}",
+                      "[safe]", f"directory = {self.folder / name}", f"directory = {self.folder / name}/.git"]
+        settings.write_text("\n".join(lines), encoding="utf-8")
         self.environment = {**os.environ, "PATH": f"{programs}:{os.environ['PATH']}", "CALLS": str(self.calls),
-                            "DETECAM_ROOT": str(self.root), "GIT_CONFIG_COUNT": "1",
-                            "GIT_CONFIG_KEY_0": f"url.{address}.insteadOf",
-                            "GIT_CONFIG_VALUE_0": "https://github.com/DeteCam/receiver"}
+                            "DETECAM_ROOT": str(self.root), "GIT_CONFIG_GLOBAL": str(settings),
+                            "GIT_CONFIG_SYSTEM": os.devnull}
 
     def install(self, role, *arguments, **more):
         (self.root / "etc/detecam/setup.conf").write_text(
@@ -228,6 +234,7 @@ class InstallTest(Folder):
         self.assertTrue((program / "simulation/localization_3d/grid_estimator.py").is_file())
         self.assertFalse((program / "simulation/images").exists())
         self.assertFalse((program / "hardware").exists())
+        self.assertFalse((self.root / "opt/detecam/ai").exists())
         self.assertEqual(self.options().read_text(encoding="utf-8"),
                          f"OPTIONS=--fake /opt/detecam/receiver/daemon/scenarios/{SCENARIO}\n")
         calls = self.calls.read_text()
@@ -249,6 +256,11 @@ class InstallTest(Folder):
         self.assertIn("apt-mark hold linux-image-rpi-v8 linux-headers-rpi-v8\n", calls)
         self.assertLess(calls.index("apt-mark hold"), calls.index("apt-get install"))
         self.assertIn("libconfig-dev", calls)
+        self.assertTrue((self.root / "opt/detecam/ai/model/camera_judge.py").is_file())
+        self.assertFalse((self.root / "opt/detecam/ai/evaluation").exists())
+        self.assertEqual((self.root / "etc/NetworkManager/conf.d/90-detecam.conf").read_text(),
+                         "[keyfile]\nunmanaged-devices+=driver:iwlwifi\n")
+        self.assertIn("systemctl reload NetworkManager\n", calls)
 
     def test_starts_over_after_a_failure(self):
         self.assertNotEqual(self.install("fake-receiver", FAILS="chown").returncode, 0)
@@ -256,6 +268,13 @@ class InstallTest(Folder):
         self.assertFalse((self.root / "opt/detecam/receiver").exists())
         self.assertTrue((self.root / "boot/firmware/detecam").exists())
         self.assertEqual(self.install("fake-receiver").returncode, 0)
+
+    def test_starts_over_with_the_folders_of_another_user(self):
+        """The program belongs to the user who logs in, and the first boot runs the script as the administrator."""
+        self.assertNotEqual(self.install("receiver", FAILS="systemctl").returncode, 0)
+        self.assertTrue((self.root / "opt/detecam/ai").is_dir())
+        done = self.install("receiver", GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_changes_to_a_newer_commit(self):
         self.install("fake-receiver")

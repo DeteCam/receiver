@@ -43,6 +43,7 @@ CSI는 무선 카드가 패킷을 받을 때마다 재는 부반송파별 세기
 |---|---|
 | `card_filter.py` | 카드가 정한 송신기의 CSI만 만들게 하기 |
 | `check_two_ports.py` | 첫 시험: 두 단자가 나오는지, 위상 차가 안정한지 보기 |
+| `check_phase_direction.py` | 첫 시험: 카드가 채널 값을 적는지, 그 켤레를 적는지 보기 |
 | `process_capture.py` | 기록과 스위치 기록을 합쳐 패킷마다 위상 차 내기 |
 | `csi_record.py` | 파일에서 기록을 하나씩 읽기. 잘리거나 깨진 곳은 건너뜀 |
 | `source_filter.py` | 이미 받은 기록에서 송신기 고르기 |
@@ -102,6 +103,13 @@ python3 tools/check_two_ports.py first.csi --source <송신기 MAC>
 
 위상 차는 두 값으로 봅니다. `spread`는 기록 전체의 표준편차입니다. `drift`(코드 이름 `drift_deg`)는 1초 평균이 기록 동안 움직인 폭입니다. 둘 다 5° 이하면 `steady`, 하나라도 넘으면 `NOT STEADY`라고 나옵니다. 천천히 도는 위상은 표준편차만으로는 걸러지지 않아 폭을 함께 봅니다. 기록이 55초보다 짧으면 판정하지 않습니다. 셈법의 기준은 [만드는 순서](../specs/002-switch-ring-receiver/plan.md) 2.1절입니다.
 
+**위상의 방향.** 공유기를 40 MHz로 바꾸고 1분쯤 받아 아래처럼 봅니다. 공개 표본은 채널 값의 켤레였고, 수신기 프로그램은 켤레로 보고 읽습니다. 다르게 나오면 `daemon/detecam/responses.py`의 `CONJUGATED`를 바꿉니다.
+
+```
+sudo vespercsi -i <카드 MAC> -f 2437 -w 40 -F HT -u -c program/runners.conf -o wide.csi
+python3 tools/check_phase_direction.py wide.csi
+```
+
 **스위치와 함께.** `firmware/host/head_link.py`의 `switch()`가 돌려준 `time`과 `state`를 `switches.csv`에 `time_s,state`로 적습니다. `HeadLink`의 시계는 기본값 `time.time`을 그대로 씁니다. 재는 동안 CM4의 시계를 고치지 않습니다.
 
 ```
@@ -145,7 +153,7 @@ python3 -m unittest discover tests
 - 패치한 VesperCSI의 소스 파일은 arm64로도 모두 컴파일됩니다. 라이브러리를 이어 실행 파일로 만드는 것은 x86에서만 했습니다.
 - 드라이버의 조립 코드와 VesperCSI의 기록 코드를 떼어 내 돌렸습니다. 기록 5개에서 조각 하나를 잃으면 원본은 3개, 고친 것은 4개를 넘깁니다. 기록 9,000개를 넣고 멈추면 원본은 일부를 버리고, 고친 것은 모두 적습니다. 80 MHz와 160 MHz의 Wi-Fi 6 기록 50개씩을 넣으면 원본은 하나도 적지 않고, 고친 것은 모두 적습니다.
 - 펌웨어 -83과 -89 파일은 주소 거르기를 지원한다고 스스로 알립니다.
-- 파서가 공개 표본 319개를 모두 읽습니다. 어느 카드로 받은 표본인지는 적혀 있지 않습니다.
+- 파서가 공개 표본 319개를 모두 읽습니다. 어느 카드로 받은 표본인지는 적혀 있지 않습니다. 이 표본의 위상은 채널 값의 켤레이고, 파일럿 부반송파의 칸은 0입니다.
 
 **아직 모릅니다.**
 

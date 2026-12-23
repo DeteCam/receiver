@@ -49,9 +49,9 @@ fetch_program() {
         rm -rf "$folder"
         git init -q "$folder"
         git -C "$folder" remote add origin https://github.com/DeteCam/receiver
-        # The drawings and the simulations are large, and the receiver does not need them
-        git -C "$folder" sparse-checkout set daemon firmware csi_capture
     fi
+    # The drawings are large, and of the simulation only the estimator is needed
+    git -C "$folder" sparse-checkout set daemon firmware csi_capture simulation/localization_3d
     git -C "$folder" fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
     git -C "$folder" checkout -q --detach FETCH_HEAD
     # The CSI programs refuse to be built by the administrator

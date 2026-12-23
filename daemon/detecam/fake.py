@@ -126,8 +126,8 @@ class FakeEstimator:
         spread = _nth(self._scenario.spreads, len(heard) - 1)
         zone = tuple(map(tuple, np.clip([place - 1.5 * spread, place + 1.5 * spread], 0, size)))
         desks = tuple(sorted(range(len(self._room.desks)), key=lambda i: np.linalg.norm(self._room.desks[i] - place)))
-        return Estimate(tuple(place), zone, spread, _trust(spread, VAGUE_M), min(heard, key=lambda pair: pair[1])[0],
-                        spread_deg, _trust(spread_deg, VAGUE_DEG), desks)
+        return Estimate(tuple(place), tuple(place), zone, spread, _trust(spread, VAGUE_M),
+                        min(heard, key=lambda pair: pair[1])[0], spread_deg, _trust(spread_deg, VAGUE_DEG), desks)
 
     async def direction(self, job, recording):
         await asyncio.sleep(self.expected_s(job))

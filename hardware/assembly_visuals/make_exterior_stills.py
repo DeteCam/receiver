@@ -40,6 +40,9 @@ FINAL = set(st.visible) - {"ground"}
 COVER = set(COVER_SET) | {f"N1c_{i}" for i in range(4)}
 LID_SCREWS = {f"N1_{i}" for i in range(4)}
 WALL = {"wall", "W1_wall_bracket", "cup_0", "cup_1", "lanyard"}
+LOWER = Image.new("L", (W, H), 255)                         # mask of the part with the shadow of the feet
+LOWER.paste(0, (0, 0, W, 560))
+LOWER.paste(Image.linear_gradient("L").resize((W, 80)), (0, 560))
 
 
 def shot(name, view, cover=True, nod=0.0, wall=False, floor=True):
@@ -50,7 +53,12 @@ def shot(name, view, cover=True, nod=0.0, wall=False, floor=True):
     apply(st, 1.0, dict(ops=[], dur=1.0), None)
     V.set_cam(view, None, 1.0, None)
     if name:
-        V.grab().save(os.path.join(OUT, f"수신기_외형_{name}.png"))
+        picture = V.grab()
+        if "ground" in st.visible:              # the far edge of the disc shows as a faint line: leave it out up there
+            st.visible.discard("ground")
+            apply(st, 1.0, dict(ops=[], dur=1.0), None)
+            picture = Image.composite(picture, V.grab(), LOWER)
+        picture.save(os.path.join(OUT, f"수신기_외형_{name}.png"))
 
 
 def transparent(name, view, size=(1600, 1200)):
@@ -62,6 +70,7 @@ def transparent(name, view, size=(1600, 1200)):
     REN.SetBackground(1.0, 1.0, 1.0)
     REN.SetBackgroundAlpha(0.0)
     V.set_cam(view, None, 1.0, None)
+    V.follow_parts()
     WINDOW.Render()
     w2i = vtk.vtkWindowToImageFilter()
     w2i.SetInput(WINDOW)

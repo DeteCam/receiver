@@ -20,7 +20,7 @@ PLANES = ("wall", "ceiling", "floor")
 SPOT_KINDS = ("furniture", "wall_mount")
 SURFACES = ("dielectric", "metal")
 STIMULI = ("light", "motion")
-FAIL_REASONS = ("no_signal", "few_packets", "head_stuck", "undervoltage", "compute")
+FAIL_REASONS = ("no_signal", "few_packets", "head_stuck", "undervoltage", "compute", "internal")
 MOST_DESKS = 8                      # suspect desks in a result
 MOST_DEVICES = 120                  # in one answer (about 450 bytes each); the least camera-like ones are left out
 

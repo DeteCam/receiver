@@ -43,7 +43,7 @@ class Room:
     space: str                      # one of contract.SPACES
     size: tuple                     # length along x, y, and z
     tops: tuple = ()                # furniture tops: an array [corner, xyz] each
-    mounts: tuple = ()              # places for the wall mount: (x, y, z, yaw), x and y on the wall, z of the ring's centre
+    mounts: tuple = ()              # places for the wall mount: (x, y, z, yaw), x and y on the wall, z of the ring
     obstacles: tuple = ()           # upright faces that hide things: an array [4, xyz] each
     desks: tuple = ()               # (x, y, z) of the middle of each desk; only in exam rooms
 

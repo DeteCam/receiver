@@ -1,0 +1,31 @@
+# Keeps the receiver's program running. Copy to /etc/systemd/system/, then: systemctl enable --now detecam-receiver
+# /etc/default/detecam-receiver may name options, for the fake receiver for example:
+#   OPTIONS=--fake /opt/detecam/receiver/daemon/scenarios/숙소_카메라_한_대.json
+
+[Unit]
+Description=DeteCam receiver
+Requires=bluetooth.service
+After=bluetooth.service
+StartLimitIntervalSec=0
+
+[Service]
+Environment=PYTHONUNBUFFERED=1 LC_ALL=C.UTF-8
+EnvironmentFile=-/etc/default/detecam-receiver
+ExecStart=/usr/bin/python3 /opt/detecam/receiver/daemon/run_receiver.py $OPTIONS
+Restart=always
+RestartSec=2
+# Creates /var/lib/detecam for the model and the recordings, and /run/detecam in memory for the capture
+StateDirectory=detecam
+RuntimeDirectory=detecam
+
+# The program runs as root because it switches the wireless card, sets the clock, and shuts the computer down. This
+# takes away the rest.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

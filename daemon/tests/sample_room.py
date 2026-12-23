@@ -2,7 +2,8 @@
 import numpy as np
 
 SIZE = (4.4, 5.2, 2.5)
-WALLS = (((0.0, 2.6, 1.2), (1, 0, 0)), ((4.4, 1.0, 1.4), (-1, 0, 0)), ((2.0, 0.0, 1.1), (0, 1, 0)), ((1.5, 5.2, 1.0), (0, -1, 0)))
+WALLS = (((0.0, 2.6, 1.2), (1, 0, 0)), ((4.4, 1.0, 1.4), (-1, 0, 0)),
+         ((2.0, 0.0, 1.1), (0, 1, 0)), ((1.5, 5.2, 1.0), (0, -1, 0)))
 TOPS = (((1.6, 2.0), (2.2, 2.6), 0.75), ((3.6, 4.4), (4.3, 5.1), 0.55), ((3.7, 2.2), (4.3, 3.6), 0.72))
 MOUNTS = (((0.0, 3.4, 1.2), 0.0), ((0.0, 3.4, 1.9), 0.0), ((4.4, 2.0, 1.2), 180.0), ((4.4, 3.2, 1.9), 180.0),
           ((3.0, 5.2, 1.9), -90.0), ((3.0, 0.0, 1.9), 90.0))
@@ -29,8 +30,9 @@ class Placed:
 
     def spot(self, seq, place, yaw, kind="furniture"):
         x, y, z = self.point(place)
-        return {"seq": seq, "x": x, "y": y, "z": z, "yaw": (yaw + self.turn_deg + 180) % 360 - 180, "pitch": 0.6, "roll": -0.4,
-                "pose_error": {"xy": 0.05, "z": 0.025, "yaw": 1.5, "tilt": 1.0}, "kind": kind, "surface": "dielectric"}
+        return {"seq": seq, "x": x, "y": y, "z": z, "yaw": (yaw + self.turn_deg + 180) % 360 - 180, "pitch": 0.6,
+                "roll": -0.4, "pose_error": {"xy": 0.05, "z": 0.025, "yaw": 1.5, "tilt": 1.0}, "kind": kind,
+                "surface": "dielectric"}
 
     def planes(self):
         return [{"type": "wall", "point": self.point(p), "normal": self.direction(n)} for p, n in WALLS] + [

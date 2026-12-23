@@ -1,17 +1,19 @@
 """The Bluetooth Low Energy side: advertises the receiver, pairs with a phone, carries fragments both ways.
 
 Talks to BlueZ, the Bluetooth service of Linux, over D-Bus. Our service has two characteristics: the phone writes its
-requests to one and subscribes to the other for the answers. Both want an encrypted connection, which makes the phone pair
-the first time. The receiver has no screen, so pairing asks nothing ("just works"), and the number under its base takes the
-place of a password (session.py).
+requests to one and subscribes to the other for the answers. Both want an encrypted connection, which makes the phone
+pair the first time. The receiver has no screen, so pairing asks nothing ("just works"), and the number under its base
+takes the place of a password (session.py).
 
 One phone at a time: nothing is advertised while a phone is connected, and a second one that gets in is sent away.
+
+bluetooth_main.conf has the settings that BlueZ itself needs for this.
 """
 import asyncio
 import contextlib
 import logging
 
-from dbus_fast import BusType, Message, MessageType, Variant
+from dbus_fast import BusType, DBusError, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 from dbus_fast.constants import PropertyAccess
 from dbus_fast.service import ServiceInterface, dbus_method, dbus_property
@@ -20,14 +22,18 @@ from .contract import ANSWER_UUID, REQUEST_UUID, SERVICE_UUID
 from .session import SMALLEST_MTU
 
 BLUEZ, ADAPTER, DEVICE = "org.bluez", "org.bluez.Adapter1", "org.bluez.Device1"
-DBUS, OBJECTS, PROPERTIES = "org.freedesktop.DBus", "org.freedesktop.DBus.ObjectManager", "org.freedesktop.DBus.Properties"
+DBUS = "org.freedesktop.DBus"
+OBJECTS, PROPERTIES = f"{DBUS}.ObjectManager", f"{DBUS}.Properties"
 ROOT = "/detecam"
 SERVICE, REQUESTS, ANSWERS = f"{ROOT}/service", f"{ROOT}/service/requests", f"{ROOT}/service/answers"
 ADVERTISEMENT, AGENT = f"{ROOT}/advertisement", f"{ROOT}/agent"
 ADVERTISE_MS = (100, 150)           # often enough for a phone to find us again within a second or two
 PENALTY_S = 5.0                     # nothing is advertised this long after a wrong number, which makes guessing slow
 RETRY_S = 1.0
-LEAVE_S = 6.0                       # longest wait for a connection to end
+LEAVE_S = 6.0                       # longest wait for a connection to end; BlueZ itself takes 2 s
+SHARED_PACKET = 2                   # BlueZ joins notifications for phones that can take it, and then cuts 2 more bytes
+
+_NO = Variant("b", False)
 
 log = logging.getLogger(__name__)
 
@@ -38,14 +44,15 @@ class BluetoothError(Exception):
 
 class BluetoothServer:
     def __init__(self, name, make_session, adapter=None):
-        """make_session(send, hang_up) gives the Session of a phone that has connected. adapter: "hci0", or None for any."""
+        """make_session(send, hang_up) gives the Session of a phone that has connected. adapter: "hci0", or None."""
         self._name, self._make_session = name, make_session
         self._adapter = adapter and f"/org/bluez/{adapter}"
         self._bus = None
         self._answers = _Answers()
-        self._phone = self._session = None          # D-Bus path of the connected phone, and its session
+        self._connected = set()                     # D-Bus paths of all connected phones
+        self._phone = self._session = None          # path of the one that is served, and its session
         self._wanted = True                         # False while the receiver measures
-        self._advertising = self._gone = False
+        self._advertising = self._switching = self._gone = False
         self._quiet_until = 0.0
         self._changed = asyncio.Event()
         self._tasks = set()
@@ -63,7 +70,8 @@ class BluetoothServer:
                      f"sender='{BLUEZ}',interface='{OBJECTS}'",
                      f"sender='{DBUS}',interface='{DBUS}',member='NameOwnerChanged',arg0='{BLUEZ}'"):
             await self._call("AddMatch", "s", [f"type='signal',{rule}"], DBUS, "/org/freedesktop/DBus", DBUS)
-        self._adapter = self._adapter or await self._find_adapter()
+        objects = (await self._call("GetManagedObjects", "", [], OBJECTS, "/"))[0]
+        self._adapter = self._adapter or _first_adapter(objects)
         for name, value in (("Alias", Variant("s", self._name)), ("Powered", Variant("b", True)),
                             ("PairableTimeout", Variant("u", 0)), ("Pairable", Variant("b", True))):
             await self._call("Set", "ssv", [ADAPTER, name, value], PROPERTIES, self._adapter)
@@ -73,20 +81,17 @@ class BluetoothServer:
         await self._call("RegisterAgent", "os", [AGENT, "NoInputNoOutput"], "org.bluez.AgentManager1")
         await self._call("RequestDefaultAgent", "o", [AGENT], "org.bluez.AgentManager1")
         await self._call("RegisterApplication", "oa{sv}", [ROOT, {}], "org.bluez.GattManager1", self._adapter)
+        await self._send_all_away(objects)
         log.info("ready on %s as %s", self._adapter, self._name)
         await self._keep_advertising()
 
     async def off(self):
-        """Ends the connection and the advertising. Returns when both are over."""
+        """Ends the connections and the advertising. Returns when nothing is on the air any more."""
         self._wanted = False
         self._changed.set()
         self.hang_up()
-        deadline = asyncio.get_running_loop().time() + LEAVE_S
-        while self._phone or self._advertising:
-            if asyncio.get_running_loop().time() > deadline:
-                return log.warning("the Bluetooth did not go off in time")
-            await asyncio.sleep(0.02)
-        return None
+        if not await self._until(lambda: not (self._connected or self._advertising or self._switching)):
+            log.warning("the Bluetooth did not go off in time")
 
     async def on(self):
         self._wanted = True
@@ -97,6 +102,14 @@ class BluetoothServer:
             self._quiet_until = asyncio.get_running_loop().time() + PENALTY_S
         if self._phone:
             self._in_background(self._disconnect(self._phone))
+
+    async def _until(self, reached):
+        deadline = asyncio.get_running_loop().time() + LEAVE_S
+        while not reached():
+            if asyncio.get_running_loop().time() > deadline:
+                return False
+            await asyncio.sleep(0.02)
+        return True
 
     # ------------------------------------------------------------ advertising
 
@@ -116,6 +129,7 @@ class BluetoothServer:
 
     async def _advertise(self, wanted):
         manager = "org.bluez.LEAdvertisingManager1"
+        self._switching = True
         try:
             if wanted:
                 await self._call("RegisterAdvertisement", "oa{sv}", [ADVERTISEMENT, {}], manager, self._adapter)
@@ -124,6 +138,8 @@ class BluetoothServer:
         except BluetoothError as error:
             log.warning("advertising %s: %s", "on" if wanted else "off", error)
             return False
+        finally:
+            self._switching = False
         self._advertising = wanted
         return True
 
@@ -144,30 +160,52 @@ class BluetoothServer:
             self._device_is(message.body[0], message.body[1][DEVICE])
         elif message.member == "InterfacesRemoved" and DEVICE in message.body[1]:
             self._device_is(message.body[0], {"Connected": Variant("b", False)})
+        elif message.member == "InterfacesRemoved" and message.body[0] == self._adapter:
+            self._end()                         # the chip has restarted: everything must be set up again
         elif message.member == "NameOwnerChanged" and message.body[0] == BLUEZ and not message.body[2]:
-            self._gone = True
-            self._changed.set()
+            self._end()
+
+    def _end(self):
+        self._gone = True
+        self._changed.set()
 
     def _device_is(self, path, properties):
         connected = properties.get("Connected")
-        if connected is None or not path.startswith(self._adapter + "/"):
+        if connected is None or not path.startswith(f"{self._adapter}/"):
             return
-        if connected.value and self._phone is None:
-            log.info("a phone has connected")
-            self._phone, self._session = path, self._make_session(self._answers.send, self.hang_up)
-        elif connected.value and path != self._phone:
-            log.info("a second phone is sent away")
-            self._in_background(self._disconnect(path))
-        elif not connected.value and path == self._phone:
-            log.info("the phone has gone")
-            session, self._phone, self._session = self._session, None, None
-            session.closed()
+        if connected.value == (path in self._connected):
+            return                              # nothing new
+        if not connected.value:
+            self._connected.discard(path)
+            if path == self._phone:
+                log.info("the phone has gone")
+                session, self._phone, self._session = self._session, None, None
+                session.closed()
+        else:
+            self._connected.add(path)
+            if self._phone is None and self._wanted:
+                log.info("a phone has connected")
+                self._phone, self._session = path, self._make_session(self._answers.send, self.hang_up)
+            else:
+                log.info("a phone is sent away: %s", "another one is here" if self._phone else "measuring")
+                self._in_background(self._disconnect(path))
         self._changed.set()
 
+    async def _send_all_away(self, objects):
+        """A phone may still be connected from before this program was started again. It must begin anew."""
+        for path, interfaces in objects.items():
+            if path.startswith(f"{self._adapter}/") and interfaces.get(DEVICE, {}).get("Connected", _NO).value:
+                self._connected.add(path)
+                self._in_background(self._disconnect(path))
+        await self._until(lambda: not self._connected)
+
     def _written(self, value, options):
-        device = options.get("device")
-        if device and device.value == self._phone:
-            self._session.receive(bytes(value), options["mtu"].value if "mtu" in options else SMALLEST_MTU)
+        device = options.get("device", _NO).value
+        if options.get("offset", _NO).value:
+            raise DBusError("org.bluez.Error.InvalidOffset", "a fragment must fit into one packet")
+        if device and device == self._phone:
+            mtu = options["mtu"].value if "mtu" in options else SMALLEST_MTU
+            self._session.receive(bytes(value), mtu - SHARED_PACKET)
 
     async def _disconnect(self, path):
         try:
@@ -176,14 +214,6 @@ class BluetoothServer:
             log.warning("disconnecting: %s", error)
 
     # ------------------------------------------------------------ D-Bus
-
-    async def _find_adapter(self):
-        """The first adapter that can both serve and advertise."""
-        reply = await self._call("GetManagedObjects", "", [], OBJECTS, "/")
-        for path, interfaces in sorted(reply[0].items()):
-            if "org.bluez.GattManager1" in interfaces and "org.bluez.LEAdvertisingManager1" in interfaces:
-                return path
-        raise BluetoothError("no Bluetooth adapter")
 
     async def _call(self, member, signature, body, interface, path="/org/bluez", destination=BLUEZ):
         reply = await self._bus.call(Message(destination=destination, path=path, interface=interface, member=member,
@@ -196,6 +226,14 @@ class BluetoothServer:
         task = asyncio.get_running_loop().create_task(work)
         self._tasks.add(task)                   # the loop itself keeps no strong reference
         task.add_done_callback(self._tasks.discard)
+
+
+def _first_adapter(objects):
+    """The first one that can both serve and advertise."""
+    for path, interfaces in sorted(objects.items()):
+        if "org.bluez.GattManager1" in interfaces and "org.bluez.LEAdvertisingManager1" in interfaces:
+            return path
+    raise BluetoothError("no Bluetooth adapter")
 
 
 class _Service(ServiceInterface):

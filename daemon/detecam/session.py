@@ -6,6 +6,7 @@ import asyncio
 import hmac
 import json
 import logging
+import time
 
 from . import contract
 from .contract import ApiError
@@ -13,7 +14,7 @@ from .fragments import ACK, ALERT, ERROR, FragmentError, Joiner, TooLarge, longe
 
 SMALLEST_MTU = 23                   # what every Bluetooth connection begins with
 ANSWER_TIME_S = 1.0                 # an answer needs a moment to get out before the connection may end
-STRANGER_LIMIT_S = 60               # a phone must give the number within this time (the user may have to confirm the pairing)
+STRANGER_LIMIT_S = 60               # a phone must give the number within this time (the user may have to pair first)
 
 log = logging.getLogger(__name__)
 
@@ -25,10 +26,13 @@ class Session:
         self._longest = longest_fragment(SMALLEST_MTU)
         self._known = False         # the phone has given the number of the receiver
         self._open = True
-        self._unconfirmed = {}      # request number -> (what to do once the phone has the answer, timer)
+        self._wrong = False         # ... a wrong number: one guess for each connection
+        self._unconfirmed = {}      # request number -> (what to do once the phone has the answer, timer, since when)
         self._timers = [asyncio.get_running_loop().call_later(STRANGER_LIMIT_S, self._still_a_stranger)]
 
     def receive(self, fragment, mtu=SMALLEST_MTU):
+        if self._wrong:
+            return None
         self._longest = longest_fragment(mtu)
         try:
             message = self._joiner.add(fragment)
@@ -41,7 +45,11 @@ class Session:
             return None
         number, flags, payload = message
         if flags & ACK:
+            if number in self._unconfirmed:
+                log.info("confirmed after %.0f ms", 1000 * (time.monotonic() - self._unconfirmed[number][2]))
             return self._confirmed(number)
+        if number == ALERT:
+            return log.warning("a request with the number of the alerts")
         return self._request(number, payload)
 
     def alert(self, body):
@@ -70,10 +78,10 @@ class Session:
             log.exception("a request failed")
             return self._refuse(number, ApiError("internal", "수신기 안에서 실패했습니다"))
         log.info("%s %s", method, path)
-        self._answer(number, answer.body)
-        if answer.then:
+        if answer.then:             # noted first, because the connection may break with the answer
             timer = asyncio.get_running_loop().call_later(answer.wait_s, self._confirmed, number)
-            self._unconfirmed[number] = answer.then, timer
+            self._unconfirmed[number] = answer.then, timer, time.monotonic()
+        self._answer(number, answer.body)
         return None
 
     def _handle(self, method, path, body):
@@ -88,18 +96,21 @@ class Session:
 
     def _refuse(self, number, error):
         log.info("refused: %s (%s)", error.name, error)
+        if number == ALERT:
+            return                  # a fragment without a header: nobody would know what the answer belongs to
         self._answer(number, error.body(), ERROR)
         if error.name == "bad_pin":
+            self._wrong = True
             self._timers.append(asyncio.get_running_loop().call_later(ANSWER_TIME_S, self._hang_up, True))
 
     def _confirmed(self, number):
-        then, timer = self._unconfirmed.pop(number, (None, None))
+        then, timer, _ = self._unconfirmed.pop(number, (None, None, None))
         if then:
             timer.cancel()
             then()
 
     def _still_a_stranger(self):
-        if not self._known:
+        if not self._known and not self._wrong:         # a wrong one ends the connection anyway
             log.info("no number within %d s", STRANGER_LIMIT_S)
             self._hang_up(True)
 

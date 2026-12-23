@@ -1,7 +1,7 @@
 """The file that a measurement leaves behind, one for each spot (plan 4.3).
 
-It keeps what the card gave, with the card's order of rows and its flipped signs, so that old recordings can be calculated
-again when a rule of the calculation changes. The address of the device is not in it, only its number.
+It keeps what the card gave, with the card's order of rows and its flipped signs, so that old recordings can be
+calculated again when a rule of the calculation changes. The address of the device is not in it, only its number.
 """
 import json
 from dataclasses import dataclass, fields
@@ -20,7 +20,7 @@ class Recording:
     rssi: np.ndarray            # [packet, row], dBm
     t_host: np.ndarray          # [packet], when the program got it (Unix time)
     t_card: np.ndarray          # [packet], the card's clock in microseconds
-    source: np.ndarray          # [packet], place in meta["targets"]; always 0 except in a calibration with two transmitters
+    source: np.ndarray          # [packet], place in meta["targets"]; 1 only in a calibration with two transmitters
     pose: np.ndarray            # [packet], place in POSES_DEG
     state: np.ndarray           # [packet], 0 to 16 or UNKNOWN
     angle: np.ndarray           # [pose, state, (mean, lowest, highest)], degrees; NaN where the sensor gave nothing
@@ -36,4 +36,5 @@ class Recording:
     @classmethod
     def load(cls, path):
         with np.load(path, allow_pickle=False) as file:
-            return cls(meta=json.loads(str(file["meta"])), **{name: file[name] for name in file.files if name != "meta"})
+            arrays = {name: file[name] for name in file.files if name != "meta"}
+            return cls(meta=json.loads(str(file["meta"])), **arrays)

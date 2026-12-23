@@ -13,6 +13,7 @@ from .contract import ACK_WAIT_S, ApiError
 from .fields import bad
 from .inspection import PhoneSpot
 from .interfaces import Room
+from .next_spot import FIRST_SPOTS
 from .room_frame import RoomError, find_frame
 
 MEASURE = re.compile(r"/api/v1/measure/(\d{1,9})")
@@ -52,6 +53,8 @@ class Api:
         handler = self._handlers.get((method, path))
         if handler is None:
             raise ApiError("unknown_path", f"{method} {path}: 없는 이름입니다")
+        if self._receiver.measuring and method != "GET" and handler not in (self._measure, self._calibrate):
+            raise ApiError("busy", "재는 중입니다")        # nothing may change under a recording
         answer = handler(body)
         return answer if isinstance(answer, Answer) else Answer(answer)
 
@@ -64,7 +67,7 @@ class Api:
     # ------------------------------------------------------------ 1, 2: the receiver itself
 
     def _status(self, _):
-        parts = self._receiver.instruments.status()
+        parts = dict(self._receiver.instruments.status())
         return {"serial": self._serial, "firmware": {"daemon": VERSION, "pico": parts.pop("pico")},
                 "uptime_s": self._receiver.uptime_s, **parts, "model": self._models.current()}
 
@@ -109,8 +112,9 @@ class Api:
             "state": "running", "eta_s": max(1, round(receiver.instruments.scan_left_s()))}
         devices = [{"device_id": number, "band": device.band, "channel": device.channel, "oui": device.address[:8],
                     "mac_hash": inspection.devices.hash_of(device.address), "pps": round(device.packets_per_s, 1),
-                    "features": [_short(value) for value in device.features], "camera_prob": round(device.camera_prob, 3),
-                    "judged": device.judged, "reasons": list(device.reasons), "csi_available": device.csi_available}
+                    "features": [_short(value) for value in device.features],
+                    "camera_prob": round(device.camera_prob, 3), "judged": device.judged,
+                    "reasons": list(device.reasons), "csi_available": device.csi_available}
                    for number, device in inspection.devices.listing()]
         return {"scan": scan, "devices": devices[:contract.MOST_DEVICES]}
 
@@ -130,7 +134,8 @@ class Api:
         number = fields.whole(body, "seq")
         self._receiver.set_spot(PhoneSpot(
             number, fields.place(body), fields.number(body, "yaw", -360, 360), fields.number(body, "pitch", -90, 90),
-            fields.number(body, "roll", -90, 90), {name: fields.number(error, name, 0) for name in ("xy", "z", "yaw", "tilt")},
+            fields.number(body, "roll", -90, 90),
+            {name: fields.number(error, name, 0) for name in ("xy", "z", "yaw", "tilt")},
             fields.choice(body, "kind", contract.SPOT_KINDS), fields.choice(body, "surface", contract.SURFACES)))
         return {"seq": number}
 
@@ -173,7 +178,7 @@ class Api:
             return body
         body["fail_reason"] = measure.fail_reason
         if measure.state == "done" and measure.is_calibration:
-            body["yaw"] = round(measure.yaw, 1)
+            body["yaw"] = _round(measure.yaw, 1)
         elif measure.state == "done":
             body |= {"map_spread_deg": round(measure.spread_deg, 1), "confidence": measure.confidence}
         return body
@@ -186,7 +191,7 @@ class Api:
         place = frame.to_phone(estimate.place)
         seen = place - inspection.spots[estimate.best_spot].place
         low, high = frame.box_to_phone(*estimate.zone)
-        stop = inspection.is_exam or self._receiver.next_places(track)[0]
+        stop = len(track.spots) >= FIRST_SPOTS if inspection.is_exam else self._receiver.next_places(track)[0]
         return {"device_id": device_id, **_xyz(place), "azimuth": _angle(seen[1], seen[0]),
                 "elevation": _angle(seen[2], np.hypot(seen[0], seen[1])), "from_spot": estimate.best_spot,
                 "zone": {"min": _rounded(low), "max": _rounded(high)}, "map_spread_m": round(estimate.spread_m, 2),
@@ -200,8 +205,8 @@ class Api:
         stop, places = self._receiver.next_places(track)
         frame = inspection.frame
         return {"device_id": device_id, "estimate": _xyz(frame.to_phone(track.estimate.place)),
-                "candidates": [{**_xyz(frame.to_phone(p.place)), "yaw": round(frame.yaw_to_phone(p.yaw), 1), "kind": p.kind,
-                                "distance": round(p.distance, 2)} for p in places],
+                "candidates": [{**_xyz(frame.to_phone(p.place)), "yaw": _round(frame.yaw_to_phone(p.yaw), 1),
+                                "kind": p.kind, "distance": round(p.distance, 2)} for p in places],
                 "stop": stop, "moved": None if track.moved is None else round(track.moved, 2),
                 "spots_measured": len(track.spots)}
 
@@ -244,11 +249,15 @@ def _xyz(place):
 
 
 def _rounded(values):
-    return [round(float(value), 2) for value in values]
+    return [_round(value, 2) for value in values]
 
 
 def _angle(opposite, adjacent):
-    return round(float(np.degrees(np.arctan2(opposite, adjacent))), 1)
+    return _round(np.degrees(np.arctan2(opposite, adjacent)), 1)
+
+
+def _round(value, digits):
+    return round(float(value), digits) + 0.0        # turns -0.0 into 0.0
 
 
 def _short(value):

@@ -11,6 +11,7 @@ import functools
 import json
 import logging
 import re
+import signal
 from pathlib import Path
 
 from detecam.api import Api
@@ -36,6 +37,9 @@ async def run(args):
     if not (serial and pin):
         serial, pin = read_settings(args.settings)
     off = asyncio.Event()
+    # To end properly matters: BlueZ 5.72 keeps an advertisement for ever if its program dies while registering it.
+    for name in (signal.SIGINT, signal.SIGTERM):
+        asyncio.get_running_loop().add_signal_handler(name, off.set)
     new_session = Session
     if args.fake:
         scenario = Scenario(args.fake, args.speed)
@@ -43,7 +47,8 @@ async def run(args):
         new_session = functools.partial(FakeSession, scenario)
     else:
         raise SystemExit("the real instruments are not built yet: use --fake")
-    radio = BluetoothServer(f"DeteCam {serial}", lambda send, hang_up: new_session(api, pin, send, hang_up), args.adapter)
+    radio = BluetoothServer(f"DeteCam {serial}", lambda send, hang_up: new_session(api, pin, send, hang_up),
+                            args.adapter)
     receiver = Receiver(instruments, estimator, radio)
     api = Api(receiver, ModelStore(Path(args.data) / "model"), serial)
     receiver.on_new_camera = lambda device_id: radio.session and radio.session.alert({"device_id": device_id})

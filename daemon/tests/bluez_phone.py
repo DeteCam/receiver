@@ -3,19 +3,23 @@
 Uses BlueZ as the Android app uses the Bluetooth of the phone, so that bluetooth.py is tried over a real connection.
 """
 import asyncio
+import contextlib
 import sys
+import time
 from pathlib import Path
 
-from dbus_fast import BusType, Message, MessageType, Variant
+from dbus_fast import BusType, DBusError, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_method
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from detecam.contract import ANSWER_UUID, REQUEST_UUID, SERVICE_UUID  # noqa: E402
 
-BLUEZ, DEVICE, GATT = "org.bluez", "org.bluez.Device1", "org.bluez.GattCharacteristic1"
+BLUEZ, ADAPTER, DEVICE = "org.bluez", "org.bluez.Adapter1", "org.bluez.Device1"
+GATT = "org.bluez.GattCharacteristic1"
 PROPERTIES, OBJECTS = "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.ObjectManager"
 AGENT = "/phone/agent"
+SCAN_S = 0.2
 
 
 class BluezError(Exception):
@@ -25,8 +29,11 @@ class BluezError(Exception):
 class BluezPhone:
     """`link` of phone.py: write, mtu, received."""
 
-    def __init__(self, adapter, name):
+    def __init__(self, adapter, name, agrees=True):
+        """name: of the receiver to look for. agrees: the user says yes to the pairing."""
         self._adapter, self._name = f"/org/bluez/{adapter}", name
+        self.agent = _Agent(agrees)
+        self.pairings = 0                       # how often this phone and the receiver have paired
         self._bus = self._device = self._requests = self._answers = None
         self.mtu, self.received = 23, asyncio.Queue()
         self._connected = False
@@ -38,38 +45,72 @@ class BluezPhone:
         for rule in (f"interface='{PROPERTIES}',member='PropertiesChanged'", f"interface='{OBJECTS}'"):
             await self._call("org.freedesktop.DBus", "AddMatch", "s", [f"type='signal',sender='{BLUEZ}',{rule}"],
                              "/org/freedesktop/DBus", "org.freedesktop.DBus")
-        self._bus.export(AGENT, _Agent())
+        self._bus.export(AGENT, self.agent)
         await self._call("org.bluez.AgentManager1", "RegisterAgent", "os", [AGENT, "DisplayYesNo"], "/org/bluez")
-        for name, value in (("Powered", Variant("b", True)), ("Pairable", Variant("b", True))):
-            await self._call(PROPERTIES, "Set", "ssv", ["org.bluez.Adapter1", name, value], self._adapter)
+        if not self.agent.agrees:               # the receiver uses the same BlueZ, which asks only the default agent
+            await self._call("org.bluez.AgentManager1", "RequestDefaultAgent", "o", [AGENT], "/org/bluez")
+        await self.switch(True)
+        await self._set(ADAPTER, "Pairable", Variant("b", True), self._adapter)
 
-    async def find(self, timeout=20):
-        """Scans until the receiver is seen, as the app does by the service's UUID."""
-        await self._call("org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}",
+    async def stop(self):
+        """Leaves nothing behind: no connection, no pairing."""
+        if self._bus.connected:
+            if self._device:
+                with contextlib.suppress(BluezError):
+                    await self._call(ADAPTER, "RemoveDevice", "o", [self._device], self._adapter)
+            self._bus.disconnect()
+
+    async def switch(self, on):
+        """The user switches the Bluetooth of the phone on or off. Off ends a connection at once."""
+        await self._set(ADAPTER, "Powered", Variant("b", on), self._adapter)
+
+    async def hears(self, seconds):
+        """Scans, as the app does by the service's UUID. Returns whether the receiver has advertised in this time."""
+        await self._call(ADAPTER, "SetDiscoveryFilter", "a{sv}",
                          [{"Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE_UUID])}], self._adapter)
-        await self._call("org.bluez.Adapter1", "StartDiscovery", "", [], self._adapter)
-        try:
-            async with asyncio.timeout(timeout):
-                while True:
-                    for path, interfaces in (await self._objects()).items():
-                        device = interfaces.get(DEVICE, {})
-                        if (path.startswith(self._adapter + "/") and "RSSI" in device
-                                and device.get("Alias", Variant("s", "")).value == self._name):
-                            self._device = path
-                            return
-                    await self._something_new()
-        finally:
-            await self._call("org.bluez.Adapter1", "StopDiscovery", "", [], self._adapter)
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            # Many short scans: a virtual adapter hears the others only once, at the beginning of a scan, and the kernel
+            # may not be ready for it.
+            await self._call(ADAPTER, "StartDiscovery", "", [], self._adapter)
+            try:
+                async with asyncio.timeout(min(left, SCAN_S)):
+                    while not await self._is_heard():
+                        await self._something_new()
+                    return True
+            except TimeoutError:
+                pass
+            finally:
+                await self._call(ADAPTER, "StopDiscovery", "", [], self._adapter)
+        return False
 
-    async def connect(self, pair=True):
-        """Connects to the receiver that was found, pairs if that has not been done, and subscribes to the answers."""
+    async def on_the_air(self, adapter):
+        """What another adapter of this computer does, as BlueZ tells it: how many advertisements and connections."""
+        objects = await self._objects()
+        advertisements = objects[f"/org/bluez/{adapter}"]["org.bluez.LEAdvertisingManager1"]["ActiveInstances"].value
+        connections = [path for path, interfaces in objects.items()
+                       if path.startswith(f"/org/bluez/{adapter}/") and interfaces.get(DEVICE, {}).get("Connected")
+                       and interfaces[DEVICE]["Connected"].value]
+        return advertisements, len(connections)
+
+    async def _is_heard(self):
+        for path, interfaces in (await self._objects()).items():
+            device = interfaces.get(DEVICE, {})
+            # BlueZ knows the level of a device only while it hears it.
+            if path.startswith(f"{self._adapter}/") and "RSSI" in device and device["Alias"].value == self._name:
+                self._device = path
+                return True
+        return False
+
+    async def connect(self):
+        """Connects to the receiver that was heard. Does not pair by itself, but BlueZ does when a request needs it."""
         self.received = asyncio.Queue()
         await self._call(DEVICE, "Connect", "", [], self._device)
         self._connected = True
         while not await self._get(DEVICE, "ServicesResolved", self._device):
             await self._something_new()
-        if pair and not await self._get(DEVICE, "Paired", self._device):        # not earlier: BlueZ would never answer
-            await self._call(DEVICE, "Pair", "", [], self._device)
+            if not self._connected:
+                raise BluezError("the receiver has ended the connection")
         for path, interfaces in (await self._objects()).items():
             uuid = interfaces.get(GATT, {}).get("UUID")
             if path.startswith(self._device + "/") and uuid:
@@ -78,16 +119,29 @@ class BluezPhone:
                 elif uuid.value == ANSWER_UUID:
                     self._answers = path
         self.mtu = await self._get(GATT, "MTU", self._requests)
-        await self._call(GATT, "StartNotify", "", [], self._answers)
 
-    async def write(self, fragment):
-        await self._call(GATT, "WriteValue", "aya{sv}", [bytes(fragment), {"type": Variant("s", "command")}], self._requests)
+    async def paired(self):
+        return await self._get(DEVICE, "Paired", self._device)
 
-    async def disconnect(self):
-        await self._call(DEVICE, "Disconnect", "", [], self._device)
+    async def pair(self):
+        await self._call(DEVICE, "Pair", "", [], self._device)
 
-    async def forget(self):
-        await self._call("org.bluez.Adapter1", "RemoveDevice", "o", [self._device], self._adapter)
+    async def subscribe(self):
+        await self._ask(GATT, "StartNotify", "", [], self._answers)
+
+    async def write(self, fragment, kind="command"):
+        """kind: "command" expects no answer from the receiver's Bluetooth, "request" waits for it."""
+        await self._ask(GATT, "WriteValue", "aya{sv}", [bytes(fragment), {"type": Variant("s", kind)}], self._requests)
+
+    async def _ask(self, *call):
+        """BlueZ never answers when the connection ends in the meantime."""
+        answer = asyncio.ensure_future(self._call(*call))
+        while not answer.done():
+            if not self._connected:
+                answer.cancel()
+                raise BluezError("the connection has ended")
+            await asyncio.wait([answer], timeout=0.1)
+        return answer.result()
 
     # ------------------------------------------------------------ D-Bus
 
@@ -98,8 +152,10 @@ class BluezPhone:
             interface, changed = message.body[:2]
             if interface == GATT and message.path == self._answers and "Value" in changed:
                 self.received.put_nowait(bytes(changed["Value"].value))
-            elif interface == DEVICE and message.path == self._device and "Connected" in changed:
-                if self._connected and not changed["Connected"].value:
+            elif interface == DEVICE and message.path == self._device:
+                if "Paired" in changed and changed["Paired"].value:
+                    self.pairings += 1
+                if "Connected" in changed and self._connected and not changed["Connected"].value:
                     self._connected = False
                     self.received.put_nowait(None)
         self._news.set()
@@ -117,6 +173,9 @@ class BluezPhone:
     async def _get(self, interface, name, path):
         return (await self._call(PROPERTIES, "Get", "ss", [interface, name], path))[0].value
 
+    async def _set(self, interface, name, value, path):
+        await self._call(PROPERTIES, "Set", "ssv", [interface, name, value], path)
+
     async def _call(self, interface, member, signature, body, path, destination=BLUEZ):
         reply = await self._bus.call(Message(destination=destination, path=path, interface=interface, member=member,
                                              signature=signature, body=body))
@@ -126,11 +185,12 @@ class BluezPhone:
 
 
 class _Agent(ServiceInterface):
-    """The user who taps "pair"."""
+    """The user who is asked whether to pair."""
 
-    def __init__(self):
+    def __init__(self, agrees):
         super().__init__("org.bluez.Agent1")
-        self.confirmed = 0
+        self.agrees = agrees
+        self.asked = 0
 
     @dbus_method()
     def Release(self):
@@ -142,12 +202,17 @@ class _Agent(ServiceInterface):
 
     @dbus_method()
     def RequestAuthorization(self, device: "o"):
-        self.confirmed += 1
+        self._ask()
 
     @dbus_method()
     def RequestConfirmation(self, device: "o", passkey: "u"):
-        self.confirmed += 1
+        self._ask()
 
     @dbus_method()
     def AuthorizeService(self, device: "o", uuid: "s"):
         pass
+
+    def _ask(self):
+        self.asked += 1
+        if not self.agrees:
+            raise DBusError("org.bluez.Error.Rejected", "the user says no")

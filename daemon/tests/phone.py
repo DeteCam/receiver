@@ -1,7 +1,7 @@
 """The app's side of the contract, for the tests: asks, joins the fragments of the answers, confirms, comes back.
 
-`link` is a connection: `await link.write(fragment)`, `link.mtu`, and `link.received`, a queue of fragments that ends with
-None when the connection is over.
+`link` is a connection: `await link.write(fragment)`, `link.mtu`, and `link.received`, a queue of fragments that ends
+with None when the connection is over.
 """
 import asyncio
 import itertools
@@ -45,6 +45,12 @@ class Phone:
         if confirm:
             await self.link.write(ack(number))
         return answer
+
+    async def gone(self, timeout=20):
+        """Waits until the connection has ended. Alerts that still arrive are kept."""
+        while (fragment := await asyncio.wait_for(self.link.received.get(), timeout)) is not None:
+            if message := self._joiner.add(fragment):
+                self.alerts.append(json.loads(message[2]))
 
     async def send(self, number, payload):
         for fragment in split(number, payload, longest_fragment(self.link.mtu)):

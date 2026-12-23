@@ -53,7 +53,8 @@ def candidates(room, estimate, used, most=5):
     for candidate in on_tops(room, estimate) + on_walls(room, estimate):
         if any(distance(candidate.ring, ring) < SAME_PLACE for ring in used):
             continue
-        reach = next((level for level, (low, high) in enumerate(RANGES) if low <= candidate.distance <= high), len(RANGES))
+        reach = next((level for level, (low, high) in enumerate(RANGES) if low <= candidate.distance <= high),
+                     len(RANGES))
         hidden = not sees(candidate.ring, estimate, room.obstacles)
         beside = any(abs(turn(bearing(estimate, candidate.ring), other)) < APART_DEG for other in close)
         height = round(abs(candidate.ring[2] - estimate[2]), 3)
@@ -70,7 +71,7 @@ def on_tops(room, estimate):
         if not TOP_HEIGHTS[0] <= height <= TOP_HEIGHTS[1] or height + UNIT_HEIGHT > room.size[2] - HEADROOM:
             continue
         for x, y in _points_on(corners[:, :2]):
-            if not all(MOUNT_DEPTH <= at <= length - MOUNT_DEPTH for at, length in ((x, room.size[0]), (y, room.size[1]))):
+            if not all(MOUNT_DEPTH <= at <= length - MOUNT_DEPTH for at, length in zip((x, y), room.size)):
                 continue            # the head would touch the wall
             ring = (x, y, height + RING_HEIGHT)
             found.append(Candidate((x, y, height), ring, bearing(ring, estimate), "furniture", _across(ring, estimate)))

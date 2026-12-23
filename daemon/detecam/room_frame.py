@@ -1,7 +1,7 @@
 """The room's own axes, found from the planes that the phone has seen (docs U47).
 
-The phone's coordinates begin where its camera was switched on and are turned against the walls by any angle. The estimator
-knows only boxes: x runs away from the first wall, y along it, z up, and the corner of the floor is (0, 0, 0).
+The phone's coordinates begin where its camera was switched on and are turned against the walls by any angle. The
+estimator knows only boxes: x runs away from the first wall, y along it, z up, and the corner of the floor is (0, 0, 0).
 """
 from dataclasses import dataclass
 

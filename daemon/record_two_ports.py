@@ -91,7 +91,7 @@ def progress(records, passed_s):
 
 
 def levels_dbm(records):
-    """The usual level of each port. The card does not say which row of the CSI belongs to which."""
+    """The usual level of each port."""
     return [float(np.median([record.rssi_dbm[port] for record in records])) for port in (0, 1)]
 
 
@@ -105,28 +105,24 @@ def verdict(checks, records):
     usual = max(checks, key=lambda c: c.packets)
     if usual.seconds < SHORTEST_S:
         return "TOO SHORT", f"Packets came for {usual.seconds:.0f} seconds. It takes {SHORTEST_S:.0f} to judge."
-    if not steadier(usual).steady:
+    if usual.alike:
+        return "ALIKE", ("Both ports get the same level, and then the card does not show which is which. Move one "
+                         "antenna by a few centimetres, and repeat it.")
+    if not usual.steady:
         return "FAIL", "The phase difference moves. Repeat it, and let nothing move in the room."
     if sum(c.per_second for c in checks) < FEWEST_PER_S:
         return "TOO FEW", "The phase difference is steady, but too few packets came. Let the sender send more."
     return "PASS", "Both ports give CSI, and their phase difference stood still."
 
 
-def steadier(port_check):
-    """The rows come ordered by level or by port. The order that this card keeps gives the smaller spread (FR-5)."""
-    return min(port_check.row_0, port_check.stronger, key=lambda steadiness: steadiness.spread_deg)
-
-
 def describe(checks, records, lost):
     """The lines for the screen."""
     for c in sorted(checks, key=lambda c: -c.packets):
-        steadiness = steadier(c)
         yield f"{c.kind}: {c.packets} packets"
         yield f"  rate   {c.per_second:6.1f} per second   at least {FEWEST_PER_S:.0f}, all kinds together"
-        yield f"  spread {steadiness.spread_deg:6.1f} degrees      at most {LIMIT_DEG:.0f}"
-        yield f"  drift  {steadiness.drift_deg:6.1f} degrees      at most {LIMIT_DEG:.0f}"
-        yield (f"  rows   {c.row_gap_db:6.1f} dB apart     the second one is stronger in {c.row_1_stronger:.0%}, "
-               f"flipped in {steadiness.flipped:.0%}")
+        yield f"  spread {c.spread_deg:6.1f} degrees      at most {LIMIT_DEG:.0f}"
+        yield f"  drift  {c.drift_deg:6.1f} degrees      at most {LIMIT_DEG:.0f}"
+        yield f"  flips  {c.flips_per_s:6.2f} per second   by 180 degrees, which this program undoes"
     if records:
         yield "ports: {:.0f} dBm and {:.0f} dBm".format(*levels_dbm(records))
     direction, lead, rows = judge(records)
@@ -143,13 +139,12 @@ def add_to_table(file, note, channel, checks, records, lost, word):
         line["level_0_dbm"], line["level_1_dbm"] = levels_dbm(records)
     if checks:
         usual = max(checks, key=lambda c: c.packets)
-        steadiness = steadier(usual)
         line |= {"kind": usual.kind, "per_second": round(sum(c.per_second for c in checks), 1),
-                 "spread_deg": round(steadiness.spread_deg, 2), "drift_deg": round(steadiness.drift_deg, 2),
-                 "phase_deg": round(steadiness.phase_deg, 1), "row_gap_db": round(usual.row_gap_db, 1),
-                 "row_1_stronger": round(usual.row_1_stronger, 3), "flipped": round(steadiness.flipped, 3)}
+                 "spread_deg": round(usual.spread_deg, 2), "drift_deg": round(usual.drift_deg, 2),
+                 "phase_deg": round(usual.phase_deg, 1), "level_gap_db": round(usual.level_gap_db, 1),
+                 "sorted": round(usual.sorted, 3), "flips_per_s": round(usual.flips_per_s, 2)}
     columns = ["time", "note", "channel", "width", "result", "packets", "per_second", "spread_deg", "drift_deg",
-               "phase_deg", "level_0_dbm", "level_1_dbm", "row_gap_db", "row_1_stronger", "flipped", "lost", "kind"]
+               "phase_deg", "level_0_dbm", "level_1_dbm", "level_gap_db", "sorted", "flips_per_s", "lost", "kind"]
     file.parent.mkdir(parents=True, exist_ok=True)
     new = not file.exists()
     with open(file, "a", newline="", encoding="utf-8") as table:
@@ -168,7 +163,7 @@ def frames(records):
 def run_test(capture, address, channel, seconds=60.0, note="", keep=None, table=None, **times):
     """Records, judges, shows, and writes it down. Returns the word of the verdict."""
     records, lost = record(capture, address, channel, seconds, keep, **times)
-    checks = check(records, [address])[0] if records else []
+    checks = check(records, [address], channel.band)[0] if records else []
     word, meaning = verdict(checks, records)
     for text in describe(checks, records, lost):
         print(text)

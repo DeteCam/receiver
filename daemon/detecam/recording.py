@@ -17,7 +17,8 @@ UNKNOWN = -1                    # state of a packet that came too close to a cha
 class Recording:
     csi: np.ndarray             # complex64 [packet, row, stream, subcarrier]
     freq_hz: np.ndarray         # [subcarrier]
-    rssi: np.ndarray            # [packet, row], dBm
+    rssi: np.ndarray            # [packet, terminal of the card], dBm
+    gain: np.ndarray            # [packet, terminal of the card, (analogue, digital)], quarters of a dB
     t_host: np.ndarray          # [packet], when the program got it (Unix time)
     t_card: np.ndarray          # [packet], the card's clock in microseconds
     source: np.ndarray          # [packet], place in meta["targets"]; 1 only in a calibration with two transmitters

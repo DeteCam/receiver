@@ -12,11 +12,13 @@ import zlib
 import numpy as np
 
 from antenna_pattern_3d import make_pattern
+import measured_card
 from room_tables import flag
 from synthesize_csi import draw_cal, synth_risk
 
 C0 = 299792458.0
-CONDITIONS = ("design", "real2")          # cond_params: what the design assumes | the harder "realistic" condition
+# cond_params: what the design assumes | the harder "realistic" condition; _card: the same, with the AX210 as measured
+CONDITIONS = ("design", "real2", "design_card", "real2_card")
 EXAM_CONDITIONS = (*CONDITIONS, "real2_no_snr", "real2_no_cal", "real2_no_pose", "real2_no_sweep", "real2_no_agc",
                    "real2_no_order", "real2_no_mix", "real2_no_leak", "real2_ref_level", "real2_ref_level_port",
                    "real2_weighted_mean", "real2_no_pad", "real2_trim_weighted")     # score_exam_room_desks.variant_cond
@@ -136,6 +138,7 @@ class NearPat:
 
 
 DEFAULT_COND = dict(snr_db=16.5, anchor_alpha=0.67, cal_phase_deg=4.5, cal_amp_db=0.4, dyn_frac=0.0, n_sweep=10,
+                    card=None,         # changes of measured_card.CARD, or None: the cards of synthesize_csi.py
                     sig_xy=0.05, sig_z=0.025, sig_head=1.5, sig_dims=(0.15, 0.15, 0.075), synth_kw=None, bw_hz=20e6,
                     # pose and unit errors (rng_mode "v2" only)
                     sig_tilt=1.0,      # levelling error of the unit: pitch and roll, 1 sigma each (deg)
@@ -156,7 +159,10 @@ REAL2_KW = dict(order_model="rss", order_proc="naive", sw_pad_db=6.0,
 def cond_params(cond, band, exam=False):
     """Errors of one condition.  "design": the sizes the design assumes, nobody in the room.  "real2": SNR 4 dB lower,
     calibration residual 8 deg / 0.6 dB, spot error 8 / 4 cm, heading 3 deg, levelling 2 deg, nod 1 deg, 6 sweeps, 20 %
-    of the paths moving and the hardware risks of REAL2_KW.  Exam rooms: 35 % of the paths moving in both."""
+    of the paths moving and the hardware risks of REAL2_KW.  Exam rooms: 35 % of the paths moving in both.
+    "design_card", "real2_card": the same but for the card, which is the one of our recordings (measured_card.py).
+    There the sign flips now and then: as often as we saw it at 2.4 GHz, and for real2 as often as at 5 GHz."""
+    cond, measured = cond.removesuffix("_card"), cond.endswith("_card")
     alpha, g, snr = ANCHOR_H4[band]
     c = dict(DEFAULT_COND, anchor_alpha=alpha, snr_db=snr)
     c["dyn_frac"] = 0.35 if exam else 0.0
@@ -167,6 +173,11 @@ def cond_params(cond, band, exam=False):
         raise ValueError(f"unknown condition {cond!r} | possible: {', '.join(CONDITIONS)}")
     if flag("ENG_CAL_PER_UNIT"):
         c["cal_per_unit"] = True
+    if measured:
+        c["card"] = {} if cond == "design" else dict(flips_per_s=2.0, jitter_db=2.0)
+        if c["synth_kw"]:
+            other_card = ("order_model", "order_proc", "agc", "agg")
+            c["synth_kw"] = {k: v for k, v in c["synth_kw"].items() if k not in other_card}
     return c
 
 
@@ -268,7 +279,7 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
                          f"{', '.join(DEFAULT_COND)}, snr_boost_db, los_only, near; rng_mode: {', '.join(RNG_MODES)}")
     skw = dict(n_sweep=cond["n_sweep"], dyn_frac=cond["dyn_frac"], dyn_std_deg=dyn_std, cal_phase_deg=cond["cal_phase_deg"],
                cal_amp_db=cond["cal_amp_db"], snr_db=cond["snr_db"] + cond.get("snr_boost_db", 0.0), flip_mode="sign_anchor", anchor_alpha=cond["anchor_alpha"],
-               agg_mode="conj", include_ref=True, weight_by_ref_amp=True, **(cond["synth_kw"] or {}))
+               agg_mode="conj", include_ref=True, weight_by_ref_amp=True, card=cond["card"], **(cond["synth_kw"] or {}))
     a, tau, th, ph = sc.paths["a"], sc.paths["tau"], sc.paths["th"], sc.paths["ph"]
     if cond.get("los_only"):
         # diagnosis only (an oracle no receiver has): every path except the direct one is removed
@@ -281,7 +292,7 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
     per_unit = share and cond.get("cal_per_unit", False)
     unit_cal = None      # cal_per_unit: the receiver's residual, from a stream of its own (the other draws do not move)
     out, stats = [], []
-    cal = {}
+    cal, poses = {}, {}  # poses: the packets of each camera and spot, for the card that we measured
     mask = sc.pair_mask
     for li, look in enumerate(looks):
         key, yoff, disp = look_parts(look)
@@ -328,10 +339,32 @@ def synth_looks(sc, nec_db, looks, cond, rng_mode, pats_np):
                 X, st = synth_risk(prn, sc.cams[r], sc.nodes[i], pr, df, rng, cal_in=ci, **skw)
                 if share and (r, i) not in cal and "cal_out" in st:
                     cal[(r, i)] = st["cal_out"]
+                if "packets" in st:
+                    poses.setdefault((r, i), []).append(st)
+                    X = np.zeros((p.n_elem + 1, len(df)))       # filled in below, when all poses are there
                 if Xl is None:
                     Xl = np.zeros((nc, n) + X.shape, dtype=np.complex64)
                 Xl[r, i] = X
-                st_l[r, i] = (st["los_frac"], st["sign_acc"], st.get("row_wrong_kept", 0.0), st.get("row_dropped", 0.0))
+                if "sign_acc" in st:
+                    st_l[r, i] = (st["los_frac"], st["sign_acc"],
+                                  st.get("row_wrong_kept", 0.0), st.get("row_dropped", 0.0))
         out.append(Xl)
         stats.append(st_l)
+    for (r, i), seen in poses.items():
+        _through_the_card(sc, cond, r, i, seen, out, stats)
     return out, stats, df
+
+
+def _through_the_card(sc, cond, r, i, seen, out, stats):
+    """Fills in the CSI and the stats of camera r at spot i.  seen: what synth_risk said about each pose."""
+    key = ("card", sc.scene_id, sc.band, sc.seed)
+    value, strength, shares = measured_card.receive(
+        [st["packets"] for st in seen], {"2g4": "2.4", "5g": "5"}[sc.band], {**measured_card.CARD, **cond["card"]},
+        seen[0]["anchor"], measured_card.LEVEL_PAD_DB - 20 * np.log10(seen[0]["pads"]),
+        np.random.default_rng(crc(*key, r, int(sc.spot_ids[i]))), np.random.default_rng(crc(*key)))
+    for li, st in enumerate(seen):
+        if value is not None:
+            size = np.sqrt(np.mean(strength[li] ** 2))
+            X = np.vstack([value[li] * st["pads"], np.full((1, value.shape[2]), st["cal_out"]["c_ref"])])
+            out[li][r, i] = X * (strength[li] / size if size > 0 else 0.0)
+        stats[li][r, i] = (st["los_frac"], shares[li]["sign"], shares[li]["row_wrong"], shares[li]["unknown"])

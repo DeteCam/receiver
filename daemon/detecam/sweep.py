@@ -1,5 +1,8 @@
 """The order of a measurement: three poses of the head and, in each, the 17 states of the antenna switch.
 
+A pose ends as it begins, with all antennas off. Then only the anchor is left, which shows the sign of the card without
+doubt, and from both ends the sign can be followed through the antennas in between (spec FR-4).
+
 Knows the head only by the calls of HeadLink (firmware/host/head_link.py) and the packets only by their number.
 """
 import statistics
@@ -15,6 +18,7 @@ ENOUGH, ENOUGH_ALL_OFF = 5, 3   # packets in a state
 LONGEST_S = 1.0                 # in a state: twice as long as a camera with 10 packets per second needs
 MOST_OFF_DEG = 0.2              # from the middle of the pose
 POLL_S = 0.002
+ROUND = (*range(STATES), 0)     # the states of a pose, in this order
 
 
 def enough(state):
@@ -27,7 +31,7 @@ def expected_s(packets_per_s):
         if packets > packets_per_s * LONGEST_S:
             return 2 * (LONGEST_S + 2 * SETTLE_S)       # comes again at the end of the pose
         return packets / packets_per_s + 2 * SETTLE_S
-    return len(POSES_DEG) * sum(stay(enough(state)) for state in range(STATES))
+    return len(POSES_DEG) * sum(stay(enough(state)) for state in ROUND)
 
 
 @dataclass
@@ -70,7 +74,7 @@ class Sweep:
         """Returns False if a state was off the pose's angle twice."""
         self._check_time()
         self._head.nod(POSES_DEG[pose])
-        visits = [self._visit(pose, state) for state in range(STATES)]
+        visits = [self._visit(pose, state) for state in ROUND]
         self._end_round()
         middle = _middle(visits)
         again = [visit for visit in visits if not visit.enough or _is_off(visit, middle)]

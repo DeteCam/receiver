@@ -41,6 +41,40 @@ class ResponsesTest(unittest.TestCase):
         np.testing.assert_allclose(df, DF)
         np.testing.assert_allclose(got, x, atol=1e-5)
 
+    def test_the_reference_antenna_may_be_on_either_terminal(self):
+        x, calibration = answers(), table()
+        for reference in (0, 1):
+            got, _ = responses(recording(x, DF, calibration, reference=reference), calibration)
+            np.testing.assert_allclose(got, x, atol=1e-5)
+
+    def test_a_sign_of_its_own_for_every_packet_is_no_harm_while_the_anchor_is_stronger(self):
+        x, calibration = answers(), table()
+        got, _ = responses(recording(x, DF, calibration, flips_per_s=np.inf), calibration)
+        np.testing.assert_allclose(got, x, atol=1e-5)
+
+    def test_antennas_that_drown_the_anchor_get_their_sign_from_the_others(self):
+        """Up to 4.5 times as strong as the anchor and with nearly the same phase at all frequencies, some of them as
+        strong as the reference antenna itself."""
+        wrong = {0.55: [], np.inf: []}
+        for seed in range(6):
+            dice, strength, calibration = np.random.default_rng(seed), answers()[:, 16:], table(seed, gain=2.5)
+            x = 0.5 * dice.uniform(0.2, 1.0, (3, 17, 1)) * np.exp(2j * np.pi * dice.random((3, 17, 1))) * strength
+            x = x * 10 ** (dice.normal(0, 1.0, (3, 17, 16)) / 20)
+            x[:, 16:] = strength
+            for flips_per_s, share in wrong.items():
+                got, _ = responses(recording(x, DF, calibration, seed=seed, flips_per_s=flips_per_s), calibration)
+                self.assertTrue(np.any(got, axis=2).all(), "every packet can be sorted")
+                share.append(np.mean(np.abs(got - x).max(axis=2) > 1e-4))
+        self.assertLess(np.mean(wrong[0.55]), 0.1)
+        self.assertGreater(np.mean(wrong[np.inf]), 0.2)
+
+    def test_packets_that_cannot_be_sorted(self):
+        content = recording(answers(), DF, table())
+        content.gain[:] = content.gain[:, :1]                   # the same for both terminals: which one was stronger?
+        with self.assertRaises(MeasureError) as caught:
+            responses(content, table())
+        self.assertEqual(caught.exception.reason, "few_packets")
+
     def test_finds_the_anchor_without_a_table_but_not_its_sign(self):
         x, wired = answers(), Calibration(DESIGN.port, ANCHOR)
         got, _ = responses(recording(x, DF, wired), DESIGN)
@@ -74,6 +108,10 @@ class ResponsesTest(unittest.TestCase):
         content.state[(content.pose == 1) & np.isin(content.state, (3, 4))] = -1
         self.assertTrue(np.all(np.isfinite(responses(content, calibration)[0])))
         content.state[(content.pose == 1) & (content.state == 5)] = -1
+        got, _ = responses(content, calibration)
+        np.testing.assert_allclose(got[[0, 2]], x[[0, 2]], atol=1e-5)
+        self.assertFalse(got[1].any(), "one pose may be left out")
+        content.state[(content.pose == 2) & np.isin(content.state, (3, 4, 5))] = -1
         with self.assertRaises(MeasureError) as caught:
             responses(content, calibration)
         self.assertEqual(caught.exception.reason, "few_packets")

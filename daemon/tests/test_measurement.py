@@ -11,13 +11,13 @@ import numpy as np
 from fake_card import REPOSITORY, FakeCard, FakeHead, Scanner, TrueStates, VirtualClock
 
 sys.path.insert(0, str(REPOSITORY / "firmware/tests"))
+from detecam.calibration import DESIGN, Calibration  # noqa: E402
 from detecam.capture import Capture  # noqa: E402
 from detecam.hardware import HardwareInstruments  # noqa: E402
 from detecam.interfaces import Device, Job, MeasureError, Spot, Target  # noqa: E402
 from detecam.recording import POSES_DEG, UNKNOWN, Recording  # noqa: E402
-from flip_corrector import anchor_value, restore_signs, ring_antenna  # noqa: E402
+from detecam.responses import responses  # noqa: E402
 from head_link import HeadError, HeadLink  # noqa: E402
-from phase_difference import port_ratio  # noqa: E402
 from synthetic_capture import BENCH_SENDER, CAMERA  # noqa: E402
 from test_head_link import EmulatedPort, emulator_ready  # noqa: E402
 
@@ -92,15 +92,19 @@ class Measurement(unittest.TestCase):
     def test_the_phases_of_the_antennas_come_back(self):
         bench = Bench(self, rate=60.0, seed=5)
         _, recording = bench.record(job())
-        ratios = np.array([port_ratio(csi).value for csi in recording.csi])
+        wired = Calibration(DESIGN.port, np.conj(bench.card.receiver.anchor))       # the card writes the conjugate
+        x, _ = responses(recording, wired)
         for p, degrees in enumerate(POSES_DEG):
-            here = recording.pose == p
-            anchor = anchor_value(ratios[here & (recording.state == 0)], bench.card.receiver.anchor)
-            for antenna in range(1, 17):
-                right, _, _ = restore_signs(ratios[here & (recording.state == antenna)], anchor)
-                found = np.mean(ring_antenna(right, anchor))
-                off = np.degrees(np.angle(found / bench.card.ring[degrees, antenna]))
-                self.assertLess(abs(off), 8, f"antenna {antenna} at {degrees} degrees")
+            for port, element in enumerate(wired.element_of_port, 1):
+                found = np.mean(x[p, element] / x[p, 16]) * wired.port[element]
+                off = np.degrees(np.angle(found / np.conj(bench.card.ring[degrees, port])))
+                self.assertLess(abs(off), 8, f"port {port} at {degrees} degrees")
+
+    def test_each_pose_ends_with_all_antennas_off(self):
+        _, recording = Bench(self).record(job())
+        for pose in range(3):
+            states = recording.state[(recording.pose == pose) & (recording.state != UNKNOWN)]
+            self.assertEqual(states[np.append(True, np.diff(states) != 0)].tolist(), [*range(17), 0])
 
     def test_a_slow_sender_takes_the_time_that_the_plan_promises(self):
         bench = Bench(self, rate=10.0, seed=2)
@@ -109,7 +113,7 @@ class Measurement(unittest.TestCase):
         self.assertLess(bench.took_s, 40)
         self.assertLess(len(recording.short), 5)
         slow = Device(CAMERA, "2.4", 6, 10.0)
-        self.assertAlmostEqual(bench.instruments.expected_s([slow]), 36, delta=1)
+        self.assertAlmostEqual(bench.instruments.expected_s([slow]), 37, delta=1)
 
     def test_a_gap_in_the_signal_is_filled_at_the_end_of_the_pose(self):
         bench = Bench(self, silent=[(8.0, 10.5)])
@@ -182,7 +186,7 @@ class Measurement(unittest.TestCase):
         for source in (0, 1):
             middle_pose = recording.state[(recording.source == source) & (recording.pose == 1)]
             counts = np.bincount(middle_pose + 1, minlength=18)
-            self.assertGreaterEqual(counts[1], 3)
+            self.assertGreaterEqual(counts[1], 2 * 3)
             self.assertGreaterEqual(counts[2:].min(), 5)
 
     def test_measures_a_state_again_if_the_head_was_off(self):
@@ -195,8 +199,8 @@ class Measurement(unittest.TestCase):
         self.assertEqual(len(recording.short), 0)
 
     def test_measures_the_whole_pose_again_if_the_head_does_not_come_back(self):
-        # CH3 (change 5) and its second try, which change 20 ends, are both off.
-        bench = Bench(self, angle_error=lambda change: 0.5 if change in (5, 20) else 0.0)
+        # CH3 (change 5) and its second try, which change 21 ends, are both off.
+        bench = Bench(self, angle_error=lambda change: 0.5 if change in (5, 21) else 0.0)
         _, recording = bench.record(job())
         self.check_numbers(recording, bench.card)
         first_pose = recording.switch_log[recording.switch_log[:, 1] == 0]

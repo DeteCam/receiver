@@ -84,6 +84,8 @@ VARIANTS = {
 # get shorter because they cross the hole.
 # 90 deg for the whole plate would lengthen the small bridges of B5 and H4 to 6..7 mm, so only B2 has it.
 B2_BRIDGE = {"bridge_angle": "90"}
+# B6: its walls stand across the layers and carry what a hand puts on them, so they are printed solid (8 lines in 3.25 mm).
+B6_SOLID = {"wall_loops": "4", "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}
 
 # plate name: (description, set of settings, preview colour, [(STL name, centre x, centre y, turn in deg[, part settings])])
 PLATES = {
@@ -92,9 +94,9 @@ PLATES = {
     "02판_덮개판과탑": ("B2 덮개판 + 두 탑(감속기 · 축 힘을 받아 벽 4겹 · 채움 40%), B5 축받이 뚜껑, H4 오른쪽 허브, H5 왼쪽 속 빈 축, H6 축 고리, "
                   "H23 줄 감는 고리, T1 틈 게이지(조립 도구)",
                   "튼튼", NAVY,
-                  [("B2_deck_towers", 128.0, 172.0, 90, B2_BRIDGE), ("B5_tower_cap", 29.0, 56.0, 0), ("H4_hub_right", 76.0, 56.0, 0),
-                   ("H5_trunnion_left", 120.0, 56.0, 0), ("H23_drum", 164.5, 56.0, 0), ("H6_trunnion_clip", 203.0, 56.0, 0),
-                   ("T1_gap_gauge", 233.0, 56.0, 0)]),
+                  [("B2_deck_towers", 128.0, 172.0, 90, B2_BRIDGE), ("B5_tower_cap", 27.0, 56.0, 0), ("H4_hub_right", 76.5, 56.0, 0),
+                   ("H5_trunnion_left", 124.5, 56.0, 0), ("H23_drum", 170.5, 56.0, 0), ("H6_trunnion_clip", 209.0, 56.0, 0),
+                   ("T1_gap_gauge", 239.0, 56.0, 0)]),
     "03판_상자통": ("H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠", "기본", WHITE,
                [("H1_box_tray", 85.0, 140.0, 0), ("H3_sp16t_bridge", 200.0, 140.0, 0), ("H20_tmc_finger", 200.0, 45.0, 0)]),
     "04판_상자뚜껑": ("H2 상자 뚜껑, H8 레일 2개, H15 가운데 띠, H12 레일 받침", "기본", WHITE,
@@ -111,8 +113,9 @@ PLATES = {
     "09판_벽거치대": ("W1 벽 거치대(벽에 걸 때만, 세워서 244 mm)", "거치대", NAVY, [("W1_wall_bracket", 128.0, 140.0, 0)]),
     "10판_잠금고리": ("H17 위 잠금 고리, H18 아래 잠금 고리(날개 꼬리를 거는 돌기 16개, 벽 4겹 · 채움 40%)", "튼튼", WHITE,
                  [("H17_lock_ring_upper", 73.0, 90.0, 0), ("H18_lock_ring_lower", 183.0, 183.0, 0)]),
-    "11판_배터리틀_탑덮개": ("B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개", "기본", NAVY,
-                     [("B6_bank_sleeve", 128.0, 195.0, 90), ("B3_tower_cover", 95.0, 90.0, 90), ("B8_groove_cover", 212.0, 90.0, 0)]),
+    "11판_배터리틀_탑덮개": ("B6 보조배터리 틀(이 부품만 벽 4겹 · 채움 100%), B3 탑 덮개, B8 선 홈 덮개", "기본", NAVY,
+                     [("B6_bank_sleeve", 130.0, 195.0, 90, B6_SOLID), ("B3_tower_cover", 95.0, 90.0, 90),
+                      ("B8_groove_cover", 212.0, 90.0, 0)]),
     "12판_머리덮개": ("H21 머리 덮개(지붕을 판에 대고 뒤집어서, 키 150 mm, 얇은 벽은 Arachne), H22 처마 밑 판 2장", "덮개", WHITE,
                  [("H21_head_cover", 90.0, 140.0, 0), ("H22_cover_soffits_x2", 215.0, 140.0, 0)]),
 }

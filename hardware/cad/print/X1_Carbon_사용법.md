@@ -150,6 +150,18 @@ Print를 눌러도 6 ~ 7분은 부품이 나오지 않는다. 그동안 노즐 �
 3. 실을 스풀에 감고, **끝을 스풀 옆의 작은 구멍에 끼운다.** 이렇게 해야 엉키지 않는다.
 4. 남은 스풀은 습기 제거제와 함께 지퍼백에 넣는다. 실이 잘 부러지거나 부품 겉이 거칠어지면 건조기에서 55 °C로 8시간 말린다. 전자레인지와 주방 오븐은 쓰지 않는다.
 
+**노즐 끝을 닦을 때**
+
+눌어붙은 실이 노즐 끝에 남아 있으면 부품 겉이 지저분해진다. 걸기 전에 보고, 묻어 있으면 닦는다. 학교 프린터는 관리자에게 먼저 말한다.
+
+1. 압출기의 앞 덮개를 떼고, 노즐을 감싼 실리콘 덮개를 뺀다.
+2. 화면에서 노즐을 200 °C로 데운다.
+3. **내열 장갑을 끼고** 휴지나 천, 핀셋으로 노즐 겉을 닦는다. 맨손으로 만지지 않는다.
+4. 노즐 닦개에 붙은 실 찌꺼기를 떼어 낸다.
+5. 노즐이 식으면 두 덮개를 다시 끼운다.
+
+실이 가늘게 나오거나 끊겨 나오면 안쪽이 막힌 것이다. 노즐을 250 °C로 데우고 화면에서 손으로 실을 밀어낸다. 그대로면 관리자에게 맡긴다.
+
 ## 10. 잘 안 될 때
 
 | 증상 | 흔한 원인 | 할 일 |
@@ -173,7 +185,7 @@ Print를 눌러도 6 ~ 7분은 부품이 나오지 않는다. 그동안 노즐 �
 | `Possible spaghetti defects` | 실이 엉킨 것처럼 보임 | 안을 본다. 정말 엉켰으면 Stop, 멀쩡하면 닫는다 |
 
 - HMS에 뜨는 번호는 끝자리로 급한 정도를 안다. `0001`은 멈춤, `0002`는 일시 정지, `0003`은 알림이다.
-- 노즐 청소, 기름칠, 부품 교체는 관리자에게 맡긴다. 노즐이 오가는 검은 탄소 막대에는 기름을 바르지 않는다.
+- 기름칠과 부품 교체는 관리자에게 맡긴다. 노즐 끝을 닦는 법은 9절에 있다. 노즐이 오가는 검은 탄소 막대에는 기름을 바르지 않는다.
 - 부품의 맞춤이 빡빡하거나 헐거운 문제는 [3D 출력 안내](README.md) 6절에 있다.
 
 ## 11. 새 프린터거나 자리를 옮겼을 때
@@ -187,9 +199,9 @@ Print를 눌러도 6 ~ 7분은 부품이 나오지 않는다. 그동안 노즐 �
 
 찾지 못한 것은 셋이다. 뒤쪽 스풀 칸이 화면에 어떤 글자로 나오는지(그림에는 Ext로 적었다), 옵션의 처음 값, Stop을 누르면 노즐이 바로 식는지다.
 
-- Bambu 위키: [화면 조작](https://wiki.bambulab.com/en/x1/manual/screen-operation), [필라멘트별 온도와 문 열기](https://wiki.bambulab.com/en/x1/manual/compatibility-and-parameter-settings-of-filaments), [노즐 위쪽 막힘](https://wiki.bambulab.com/en/filament-acc/filament/heat-creep), [PEI 판 씻기](https://wiki.bambulab.com/en/filament-acc/acc/pei-plate-clean-guide), [바닥판 검사](https://wiki.bambulab.com/en/studio-handy/print-options)
+- Bambu 위키: [화면 조작](https://wiki.bambulab.com/en/x1/manual/screen-operation), [필라멘트별 온도와 문 열기](https://wiki.bambulab.com/en/x1/manual/compatibility-and-parameter-settings-of-filaments), [노즐 위쪽 막힘](https://wiki.bambulab.com/en/filament-acc/filament/heat-creep), [노즐 막힘 풀기](https://wiki.bambulab.com/en/x1/troubleshooting/nozzle-clog), [PEI 판 씻기](https://wiki.bambulab.com/en/filament-acc/acc/pei-plate-clean-guide), [바닥판 검사](https://wiki.bambulab.com/en/studio-handy/print-options)
 - Bambu 위키: [필라멘트 바꾸기](https://wiki.bambulab.com/en/x1/manual/replacing-filament), [AMS에 넣기](https://wiki.bambulab.com/en/x1/manual/ams-setup-and-filament-loading), [엉킴](https://wiki.bambulab.com/en/filament-acc/filament/tangle-stuck-filament), [말리기](https://wiki.bambulab.com/en/filament-acc/filament/dry-filament), [Micro SD 카드](https://wiki.bambulab.com/en/general/micro-sd-faq)
-- Bambu 위키: [첫 층이 안 붙을 때](https://wiki.bambulab.com/en/knowledge-sharing/first-layer-not-sticking), [첫 층 보고 원인 찾기](https://wiki.bambulab.com/en/knowledge-sharing/identify-and-fix-first-layer-issues-with-a-test-print), [HMS 번호](https://wiki.bambulab.com/x1/troubleshooting/intro-hms), [정비](https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance), [전원 스위치 자리](https://wiki.bambulab.com/en/x1/maintenance/replace-power-switch-assembly), [포장 풀기](https://wiki.bambulab.com/x1/manual/unboxing-x1-x1c)
+- Bambu 위키: [첫 층이 안 붙을 때](https://wiki.bambulab.com/en/knowledge-sharing/first-layer-not-sticking), [첫 층 보고 원인 찾기](https://wiki.bambulab.com/en/knowledge-sharing/identify-and-fix-first-layer-issues-with-a-test-print), [HMS 번호](https://wiki.bambulab.com/x1/troubleshooting/intro-hms), [정비와 노즐 닦기](https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance), [전원 스위치 자리](https://wiki.bambulab.com/en/x1/maintenance/replace-power-switch-assembly), [포장 풀기](https://wiki.bambulab.com/x1/manual/unboxing-x1-x1c)
 - 제조사 [빠른 시작 안내서(PDF)](https://cdn1.bambulab.com/documentation/Quick%20Start%20Guide%20for%20X1-Carbon%20Combo.pdf): 최고 온도, 레이저 등급, AMS에 넣을 수 있는 스풀
 - UNBC 메이커스페이스: [필라멘트 넣기](https://sparklab.unbc.ca/?p=688), [SD 카드로 뽑기](https://sparklab.unbc.ca/?p=705), [화면과 설정](https://sparklab.unbc.ca/?p=689), [바닥판과 35 °C](https://sparklab.unbc.ca/?p=701), [설치와 첫 보정](https://sparklab.unbc.ca/?p=687)
 - 사용자 포럼: [준비 시간과 소리](https://forum.bambulab.com/t/x1c-homing-tool-noise-during-preparing-to-print/256065), [노즐 경고](https://forum.bambulab.com/t/x1c-firmware-01-11-00-00-bug-nozzle-warning/211311), [바닥판 경고](https://forum.bambulab.com/t/the-current-build-plate-is-not-the-same-as-in-g-code/36736), [바닥판 맞추기](https://forum.bambulab.com/t/am-i-the-only-one-having-trouble-lining-up-the-build-plate-correctly/22015), [끝나는 소리](https://forum.bambulab.com/t/end-of-print-sound-not-working/100249)

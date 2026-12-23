@@ -182,7 +182,13 @@ GB_POCKET_X = 20.25                         # half-width of the gearbox pocket (
 MOTOR_CAV_Z = (GB_BOT + 0.3, GB_BOT + 0.3 + (MOTOR_CAV[1] - GB_POCKET_X))   # -154.525, -151.775
 # the roof over the gearbox is a 40.5 mm bridge that sags: 1.2 mm of room for it under a 2 mm roof
 GB_ROOF_GAP, GB_ROOF_T = 1.2, 2.0
-TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tower (B2) and of its cover (B3)
+TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tower (B2)
+# the four cover screws S7 stand in the walls beside the gearbox pocket, 2.4 mm from the side of the tower. The first cover was
+# as wide as the tower and had 0.5 to 0.7 mm of plastic beside its holes. The open end of the tower and the cover B3 now have a
+# rim that stands TOWER_R_RIM out all round: 3.5 mm beside the holes of the cover, 3.8 mm beside those of the tower
+TOWER_R_RIM = 3.0
+TOWER_R_RIM_Y = 129.0                       # the rim of the tower is full from here to TOWER_R_Y1 (the screws reach y 131.5)
+COVER_PTS = ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0))   # x, z of the cover screws
 # the drive must not rattle (the gearbox and the motor weigh 0.57 kg). The wall hole is the right bearing of the nod axis: 8.2 mm
 # round, 45 deg pointed top so that it prints without a bridge, 0.4 mm entry chamfer on the gearbox side. It carries the shaft,
 # so the drive does not hang in the hub. Two crush ribs on each side wall of the pocket hold the body without a gap (0.15 mm into
@@ -225,9 +231,12 @@ SPRING = (10.0, 1.2, 75.0, 0.60, 5.49)      # extension spring: OD, wire, length
                                             # (MISUMI AUS10-75). 70 mm of the same wire pulls the same, the cord gets 5 mm longer
 ANCHOR_Y = (-35.0, -40.0, -45.0)            # three holes for the far hook; the first is the normal one
 ANCHOR_TOP = CORD_Z - 0.72                  # the far hook lies flat on the anchor block (wire centre on the spring axis)
-PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.15   # M5 ball plungers through the hub, set from the back
-PLUNGER_L = 10.0                            # longest body that fits: the hub is 9.75 mm thick, so this body goes flush with its box
-                                            # side and stands 0.25 mm out of the hub face (a body of 8 mm goes flush with the hub face)
+HUB_R, TRUN_FLANGE_R = 22.5, 20.5           # flanges of the hub H4 (S1 at r 17) and of the trunnion H5 (screws at r 15): 3.8 mm of
+                                            # plastic beside every screw hole; with r 20 and 19 it was only 1.3 and 2.3 mm
+PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.25   # M5 ball plungers through the hub, set from the back. They cut
+                                            # their own thread: 4.5 mm, because 4.3 mm (a tap drill for metal) can split a 2 mm wall
+PLUNGER_L = 8.0                             # their body (MISUMI C-BPK5-20P): it goes flush with the hub face, only the ball stands out
+PLUNGER_L_MAX = 10.0                        # longest body that fits the 9.75 mm thick hub: flush with its box side, 0.25 mm out of the face
 V_HALF = 45.0                               # left bearing: two flats at +-45 deg from the bottom, tangent to r 9.0
 GAUGE_T = 0.8                               # gap gauge T1 between the hub face and the tower wall while S2 / S2b are tightened:
                                             # the balls of the hub plungers (1.0 mm proud) go 0.2 mm in with 8 mm bodies, 0.45 with 10
@@ -246,6 +255,11 @@ SPLIT_GAP = 0.4     # splitter grooves: two pillars per rail stand on the inner 
 SPLIT_PIL = (3.0, 1.05, 1.9)    # ... flat length of a tip along x (45 deg ends), y range from the board edge (the jaw ends at 1.0)
 BANK_LEAF = (12.0, 28.0, 0.8)    # bank frame B6: 4 leaves in its top: width, root to post centre, nominal press on the bank
 BANK_LEAF_X = 20.0               # ... x of the leaf centre lines (on the flat top of the bank, clear of its rounded edges)
+BANK_WALL = 3.25                 # ... walls of B6: 8 lines of the 0.4 mm nozzle, so they are solid (3.65 mm is all the room there is)
+BANK_FOOT = 4.0                  # ... 45 deg foot of the side walls under the top
+BANK_RIB = 3.4                   # ... ribs under the top (1.6 mm over the bank)
+BANK_MIDDLE = (-42.0, -6.0)      # ... y of the middle plate, between the ends of the leaves
+BANK_SLOPE = (10.0, 50.0)        # ... side walls at the door end: depth under the top, length of the slope down to the floor
 DECK_POCKET = 1.5                # pockets in the deck underside over the leaf ends (room for the leaves to bend up)
 SHELF_BUMP = 1.2    # SP16T shelf: pads this high on 4 spring tongues press up on the lid pillars (they end LID_PIN_GAP over the plate)
 BOARD_PAD = 0.2     # SP16T board: 1-layer pads on the 4 corner posts lift it to the snap edges of the clips
@@ -263,6 +277,10 @@ MARK_CARD = 28.0                            # card 28 x 28 mm, ArUco 4x4 marker 
 WALL_X = -175.0
 BOSS_PTS = ((-68.0, -70.0), (68.0, -70.0), (-68.0, 30.0), (68.0, 30.0), (-68.0, 121.0), (68.0, 121.0))   # near the long edges
 PEG_PTS = ((-50.0, 60.0), (50.0, 60.0))
+# lever suction cup with an M6 thread (bought part 39), measured in the seller photos to about 2 mm: radius of the cup, height
+# of the threaded post over the wall, pin of the lever from the axis of the post, how far the locked cam stands over the post
+CUP_R, CUP_POST_H, CUP_PIN, CUP_CAM = 32.5, 28.0, 20.8, 8.5
+LEVER_NOTCH = (30.0, 11.5)                  # notch for the upper lever: width, floor over the axis of the bolt
 
 # pegs of the wall bracket W1 and their holes in the tray B1
 PEG_R, PEG_TIP = 3.9, 4.1                   # wall-bracket pegs: radius, distance of the 45 deg tip from the axis (toward -x)

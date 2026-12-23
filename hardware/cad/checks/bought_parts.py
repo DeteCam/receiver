@@ -21,12 +21,14 @@ def head_rooms():
              ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
              ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
              ("USB-A (to the Pico)", (cx0 + 68.6, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
-             ("USB-A angled plug", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
+             # cable U1 (parts list 32), read on its photos (+-0.5 mm): this plug is 13.8 mm deep, 16.3 wide and 8 thick once it is in
+             ("USB-A right-angle plug of U1", (cx0 + 90.0, P.BX - P.WALL_T - 0.05, cy1 - 37.0, cy1 - 19.0, top, top + 16.0)),
              ("RJ45", (cx0 + 65.5, cx0 + 89.6, cy1 - 18.4, cy1 - 0.5, top, top + 13.5)),
              ("Pico H board (upside down)", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO, F + P.PICO_SO + 1.0)),
              ("Pico pins + dupont plugs", (38.0, 59.0, 5.0, 56.0, F + P.PICO_SO + 1.0, F + P.PICO_SO + 1.0 + 2.5 + 14.0)),
              ("Pico micro-USB socket (under the board, between the holes)", (44.75, 52.25, 3.7, 9.3, F + P.PICO_SO - 2.7, F + P.PICO_SO)),
-             ("Pico micro-USB plug (over-mould starts 1 mm in front of the socket)", (44.0, 53.0, -16.0, 2.7, F + 0.4, F + P.PICO_SO - 1.4 + 4.0)),
+             ("Pico micro-USB plug of U1 (on its photos 11.2 x 13.1 x 7.8 mm, 4.6 mm of it on the floor side of the socket)",
+              (42.9, 54.1, -10.4, 2.7, F + 0.01, F + P.PICO_SO - 1.4 + 3.2)),
              ("TMC2209 PCB in its seat", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, P.TMC_SEAT[2] + 0.4, P.TMC_SEAT[3] - 0.4, F + 10.0, F + 11.6)),
              # no heat sink. Under the upside-down board: the trimmer at the EN/VM end (seller photo: next to the
              # short edge, toward the motor row; the box is drawn larger than the photo shows) and the soldered pin tails

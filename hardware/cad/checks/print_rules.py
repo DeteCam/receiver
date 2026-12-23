@@ -1,5 +1,5 @@
-"""What the printer needs: fit gaps on the 0.2 mm layers (C), print fixes of the base that change a fit (A), closed STL
-files (E)."""
+"""What the printer needs: fit gaps on the 0.2 mm layers and plastic beside the loaded screws (C), print fixes of the
+base that change a fit (A), closed STL files (E)."""
 import math
 import os
 
@@ -7,6 +7,8 @@ import trimesh
 
 import printed_parts as P
 from checks.common import CAD, bbox, ok
+
+SCREW_EDGE = 3.0            # plastic beside a loaded M3 screw hole, mm
 
 
 def _layers_inside(z0, z1, h=0.2):
@@ -46,6 +48,33 @@ def layer_checks(W):
     ok(n * 0.2 >= clip_t + 0.2 - 1e-6, "clip groove of the trunnion as printed against the clip H6",
        f"groove y {P.CLIP_GROOVE[0]}..{P.CLIP_GROOVE[1]} = print z {g0:.2f}..{g1:.2f} = {n} layers = {n * 0.2:.1f} mm, clip {clip_t:.1f} mm "
        f"({(n * 0.2 - clip_t) / 2.0:.2f} mm each side)")
+
+
+def screw_edge_checks(W):
+    """A screw hole too near an edge leaves a thin wall, and the pull of the screw splits it along the print layers. The
+    steel M3 screws that carry the head or the tower cover need SCREW_EDGE mm of plastic all round. In the tower walls
+    of B2 only the side away from the gearbox is checked: its pocket comes to 0.95 mm from the holes on the other side."""
+    def flange(r, angles):
+        return [(r * math.cos(math.radians(a)), P.ZP + r * math.sin(math.radians(a))) for a in angles]
+
+    # part, radius of the hole, y range without countersinks, centres (x, z), outer side only
+    rows = (("H4_hub_right", 1.7, P.BY, P.BY + 4.0, flange(17.0, (45, 135, 225, 315)), False),
+            ("H5_trunnion_left", 1.7, -P.BY - 1.4, -P.BY, flange(15.0, (90, 210, 330)), False),
+            ("B3_tower_cover", 1.7, P.TOWER_R_Y1, P.COVER_Y1, P.COVER_PTS, False),
+            ("B2_deck_towers", 1.4, P.TOWER_R_RIM_Y, P.TOWER_R_Y1, P.COVER_PTS, True))
+    thin = []
+    for name, r, y0, y1, holes, outer in rows:
+        for x, z in holes:
+            a, b = (x, y0 + 0.05, z), (x, y1 - 0.05, z)
+            ring = P.D(P.C(r + SCREW_EDGE, a, b), P.C(r + 0.02, a, b))
+            if outer:
+                near, far = x + math.copysign(r, x), math.copysign(40.0, x)
+                ring = ring.intersect(P.B(min(near, far), max(near, far), y0, y1, z - 10.0, z + 10.0))
+            full = W[name].intersect(ring).Volume() / ring.Volume()
+            if full < 0.999:
+                thin.append(f"{name} ({x:.1f}, {z:.1f}) only {full * 100:.1f} % full")
+    ok(not thin, f"at least {SCREW_EDGE:.0f} mm of plastic beside the loaded M3 screws",
+       "; ".join(thin) if thin else ", ".join(f"{n[:2]} {len(h)}" for n, _, _, _, h, _ in rows) + " holes")
 
 
 def base_fix_checks(W):

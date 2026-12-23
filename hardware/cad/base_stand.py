@@ -5,14 +5,15 @@ import math
 import cadquery as cq
 
 from dimensions import (
-    ANCHOR_TOP, ANCHOR_Y, B8_PLUG, B8_TONGUE_X, B8_TOP_PLATE, B8_TOP_PLUG, B8_TOP_TONGUE, BANK, BANK_LEAF, BANK_LEAF_X,
-    BANK_Y0, BAY_X, BAY_Y1, BELL_X, BELL_Z, BOSS_PTS, CORD_Z, COVER_Y1, DECK_POCKET, DECK_Z0, DECK_Z1, DOOR_BUMP, DOOR_GAP,
-    FEET, FLARE_R, FOOT_HOLE, FOOT_SEAT_D, FOOT_SEAT_R, GB_BOT, GB_HUB, GB_HUB_SEAT, GB_PLANE, GB_POCKET_X, GB_RIB_FLAT,
-    GB_RIB_H, GB_RIB_Y, GB_RIB_Z, GB_ROOF_GAP, GB_TOP, GRIP_C, GROOVE_Y1, MARK_CARD, MARK_Y, MARK_Z, MOTOR_CAV, MOTOR_CAV_Z,
-    PD_ROOM, PD_TIE_Y, PEG_H, PEG_PTS, PEG_RIB_T, PEG_SLOT_C, PEG_TIP, PLAN_R, PLUG_X, PLUG_Y0, PLUG_Z, PLUNGER_HOLE,
-    PL_FLOOR, PL_WALL, PL_X, PL_Y0, PL_Y1, PL_Z0, PUL1, PUL1_BOSS, PUL1_CHEEK_Y1, PUL2, PUL2_POST_R, PUL_B, PUL_D, PUL_Y,
-    SHAFT_BRG_CH, SHAFT_BRG_R, SPRING_X, SW_CUT_Y, SW_CUT_Z, SW_Y, SW_Z, TIE_COIL, TIE_D, TIE_P4, TIE_W, TOWER_GROOVE_X,
-    TOWER_L_Y0, TOWER_L_Y1, TOWER_R_TOP, TOWER_R_Y0, TOWER_R_Y1, V_HALF, WAGO_E, WIRE_DROP_X, WIRE_RUN_X1, WIRE_RUN_Z, ZP)
+    ANCHOR_TOP, ANCHOR_Y, B8_PLUG, B8_TONGUE_X, B8_TOP_PLATE, B8_TOP_PLUG, B8_TOP_TONGUE, BANK, BANK_FOOT, BANK_LEAF,
+    BANK_LEAF_X, BANK_MIDDLE, BANK_RIB, BANK_SLOPE, BANK_WALL, BANK_Y0, BAY_X, BAY_Y1, BELL_X, BELL_Z, BOSS_PTS, CORD_Z,
+    COVER_PTS, COVER_Y1, DECK_POCKET, DECK_Z0, DECK_Z1, DOOR_BUMP, DOOR_GAP, FEET, FLARE_R, FOOT_HOLE, FOOT_SEAT_D, FOOT_SEAT_R,
+    GB_BOT, GB_HUB, GB_HUB_SEAT, GB_PLANE, GB_POCKET_X, GB_RIB_FLAT, GB_RIB_H, GB_RIB_Y, GB_RIB_Z, GB_ROOF_GAP, GB_TOP,
+    GRIP_C, GROOVE_Y1, MARK_CARD, MARK_Y, MARK_Z, MOTOR_CAV, MOTOR_CAV_Z, PD_ROOM, PD_TIE_Y, PEG_H, PEG_PTS, PEG_RIB_T,
+    PEG_SLOT_C, PEG_TIP, PLAN_R, PLUG_X, PLUG_Y0, PLUG_Z, PLUNGER_HOLE, PL_FLOOR, PL_WALL, PL_X, PL_Y0, PL_Y1, PL_Z0,
+    PUL1, PUL1_BOSS, PUL1_CHEEK_Y1, PUL2, PUL2_POST_R, PUL_B, PUL_D, PUL_Y, SHAFT_BRG_CH, SHAFT_BRG_R, SPRING_X,
+    SW_CUT_Y, SW_CUT_Z, SW_Y, SW_Z, TIE_COIL, TIE_D, TIE_P4, TIE_W, TOWER_GROOVE_X, TOWER_L_Y0, TOWER_L_Y1, TOWER_R_RIM,
+    TOWER_R_RIM_Y, TOWER_R_TOP, TOWER_R_Y0, TOWER_R_Y1, V_HALF, WAGO_E, WIRE_DROP_X, WIRE_RUN_X1, WIRE_RUN_Z, ZP)
 from solids import B, C, D, K, U, XY, XZ, YZ, hexnut, text
 
 
@@ -194,44 +195,62 @@ def bank_sleeve(press=True):
     is pressed onto the bay floor and the frame is pressed up against the deck by the same force (it hangs 0.2 mm over the floor).
     The leaves bend up into shallow pockets of the deck B2 (DECK_POCKET). The side walls keep 0.8 mm to the bank (it is held there
     by the friction of the press). The posts have 45 deg ends along y, so the bank still slides in and out by the door.
+    The walls stand across the print layers, where matte PLA is weakest, and a first frame with 1.6 mm walls broke there in the
+    hand. So the walls fill the gap to the bay wall (BANK_WALL), have a 45 deg foot (BANK_FOOT), are low at the door end, where no
+    end wall holds them (BANK_SLOPE), and the bars between them are as deep as the room over the bank allows (BANK_RIB).
     press=False: the posts just touch the bank top (clearance checks)."""
     zf = PL_Z0 + PL_FLOOR
     zt = DECK_Z0                                         # top of the frame = deck underside
     w, l, h = BANK
     g = 0.8
     xb, xw = w / 2.0 + g, BAY_X - 0.3                    # bank side + gap, bay wall - gap
+    xo = xb + BANK_WALL                                  # outer face of the walls (pads reach out to xw)
     y0, yb = BANK_Y0 - g, BANK_Y0 + l + g                # bank port end, far end
+    y1 = yb + BANK_WALL                                  # back of the end wall
     yend = BAY_Y1 - 0.3
-    ft = 2.0                                             # thickness of the top
     lw, la, dtop = BANK_LEAF
+    zp = zt - 2.0                                        # underside of the 2 mm top
     zb = zf + 0.2                                        # foot of the walls
     xr = 27.6                                            # inner edge of the long bands of the top (over the bank's edge)
-    parts_ = [B(xr, xw, y0, yb + 2.0, zt - ft, zt), B(-xw, -xr, y0, yb + 2.0, zt - ft, zt),    # long bands
-              B(-xw, xw, y0, BANK_Y0 + 3.6, zt - ft, zt),                                    # door-end bar (leaf roots)
-              B(-xw, xw, BANK_Y0 + l - 1.4, yb + 2.0, zt - ft, zt),                          # far-end bar (leaf roots)
-              B(-xw, xw, -34.0, -30.0, zt - ft, zt)]                                         # middle bar
+    y_door, y_far = BANK_Y0 + 3.6, BANK_Y0 + l - 1.4     # leaf roots
+    m0, m1 = BANK_MIDDLE
+    low, run = BANK_SLOPE
+    e = 0.01
+    parts_ = [B(-xw, xw, y0, y_door, zp, zt),                                    # door-end bar (leaf roots)
+              B(-xw, xw, y_far, y1, zp, zt),                                     # far-end bar (leaf roots)
+              B(-xw, xw, m0, m1, zp, zt),                                        # middle plate
+              B(-xw, xw, yb, y1, zb, zt),                                        # end wall (stops the bank)
+              B(-24.0, 24.0, yend - BANK_WALL, yend, zp - 1.5, zt)]              # end bar on the bay end wall
+    for (ya, yz) in ((y0, y_door), (m0, m0 + BANK_WALL), (m1 - BANK_WALL, m1)):  # ribs; 45 deg on the door side for the bank
+        zr = zp - BANK_RIB
+        parts_.append(YZ([(ya, zp + e), (yz, zp + e), (yz, zr), (ya + 1.5, zr), (ya, zr + 1.5)], -xb - e, xb + e))
     for sx in (-1, 1):
-        parts_.append(B(xb if sx > 0 else -xb - 1.6, xb + 1.6 if sx > 0 else -xb, y0, yb + 2.0, zb, zt))   # side walls
-        for yy in (y0 + 1.0, -32.0, yb - 2.0):                                   # ribs out to the bay wall
-            parts_.append(B(xb + 1.59 if sx > 0 else -xw, xw if sx > 0 else -xb - 1.59, yy - 1.0, yy + 1.0, zb, zt))
-        parts_.append(B(16.0 if sx > 0 else -24.0, 24.0 if sx > 0 else -16.0, yb + 1.9, yend, zt - ft, zt))   # top legs
-    parts_.append(B(-xw, xw, yb, yb + 2.0, zb, zt))                              # stop bar at the far end of the bank
-    parts_.append(B(-24.0, 24.0, yend - 2.0, yend, zt - ft, zt))                 # end bar on the bay end wall (top only)
+        def x(a, b):
+            return sorted((sx * a, sx * b))
+        parts_.append(B(*x(xr, xw), y0, y1, zp, zt))                             # long bands
+        parts_.append(YZ([(y0, zt), (y1, zt), (y1, zb), (y0 + run, zb), (y0, zp - low)], *x(xb, xo)))    # side walls
+        parts_.append(XZ([(sx * (xb + e), zp + e), (sx * (xb - BANK_FOOT), zp + e), (sx * (xb + e), zp - BANK_FOOT)],
+                         y0, yb + e))                                            # 45 deg foot of the wall
+        for (yy, z) in ((y0, zp - low), (y0 + run, zb), (y1 - 6.0, zb)):         # pads out to the bay wall
+            parts_.append(B(*x(xo - e, xw), yy, yy + 6.0, z, zt))
+        parts_.append(B(*x(16.0, 24.0), y1 - 0.1, yend, zp, zt))                 # top legs to the bay end wall
+        parts_.append(YZ([(y1 - 0.05, zp + e), (yend, zp + e), (yend, zp - 1.5), (y1 - 0.05, zp - 24.0)],
+                         sx * BANK_LEAF_X - BANK_WALL / 2.0, sx * BANK_LEAF_X + BANK_WALL / 2.0))        # web under each leg
     s = U(*parts_)
     # the four leaves: 2 mm strips in the top, root on an end bar, post near the free end
     for (xc, yr, yp, sgn) in bank_leaves():
         ye = yp + sgn * 3.0                                                      # free end (the post ends there)
         ya_, yz_ = min(yr, ye), max(yr, ye)
-        s = U(s, B(xc - lw / 2.0, xc + lw / 2.0, ya_, yz_, zt - ft, zt))
-        zp = zf + h - (dtop if press else 0.0)                                   # bottom of the post
-        post = YZ([(yp - 3.0, zt - ft + 0.01), (yp + 3.0, zt - ft + 0.01), (yp + 3.0, zp + 2.0), (yp + 1.0, zp),
-                   (yp - 1.0, zp), (yp - 3.0, zp + 2.0)], xc - 3.0, xc + 3.0)     # 45 deg ends along y
+        s = U(s, B(xc - lw / 2.0, xc + lw / 2.0, ya_, yz_, zp, zt))
+        q = zf + h - (dtop if press else 0.0)                                    # bottom of the post
+        post = YZ([(yp - 3.0, zp + e), (yp + 3.0, zp + e), (yp + 3.0, q + 2.0), (yp + 1.0, q),
+                   (yp - 1.0, q), (yp - 3.0, q + 2.0)], xc - 3.0, xc + 3.0)      # 45 deg ends along y
         s = U(s, post)
         # slots round the leaf (0.8 mm), so that it hangs from its root only
         for (x0_, x1_) in ((xc - lw / 2.0 - 0.8, xc - lw / 2.0), (xc + lw / 2.0, xc + lw / 2.0 + 0.8)):
-            s = D(s, B(x0_, x1_, min(yr + sgn * 0.01, ye + sgn * 0.8), max(yr + sgn * 0.01, ye + sgn * 0.8), zt - ft - 1.0, zt + 1.0))
+            s = D(s, B(x0_, x1_, min(yr + sgn * e, ye + sgn * 0.8), max(yr + sgn * e, ye + sgn * 0.8), zp - 1.0, zt + 1.0))
         s = D(s, B(xc - lw / 2.0 - 0.8, xc + lw / 2.0 + 0.8, min(ye, ye + sgn * 0.8), max(ye, ye + sgn * 0.8),
-                   zt - ft - 1.0, zt + 1.0))
+                   zp - 1.0, zt + 1.0))
     return s
 
 
@@ -266,14 +285,31 @@ def _left_fairing_pts():
     return pts
 
 
-def _bell_pts(z_foot):
+def _bell_pts(z_foot, wall=25.0):
     """Foot of the right tower and of its cover (x-z outline, both sides): a skirt at |x| = BELL_X from z_foot up to
-    BELL_Z[0], then an S-curve (vertical at both ends) in to the tower wall (|x| = 25) at BELL_Z[1]."""
+    BELL_Z[0], then an S-curve (vertical at both ends) in to the tower wall (|x| = wall) at BELL_Z[1]."""
     side = [(BELL_X, z_foot)]
     for i in range(0, 25):
         t = i / 24.0
-        side.append((25.0 + (BELL_X - 25.0) * (1.0 + math.cos(math.pi * t)) / 2.0, BELL_Z[0] + (BELL_Z[1] - BELL_Z[0]) * t))
+        side.append((wall + (BELL_X - wall) * (1.0 + math.cos(math.pi * t)) / 2.0, BELL_Z[0] + (BELL_Z[1] - BELL_Z[0]) * t))
     return side + [(-x, z) for (x, z) in reversed(side)]
+
+
+def _tower_outline(y, out, z_foot):
+    """Outline of the right tower at y: the bell, the sides and the round top (R9), all `out` mm wider than the plain tower."""
+    w, zt, rr = 25.0 + out, TOWER_R_TOP + out, 9.0 + out
+    bell = _bell_pts(z_foot, w)
+    half = len(bell) // 2
+    k = rr * (1.0 - math.sqrt(0.5))                      # middle of a round corner, in from its two sides
+    return (cq.Workplane("XZ", origin=(0, y, 0)).polyline(bell[:half]).lineTo(w, zt - rr)
+            .threePointArc((w - k, zt - k), (w - rr, zt)).lineTo(-w + rr, zt)
+            .threePointArc((-w + k, zt - k), (-w, zt - rr)).lineTo(*bell[half]).polyline(bell[half:], includeCurrent=False)
+            .close().val())
+
+
+def _tower_slice(y0, out0, y1, out1, z_foot):
+    """The right tower from y0 (standing out0 mm over its plain sides) to y1 (out1 mm)."""
+    return cq.Solid.makeLoft([_tower_outline(y0, out0, z_foot), _tower_outline(y1, out1, z_foot)], True)
 
 
 def deck_towers():
@@ -282,13 +318,13 @@ def deck_towers():
     right tower is a bell that holds the pockets of the motor plug."""
     deck = B(-PL_X, PL_X, PL_Y0, PL_Y1, DECK_Z0, DECK_Z1, rz=PLAN_R, rtop=2.0)
     # right tower: gearbox pocket open to +y (closed by B3), motor cavity below, wall with the shaft hole
-    zt, rr = TOWER_R_TOP, 9.0                          # top of the tower, radius of its rounded top edges
-    tr = U(B(-25.0, 25.0, TOWER_R_Y0, TOWER_R_Y1, DECK_Z1 - 0.1, zt - rr),
-           B(-25.0 + rr, 25.0 - rr, TOWER_R_Y0, TOWER_R_Y1, zt - rr - 0.01, zt),
-           C(rr, (-25.0 + rr, TOWER_R_Y0, zt - rr), (-25.0 + rr, TOWER_R_Y1, zt - rr)),
-           C(rr, (25.0 - rr, TOWER_R_Y0, zt - rr), (25.0 - rr, TOWER_R_Y1, zt - rr)),
-           B(-25.0, 25.0, 82.0, TOWER_R_Y0 + 1.0, DECK_Z1 - 0.1, GB_BOT - 0.3),        # lower part to the head side
-           XZ(_bell_pts(DECK_Z1 - 0.1), 82.0, TOWER_R_Y1))
+    # A rim round its open end puts plastic beside the cover screws; it comes out of the tower at 45 deg
+    zf, yr = DECK_Z1 - 0.1, TOWER_R_RIM_Y - TOWER_R_RIM
+    tr = U(_tower_slice(TOWER_R_Y0, 0.0, yr, 0.0, zf),
+           _tower_slice(yr, 0.0, TOWER_R_RIM_Y, TOWER_R_RIM, zf),
+           _tower_slice(TOWER_R_RIM_Y, TOWER_R_RIM, TOWER_R_Y1, TOWER_R_RIM, zf),
+           B(-25.0, 25.0, 82.0, TOWER_R_Y0 + 1.0, zf, GB_BOT - 0.3),                   # lower part to the head side
+           XZ(_bell_pts(zf), 82.0, TOWER_R_Y0 + 1.0))
     # left tower: block up to the pivot (the cap B5 closes the bearing), smooth front fairing with the wire tunnel,
     # back flare
     arm = B(-22.0, 22.0, TOWER_L_Y0, TOWER_L_Y1, DECK_Z1 - 0.1, ZP)
@@ -334,9 +370,8 @@ def deck_towers():
     for sx in (-1, 1):
         cut.append(XZ([(sx * 22.9, DECK_Z0 - 1), (sx * PLUG_X, DECK_Z0 - 1), (sx * PLUG_X, PLUG_Z), (sx * 22.9, PLUG_Z + PLUG_X - 22.9)],
                       PLUG_Y0, TOWER_R_Y1 + 1))
-    # cover screws into the tower walls (nuts from the inside of the pocket walls)
-    for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):   # M3 self-tapping
-        cut.append(C(1.4, (x, TOWER_R_Y1 - 10.0, z), (x, TOWER_R_Y1 + 0.1, z)))
+    for (x, z) in COVER_PTS:                            # cover screws S7: M3 x 12, they cut their own thread in the tower walls
+        cut.append(C(1.4, (x, TOWER_R_Y1 - 11.0, z), (x, TOWER_R_Y1 + 0.1, z)))
     # the bias cord drops through the cavity 1.24 mm from its -x wall; 1 mm more room there
     cut.append(B(-24.0, MOTOR_CAV[0] + 0.01, MOTOR_CAV[2], TOWER_R_Y0 + 0.1, DECK_Z0 - 1, GB_BOT - 0.2))
     # left tower: lower half of the bearing, cap screws (nuts slid in from the front), wire channel into the front strip.
@@ -347,7 +382,7 @@ def deck_towers():
                (-30.0, ZP - tv + 30.0 * math.tan(math.radians(V_HALF)))], TOWER_L_Y0 - 1, TOWER_L_Y1 + 1)
     cut.append(C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)).intersect(vreg))
     for x in (-16.0, 16.0):                             # nut slots 3.2 mm past the axis (a nut is 3.18 mm from centre to corner)
-        cut.append(C(1.7, (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP - 14.0), (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP + 0.1)))
+        cut.append(C(1.7, (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP - 16.0), (x, (TOWER_L_Y0 + TOWER_L_Y1) / 2, ZP + 0.1)))
         cut.append(B(x - 2.85, x + 2.85, (TOWER_L_Y0 + TOWER_L_Y1) / 2 - 3.2, TOWER_L_Y1 + 0.1, ZP - 9.5, ZP - 6.8))
     # the wire groove is open on the outer face (y = -91): wires and the motor plug are laid in, not threaded; the
     # press-fit cover B8 closes it afterwards
@@ -424,25 +459,23 @@ def tower_cap():
     for x in (-16.0, 16.0):
         yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
         cut.append(C(1.7, (x, yc, ZP - 0.1), (x, yc, ZP + 22.0)))
-        cut.append(C(3.4, (x, yc, ZP + 6.0), (x, yc, ZP + 22.0)))                  # screw head counterbore (6.8 mm, pan heads up to 6 mm)
+        cut.append(C(3.2, (x, yc, ZP + 6.0), (x, yc, ZP + 22.0)))                  # counterbore 6.4 mm for the pan heads (5.5 ... 6 mm):
+                                                                                   # leaves two full lines of plastic on each side
     return D(s, *cut)
 
 
 def tower_cover():
     """B3: cover on the open side of the right tower and the motor opening of the tray.
-    Same outline as the tower (round top R9). The foot follows the bell of the tower; two tongues fill the gaps of the deck beside
-    the tray opening, where the motor plug slides in (they stand 0.15 mm over the end wall of the tray)."""
-    zt, rr = TOWER_R_TOP, 9.0
+    Same outline as the open end of the tower: with the rim, so that 3.5 mm of plastic stand beside every screw hole. The foot
+    follows the bell of the tower; two tongues fill the gaps of the deck beside the tray opening, where the motor plug slides in
+    (they stand 0.15 mm over the end wall of the tray)."""
     y0, y1 = TOWER_R_Y1, COVER_Y1
     zb = PL_Z0 + PL_FLOOR + 0.2
-    s = U(B(-25.0, 25.0, y0, y1, zb, zt - rr),
-          B(-25.0 + rr, 25.0 - rr, y0, y1, zt - rr - 0.01, zt),
-          C(rr, (-25.0 + rr, y0, zt - rr), (-25.0 + rr, y1, zt - rr)),
-          C(rr, (25.0 - rr, y0, zt - rr), (25.0 - rr, y1, zt - rr)),
-          XZ(_bell_pts(DECK_Z1 + 0.15), y0, y1),                                 # stands on the deck
+    s = U(_tower_slice(y0, TOWER_R_RIM, y1, TOWER_R_RIM, DECK_Z1 + 0.15),        # stands on the deck
+          B(-25.0, 25.0, y0, y1, zb, BELL_Z[0]),                                 # closes the end wall of the tray
           B(-PLUG_X + 0.2, PLUG_X - 0.2, y0, y1, DECK_Z0 + 0.15, DECK_Z1 + 0.2))
     cut = []
-    for (x, z) in ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0)):
+    for (x, z) in COVER_PTS:
         cut.append(C(1.7, (x, TOWER_R_Y1 - 0.1, z), (x, COVER_Y1 + 0.1, z)))
     # vents as two rings of arcs round the nod axis (the motif of the box front and the cover roof)
     for (r0, r1) in ((13.8, 16.2), (6.8, 9.2)):

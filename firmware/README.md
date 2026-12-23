@@ -63,7 +63,7 @@ ok t=312866 seq=1 sw=5 pads=0x0b4 before=0 n=62 deg=3.228 lo=2.93 hi=3.58
 - `! fault`는 4절의 규칙으로 모터를 끊었다는 뜻입니다. 뒤에 이유가 붙습니다: `limit`(45°), `track`(6° 차이), `sensor`.
 - `! host lost`와 `! switch`는 호스트가 조용해서 안테나를 스스로 껐다는 뜻입니다.
 
-`head_link.py`는 `t`를 CM4의 시각으로 바꿔 줍니다. 전환 앞뒤 패킷 버리기는 [`csi_capture/tools/antenna_tagger.py`](../csi_capture/tools/antenna_tagger.py)에 있습니다. 패킷 5개 세기와 각도가 벗어난 상태 다시 재기는 데몬(`daemon/`)이 맡을 일이고 아직 만들지 않았습니다.
+`head_link.py`는 `t`를 CM4의 시각으로 바꿔 줍니다. 전환 앞뒤 패킷 버리기는 [`csi_capture/tools/antenna_tagger.py`](../csi_capture/tools/antenna_tagger.py)에 있습니다. 패킷 5개 세기와 각도가 벗어난 상태 다시 재기는 [데몬](../daemon/재는_순서와_기록_파일.md)이 합니다.
 
 ## 3. 한 번 끄덕이는 순서
 

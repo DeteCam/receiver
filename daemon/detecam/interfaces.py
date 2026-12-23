@@ -36,6 +36,7 @@ class Device:
     judged: str = "unsure"          # "camera", "unsure", or "other"
     reasons: tuple = ()
     csi_available: bool = True
+    width: str = "20"               # of its channel in MHz: "20", "40+" (the second one lies above), "40-", "80", "160"
 
 
 @dataclass(frozen=True)

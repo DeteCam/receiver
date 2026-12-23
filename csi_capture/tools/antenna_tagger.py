@@ -8,7 +8,7 @@ nearby gives the offset between the clocks. Packets close to a switch change get
 import numpy as np
 
 UNKNOWN = -1
-GUARD_S = 0.010             # plan 4.3: drop packets this close to a change (20 ms if the records come late); set it on the bench
+GUARD_S = 0.010             # drop packets this close to a change (20 ms if the records come late); set it on the bench
 CLOCK_WINDOW_S = 5.0        # short enough for the drift between two crystals (under 0.3 ms), long enough for a short wait
 LONGEST_WAIT_S = 0.2        # a longer wait means that one of the clocks was set anew nearby
 _WRAP = 2 ** 32

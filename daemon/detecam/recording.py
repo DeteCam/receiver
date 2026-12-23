@@ -1,4 +1,4 @@
-"""The file that a measurement leaves behind, one for each spot (plan 4.3).
+"""The file that a measurement leaves behind, one for each spot (재는_순서와_기록_파일.md, section 6).
 
 It keeps what the card gave, with the card's order of rows and its flipped signs, so that old recordings can be
 calculated again when a rule of the calculation changes. The address of the device is not in it, only its number.

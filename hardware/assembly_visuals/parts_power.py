@@ -131,22 +131,33 @@ def cap_stripe():
 
 
 # ---------------------------------------------------------------- USB plugs
-def usb_plug_a():
-    """U1, the angled USB-A end in the lower socket of the CM4 board; its cable leaves toward +y."""
+def usb_a_angled():
+    """An angled USB-A plug: x into the socket, origin at its mouth; the cable leaves toward -y."""
     b = Body()
     usb_a_shell(b, -0.5, 11.4, 6.0, 2.25)
-    b.add("plastic", BLACK, soft_box(-12.5, 0.0, -7.5, 7.5, -4.2, 4.2, 0.9), relief_rings((-6.3, -7.3, 0.0), (0, -1, 0), 2.9, 4))
-    return Body().put(b, frame((51.0, CY1 - 28.3, Z_CTOP + 4.0), (-1.0, 0.0, 0.0)))
+    return b.add("plastic", BLACK, soft_box(-12.5, 0.0, -7.5, 7.5, -4.2, 4.2, 0.9), relief_rings((-6.3, -7.3, 0.0), (0, -1, 0), 2.9, 4))
 
 
-def usb_plug_micro():
-    """U1, the angled micro-USB end under the upside-down Pico; its cable leaves toward +x."""
+USB_A_AT = frame((51.0, CY1 - 28.3, Z_CTOP + 4.0), (-1.0, 0.0, 0.0))       # the lower USB-A socket of the CM4 board
+
+
+def usb_plug_a():
+    """U1, the angled USB-A end in the lower socket of the CM4 board; its cable leaves toward +y."""
+    return Body().put(usb_a_angled(), USB_A_AT)
+
+
+def usb_micro_angled():
+    """An angled micro-USB plug, as usb_a_angled()."""
     b = Body()
     shell = [(-3.4, 0.9), (-3.4, -0.15), (-2.6, -0.9), (2.6, -0.9), (3.4, -0.15), (3.4, 0.9)]
     b.add("metal", SILVER, along_x(shell, [[(-3.1, 0.62), (-3.1, -0.05), (-2.45, -0.62), (2.45, -0.62), (3.1, -0.05), (3.1, 0.62)]], -0.5, 5.4))
     b.add("matte", HOLE, box(0.0, 5.1, -2.5, 2.5, -0.55, 0.55))
-    b.add("plastic", BLACK, soft_box(-11.5, 0.0, -4.0, 4.0, -3.3, 3.3, 0.8), relief_rings((-7.0, -3.8, 0.0), (0, -1, 0), 2.6, 4))
-    return Body().put(b, frame((48.5, 2.5, Z_PICO - 1.4), (0.0, 1.0, 0.0)))
+    return b.add("plastic", BLACK, soft_box(-11.5, 0.0, -4.0, 4.0, -3.3, 3.3, 0.8), relief_rings((-7.0, -3.8, 0.0), (0, -1, 0), 2.6, 4))
+
+
+def usb_plug_micro():
+    """U1, the angled micro-USB end under the upside-down Pico; its cable leaves toward +x."""
+    return Body().put(usb_micro_angled(), frame((48.5, 2.5, Z_PICO - 1.4), (0.0, 1.0, 0.0)))
 
 
 def usb_pico_way():

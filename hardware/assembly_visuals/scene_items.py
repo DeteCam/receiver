@@ -106,6 +106,7 @@ def add_body(name, body, group=""):
 # wire's end point, + = beyond it).  Sizes: Dupont housing 2.54 x 2.54 x 14 mm on a 6 mm pin, WAGO 221 strip length 11 mm,
 # JST XH housing about 5.8 mm high, JST PH housing 4.5 mm, U.FL / MHF4 plug about 2.6 mm across (catalogue sizes)
 FITTINGS = {"dupont": [(-8.0, 6.0, 1.8, 4, HOUSING)],
+            "pin": [(-14.0, 0.0, 1.8, 4, HOUSING), (0.0, 6.0, 0.36, 6, COPPER)],
             "strip": [(-0.3, 9.0, 0.42, 8, COPPER)],
             "xh": [(-6.0, 1.0, 1.75, 4, CREAM)],
             "ph": [(-5.5, 1.5, 1.35, 4, CREAM)],

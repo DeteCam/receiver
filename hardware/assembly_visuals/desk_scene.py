@@ -99,7 +99,7 @@ def build(screen, idle):
     item("shelf", D.shelf(ROUTER[0] - 130.0, 700.0, ROUTER[1] - 260.0, ROUTER[1] + 260.0, ROUTER[2], FLOOR))
     item("camera", D.camera_on_stand(0.0, 0.0, 0.0, FLOOR - D.Z_DESK), "camera")
     item("person", D.person(), "person")
-    item("roll", Body().put(D.tape_roll(), frame((-300.0, -62.0, D.Z_DESK), (1.0, 0.0, 0.0))))
+    item("roll", Body().put(D.tape_roll(), frame((-300.0, -62.0, D.Z_DESK), (1.0, 0.0, 0.0))), "roll")
     low = D.Z_DESK + 2.0
     add_cable("power_cable_laid", [(-179.0, -190.0, low + 1.5), (-190.0, -191.0, low), (-202.0, -204.0, low), (-190.0, -222.0, low), (-158.0, -228.0, low),
                                    (-124.0, -214.0, low), (-110.0, -180.0, low), (-122.0, -146.0, low + 5.0), (-138.0, -130.0, low + 13.0), (-140.0, -101.0, low + 13.0)],

@@ -53,7 +53,7 @@
 | 벤치 시험 순서 확인 | [plan.md](specs/002-switch-ring-receiver/plan.md) |
 | 남은 일 고르기 | [tasks.md](specs/002-switch-ring-receiver/tasks.md) |
 | 부품 도착 시험, 처음 전원 켜기 | [처음_켜기와_점검.md](hardware/처음_켜기와_점검.md) |
-| 3D 출력 | [출력 안내](hardware/cad/print/README.md) |
+| 3D 출력 | [출력 안내](hardware/cad/print/README.md), [프린터 사용법](hardware/cad/print/X1_Carbon_사용법.md) |
 | 조립에 쓸 부품, 나사, 도구 챙기기 | [조립_준비물.md](hardware/조립_준비물.md) |
 | 조립 | [조립_순서.md](hardware/조립_순서.md) |
 | 선 잇기 | [배선표.md](hardware/배선표.md) |

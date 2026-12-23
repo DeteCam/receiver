@@ -403,6 +403,7 @@ COV_STYLE = "rib"                   # "rib" (the printed one) | "round" (plain, 
 COV_SK_X, COV_SK_Y, COV_SK_R = 74.5, 79.25, 15.5    # foot outline: half sizes, corner radius
 COV_SK_H = 32.0                     # skirt height (the cone leaves a 4 mm upright band at the corners)
 COV_LIP_X = 66.5                    # under the front and back eaves a 45 deg lip closes the foot in to here (1 mm onto the lid)
+COV_LIP_Y = 72.0                    # the same along the two sides, as far as the bore r 72.5 lets it
 COV_BOSS_R = 6.0                    # corner bosses round the wells (= the plan corner radius of the lid)
 COV_WELL_R = 3.6                    # wells over the lid screws (pan heads up to 6 mm)
 COV_SEAT = 0.6                      # material under the 45 deg head seat

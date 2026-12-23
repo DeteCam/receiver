@@ -5,10 +5,12 @@
   $D first snap:AX210@3,책@9    pictures of these steps at these times
   $D first all                  the pieces that are missing, then the film.  Stopped?  The same command goes on
   $D first AX210,책             draws these steps again;  then:  $D first join
-first: the test of the AX210 (first_test_steps.py).  A third word is another folder than out/.
+  $D switch pictures            the pictures of the written order (pictures() of the steps)
+first: the test of the AX210 (first_test_steps.py); switch: that of the SP16T (switch_test_steps.py).  A third word is another
+folder than out/.
 
-The files: desk_parts (shapes), desk_scene (everything in its place), desk_play (plays a step), desk_screens (terminal, plot, tables
-over the picture), record_test_screens (what the terminal shows), *_test_steps (captions and what moves when)."""
+The files: *_parts (shapes), *_scene (everything in its place), desk_play (plays a step), *_screens (terminal, plots and tables
+over the picture), record_*_screens (what the terminal shows), *_test_steps (captions and what moves when)."""
 import functools
 import importlib
 import os
@@ -21,7 +23,7 @@ from assembly_overlay import progress
 from desk_play import pose
 from scene_style import DRAW_FPS, OUT
 
-FILMS = {"first": "first_test_steps"}
+FILMS = {"first": "first_test_steps", "switch": "switch_test_steps"}
 
 
 def piece(folder, i, step):
@@ -71,6 +73,12 @@ def join(folder, steps, name):
     print(f"wrote {out}: {os.path.getsize(out) / 1e6:.1f} MB, {sum(s['dur'] for s in steps):.0f} s")
 
 
+def pictures(folder, test):
+    for name, step in test.pictures().items():
+        img = next(film.pictures(step, [step["dur"] - 0.01], functools.partial(pose, step)))[0]
+        img.convert("RGB").save(os.path.join(folder, name + ".jpg"), quality=88)
+
+
 def main():
     which, what = sys.argv[1], sys.argv[2]
     folder = os.path.join(sys.argv[3] if len(sys.argv) > 3 else OUT, which + "_test")
@@ -79,7 +87,10 @@ def main():
     if what != "join":
         film.window()
         test.build()
-        draw(folder, test.STEPS, what)
+        if what == "pictures":
+            pictures(folder, test)
+        else:
+            draw(folder, test.STEPS, what)
     if what in ("all", "join"):
         join(folder, test.STEPS, test.NAME)
 

@@ -61,6 +61,8 @@ FACES = {
                                   for (u0, u1, v0) in ((64, 127, 272), (172, 452, 240), (575, 884, 236), (936, 1019, 232))],
                                 *[("plain", [(u0, 205), (u1, 205), (u1, 326), (u0, 326)], u0 + 8, 90, u1 - 8, 190)
                                   for (u0, u1) in ((126, 172), (450, 576), (886, 938))]]),
+    # ... and its upper side, the USB end at the top, pins 1-20 on the left (the photo is of the Pico without the header)
+    "10_Pico_윗면.jpg": dict(src="10_pico/07", corners=[(301, 56), (577.5, 56), (577.5, 722), (301, 722)], size=(420, 1020)),
     # worm gearbox, the face the shaft comes out of, 58 x 40 mm: the motor end on the left.  The round boss and the shaft lean
     # over it in the photo: healed, they are drawn in 3-D
     "11_감속기_축쪽면.jpg": dict(src="11_motor/05", corners=[(387.9, 314.5), (747.1, 312.9), (725.7, 526.4), (387.9, 526.4)],

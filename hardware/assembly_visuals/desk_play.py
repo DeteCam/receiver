@@ -2,7 +2,8 @@
 
 A step is a dict made by T().  Its parts are the items of scene_items.SCENE; an item belongs to a rig (item.rig), and
 moves(t) of the step gives the place of every rig as a 4 x 4 matrix (identity: where the part is in the finished set-up).
-A cable follows the rig of its plug with one end and another rig with the other (add_cable)."""
+A cable follows the rig of its plug with one end and another rig with the other (add_cable).  Where both ends are carried
+about, it is a hose (add_hose): it keeps its length, so a plug that is too far away stops the film with an error."""
 import numpy as np
 import vtk
 
@@ -76,6 +77,36 @@ def add_cable(name, points, r, colour, rig=None, far=None, held=15.0, loose=0.6)
     return it
 
 
+def add_hose(name, ends, length, r, colour, low=-1e9, sag=0.0):
+    """A cable of this length (mm) between two plugs.  ends: twice (rig, where the cable begins, the way it leaves), in the
+    place where the rig is at rest.  low: the height of the desk under it.  sag: how much it hangs down (0 .. 1)."""
+    it = add(name, tube([(0, 0, 0), (1, 0, 0)], r), colour)
+    it.rig, it.hose, it.cable_r = None, (name, ends, length, low + r, sag), r
+    return it
+
+
+def hose_way(name, p0, d0, p1, d1, length, low=-1e9, sag=0.0, n=40):
+    """The points of a hose from p0 (it leaves along d0) to p1 (along d1, seen from that plug): the smooth curve of that length."""
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    away = float(np.linalg.norm(p1 - p0))
+    if away > length:
+        raise ValueError(f"{name}: its ends are {away:.0f} mm apart, but it is only {length:.0f} mm long")
+    s = np.linspace(0.0, 1.0, n + 1)[:, None]
+    h = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, 3 * s ** 2 - 2 * s ** 3, s ** 2 - s ** 3
+
+    def way(pull):
+        return h[0] * p0 + h[1] * pull * d0 + h[2] * p1 + h[3] * pull * d1
+
+    a, b = 0.0, 8.0 * length
+    for _ in range(26):
+        m = (a + b) / 2.0
+        a, b = (m, b) if polyline_len(way(m))[-1] < length else (a, m)
+    p = way(a)
+    p[:, 2] -= sag * (p[:, 2] - np.interp(s[:, 0], [0.0, 1.0], [p0[2], p1[2]])) * np.sin(np.pi * s[:, 0]) ** 2
+    p[:, 2] = np.maximum(p[:, 2], low)
+    return p
+
+
 def add_wave(name):
     """A radio wave on its way; moves(t)["waves"] gives {name: (its sender, radius, opacity, where it goes or None: all round)}."""
     it = add(name, tube([(0, 0, 0), (1, 0, 0)], 0.1), (1.0, 0.62, 0.08), look="glossy")
@@ -96,6 +127,15 @@ def ring(centre, r, to=None):
 
 def put(it, places):
     """Moves an item to the place of its rig."""
+    if hasattr(it, "hose"):
+        name, ends, length, low, sag = it.hose
+        at = [(places.get(rig, STILL), np.asarray(p, float), np.asarray(d, float)) for rig, p, d in ends]
+        shown = tuple(np.round([m for m, _, _ in at], 3).ravel())
+        if shown != it.shown:
+            (p0, d0), (p1, d1) = ((np.array(moved_to(m, p)), m[:3, :3] @ d) for m, p, d in at)
+            it.mapper.SetInputData(tube(hose_way(name, p0, d0, p1, d1, length, low, sag), it.cable_r))
+            it.shown = shown
+        return
     m = places.get(it.rig, STILL)
     if hasattr(it, "cable"):
         p, far = it.cable, places.get(it.far, STILL)

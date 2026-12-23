@@ -24,6 +24,8 @@ sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --se
 
 `ready on /org/bluez/hci0 as DeteCam DC-01`이 나오면 켜진 것입니다. 앱은 이 이름으로 광고하는 수신기를 찾아 붙고, 첫 요청에 번호 `482913`을 넣습니다. 멈출 때는 Ctrl-C를 누릅니다. 폰이 붙어 있으면 연결을 끊고 끝나느라 3초쯤 걸립니다.
 
+쓰던 노트북에서 돌려도 됩니다. 노트북에 이어 둔 마우스나 이어폰은 그대로 붙어 있습니다. 노트북의 블루투스 이름은 돌리는 동안만 `DeteCam DC-01`로 바뀌고, 멈추면 돌아옵니다. 그동안에는 옆 사람의 기기도 노트북에 묻지 않고 짝지을 수 있습니다. 화면이 없는 수신기처럼 움직이기 때문입니다. 그래도 수신기의 메시지 말고는 아무것도 쓰지 못하고, 메시지에는 번호가 필요합니다.
+
 앱이 아직 없어도 [폰 시험 페이지](phone_test/README.md)로 실제 폰에서 말을 걸어 볼 수 있습니다. 시험을 다 마치면 노트북의 블루투스 설정을 되돌립니다.
 
 ```
@@ -44,7 +46,7 @@ sudo systemctl restart bluetooth
 - 설정 파일은 `{"serial": "DC-01", "pin": "482913"}` 한 줄입니다.
 - `sudo`는 기본 폴더에 쓰려고 붙였습니다. `--data`에 내 폴더를 주면 일반 사용자로도 돌 것으로 봅니다(아직 확인하지 않음). BlueZ가 거절하면 그 사용자를 `bluetooth` 그룹에 넣습니다.
 - 앱에서 끄기를 누르면 프로그램이 끝납니다. 진짜 수신기가 꺼지는 것을 흉내 낸 것이므로 다시 켜면 됩니다.
-- 배포판에 `python3-dbus-fast`가 없으면 가상 환경에 `pip install dbus-fast numpy`로 넣습니다. dbus-fast 2.44.1(Raspberry Pi OS의 바탕인 Debian 13에 든 판)과 5.2로 시험을 돌려 보았습니다.
+- 배포판에 `python3-dbus-fast`가 없으면 가상 환경에 `pip install dbus-fast numpy`로 넣습니다. dbus-fast 2.44.1(Raspberry Pi OS의 바탕인 Debian 13에 든 판), 4.0(우분투 26.04에 든 판), 5.2로 시험을 돌려 보았습니다.
 
 ## 2. 시나리오
 
@@ -94,6 +96,7 @@ sudo systemctl restart bluetooth
 | `bluetooth_main.conf` | BlueZ에 주는 설정 |
 | `detecam/contract.py` | 계약에서 정한 UUID, 한도, 고를 수 있는 값 |
 | `detecam/bluetooth.py` | 광고, 짝짓기, 조각 주고받기. 재는 동안 블루투스 끄기 |
+| `detecam/bluetooth_links.py` | 붙은 기기가 폰인지, 노트북의 마우스나 SSH로 붙은 노트북인지 커널에 묻기 |
 | `detecam/fragments.py` | 메시지를 조각으로 나누고 합치기 |
 | `detecam/session.py` | 연결 하나를 맡습니다. 번호 확인, 요청과 답, 받음 |
 | `detecam/api.py`, `fields.py` | 메시지 14가지를 처리하고 필드가 맞는지 보기 |
@@ -124,7 +127,7 @@ sudo systemctl restart bluetooth
 |---|---|
 | `python3 -m unittest discover tests` | 블루투스 없이 메모리로 이은 앱과 수신기. 점검 한 번, 실패, 끊김, 방의 축, 다음 자리. 10초 안에 끝납니다 |
 | `APP_DOCS=../../app/docs python3 -m unittest discover tests` | 위에 더해, 계약 문서의 JSON 예를 그대로 보내 답의 꼴을 견줍니다. app 저장소를 receiver 옆에 받아 둡니다 |
-| `sudo tests/virtual_bluetooth/run_tests.sh` | 메모리에만 있는 블루투스 장치 셋을 만들어 가짜 수신기 프로그램을 통째로 시험합니다 |
+| `sudo tests/virtual_bluetooth/run_tests.sh` | 메모리에만 있는 블루투스 장치 넷을 만들어 가짜 수신기 프로그램을 통째로 시험합니다 |
 | `tests/virtual_bluetooth/run_in_vm.sh` | 바로 위와 같은 시험을 작은 가상 컴퓨터 안에서 합니다 |
 
 `run_tests.sh`가 도는 동안 그 컴퓨터의 블루투스는 꺼집니다. 커널에 `hci_vhci` 모듈이 없으면 `run_in_vm.sh`를 씁니다. 필요한 패키지는 두 파일의 머리글에 있습니다.
@@ -136,7 +139,7 @@ sudo systemctl restart bluetooth
 - 숙소 방에서 벽 쪽 두 자리부터 멈추라는 답까지 점검 한 번이 이어집니다. 시험실에서는 의심 책상 여덟 곳이 나옵니다.
 - 폰의 좌표가 벽과 30°, −135° 어긋난 방에서도 결과와 다음 자리가 같습니다(U47).
 - 계약의 필드 문서에 있는 예시를 모두 보냈고, 답의 필드가 문서와 같습니다.
-- 가상 블루투스 장치와 BlueZ 5.72로 광고, 찾기, 짝짓기, 암호화, 요청과 답, 경보가 됩니다. 한 장치가 수신기, 다른 장치가 폰 노릇을 했습니다. 숙소 방 점검이 첫 자리부터 멈춤까지 이어지고, 끊고 다시 붙기를 20번 해도 다시 짝짓지 않습니다.
+- 가상 블루투스 장치와 BlueZ 5.72 · 5.85로 광고, 찾기, 짝짓기, 암호화, 요청과 답, 경보가 됩니다. 한 장치가 수신기, 다른 장치가 폰 노릇을 했습니다. 숙소 방 점검이 첫 자리부터 멈춤까지 이어지고, 끊고 다시 붙기를 20번 해도 다시 짝짓지 않습니다.
 
 **아직 못 했습니다.**
 

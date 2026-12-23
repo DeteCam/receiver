@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes three Bluetooth adapters that exist only in memory and hear only each other, and runs test_bluetooth.py on them.
+# Makes four Bluetooth adapters that exist only in memory and hear only each other, and runs test_bluetooth.py on them.
 #
 #   sudo ./run_tests.sh [test names]        PYTHON=... chooses another Python
 #
@@ -38,10 +38,10 @@ before=$(adapters)
 # A virtual adapter hears the others only at the instant at which its scan begins, and the kernel throws away what comes
 # before it has noted that it scans. So the kernel works on processor 0, and the adapters get what it leaves of that.
 echo 1 > "$kernel_cpus"
-taskset -c 0 chrt --idle 0 btvirt -L -l3 > "$work/btvirt.log" 2>&1 &
+taskset -c 0 chrt --idle 0 btvirt -L -l4 > "$work/btvirt.log" 2>&1 &
 for _ in $(seq 100); do
     new=$(comm -13 <(echo "$before") <(adapters) | xargs)
-    [ "$(wc -w <<< "$new")" = 3 ] && break
+    [ "$(wc -w <<< "$new")" = 4 ] && break
     sleep 0.1
 done
 

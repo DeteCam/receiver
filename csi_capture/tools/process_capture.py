@@ -106,8 +106,8 @@ def main():
     parser.add_argument("--source", action="append", required=True, help="MAC address to keep; may be given several times")
     parser.add_argument("--anchor", type=complex, help="stored anchor value, such as 0.30-0.15j; without it all phases may be"
                                                        " off by 180 degrees together")
-    parser.add_argument("--reference", type=int, choices=(0, 1), help="terminal of the reference antenna; without it, the"
-                                                                       " stronger one with all antennas off")
+    parser.add_argument("--reference", type=int, choices=(0, 1), help="terminal of the reference antenna; without it,"
+                                                                       " the stronger one with all antennas off")
     parser.add_argument("--band", choices=("2.4", "5"), default="2.4", help="in GHz (default: 2.4)")
     parser.add_argument("--guard-ms", type=float, default=GUARD_S * 1e3, help="drop packets this close to a switch change")
     parser.add_argument("--out", help="CSV with one line for each packet")

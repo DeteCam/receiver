@@ -135,7 +135,7 @@ class ChecksTwoPorts(unittest.TestCase):
         self.assertAlmostEqual(result.flips_per_s, 0.55, delta=0.3)
 
     def test_two_antennas_that_receive_equally_well(self):
-        fading = self.check(self.recording(anchor=0.8 * np.exp(0.7j), noise=0.3))       # which is stronger changes a lot
+        fading = self.check(self.recording(anchor=0.8 * np.exp(0.7j), noise=0.3))      # which is stronger changes a lot
         self.assertAlmostEqual(fading.phase_deg % 180, np.degrees(0.7), delta=1)
         self.assertGreater(fading.sorted, 0.5)
         self.assertFalse(fading.alike)

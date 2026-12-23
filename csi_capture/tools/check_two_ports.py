@@ -31,7 +31,7 @@ class PortCheck:
     packets: int
     seconds: float              # length of the whole recording
     per_second: float           # over the whole recording
-    sorted: float               # share of the packets whose rows could be given to the ports. The rest is left out below.
+    sorted: float               # share of the packets whose rows could be given to the ports; the rest is left out
     level_gap_db: float         # port 0 over port 1, median
     phase_deg: float            # port 1 ahead of port 0; known up to 180 degrees only
     spread_deg: float           # standard deviation around it, flips removed
@@ -53,8 +53,9 @@ def check(records, sources, band="2.4"):
     wanted = [(r, time) for r, time, keep in zip(records, times, from_sources(records, sources)) if keep]
     kinds = defaultdict(list)
     for record, time in wanted:
-        if record.csi.shape[0] == 2:
-            kinds[f"{record.frame_format} {record.bandwidth_mhz} MHz, {record.csi.shape[1]} stream"].append((record, time))
+        rows, streams = record.csi.shape[:2]
+        if rows == 2:
+            kinds[f"{record.frame_format} {record.bandwidth_mhz} MHz, {streams} stream"].append((record, time))
     two_rows = sum(map(len, kinds.values())) / len(wanted) if wanted else 0.0
     return [_check_kind(kind, *zip(*packets), np.ptp(times), band) for kind, packets in sorted(kinds.items())], two_rows
 

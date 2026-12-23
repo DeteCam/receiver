@@ -1,0 +1,17 @@
+# Installs the receiver's program at the first boot. prepare_card.py puts this on the card.
+[Unit]
+Description=Install the DeteCam receiver
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/etc/detecam/setup-done
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/detecam-install-receiver
+# No network yet, or a download that broke off: start over until it has worked
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

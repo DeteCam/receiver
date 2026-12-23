@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>DeteCam 블루투스 시험</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+  <header>
+    <h1>블루투스 시험</h1>
+    <p>폰과 가짜 수신기가 약속한 대로 말하는지, 얼마나 빠른지 잽니다.</p>
+  </header>
+
+  <main>
+    <section id="problem" class="card bad" role="alert" hidden>
+      <h2></h2>
+      <p></p>
+    </section>
+
+    <form id="setup" class="card">
+      <label for="pin">수신기 번호</label>
+      <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required
+             aria-describedby="pin-note">
+      <p id="pin-note" class="note">가짜 수신기를 켤 때 정한 숫자 6자리입니다.</p>
+
+      <fieldset>
+        <legend>할 일</legend>
+        <label class="choice"><input type="checkbox" id="do-inspect" checked>
+          <span>점검 한 번<small>약속한 메시지를 처음부터 끝까지 보냅니다. 약 2분</small></span></label>
+        <label class="choice"><input type="checkbox" id="do-speed" checked>
+          <span>10 kB · 100 kB 왕복<small>약 1분</small></span></label>
+        <label class="choice"><input type="checkbox" id="do-reconnect" checked>
+          <span>끊고 다시 붙기 100번<small>약 5분</small></span></label>
+        <label class="choice"><input type="checkbox" id="do-power" checked>
+          <span>마지막에 수신기 끄기<small>가짜 수신기 프로그램이 끝납니다</small></span></label>
+      </fieldset>
+      <button type="submit" class="main">수신기 고르고 시작</button>
+      <p class="note">폰을 수신기 가까이 두고, 끝날 때까지 이 화면을 켜 두세요.</p>
+    </form>
+
+    <section id="now" class="card" hidden>
+      <p id="doing" aria-live="polite"></p>
+      <progress id="part" max="1" hidden></progress>
+      <button type="button" id="stop">멈춤</button>
+      <button type="button" id="again" hidden>다시 시험하기</button>
+    </section>
+
+    <section id="numbers" class="card" hidden>
+      <h2>잰 값</h2>
+      <table><tbody></tbody></table>
+      <div id="keep" hidden>
+        <p class="note">결과에 함께 적을 폰 정보입니다. 적고 싶은 것만 적으세요.</p>
+        <label for="model">폰 기종</label><input id="model" autocomplete="off">
+        <label for="android">안드로이드 버전</label><input id="android" autocomplete="off">
+        <label for="chrome">크롬 버전</label><input id="chrome" autocomplete="off">
+        <button type="button" id="save" class="main">결과 저장</button>
+        <button type="button" id="copy">결과 복사</button>
+        <p id="kept" class="note" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="messages" hidden>
+      <h2>주고받은 메시지</h2>
+      <p class="note">줄을 누르면 받은 답이 보입니다.</p>
+      <ol></ol>
+    </section>
+  </main>
+</body>
+</html>

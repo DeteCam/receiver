@@ -6,12 +6,32 @@ from dimensions import (
     LID_PIN_GAP, LID_PIN_R, LID_SX, LID_SY, LID_T, M2_POST, MWAGO, MWAGO_H, MWAGO_X, MWAGO_Y0, PICO_SO, POST_PTS, RAILS,
     RAIL_TEN, SHELF_BLK, SHELF_BUMP, SHELF_PINS, SHELF_SPRINGS, SHELF_STOP, SH_NUTS, SH_X, SH_Z0, SH_Z1, SOF_PIN, SOF_TRI,
     SPLIT_FILLET, SPLIT_G, SPLIT_GAP, SPLIT_PIL, SPLIT_SIDE, SPLIT_STOP, SPLIT_T, SPLIT_XS, SPLIT_Y, SPLIT_Z, SP_X, SP_Y,
-    SP_Z0, TMC_LUG, TMC_RIBS, TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, VENT_HI, WAGO_A_CUT, WAGO_D, WAGO_POS,
-    WAGO_W, WALL_T, ZP, Z_BOT, Z_RIM, Z_TOP)
+    SP_Z0, TMC_LUG, TMC_RIBS, TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, VENT_BACK_Y, VENT_FLOOR, VENT_HI,
+    VENT_LEFT_X, VENT_LO, VENT_SIDE_X, VENT_W, WAGO_A_CUT, WAGO_D, WAGO_POS, WAGO_W, WALL_T, ZP, Z_BOT, Z_RIM, Z_TOP)
 from solids import B, C, D, K, U, XY, XZ, YZ, col_ribs, csink, hexnut
 from rf_cabling import PIG_A, PIG_B, PIG_RIB, PIG_SLOT, PIG_THREAD, PIG_TROUGH, PIG_WALL, PIG_WALL_A, PIG_WALL_B, SMA_ADP_BACK
 from antenna_ring import post_screws
 from head_cover import soffit_pins
+
+
+def vent_slots():
+    """The air vents of the box (H1) as solids to cut: floor slots under the CM4, then the upright slots of the walls."""
+    (x0, x1), ys, w = VENT_FLOOR
+    out = [B(x0, x1, y - w / 2.0, y + w / 2.0, Z_BOT - 1, FLOOR + 0.1) for y in ys]
+    r = VENT_W / 2.0
+
+    def upright(p, q, along_x, rows):
+        """Slots with round ends through one wall: p .. q across the wall, at the places along it given with each row."""
+        for places, (z0, z1) in rows:
+            for c in places:
+                if along_x:
+                    out.append(U(B(c - r, c + r, p, q, z0 + r, z1 - r), *[C(r, (c, p, z), (c, q, z)) for z in (z0 + r, z1 - r)]))
+                else:
+                    out.append(U(B(p, q, c - r, c + r, z0 + r, z1 - r), *[C(r, (p, c, z), (q, c, z)) for z in (z0 + r, z1 - r)]))
+    upright(-BX - 1.0, -BX + WALL_T + 0.1, False, ((VENT_BACK_Y, VENT_LO), (VENT_BACK_Y, VENT_HI)))
+    upright(-BY - 1.0, -BY + WALL_T + 0.1, True, ((VENT_LEFT_X, VENT_LO), (VENT_SIDE_X, VENT_HI)))
+    upright(BY - WALL_T - 0.1, BY + 1.0, True, ((VENT_SIDE_X, VENT_HI),))
+    return out
 
 
 def box_tray():
@@ -64,8 +84,8 @@ def box_tray():
         for (wall, sgn) in ((yl, 1.0), (yr, -1.0)):
             d = (8.0 if xa > 0 else 6.0) if sgn > 0 else 10.0
             ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
-            add.append(B(xa, xb, ya, yb, SH_Z0 - 5.0, SH_Z0))
-            add.append(YZ([(wall, SH_Z0 - 4.99), (wall + sgn * d, SH_Z0 - 4.99), (wall, SH_Z0 - 5.0 - d)], xa, xb))
+            add.append(B(xa, xb, ya, yb, SH_Z0 - 4.0, SH_Z0))
+            add.append(YZ([(wall, SH_Z0 - 3.99), (wall + sgn * d, SH_Z0 - 3.99), (wall, SH_Z0 - 4.0 - d)], xa, xb))
             # ridge at the end of the shelf, so that it cannot creep along x (0.3 mm of play, 45 deg lead-in)
             e, o = (SH_X[1], 1.0) if xa > 0 else (SH_X[0], -1.0)          # end of the plate, direction out of it
             face, back = (xb, max(xb, e + 1.6)) if o > 0 else (xa, e - SHELF_STOP - 1.1)
@@ -157,7 +177,7 @@ def box_tray():
     rx0, rx1, ry0, ry1, rtop = PIG_RIB
     post_add.append(B(rx0, rx1, ry0, ry1, FLOOR - 0.1, FLOOR + rtop))
     ax0_, ay0_ = WAGO_POS["A"][0], WAGO_POS["A"][1]
-    cut.append(B(ax0_ - 2.0, WAGO_A_CUT, ay0_ - 1.3, ay0_ - 0.01, FLOOR, FLOOR + 5.0))
+    cut.append(B(ax0_ - 2.0, WAGO_A_CUT, ay0_ - 1.3, ay0_ + 0.01, FLOOR, FLOOR + 5.0))
     # two pockets for the stacked WAGO 221-412 of the motor cable. The connectors go in from above, two over each
     # other; the ends of the side walls turn in by 0.9 mm in front of them, so that they cannot slide out along x
     mw, md, mh = MWAGO
@@ -172,16 +192,7 @@ def box_tray():
         for xx in (x0 + 4.0, x1 - 4.0):                                             # crush ribs, 0.2 mm into the pocket
             for yy in (y0 - 0.4, y1 + 0.4):
                 post_add.append(C(0.6, (xx, yy, FLOOR), (xx, yy, FLOOR + MWAGO_H)))
-    # vents: bottom under the CM4, back wall low
-    for k in range(6):
-        y = -62.0 + 6.0 * k
-        cut.append(B(-25.0, 11.0, y - 1.25, y + 1.25, Z_BOT - 1, FLOOR + 0.1))
-    for k in range(8):
-        y = -52.5 + 15.0 * k
-        cut.append(B(-BX - 1, -BX + WALL_T + 0.1, y - 1.5, y + 1.5, -140.0, -126.0))
-        # exhaust slots high on the same wall, so that warm air leaves under the lid: with the cover on, the holes of the lid do not
-        # lead outside, and every other vent is low
-        cut.append(B(-BX - 1, -BX + WALL_T + 0.1, y - 1.5, y + 1.5, VENT_HI[0], VENT_HI[1]))
+    cut += vent_slots()
     s = U(s, *add)
     s = D(s, *cut)
     s = U(s, *post_add)
@@ -285,8 +296,8 @@ def box_lid(press=True):
             for xc in (sx0 + 12.0, sx1 - 12.0):
                 ridges += [XZ([(xc - hw, zr1 + 0.01), (xc - hl, zt_), (xc + hl, zt_), (xc + hw, zr1 + 0.01)], ya_, yb_),
                            B(xc - hw, xc + hw, yc_, yd_, zr1, Z_RIM + 0.01)]
-    # four pillars, one near each corner, hold the SP16T shelf down (0.1 mm over the plate, on the layer grid; the spring tongues of
-    # the shelf press up on them)
+    # four pillars, one near each corner, hold the SP16T shelf down (they end LID_PIN_GAP over the plate, on the layer grid; pads on
+    # the spring tongues of the shelf press up on them)
     for (x, y) in SHELF_PINS:
         add.append(C(LID_PIN_R, (x, y, SH_Z1 + LID_PIN_GAP), (x, y, Z_RIM + 0.01)))
     if press:                                                                    # crush ribs for the column tenon
@@ -297,7 +308,7 @@ def box_lid(press=True):
 
 
 def sp16t_bridge(press=True):
-    """H3: shelf for the SP16T Core Board (60 x 100). The plate lies at z -118.0..-116.0 and is open over the CM4 heat sink between the
+    """H3: shelf for the SP16T Core Board (60 x 100). The plate lies at z -119.0..-117.0 and is open over the CM4 heat sink between the
     ribs. The board stands 2.6 mm above the plate on 4 corner posts and 2 ribs (the SMA jacks hang 2.4 mm under the board, their
     legs and the through-hole pins less), held by 4 corner clips with a 0.3 mm snap edge (45 deg lead-in, 0.2 mm over the
     board). The plate is open under the adapter nuts of the short edges, under the common jack and behind the back edge; big
@@ -336,7 +347,7 @@ def sp16t_bridge(press=True):
     s = D(s, *cut)
     add = []
     if press:
-        for (x, y) in SHELF_PINS:                                                # bumps under the pillars (1 layer)
+        for (x, y) in SHELF_PINS:                                                # pads under the pillars (0.1 mm of press)
             add.append(B(x - 1.5, x + 1.5, y - 1.5, y + 1.5, z1 - 0.01, z1 + SHELF_BUMP))
     zb = SP_Z0                                                                   # board underside
     for (xa, xb) in ((xb0, xb0 + 5.2), (xb1 - 5.2, xb1)):                        # corner posts

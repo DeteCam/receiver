@@ -197,5 +197,6 @@ def lid_pillars(W):
         gaps.append(bbox(pin)[4] - P.SH_Z1)
         ring = P.D(P.C(P.LID_PIN_R, (x, y, P.SH_Z1 - 0.5), (x, y, P.SH_Z1)), P.C(1.7, (x, y, P.SH_Z1 - 1), (x, y, P.SH_Z1 + 1)))
         under_.append(shelf.intersect(ring).Volume() / ring.Volume())
-    ok(all(0.05 <= g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
-       f"pillar ends {', '.join(f'{g:.2f}' for g in gaps)} mm over the plate; plate under the pillars {min(under_) * 100:.0f} %")
+    ok(all(0.05 <= P.SHELF_BUMP - g <= 0.3 for g in gaps) and min(under_) > 0.8, "lid pillars hold the SP16T shelf (no N7 screws)",
+       f"pillar ends {', '.join(f'{g:.2f}' for g in gaps)} mm over the plate, pads of {P.SHELF_BUMP} mm on it under them; plate under the "
+       f"pillars {min(under_) * 100:.0f} %")

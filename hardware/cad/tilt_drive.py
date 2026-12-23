@@ -16,7 +16,7 @@ def hub_right():
     S2 on the flat is an M3 x 12: an M3 x 10 would end exactly on the flat with 0 mm to spare, so it could not clamp and
     the D could turn about +-4.5 deg in its 0.1 mm gaps. S2b, an M3 x 10 from the front a little low (HUB_S2B_DEG),
     presses on the round part, so that the two together push the shaft into the back of the hole.
-    A key rib for the drum ring H23 (KEY_DEG) and two through holes for M5 x 8 ball plungers (PLUNGER_*):
+    A key rib for the drum ring H23 (KEY_DEG) and two through holes for M5 ball plungers (PLUNGER_*):
     set from the back before the hub goes on the box, their balls press the tower wall, so the head is pushed toward -y
     and the output shaft and the gearbox body rest against the wall without axial play."""
     s = U(C(20.0, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)),

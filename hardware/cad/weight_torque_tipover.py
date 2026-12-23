@@ -78,7 +78,7 @@ BOUGHT = {
                                           (24, 6.6, 8.4), "1.7 g each (WAGO data sheet)"),
     "dupont wires, USB cables, power wires in the box": ("head", 50.0, (5.0, 10.0, -122.0), (50, 60, 15), "estimate"),
     "screws and nuts of the head (steel S1-S5, nylon N1-N10)": ("head", 16.0, (0.0, 0.0, -115.0), (60, 75, 25), "estimate"),
-    "2 ball plungers M5 x 8 in the hub": ("head", 2.0, (0.0, 84.0, P.ZP), (9, 4, 9), "estimate (about 1 g each)"),
+    "2 ball plungers M5 in the hub": ("head", 2.0, (0.0, 84.0, P.ZP), (9, 4, 9), "estimate (about 1 g each)"),
     "17 film antennas with cables": ("head", 18.0, (-10.0, -5.0, -25.0), (60, 60, 60), "1.06 g each (Molex 146153, 300 mm cable)"),
 }
 
@@ -213,7 +213,7 @@ def axis_loads(its, mu=0.35):
 # play of the left bearing. They add friction that the motor has to move as well.
 PLUNGER_F = 7.2             # N, ball force of each M5 ball plunger at its working stroke: MISUMI C-BPK M5 (body 8, ball 3,
                             # stroke 1, 4 N at rest .. 20 N fully in: 16 N/mm), 0.2 mm in (hub: flush bodies and the 0.8 mm gauge;
-                            # cap: in to the stop, then one turn back). +-0.1 mm gives 5.6 .. 8.8 N
+                            # cap: in to the stop, then one turn back). +-0.1 mm gives 5.6 .. 8.8 N, a body of 10 mm 11.2 N
 MU_BALL = 0.35              # steel ball sliding on PLA (assumed, as mu of the bearings)
 
 

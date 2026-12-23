@@ -71,7 +71,7 @@ def rattle_checks(W, Wc):
        f"pillar tips {P.SPLIT_GAP} mm over the plane of the jaw in the {2 * P.SPLIT_G:.1f} mm groove: {press:.2f} mm on a {P.SPLIT_T} mm board "
        f"(photo estimate; {0.55 - P.SPLIT_GAP:.2f}..{0.8 - P.SPLIT_GAP:.2f} for 0.55..0.8 mm), tips at print z {zr:.1f} (on the layers); overlap per board "
        f"{min(vv):.2f}..{max(vv):.2f} mm3 (4 pillars, {P.SPLIT_PIL[0]} mm flat); with the tips at the board top it is clear ({hits:.3f} mm3)")
-    # 6. SP16T shelf: bumps on spring tongues under the four lid pillars
+    # 6. SP16T shelf: pads on spring tongues under the four lid pillars
     sh, tray = W["H3_sp16t_bridge"], W["H1_box_tray"]
     vp, free, arms, leaf = [], 0.0, [], []
     for ((px, py), (x0, x1), (y0, y1), root) in P.SHELF_SPRINGS:
@@ -85,7 +85,7 @@ def rattle_checks(W, Wc):
     zp = P.Z_TOP - (P.SH_Z1 + P.LID_PIN_GAP)
     ok(min(vp) > 0.1 and vt < 0.01 and free < 0.01 and grid(zp) and max(s_ for (_, s_) in leaf) < 25.0,
        "SP16T shelf pressed down by four spring tongues (no lift)",
-       f"pillars {P.LID_PIN_GAP} mm over the plate (print z {zp:.1f}), bumps {P.SHELF_BUMP}: {P.SHELF_BUMP - P.LID_PIN_GAP:.2f} mm on arms of "
+       f"pillars {P.LID_PIN_GAP} mm over the plate (print z {zp:.1f}), pads {P.SHELF_BUMP}: {P.SHELF_BUMP - P.LID_PIN_GAP:.2f} mm on arms of "
        f"{min(arms):.1f}..{max(arms):.1f} mm, {min(f_ for (f_, _) in leaf):.1f}..{max(f_ for (f_, _) in leaf):.1f} N per tongue, root "
        f"{max(s_ for (_, s_) in leaf):.0f} MPa; overlap with the pillars {min(vp):.2f}..{max(vp):.2f} mm3, with the box {vt:.3f} mm3; the box "
        f"leaves 0.6 mm free under the tips ({free:.3f} mm3 in the way)")

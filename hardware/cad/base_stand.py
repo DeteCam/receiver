@@ -413,7 +413,7 @@ def groove_cover():
 
 def tower_cap():
     """B5: upper half of the left tower (pillow-block cap); 2 x M3 x 20 down into nuts in the lower half.
-    An M5 x 8 ball plunger, screwed in from the top at x 0, presses the trunnion into the V of the lower
+    An M5 ball plunger (body 8 or 10 mm), screwed in from the top at x 0, presses the trunnion into the V of the lower
     half (B2), so the left bearing has no play; it can be set from above at any time (hex key)."""
     s = D(U(B(-22.0, 22.0, TOWER_L_Y0, TOWER_L_Y1, ZP, ZP + 8.0), C(22.0, (0, TOWER_L_Y0, ZP), (0, TOWER_L_Y1, ZP))),
           B(-30, 30, TOWER_L_Y0 - 1, TOWER_L_Y1 + 1, ZP - 30, ZP))

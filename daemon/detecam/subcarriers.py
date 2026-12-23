@@ -4,7 +4,8 @@ The card gives the used subcarriers from the lowest frequency to the highest and
 The public FeitCSI recordings (CSIKit, data/feitcsi) show it for every line of the table but "legacy": the phase steps
 further just at the gaps below, and in HT and VHT packets of 40 MHz and more it turns by 90 or 180 degrees at the
 subcarriers where 802.11 turns them. The card does not undo these turns, but both rows have them, so they are gone from
-the ratio of the rows.
+the ratio of the rows. The pilots of 802.11 are in the table and hold zeros: 7 and 21 on both sides at 20 MHz, for
+example.
 
 The same recordings hold the complex conjugate of the channel: the phase rises with the frequency where a delay makes it
 fall. Which way it is on our card has to be seen on the bench.

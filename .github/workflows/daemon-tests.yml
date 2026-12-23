@@ -1,11 +1,14 @@
 name: daemon-tests
-# 수신기 프로그램(데몬)을 시험한다. 앱과의 계약, 다음 자리 고르기, 가상 블루투스 어댑터로 하는 연결, 폰 시험 페이지까지 본다. daemon/이 바뀔 때만 돈다
+# 수신기 프로그램(데몬)을 시험한다. 앱과의 계약, 한 자리 재기, 위치 계산, 가상 블루투스 어댑터로 하는 연결, 폰 시험 페이지까지 본다.
+# 데몬이나 데몬이 불러 쓰는 코드가 바뀔 때만 돈다
 on:
   pull_request:
-    paths: ['daemon/**', '.github/workflows/daemon-tests.yml']
+    paths: ['daemon/**', 'simulation/localization_3d/**', 'csi_capture/tools/**', 'firmware/host/**',
+            '.github/workflows/daemon-tests.yml']
   push:
     branches: [main]
-    paths: ['daemon/**', '.github/workflows/daemon-tests.yml']
+    paths: ['daemon/**', 'simulation/localization_3d/**', 'csi_capture/tools/**', 'firmware/host/**',
+            '.github/workflows/daemon-tests.yml']
 
 permissions:
   contents: read

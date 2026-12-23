@@ -17,6 +17,8 @@ simulation/results3d/
 simulation/results3d_cover/
 simulation/head_cover/out*/
 simulation/**/*.npy
+# 지금 머리의 안테나 표는 넣어 둔다. 수신기 프로그램이 읽는다
+!simulation/localization_3d/nec_cab8_2g4_H4.npy
 # 조립 그림 코드와 무게 계산이 만드는 중간 파일
 hardware/assembly_visuals/out/
 hardware/cad/.weight_torque_tipover_cache.json

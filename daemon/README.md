@@ -1,7 +1,7 @@
 # 수신기 데몬: 측정을 이끌고 앱에 답하는 프로그램
 
 > **이 문서로 알 수 있는 것**: 데몬이 하는 일, 수신기 없이 앱을 만들 때 쓰는 가짜 수신기를 켜는 법, 시나리오를 고르고 만드는 법, 파일마다 맡은 일, 시험하는 법. 카드를 만드는 법은 [microSD 준비](pi_setup/README.md)에, 폰으로 시험하는 법은 [폰 시험](phone_test/README.md)에, 재는 규칙은 [재는 순서와 기록 파일](재는_순서와_기록_파일.md)에 있습니다.
-> **상태**: 2026-12-23 기준 앱과 블루투스(BLE)로 이야기하는 부분, 가짜 수신기, 한 자리를 재어 파일로 남기는 부분을 만들었습니다. 가상 블루투스와 흉내 낸 부품으로만 확인했고, 실물로는 아직 돌리지 않았습니다. 주변 기기를 찾는 부분과 위치 계산은 아직 없어, 지금은 가짜 수신기로만 켜집니다.
+> **상태**: 2026-12-23 기준 앱과 블루투스(BLE)로 이야기하는 부분, 가짜 수신기, 한 자리를 재어 파일로 남기는 부분, 그 파일로 위치를 계산하는 부분을 만들었습니다. 가상 블루투스와 흉내 낸 부품으로만 확인했고, 실물로는 아직 돌리지 않았습니다. 주변 기기를 찾는 부분이 아직 없어, 지금은 가짜 수신기로만 켜집니다.
 
 데몬은 수신기 안의 CM4에서 늘 도는 프로그램입니다. 폰이 보낸 요청을 받아 주변 기기를 훑고, 자리마다 재게 하고, 계산한 위치와 다음 자리를 돌려줍니다. 주고받는 메시지는 app 저장소의 [API 계약](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_계약.md)과 [필드 문서](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_필드.md)를 따릅니다.
 
@@ -112,8 +112,14 @@ sudo systemctl restart bluetooth
 | `detecam/subcarriers.py` | CSI 값마다의 주파수 |
 | `detecam/recording.py` | 자리마다 남기는 자료 파일(`.npz`)의 꼴 |
 | `detecam/neighbours.py` | `firmware/`와 `csi_capture/`의 모듈을 불러오게 하기 |
+| `detecam/estimator.py` | 진짜 추정기. 자료 파일을 받아 위치, 의심 구역, 의심 책상을 냅니다 |
+| `detecam/estimator_worker.py` | 머리의 자세 하나를 맡아 계산하는 프로세스. 셋이 돕니다 |
+| `detecam/locate.py` | 격자점마다 신호와 맞는 정도 계산. 모델은 `simulation/localization_3d/`의 코드를 그대로 씁니다 |
+| `detecam/responses.py` | 자료 파일에서 안테나마다의 응답 만들기. 부호 되돌리기, 앵커 빼기, 보정 |
+| `detecam/calibration.py` | 보정표를 읽고 채널과 놓는 면에 맞는 것 고르기. 없으면 설계값으로 계산하고 믿기 어렵다고 알립니다 |
 | `detecam/fake.py` | 시나리오대로 재는 부품과 추정기를 흉내 내기 |
 | `detecam-receiver.service` | 켤 때마다 데몬을 돌리고, 멈추면 2초 뒤에 다시 켜는 서비스 |
+| `measure_estimator_time.py` | 위치 계산에 걸리는 시간과 메모리 재기 |
 | `pi_setup/` | Raspberry Pi의 microSD 카드를 만들고 데몬을 설치하는 스크립트 |
 | `phone_test/` | 안드로이드 폰의 크롬으로 가짜 수신기를 시험하는 페이지 |
 
@@ -130,7 +136,7 @@ sudo systemctl restart bluetooth
 
 | 명령 | 보는 것 |
 |---|---|
-| `python3 -m unittest discover tests` | 블루투스 없이 메모리로 이은 앱과 수신기. 점검 한 번, 실패, 끊김, 방의 축, 다음 자리. 흉내 낸 카드와 머리로 한 자리 재기. 30초 안에 끝납니다 |
+| `python3 -m unittest discover tests` | 블루투스 없이 메모리로 이은 앱과 수신기. 점검 한 번, 실패, 끊김, 방의 축, 다음 자리. 흉내 낸 카드와 머리로 한 자리 재기. 시뮬레이션의 신호로 위치 찾기. 1분쯤 걸립니다 |
 | `APP_DOCS=../../app/docs python3 -m unittest discover tests` | 위에 더해, 계약 문서의 JSON 예를 그대로 보내 답의 꼴을 견줍니다. app 저장소를 receiver 옆에 받아 둡니다 |
 | `sudo tests/virtual_bluetooth/run_tests.sh` | 메모리에만 있는 블루투스 장치 넷을 만들어 가짜 수신기 프로그램을 통째로 시험합니다 |
 | `tests/virtual_bluetooth/run_in_vm.sh` | 바로 위와 같은 시험을 작은 가상 컴퓨터 안에서 합니다 |
@@ -146,12 +152,14 @@ sudo systemctl restart bluetooth
 - 계약의 필드 문서에 있는 예시를 모두 보냈고, 답의 필드가 문서와 같습니다.
 - 가상 블루투스 장치와 BlueZ 5.72 · 5.85로 광고, 찾기, 짝짓기, 암호화, 요청과 답, 경보가 됩니다. 한 장치가 수신기, 다른 장치가 폰 노릇을 했습니다. 숙소 방 점검이 첫 자리부터 멈춤까지 이어지고, 끊고 다시 붙기를 20번 해도 다시 짝짓지 않습니다.
 - 흉내 낸 카드와 머리로 한 자리를 재면 패킷에 붙은 안테나 번호가 모두 맞습니다. 초당 26패킷에서 23초 안에 끝납니다. 조용한 기기, 걸린 머리, 낮은 전압은 이유를 붙여 실패로 끝납니다. 펌웨어 에뮬레이터를 머리 대신 이어도 됩니다.
+- 시뮬레이션이 만든 신호를 자료 파일로 바꿔 추정기에 넣으면 시뮬레이션과 같은 위치가 나옵니다. x86 컴퓨터에서는 방 크기 세 가지 모두 5초와 2 GB 안에 끝났습니다([표](../specs/002-switch-ring-receiver/plan.md)의 4.4절).
 
 **아직 못 했습니다.**
 
 - Raspberry Pi 4B와 실제 폰에서 돌려 보기. 주고받는 속도와 다시 붙기 100회의 실패 횟수도 그때 잽니다(U31). 카드를 만드는 [스크립트](pi_setup/README.md)와 폰으로 재는 [시험 페이지](phone_test/README.md)는 만들어 두었습니다.
 - 실물 카드와 머리로 재기. 기다리는 부품이 오면 [첫 관문](../specs/002-switch-ring-receiver/plan.md)부터 합니다.
-- 추정기 잇기. 지금 계산 코드는 [`simulation/`](../simulation/README.md)에 있습니다. 아직 없습니다.
+- 위치 계산이 Raspberry Pi 4B에서도 5초 안에 끝나는지 재기(U30). `python3 measure_estimator_time.py`를 돌립니다. numpy만 있으면 됩니다.
+- 5 GHz의 위치 계산. 지금 머리의 5 GHz 안테나 표가 없어 실패로 답합니다(U43).
 - 채널을 돌며 주변 기기를 찾고 카메라를 가려내는 부분. 아직 없습니다.
 
 만드는 순서와 규칙은 [plan.md](../specs/002-switch-ring-receiver/plan.md) 4절에, 끝났다고 보는 조건은 [tasks.md](../specs/002-switch-ring-receiver/tasks.md)에 있습니다. U로 시작하는 번호는 [위험과 확인할 것](https://github.com/DeteCam/docs/blob/main/design/위험과_확인할_것.md)의 항목입니다.

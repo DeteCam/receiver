@@ -36,7 +36,8 @@ class Folder(unittest.TestCase):
         repository = self.folder / "receiver"
         files = {"daemon/run_receiver.py": "", f"daemon/scenarios/{SCENARIO}": "{}", "daemon/bluetooth_main.conf": "",
                  "daemon/detecam-receiver.service": "[Service]\nExecStart=real\n", "firmware/README.md": "",
-                 "csi_capture/README.md": "", "hardware/large_drawing": "x"}
+                 "csi_capture/README.md": "", "simulation/localization_3d/grid_estimator.py": "",
+                 "simulation/images/large_picture": "x", "hardware/large_drawing": "x"}
         for name, text in files.items():
             if name != missing:
                 (repository / name).parent.mkdir(parents=True, exist_ok=True)
@@ -224,6 +225,8 @@ class InstallTest(Folder):
         self.assertEqual(done.returncode, 0, done.stderr)
         program = self.root / "opt/detecam/receiver"
         self.assertTrue((program / "daemon/run_receiver.py").is_file())
+        self.assertTrue((program / "simulation/localization_3d/grid_estimator.py").is_file())
+        self.assertFalse((program / "simulation/images").exists())
         self.assertFalse((program / "hardware").exists())
         self.assertEqual(self.options().read_text(encoding="utf-8"),
                          f"OPTIONS=--fake /opt/detecam/receiver/daemon/scenarios/{SCENARIO}\n")

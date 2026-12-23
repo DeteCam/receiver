@@ -81,14 +81,14 @@
 - NVIDIA GPU와 CuPy가 있으면 추정이 GPU로 돕니다. CPU만 쓰려면 `ENG_GPU=0`을 줍니다.
 - 덮개 계산만 `pymeep==1.36.0`이 필요합니다. 그림은 `matplotlib`과 Noto Sans CJK 글꼴이 필요합니다.
 
-아래 자료는 커서 저장소에 올리지 않았습니다. 4절의 명령으로 다시 만들 수 있습니다.
+지금 머리의 안테나 표 `localization_3d/nec_cab8_2g4_H4.npy`(2.2 MB)는 저장소에 있습니다. 수신기 프로그램도 이 파일을 읽습니다. 아래 자료는 커서 올리지 않았습니다. 4절의 명령으로 다시 만들 수 있습니다.
 
 | 자리 | 내용 | 크기 |
 |---|---|---|
 | `data_real/nop/`, `data_real/dense_nop/` | 방 17개의 광선 추적(정해 둔 자리, 촘촘한 자리) | 약 40 MB, 약 0.9 GB |
 | `data_real/real_nop/` | 검증용 방 8개의 실제로 놓을 수 있는 자리 | 약 130 MB |
 | `data_real/base/` | 사람이 앉은 시험실 3개의 광선 추적 | 약 12 MB |
-| `localization_3d/nec_*.npy` | 안테나 표 | 작음 |
+| `localization_3d/nec_*.npy` | 견줄 때 쓰는 다른 머리의 안테나 표 | 작음 |
 | `results3d/`, `results3d_cover/`, `head_cover/out*/` | 계산 결과 | 돌린 만큼 |
 
 자료를 다른 곳에 두면 환경 변수 `DATA_ROOT`와 `OUT_ROOT`로 알려 줍니다.

@@ -168,7 +168,8 @@ class Receiver:
     async def _locate(self, measure):
         estimate = await self.estimator.add(self._job(measure), measure.recording)
         track = self.inspection.tracks.setdefault(measure.targets[0][0], Track())
-        track.moved = distance(track.estimate.place, estimate.place) if track.estimate else None
+        # The simulation was scored with the points of the grid: only the later spots have a finer place
+        track.moved = distance(track.estimate.coarse, estimate.coarse) if track.estimate else None
         track.estimate = estimate
         if measure.spot not in track.spots:
             track.spots.append(measure.spot)

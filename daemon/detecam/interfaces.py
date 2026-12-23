@@ -83,6 +83,7 @@ class Job:
 class Estimate:
     """What all recordings of one device say together."""
     place: tuple                    # x, y, z
+    coarse: tuple                   # the best point of the grid, before the last search around it
     zone: tuple                     # the box where the device should be: (low corner, high corner)
     spread_m: float                 # of the joint map
     confidence: str                 # "high" or "low"

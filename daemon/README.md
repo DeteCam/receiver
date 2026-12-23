@@ -1,6 +1,6 @@
 # 수신기 데몬: 측정을 이끌고 앱에 답하는 프로그램
 
-> **이 문서로 알 수 있는 것**: 데몬이 하는 일, 수신기 없이 앱을 만들 때 쓰는 가짜 수신기를 켜는 법, 시나리오를 고르고 만드는 법, 파일마다 맡은 일, 시험하는 법.
+> **이 문서로 알 수 있는 것**: 데몬이 하는 일, 수신기 없이 앱을 만들 때 쓰는 가짜 수신기를 켜는 법, 시나리오를 고르고 만드는 법, 파일마다 맡은 일, 시험하는 법. 카드를 만드는 법은 [microSD 준비](pi_setup/README.md)에, 폰으로 시험하는 법은 [폰 시험](phone_test/README.md)에 있습니다.
 > **상태**: 2026-12-23 기준 앱과 블루투스(BLE)로 이야기하는 부분과 가짜 수신기를 만들었습니다. 가상 블루투스에서만 확인했고, Raspberry Pi와 실제 폰으로는 아직 돌리지 않았습니다. 실제로 재고 계산하는 부분은 아직 없습니다.
 
 데몬은 수신기 안의 CM4에서 늘 도는 프로그램입니다. 폰이 보낸 요청을 받아 주변 기기를 훑고, 자리마다 재게 하고, 계산한 위치와 다음 자리를 돌려줍니다. 주고받는 메시지는 app 저장소의 [API 계약](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_계약.md)과 [필드 문서](https://github.com/DeteCam/app/blob/main/docs/앱_수신기_API_필드.md)를 따릅니다.
@@ -9,18 +9,27 @@
 
 ## 1. 가짜 수신기 켜기
 
-Raspberry Pi 4B나 블루투스가 있는 리눅스 노트북에서 돌립니다. Python 3.11 이상이 필요합니다. Raspberry Pi OS 2026-04-13(Debian 13 계열)에서는 이렇게 준비합니다.
+Raspberry Pi 4B나 블루투스가 있는 리눅스 노트북에서 돌립니다. **4B는 [microSD 준비](pi_setup/README.md)를 따르는 편이 쉽습니다.** 그 카드로 켜면 아래 일을 저절로 하고 가짜 수신기까지 돕니다.
+
+노트북에서는 손으로 켭니다. Python 3.11 이상이 필요합니다. 우분투 26.04와 Raspberry Pi OS(Debian 13)에서는 이렇게 합니다.
 
 ```
-sudo apt install bluez python3-dbus-fast python3-numpy
+sudo apt install bluez python3-dbus-fast python3-numpy git
 git clone https://github.com/DeteCam/receiver.git
 cd receiver/daemon
-sudo cp -b bluetooth_main.conf /etc/bluetooth/main.conf
+sudo cp --backup=numbered bluetooth_main.conf /etc/bluetooth/main.conf
 sudo systemctl restart bluetooth
 sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --serial DC-01 --pin 482913
 ```
 
 `ready on /org/bluez/hci0 as DeteCam DC-01`이 나오면 켜진 것입니다. 앱은 이 이름으로 광고하는 수신기를 찾아 붙고, 첫 요청에 번호 `482913`을 넣습니다. 멈출 때는 Ctrl-C를 누릅니다. 폰이 붙어 있으면 연결을 끊고 끝나느라 3초쯤 걸립니다.
+
+앱이 아직 없어도 [폰 시험 페이지](phone_test/README.md)로 실제 폰에서 말을 걸어 볼 수 있습니다. 시험을 다 마치면 노트북의 블루투스 설정을 되돌립니다.
+
+```
+sudo mv /etc/bluetooth/main.conf.~1~ /etc/bluetooth/main.conf
+sudo systemctl restart bluetooth
+```
 
 | 옵션 | 뜻 |
 |---|---|
@@ -31,7 +40,7 @@ sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --se
 | `--data 폴더` | 받은 판별 모델을 두는 곳. 기본은 `/var/lib/detecam` |
 | `--adapter hci0` | 블루투스 장치가 여럿일 때 고릅니다 |
 
-- `bluetooth_main.conf`는 리눅스의 블루투스 서비스(BlueZ)에 주는 설정입니다. 폰이 짝을 잊어도 다시 짝지을 수 있게 하고, 답이 빨리 가게 합니다. 원래 파일은 `main.conf~`로 남습니다.
+- `bluetooth_main.conf`는 리눅스의 블루투스 서비스(BlueZ)에 주는 설정입니다. 폰이 짝을 잊어도 다시 짝지을 수 있게 하고, 답이 빨리 가게 합니다. 원래 파일은 `main.conf.~1~`로 남습니다.
 - 설정 파일은 `{"serial": "DC-01", "pin": "482913"}` 한 줄입니다.
 - `sudo`는 기본 폴더에 쓰려고 붙였습니다. `--data`에 내 폴더를 주면 일반 사용자로도 돌 것으로 봅니다(아직 확인하지 않음). BlueZ가 거절하면 그 사용자를 `bluetooth` 그룹에 넣습니다.
 - 앱에서 끄기를 누르면 프로그램이 끝납니다. 진짜 수신기가 꺼지는 것을 흉내 낸 것이므로 다시 켜면 됩니다.
@@ -96,6 +105,9 @@ sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --se
 | `detecam/interfaces.py` | 재는 부품과 추정기가 갖춰야 할 모습 |
 | `detecam/recording.py` | 자리마다 남기는 자료 파일(`.npz`)의 꼴 |
 | `detecam/fake.py` | 시나리오대로 재는 부품과 추정기를 흉내 내기 |
+| `detecam-receiver.service` | 켤 때마다 데몬을 돌리고, 멈추면 2초 뒤에 다시 켜는 서비스 |
+| `pi_setup/` | Raspberry Pi의 microSD 카드를 만들고 데몬을 설치하는 스크립트 |
+| `phone_test/` | 안드로이드 폰의 크롬으로 가짜 수신기를 시험하는 페이지 |
 
 **고칠 때 지킬 것**
 
@@ -128,10 +140,9 @@ sudo python3 run_receiver.py --fake scenarios/숙소_카메라_한_대.json --se
 
 **아직 못 했습니다.**
 
-- Raspberry Pi 4B와 실제 폰에서 돌려 보기. 주고받는 속도와 다시 붙기 100회의 실패 횟수도 그때 잽니다(U31).
+- Raspberry Pi 4B와 실제 폰에서 돌려 보기. 주고받는 속도와 다시 붙기 100회의 실패 횟수도 그때 잽니다(U31). 카드를 만드는 [스크립트](pi_setup/README.md)와 폰으로 재는 [시험 페이지](phone_test/README.md)는 만들어 두었습니다.
 - 실제로 재는 흐름. Pico와 CSI 프로그램을 부려 자료 파일을 남기는 부분입니다. 아직 없습니다.
 - 추정기 잇기. 지금 계산 코드는 [`simulation/`](../simulation/README.md)에 있습니다. 아직 없습니다.
 - 채널을 돌며 주변 기기를 찾고 카메라를 가려내는 부분. 아직 없습니다.
-- 폰으로 속도를 재는 시험 페이지와 microSD를 준비하는 스크립트. 아직 없습니다.
 
 만드는 순서와 규칙은 [plan.md](../specs/002-switch-ring-receiver/plan.md) 4절에, 끝났다고 보는 조건은 [tasks.md](../specs/002-switch-ring-receiver/tasks.md)에 있습니다. U로 시작하는 번호는 [위험과 확인할 것](https://github.com/DeteCam/docs/blob/main/design/위험과_확인할_것.md)의 항목입니다.

@@ -13,7 +13,7 @@ CSI는 무선 카드가 패킷을 받을 때마다 재는 부반송파별 세기
 | 프로그램: CSI를 받아 파일로 적기 | [VesperCSI](https://github.com/technicaluserx/vespercsi) 1.0.0-alpha.83 | `707e6bcc` | GPL-3.0 |
 | 도구: 파일을 읽고 계산하기 | 우리가 새로 쓴 Python | 이 저장소 | 아직 안 정함 |
 
-원본 소스는 이 저장소에 넣지 않았습니다. `fetch_sources.sh`가 위 커밋을 그대로 받아 우리 패치를 붙입니다.
+원본 소스는 이 저장소에 넣지 않았습니다. `fetch_sources.sh`가 위 커밋을 그대로 받아 우리 패치를 붙입니다. 그렇게 CM4에서 빌드한 드라이버와 프로그램은 [`prebuilt/`](prebuilt)에 넣어 두었습니다.
 
 ## 2. 무엇을 왜 바꿨나
 
@@ -35,8 +35,10 @@ CSI는 무선 카드가 패킷을 받을 때마다 재는 부반송파별 세기
 | 이름 | 내용 |
 |---|---|
 | `첫_관문_시험.md`, `첫_관문_시험_결과.md` | 책상 위에서 하는 첫 시험의 순서와, 실물로 잰 결과 |
-| `install_csi.sh` | 아래 둘과 VesperCSI의 빌드, 설치를 한 번에 하는 스크립트 |
-| `fetch_sources.sh`, `build_driver.sh` | 원본을 받아 패치하기, 드라이버 빌드 |
+| `install_csi.sh` | 드라이버와 프로그램을 설치하고 드라이버까지 바꾸는 스크립트. `prebuilt/`가 맞으면 그것을 넣고, 아니면 빌드함 |
+| `prebuilt/` | CM4에서 빌드해 둔 드라이버, 프로그램, 펌웨어와 그 라이선스. 커널마다 폴더 하나 |
+| `load_driver.sh` | 돌고 있는 Wi-Fi 드라이버를 내리고 설치한 드라이버를 올림. 다시 부팅하지 않음 |
+| `fetch_sources.sh`, `build_driver.sh`, `build_program.sh` | 원본을 받아 패치하기, 드라이버 빌드, 프로그램 빌드 |
 | `driver/`, `program/` | 드라이버 패치, 프로그램 패치와 코어 설정 |
 | `tools/` | 아래 표의 Python 도구. 표준 라이브러리와 numpy만 사용 |
 | `tests/` | 합성 기록으로 하는 시험, 패치 앞뒤를 견주는 시험 |
@@ -56,39 +58,26 @@ CSI는 무선 카드가 패킷을 받을 때마다 재는 부반송파별 세기
 
 ## 4. CM4에 설치하기
 
-**카드를 [microSD 준비 스크립트](../daemon/pi_setup/README.md)로 만들면 처음 켤 때 아래를 모두 저절로 합니다.** 이 절은 손으로 할 때나 도중에 멈췄을 때 봅니다.
-
-5번부터 7번까지는 스크립트 하나로도 됩니다. 관리자가 아닌 사용자로 돌리고, 끝나면 다시 부팅합니다. 커널이나 패치가 바뀌었을 때만 다시 빌드합니다.
-
-```
-/opt/detecam/receiver/csi_capture/install_csi.sh
-```
+**카드를 [microSD 준비 스크립트](../daemon/pi_setup/README.md)로 만들면 처음 켤 때 모두 저절로 합니다.** 이 절은 손으로 할 때나 도중에 멈췄을 때 봅니다.
 
 1. Raspberry Pi OS 2026-04-13 이미지를 굽습니다. `uname -r`이 `6.12.75`로 시작하는지 봅니다. 커널과 헤더가 올라가지 않게 `apt-mark hold`로 묶습니다.
 2. `cmdline.txt`에 `pcie_aspm=off`를 넣습니다.
 3. **CM4에는 유선 랜으로 접속합니다.** 이 드라이버는 Wi-Fi 공통 모듈(`cfg80211`)까지 바꿉니다. 그래서 CM4 내장 Wi-Fi는 올라오지 않습니다(실물로 확인). 머리 상자에 넣은 뒤에는 랜 단자 앞이 14.4 mm뿐이라 랜선을 꽂을 수 없습니다. 그때는 블루투스 네트워크(PAN)로 SSH에 들어갑니다. 내장 블루투스는 Wi-Fi와 다른 길(UART)로 이어져 있고, 드라이버를 넣은 뒤에도 서비스가 켜져 있었습니다. 노트북과 잇는 것은 Raspberry Pi 4B로 먼저 시험합니다.
-4. 필요한 패키지를 설치합니다.
+4. 스크립트를 돌립니다. `sudo`는 붙이지 않습니다.
 
    ```
-   sudo apt install git build-essential flex bison libnl-3-dev libnl-genl-3-dev libconfig-dev python3-numpy python3-serial iw
+   sudo apt install git iw libconfig11 python3-numpy python3-serial
+   ./install_csi.sh
    ```
 
-5. 원본을 받고 드라이버를 빌드합니다. 펌웨어는 드라이버에 든 것을 씁니다.
+   - `prebuilt/`에 지금 커널과 패치에 맞는 것이 있으면 그것을 넣습니다. 없으면 원본을 받아 빌드합니다. 빌드는 6분쯤 걸립니다(실측 1회).
+   - 이어서 돌고 있던 Wi-Fi 드라이버를 내리고 새 드라이버를 올립니다. 5초쯤 걸리고(실측 1회), 다시 부팅하지 않습니다.
+   - `the AX210 is ready`가 나오면 끝입니다. `unplug it`이 나오면 드라이버를 바꾸지 못한 것입니다. 전원을 뺐다가 다시 꽂습니다.
+   - 펌웨어는 드라이버에 든 것을 씁니다.
 
-   ```
-   ./fetch_sources.sh
-   ./build_driver.sh
-   sudo make -C build/feitcsi-iwlwifi install
-   sudo cp build/feitcsi-iwlwifi/firmware/iwlwifi-ty-a0-gf-a0* /lib/firmware/
-   ```
+**패치를 고쳤을 때.** CM4에서 `./install_csi.sh --keep`을 돌립니다. 새로 빌드해 설치하고 `prebuilt/`도 바꿉니다. 바뀐 `prebuilt/`를 패치와 같은 커밋에 넣습니다. 맞지 않으면 시험이 알려 줍니다.
 
-6. 프로그램을 빌드합니다. `make`는 관리자 권한으로 돌리면 멈춥니다. 설정에 `CONFIG_VESPERCSI_CSI_LIMITS=y`를 넣지 않습니다. 넣으면 두 단자 기록을 버립니다.
-
-   ```
-   cd build/vespercsi && ./configure --targets=vespercsi && make && sudo make install
-   ```
-
-7. 다시 부팅하고 `dmesg | grep iwlwifi`에서 펌웨어가 올라왔는지 봅니다.
+**VesperCSI의 설정.** `CONFIG_VESPERCSI_CSI_LIMITS=y`를 넣지 않습니다. 넣으면 두 단자 기록을 버립니다.
 
 ## 5. 돌리기
 
@@ -157,7 +146,9 @@ python3 -m unittest discover tests
 - 패치는 고친 파일의 라이선스를 그대로 따릅니다. 드라이버는 GPL-2.0, 프로그램은 GPL-3.0입니다. 원본의 저작권 표시는 지우지 않습니다.
 - VesperCSI는 TechnicalUserX가 만들었고 Miroslav Hutar의 FeitCSI에서 갈라져 나왔습니다. FeitCSI-iwlwifi는 인텔의 iwlwifi를 Miroslav Hutar가 고친 것입니다.
 - 패치마다 바꾼 사람과 날짜, 바탕 커밋을 적었습니다.
-- 빌드한 프로그램이나 microSD 이미지를 남에게 주면 소스도 줘야 합니다. 원본 커밋, 패치, 빌드 스크립트를 함께 줍니다.
+- **`prebuilt/`의 소스는 1절의 원본 커밋에 `driver/`와 `program/`의 패치를 붙인 것입니다.** 드라이버와 VesperCSI는 `fetch_sources.sh`, `build_driver.sh`, `build_program.sh`로 똑같이 만들 수 있습니다. 원본 저장소가 없어지면 소스도 여기에 함께 둡니다. 라이선스 글은 [`prebuilt/licenses/`](prebuilt/licenses)에 있습니다.
+- AX210의 펌웨어는 인텔이 고치지 않고 나눠 주는 것을 허락한 파일입니다. 소스는 공개되어 있지 않습니다.
+- microSD 이미지를 남에게 줄 때도 소스가 어디에 있는지 함께 알립니다.
 - Python 도구에는 GPL 코드를 옮겨 적지 않았습니다. 이 저장소의 라이선스는 아직 정하지 않았습니다.
 - 발표 자료에는 FeitCSI 저자가 부탁한 인용을 넣습니다. "Miroslav Hutar, Peter Brida and Juraj Machaj. FeitCSI, the 802.11 CSI tool."
 
@@ -165,7 +156,8 @@ python3 -m unittest discover tests
 
 **실물에서 확인했습니다**(CM4, AX210, 펌웨어 -89. 숫자는 [결과](첫_관문_시험_결과.md)에 있습니다).
 
-- 두 패치를 붙인 드라이버와 VesperCSI가 CM4에서 빌드되고 돕니다. 이날의 모든 기록에서 잃은 기록이 0개였습니다.
+- 두 패치를 붙인 드라이버와 VesperCSI가 CM4에서 빌드되고 돕니다. 이날의 모든 기록에서 잃은 기록이 0개였습니다. `prebuilt/`에 든 것은 이날 그 CM4에서 쓴 파일 그대로입니다.
+- 돌고 있는 드라이버를 내리고 새 드라이버를 올리는 데 5초쯤 걸렸고, 다시 부팅하지 않아도 됐습니다.
 - AX210이 두 단자 기록을 냅니다. 1 m 안쪽에서 위상 차가 1분 동안 5° 안에 머뭅니다.
 - 주소 거르기가 다른 기기의 기록을 없앱니다.
 - 두 행은 신호가 센 단자부터 나옵니다(U13).
@@ -179,6 +171,7 @@ python3 -m unittest discover tests
 
 **아직 모릅니다.**
 
+- 고친 `install_csi.sh`가 실물 CM4에서 처음부터 끝까지 되는지. 지금까지는 흉내 낸 명령으로만 돌렸습니다.
 - 3 m와 6 m에서도 위상 차가 안정한지.
 - 기록의 0번 단자가 카드의 어느 단자인지, 40 MHz 기록이 채널 값인지 그 켤레인지.
 - 데몬이 다른 일을 함께 할 때도 버리는 폭 10 ms와 코어 배정이 맞는지. 코어 배정은 시작값입니다.

@@ -42,7 +42,7 @@ class Folder(unittest.TestCase):
         return self.make_repository("receiver", {
             "daemon/run_receiver.py": "", f"daemon/scenarios/{SCENARIO}": "{}", "daemon/bluetooth_main.conf": "",
             "daemon/detecam-receiver.service": "[Service]\nExecStart=real\n", "daemon/ai_version.conf":
-            f"AI_COMMIT={ai}\n", "firmware/README.md": "", "csi_capture/install_csi.sh": BUILD_CSI,
+            f"AI_COMMIT={ai}\n", "firmware/README.md": "", "csi_capture/install_csi.sh": INSTALL_CSI,
             "simulation/localization_3d/grid_estimator.py": "", "simulation/images/large_picture": "x",
             "hardware/large_drawing": "x"})
 
@@ -197,12 +197,10 @@ class CardTest(Folder):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
-BUILD_CSI = """#!/bin/bash
+INSTALL_CSI = """#!/bin/bash
 [ "$HOME" = /home/detecam ] || exit 1
-cd "$(dirname "$0")"
 [ -z "${BREAKS:-}" ] || { echo "make: *** Error 2"; exit 2; }
-mkdir -p build
-[ -e build/installed ] || touch build/installed
+echo "The CSI driver and VesperCSI are installed."
 """
 
 STAND_IN = """#!/bin/bash
@@ -210,7 +208,7 @@ echo "$(basename "$0") $*" >> "$CALLS"
 case "$(basename "$0") $*" in
     "timedatectl "*) echo yes ;;
     "dpkg --print-architecture") echo arm64 ;;
-    "systemctl is-active "*) echo active ;;
+    "systemctl is-active "*) echo "${STATE:-active}" ;;
     "dpkg-query "*) printf 'ii  linux-image-rpi-v8\\nun  linux-image-old\\nii  linux-headers-rpi-v8\\n' ;;
     "runuser -u detecam -- "*) "${@:4}" || exit ;;
 esac
@@ -229,8 +227,8 @@ class InstallTest(Folder):
         (self.root / "boot/firmware/detecam/receiver.json").touch()
         (self.root / "boot/firmware/network-config").write_text("password")
         programs.mkdir()
-        for name in ("apt-get", "apt-mark", "dpkg", "dpkg-query", "systemctl", "timedatectl", "chown", "sleep",
-                     "runuser"):
+        for name in ("apt-get", "apt-mark", "dpkg", "dpkg-query", "systemctl", "journalctl", "timedatectl", "chown",
+                     "sleep", "sync", "runuser"):
             (programs / name).write_text(STAND_IN)
             (programs / name).chmod(0o755)
         # git takes the small copies instead of GitHub, and it trusts only them
@@ -282,27 +280,34 @@ class InstallTest(Folder):
         self.assertNotIn("systemctl restart bluetooth\n", calls)       # its settings have not changed
         self.assertIn("apt-mark hold linux-image-rpi-v8 linux-headers-rpi-v8\n", calls)
         self.assertLess(calls.index("apt-mark hold"), calls.index("apt-get install"))
-        self.assertIn("libconfig-dev", calls)
+        self.assertIn("libconfig11", calls)
+        self.assertLess(calls.index("systemctl restart systemd-journald"), calls.index("journalctl --flush"))
         self.assertTrue((self.root / "opt/detecam/ai/model/camera_judge.py").is_file())
         self.assertFalse((self.root / "opt/detecam/ai/evaluation").exists())
         self.assertEqual((self.root / "etc/NetworkManager/conf.d/90-detecam.conf").read_text(),
                          "[keyfile]\nunmanaged-devices+=driver:iwlwifi\n")
         self.assertIn("systemctl reload NetworkManager\n", calls)
 
-    def test_builds_the_csi_driver_and_restarts_once(self):
+    def test_installs_the_csi_driver_without_a_restart(self):
         done = self.install("receiver")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(self.calls.read_text().endswith("systemctl reboot\n"))
+        self.assertLess(done.stdout.index("The CSI driver and VesperCSI are installed."), done.stdout.index("Done."))
+        self.assertNotIn("reboot", self.calls.read_text())
         self.assertTrue((self.root / "etc/detecam/setup-done").exists())
-        self.install("receiver")
-        self.assertNotIn("reboot", self.calls.read_text(), "the driver is not new any more")
 
-    def test_goes_on_when_the_csi_driver_cannot_be_built(self):
+    def test_shows_the_log_when_the_program_did_not_start(self):
+        done = self.install("receiver", STATE="activating")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Done. detecam-receiver.service is activating.\n", done.stdout)
+        self.assertIn("journalctl -u detecam-receiver.service -n 20", self.calls.read_text())
+        self.install("receiver")
+        self.assertNotIn("journalctl -u detecam-receiver.service", self.calls.read_text())
+
+    def test_goes_on_when_the_csi_driver_cannot_be_installed(self):
         done = self.install("receiver", BREAKS="yes")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("The CSI driver is not installed", done.stdout)
         self.assertIn("Done.", done.stdout)
-        self.assertNotIn("reboot", self.calls.read_text())
         self.assertTrue((self.root / "etc/detecam/setup-done").exists())
 
     def test_starts_over_after_a_failure(self):

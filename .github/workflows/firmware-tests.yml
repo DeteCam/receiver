@@ -1,11 +1,14 @@
 name: firmware-tests
-# Pico 펌웨어를 빌드하고, 스위치 표가 배선표와 같은지와 안전 규칙을 에뮬레이터에서 시험한다. firmware/나 배선표가 바뀔 때만 돈다
+# Pico 펌웨어를 빌드하고, 스위치 표가 배선표와 같은지와 안전 규칙을 에뮬레이터에서 시험한다. 데몬이 이 펌웨어로 한 자리를 재는지도 본다.
+# firmware/, 배선표, 데몬의 재는 부분이 바뀔 때만 돈다
 on:
   pull_request:
-    paths: ['firmware/**', 'hardware/배선표.md', '.github/workflows/firmware-tests.yml']
+    paths: ['firmware/**', 'hardware/배선표.md', 'daemon/detecam/hardware.py', 'daemon/detecam/sweep.py',
+            'daemon/tests/test_measurement.py', '.github/workflows/firmware-tests.yml']
   push:
     branches: [main]
-    paths: ['firmware/**', 'hardware/배선표.md', '.github/workflows/firmware-tests.yml']
+    paths: ['firmware/**', 'hardware/배선표.md', 'daemon/detecam/hardware.py', 'daemon/detecam/sweep.py',
+            'daemon/tests/test_measurement.py', '.github/workflows/firmware-tests.yml']
 
 permissions:
   contents: read
@@ -56,6 +59,11 @@ jobs:
         run: |
           pip install -q pyserial==3.5
           python -m unittest discover -v tests
+      - name: 데몬이 이 펌웨어로 한 자리를 재는 시험
+        working-directory: daemon
+        run: |
+          pip install -q numpy
+          python -m unittest discover -v -s tests -p test_measurement.py -k WithFirmware
       - uses: actions/upload-artifact@v4
         with:
           name: detecam_head

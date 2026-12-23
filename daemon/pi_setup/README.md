@@ -1,7 +1,7 @@
 # 라즈베리파이 microSD 준비
 
 > **이 문서로 알 수 있는 것**: 화면과 키보드 없이 Raspberry Pi를 수신기로 만드는 법. 카드를 굽고, 노트북에서 스크립트를 한 번 돌리고, 꽂아서 켭니다.
-> **상태**: 컴퓨터 안에서만 시험했습니다. 실제 Raspberry Pi로는 아직 해 보지 않았습니다. 확인한 것과 남은 것은 8절에 있습니다.
+> **상태**: 카드를 굽고 설정을 넣는 것까지 실물 카드로 해 보았습니다. 그 카드로 Raspberry Pi를 켜는 것은 아직입니다. 확인한 것과 남은 것은 8절에 있습니다.
 
 카드는 두 가지로 만들 수 있습니다.
 
@@ -15,7 +15,7 @@ AX210을 처음 시험할 때는 [첫 관문 시험](../../csi_capture/첫_관�
 ## 1. 준비물
 
 - Raspberry Pi 4B(또는 캐리어 보드에 얹은 CM4)와 전원
-- microSD 카드와 카드 리더. **카드에 있던 것은 모두 지워집니다.**
+- microSD 카드(16 GB 이상)와 카드 리더. **카드에 있던 것은 모두 지워집니다.**
 - 인터넷이 되는 공유기와 랜선. 처음 켤 때 프로그램을 내려받습니다.
 - 우분투 노트북과 `git`. 카드는 우분투에 들어 있는 "디스크" 앱이나 [Raspberry Pi Imager](https://www.raspberrypi.com/software/)로 굽습니다.
 
@@ -31,7 +31,7 @@ ssh-keygen -t ed25519
 
 1. [이미지 파일](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-04-14/2026-04-13-raspios-trixie-arm64-lite.img.xz)을 받습니다(563 MB). 4B에도 이 파일을 쓸 수 있습니다.
 2. "디스크" 앱을 열고 왼쪽에서 microSD 카드를 고릅니다. 용량을 보고 노트북의 디스크가 아닌지 확인합니다.
-3. 오른쪽 위 점 세 개에서 "디스크 이미지 복구…"를 고릅니다. 받은 파일을 그대로 고르고 "복구 시작…"을 누릅니다. 압축은 풀지 않아도 됩니다.
+3. 오른쪽 위 점 세 개에서 "디스크 이미지 복구…"를 고릅니다. 받은 파일을 그대로 고르고 "복구 시작…"을 누릅니다. 압축은 풀지 않아도 됩니다. 노트북의 로그인 암호를 물으면 넣습니다.
 4. 다 구우면 카드를 뺐다가 다시 꽂습니다. 파일 관리자에 `bootfs`가 보이면 됩니다.
 
 Imager로 구울 때는 같은 파일을 "사용자 정의 이미지"로 고릅니다. Imager가 설정을 묻는 화면은 건너뜁니다. 설정은 3절의 스크립트가 넣습니다. 4B는 Imager 목록에 있는 지금 판의 Raspberry Pi OS **Lite (64-bit)** 를 써도 됩니다.
@@ -43,12 +43,13 @@ Imager로 구울 때는 같은 파일을 "사용자 정의 이미지"로 고릅�
 ```
 git clone https://github.com/DeteCam/receiver.git
 cd receiver
-python3 daemon/pi_setup/prepare_card.py /media/$USER/bootfs --role fake-receiver
+python3 daemon/pi_setup/prepare_card.py --role fake-receiver
 ```
 
 CM4용 카드는 끝을 `--role receiver`로 바꿉니다. 저장소를 전에 받아 두었으면 `git pull`로 새로 고칩니다.
 
-- 스크립트는 넘겨준 폴더에만 씁니다. Raspberry Pi OS Lite의 카드가 아니면 아무것도 쓰지 않고 멈춥니다.
+- 스크립트는 노트북에 꽂힌 카드의 `bootfs`를 스스로 찾아 거기에만 씁니다. Raspberry Pi OS Lite의 카드가 아니면 아무것도 쓰지 않고 멈춥니다.
+- 카드가 둘 꽂혀 있거나 찾지 못하면 멈춥니다. 그때는 폴더를 직접 적습니다. 예: `prepare_card.py /media/$USER/bootfs --role receiver`. 우분투 26.04에서는 `/run/media/$USER/bootfs`입니다.
 - **화면에 나온 6자리 번호를 받침 밑에 적습니다.** 앱이 수신기에 붙을 때 물어보는 번호이고, 다시 보여 주지 않습니다. 잊었으면 스크립트를 다시 돌려 새 번호를 받습니다.
 - 라즈베리파이는 지금 노트북에 있는 커밋을 GitHub에서 받습니다. 아직 올리지 않은 커밋이면 멈추고 알려 줍니다.
 
@@ -162,8 +163,9 @@ ssh detecam@10.55.0.1
 
 이 이미지가 처음 켤 때 `bootfs`의 `user-data`, `meta-data`, `network-config`를 읽는다는 것(cloud-init)은 [Raspberry Pi의 글](https://www.raspberrypi.com/news/cloud-init-on-raspberry-pi-os/)과 이미지를 만드는 [pi-gen](https://github.com/RPi-Distro/pi-gen/tree/2026-04-13-raspios-trixie-arm64/stage2/04-cloud-init)의 소스에서 확인했습니다.
 
-**확인했습니다.** 모두 컴퓨터 안의 시험입니다.
+**확인했습니다.** 첫 줄만 실물 카드로 했고, 나머지는 컴퓨터 안의 시험입니다.
 
+- 16 GB 카드에 이미지를 쓰고 다시 읽으니 원본과 같았습니다. 쓰는 데 3분 19초 걸렸습니다. "디스크" 앱이 쓰는 서비스(udisks)로 썼습니다. 이어서 스크립트가 그 카드에 설정을 모두 넣었습니다(우분투 26.04 노트북).
 - 이미지의 원래 부트 파일에 스크립트를 돌린 결과를 cloud-init 26.2가 받아들입니다. 가상 컴퓨터(우분투)에서 첫 부팅 단계를 돌리면 사용자, 키, 호스트 이름, 설치 서비스가 만들어집니다. 두 번째 부팅에서는 아무것도 바꾸지 않습니다.
 - 설치 스크립트가 GitHub에서 필요한 폴더만 받습니다. 나머지 단계는 흉내 낸 명령으로 돌렸습니다. CSI 드라이버의 빌드가 실패해도 데몬은 켜지고, 실패했다고 알립니다.
 - 데몬은 Debian 13에 든 것과 같은 판의 블루투스 라이브러리(dbus-fast 2.44.1)로 가상 블루투스 시험을 통과했습니다. BlueZ는 5.72와 5.85로 시험했고, Debian 13에 든 판은 그 사이입니다.

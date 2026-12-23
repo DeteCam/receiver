@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Prepares a freshly written Raspberry Pi OS card, on the laptop. The receiver then sets itself up at the first boot.
 
-    python3 prepare_card.py /media/$USER/bootfs --role fake-receiver     Raspberry Pi 4B that plays the receiver
-    python3 prepare_card.py /media/$USER/bootfs --role receiver          the CM4
+    python3 prepare_card.py --role fake-receiver     Raspberry Pi 4B that plays the receiver
+    python3 prepare_card.py --role receiver          the CM4
 
-It writes only into the folder that you name, and only after it has recognised a card of Raspberry Pi OS Lite. The first
-boot reads user-data, meta-data and network-config (cloud-init), makes the user, and starts install_receiver.sh.
+It finds the card that is open on this computer, or takes its folder as the first argument. It writes only there, and
+only after it has recognised a card of Raspberry Pi OS Lite. The first boot reads user-data, meta-data and
+network-config (cloud-init), makes the user, and starts install_receiver.sh.
 """
 import argparse
 import getpass
@@ -25,9 +26,23 @@ REPOSITORY = HERE.parents[1]
 CARD = "/boot/firmware"                     # where the Raspberry Pi shows the folder that we write to
 SERVICE = "daemon/detecam-receiver.service"
 CSI_IMAGE = "2026-04-13"                    # our CSI driver is built for the kernel of this image
+# Where a desktop opens the card: Ubuntu up to 24.04, later ones, and macOS
+PLACES = ("media/*/bootfs*", "run/media/*/bootfs*", "Volumes/bootfs*")
 IMAGE_FILES = ("cmdline.txt", "config.txt", "issue.txt", "kernel8.img", "user-data", "meta-data", "network-config")
 # What an earlier run or Raspberry Pi Imager may have added to the kernel's command line
 OUR_OPTIONS = ("ds=nocloud", "cfg80211.ieee80211_regdom=", "pcie_aspm=")
+
+
+def open_card(root="/"):
+    """The folder of the one card that is open on this computer. A folder that a card has left behind is empty."""
+    folders = [folder for place in PLACES for folder in sorted(Path(root).glob(place))]
+    found = [folder for folder in folders if (folder / "issue.txt").is_file()]
+    if not found:
+        sys.exit("No Raspberry Pi OS card is open on this computer. Take it out, put it in again, and wait until the "
+                 "file manager shows bootfs.")
+    if len(found) > 1:
+        sys.exit(f"More than one card is open: {', '.join(map(str, found))}. Name the folder of the right one.")
+    return found[0]
 
 
 def image_date(card):
@@ -161,7 +176,8 @@ def matching(pattern, example):
 
 def read_arguments(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("card", type=Path, help="folder of the card's boot partition, for example /media/$USER/bootfs")
+    parser.add_argument("card", type=Path, nargs="?", metavar="FOLDER",
+                        help="the card's boot partition, like /media/$USER/bootfs. Default: the card that is open")
     parser.add_argument("--role", required=True, choices=("fake-receiver", "receiver"))
     parser.add_argument("--serial", type=matching(r"[A-Za-z0-9-]{1,12}", "DC-01"),
                         help="serial number. Default: DC-FAKE for the fake receiver, DC-01 for the real one")
@@ -188,7 +204,7 @@ def read_arguments(arguments=None):
 
 def main():
     args = read_arguments()
-    card, fake = args.card.resolve(), args.role == "fake-receiver"
+    card, fake = (args.card or open_card()).resolve(), args.role == "fake-receiver"
 
     # Everything that can go wrong is checked before the first file is written
     date = image_date(card)
@@ -223,6 +239,7 @@ def main():
     print(f"""
 The card is ready ({args.role}, image of {date}, commit {commit[:10]}).
 
+    card              {card}
     serial number     {args.serial}
     6-digit number    {pin}      write it under the base now: it is not shown again
 

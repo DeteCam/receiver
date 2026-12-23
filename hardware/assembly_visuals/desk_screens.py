@@ -102,7 +102,7 @@ def disks(d, box, t, t_menu, t_pick, t_write, t_done):
     f, b, s = font(16), font(16, True), font(14)
     d.text((x0 + 16, y0 + 7), "디스크", font=b, fill=(30, 34, 44, 255))
     ink, grey, blue = (30, 34, 44, 255), (110, 116, 130, 255), (36, 104, 206, 255)
-    rows = [("512 GB 디스크", "노트북 (고르지 않습니다)", False), ("32 GB 드라이브", "새 microSD 카드", True)]
+    rows = [("512 GB 디스크", "노트북 (고르지 않습니다)", False), ("16 GB 드라이브", "microSD 카드", True)]
     for i, (name, what, mine) in enumerate(rows):
         y = y0 + 50 + 56 * i
         if mine:
@@ -123,7 +123,7 @@ def disks(d, box, t, t_menu, t_pick, t_write, t_done):
         d.text((x1 - 242, y0 + 84), "디스크 이미지 복구…", font=b, fill=blue)
         return
     d.text((px + 6, y0 + 50), "디스크 이미지 복구", font=font(18, True), fill=ink)
-    for i, (k, v) in enumerate((("복구할 이미지", "2026-04-13-raspios-trixie-arm64-lite.img.xz"), ("대상", "32 GB 드라이브 (microSD)"))):
+    for i, (k, v) in enumerate((("복구할 이미지", "2026-04-13-raspios-trixie-arm64-lite.img.xz"), ("대상", "16 GB 드라이브 (microSD)"))):
         y = y0 + 86 + 54 * i
         d.text((px + 6, y), k, font=s, fill=grey)
         d.rounded_rectangle((px + 6, y + 21, x1 - 18, y + 46), 6, fill=(240, 241, 244, 255), outline=(204, 208, 216, 255), width=1)

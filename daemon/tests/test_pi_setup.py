@@ -14,6 +14,10 @@ import unittest
 from pathlib import Path
 
 SETUP = Path(__file__).resolve().parents[1] / "pi_setup"
+sys.path.insert(0, str(SETUP))
+
+from prepare_card import open_card
+
 SCENARIO = "숙소_카메라_한_대.json"
 UNKNOWN = "0123456789" * 4                  # a commit that this copy of the repository does not have
 KEY = "ssh-ed25519 " + base64.b64encode(b"\0\0\0\x0bssh-ed25519\0\0\0\x20" + bytes(32)).decode()
@@ -151,6 +155,17 @@ class CardTest(Folder):
         self.refuses("not Raspberry Pi OS Lite")
         (self.card / "issue.txt").write_text("something else\n")
         self.refuses("does not name")
+
+    def test_finds_the_card_that_is_open(self):
+        with self.assertRaisesRegex(SystemExit, "No Raspberry Pi OS card"):
+            open_card(self.folder)
+        (self.folder / "media/somebody/bootfs").mkdir(parents=True)                 # a card was here
+        later = self.folder / "run/media/somebody/bootfs"
+        shutil.copytree(self.card, later)
+        self.assertEqual(open_card(self.folder), later)
+        shutil.copytree(self.card, self.folder / "run/media/somebody/bootfs1")
+        with self.assertRaisesRegex(SystemExit, "More than one card"):
+            open_card(self.folder)
 
     def test_the_cm4_needs_its_image(self):
         self.image("2026-12-22")

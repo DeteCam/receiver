@@ -247,8 +247,9 @@ def adxl_pin(name):
 
 
 def sp_pin(row, side):
-    """SP16T control header (2 x 8) on the board, row 1..8, side 'L' / 'R' (16 mm from the back edge, seller photos)."""
-    return np.array([P.SP_HDR_X - 1.27 if side == "L" else P.SP_HDR_X + 1.27, -9.0 + 2.54 * (row - 1), Z_SHELF + 1.6 + 8.5])
+    """SP16T control header (2 x 8) on the board, 16 mm from the back edge.  Rows and columns are named as in the seller's list of
+    the pins, with RF1 to RF4 at the top and the common port on the left: row 1 is at the top, column 'L' next to the common port."""
+    return np.array([P.SP_HDR_X + 1.27 if side == "L" else P.SP_HDR_X - 1.27, -9.0 + 2.54 * (row - 1), Z_SHELF + 1.6 + 8.5])
 
 
 def hdr40_pin(n):

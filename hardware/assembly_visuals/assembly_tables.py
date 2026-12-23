@@ -9,7 +9,7 @@ import web_viewer_notes as I
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.normpath(os.path.join(HERE, ".."))
-SCREW_RE = re.compile(r"((?:[NS]|BP)\d+b?)([cfshul]?)(n?)(?:_(\d+))?$")   # 12-19: S2b (second hub set screw), BP1..3 (ball plungers)
+SCREW_RE = re.compile(r"((?:[NS]|BP)\d+b?)([cfshul]?)(n?)(?:_(\d+))?$")   # S2b (second hub set screw), BP1..3 (ball plungers)
 VARIANT_RE = re.compile(r"_(park|loose|up\d+|m\d+|lo|drop|tail|end)$")   # in-between shapes or parts of one wire: parked
                                                     # end, plug not on yet, lifted shelf or lid; the 6 base wires laid part by part (E/F)
 
@@ -56,10 +56,10 @@ def docs():
     plates, keys = [], set()
     for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
         key = r["판"].split("_")[0]
-        if key in keys:                                 # 12-16: one file per plate (06판 too), all for the textured PEI sheet
+        if key in keys:                                 # one file per plate (06판 too), all for the textured PEI sheet
             raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
         keys.add(key)
-        codes = re.findall(r"\b([HBWT]\d+[a-c]?)\b", r["올리는 부품"])        # 12-19 night: T1 (gap gauge, a tool)
+        codes = re.findall(r"\b([HBWT]\d+[a-c]?)\b", r["올리는 부품"])        # T1 (gap gauge, a tool)
         plates.append(dict(key=key, name=r["판"], parts=codes, color=r["색"], sheet=r["판 종류"], time=r["시간"], grams=r["필라멘트"],
                            what=r["올리는 부품"]))
     return parts, screws, ports, plates
@@ -105,7 +105,7 @@ def build_info(scene, parts, screws, ports, plates):
         info[code] = d
     last = {}
     for key, r in screws.items():
-        for sym in key.split(" · "):                  # 12-19 night: "BP1 · BP2" is one row for two ball plungers
+        for sym in key.split(" · "):                  # "BP1 · BP2" is one row for two ball plungers
             if not re.match(r"(?:[NS]|BP)\d+b?$", sym):
                 continue
             spec = r["나사"]
@@ -157,7 +157,7 @@ def build_info(scene, parts, screws, ports, plates):
             of[n] = n
         else:
             base = base_name(n)
-            base = I.SAME.get(base, base)               # 12-19 night: the cord in its four shapes is one cord
+            base = I.SAME.get(base, base)               # the cord in its four shapes is one cord
             if base in I.WIRES:
                 lab, a, b, cable = I.WIRES[base]
                 if base not in info:

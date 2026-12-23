@@ -1,0 +1,334 @@
+"""Plays a step: where every item stands, what is shown and how far a wire has grown at time t (State, apply())."""
+import math
+
+import numpy as np
+import vtk
+
+from assembly_steps import STRETCH
+from parts_common import P, ZP
+from scene_items import SCENE, stretch_pts, wire_pd
+from scene_places import WRAP
+from shapes import partial, polyline_len
+
+
+def ease(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+class State:
+    def __init__(self):
+        self.visible = set()
+        self.opacity = {}
+        self.lift = {}            # name -> z offset (exploded lid group)
+        self.head_dz = 0.0        # head away from the base (E steps)
+        self.head_dx = 0.0        # head toward the room (F1-F3: it stands on the table in front of the base)
+        self.whole = np.zeros(3)  # whole receiver offset (H1)
+        self.nod = 0.0
+        self.swapped = set()
+        self.drive_dy = 0.0
+        self.persist = {}         # name -> offset kept after a step (screws left half way)
+        self.spin = {}            # name -> turn kept after a step (twist rings)
+        self.grow = {}            # wire name -> grown part (0..1), kept between steps (a cable grows over D7a-c)
+
+
+def head_names():
+    return [n for n, it in SCENE.items() if it.group == "head"]
+
+
+def place(it, st, extra=(0, 0, 0), spin=0.0):
+    """Set the user transform of an item: nod (head), lifts, offsets."""
+    t = vtk.vtkTransform()
+    t.PostMultiply()
+    if spin and getattr(it, "axis", None) is not None:
+        t.Translate(*(-it.head))
+        t.RotateWXYZ(spin, *it.axis)
+        t.Translate(*it.head)
+    off = np.array(extra, float) + np.array([0, 0, st.lift.get(it.name, 0.0)])
+    if it.group == "drive":
+        off = off + np.array([0, st.drive_dy, 0])
+    t.Translate(*off)
+    if it.group == "head":
+        t.Translate(0, 0, -ZP)
+        t.RotateY(st.nod)
+        t.Translate(0, 0, ZP)
+        t.Translate(st.head_dx, 0, st.head_dz)
+    if it.group != "wallplane" and it.group != "wall":
+        t.Translate(*st.whole)
+    it.actor.SetUserTransform(t)
+
+
+def apply(st, t, step, frames_t):
+    """Draw the state of `step` at time t (s).  Ops that started before t are applied."""
+    extras = {}
+    spins = {}
+    for op in step["ops"]:
+        k = op[0]
+        if k == "fly":
+            _, n, off, t0, t1 = op
+            if t >= t0:
+                st.visible.add(n)
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            extras[n] = (1 - f) * np.array(off, float)
+            if t < t0:
+                SCENE[n].actor.VisibilityOff()
+        elif k == "ring_set":
+            st.spin[op[1]] = op[2]
+        elif k == "ring_turn":
+            _, n, a0, a1, t0, t1 = op
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            spins[n] = a0 + (a1 - a0) * f
+            if t >= t1:
+                st.spin[n] = a1
+        elif k == "fly2":
+            _, ns, off0, off1, t0, t1, t2 = op
+            for n in ns:
+                if t >= t0:
+                    st.visible.add(n)
+                if t < t1:
+                    f = ease((t - t0) / max(1e-6, t1 - t0))
+                    extras[n] = (1 - f) * np.array(off0, float) + f * np.array(off1, float)
+                else:
+                    f = ease((t - t1) / max(1e-6, t2 - t1))
+                    extras[n] = (1 - f) * np.array(off1, float)
+                if t < t0:
+                    SCENE[n].actor.VisibilityOff()
+        elif k == "show_fly":
+            _, ns, off, t0, t1 = op
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in ns:
+                st.visible.add(n)
+                extras[n] = (1 - f) * np.array(off, float)
+        elif k == "screw" or k == "screw_part":
+            n, t0, t1 = op[1], op[2], op[3]
+            frac_end = op[4] if len(op) > 4 else 1.0
+            frac_start = op[5] if len(op) > 5 else 0.0
+            it = SCENE[n]
+            if t < t0 and n in extras:            # a second op on the same screw waits for its start (BP3)
+                continue
+            if t >= t0:
+                st.visible.add(n)
+            f = frac_start + (frac_end - frac_start) * ease((t - t0) / max(1e-6, t1 - t0))
+            dist = (it.length + 18.0) * (1.0 - f)
+            extras[n] = -it.axis * dist
+            spins[n] = -720.0 * f if f > 0.4 else 0.0
+            if k == "screw_part":
+                st.persist[n] = extras[n] if frac_end < 1.0 else np.zeros(3)
+        elif k == "carry":                    # parts held in the hand at an offset from ts, brought in between t0 and t1
+            _, ns, off, ts, t0, t1 = op[:6]
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in ns:
+                if t >= ts:
+                    st.visible.add(n)
+                    extras[n] = (1 - f) * np.array(off, float)
+        elif k == "screw_carry":              # ... a screw turned into such a held part (t0..t1), then carried in with it (tm0..tm1)
+            _, n, off, t0, t1, tm0, tm1 = op[:7]
+            it = SCENE[n]
+            if t >= t0:
+                st.visible.add(n)
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            g = ease((t - tm0) / max(1e-6, tm1 - tm0))
+            extras[n] = -it.axis * (it.length + 18.0) * (1.0 - f) + (1 - g) * np.array(off, float)
+            spins[n] = -720.0 * f if f > 0.4 else 0.0
+        elif k == "fly_out":                  # ... a part taken away (the gap gauge T1 after F8)
+            _, n, off, t0, t1 = op[:5]
+            if t >= t0:
+                f = ease((t - t0) / max(1e-6, t1 - t0))
+                if t < t1:
+                    st.visible.add(n)
+                    extras[n] = f * np.array(off, float)
+                else:
+                    st.visible.discard(n)
+        elif k == "nod_path":                 # ... the head nodded through (t, deg) points (G1a, G1b)
+            pts_ = op[1]
+            if t <= pts_[0][0]:
+                st.nod = pts_[0][1]
+            elif t >= pts_[-1][0]:
+                st.nod = pts_[-1][1]
+            else:
+                for (ta, da), (tb, db) in zip(pts_[:-1], pts_[1:]):
+                    if ta <= t <= tb:
+                        st.nod = da + (db - da) * ease((t - ta) / max(1e-6, tb - ta))
+                        break
+        elif k == "reshape":                  # ... one shape of an item for another at t0 (the cord: clipped, threaded up, tied)
+            _, olds, news, t0 = op[:4]
+            if t >= t0:
+                for n in olds:
+                    st.visible.discard(n)
+                for n in news:
+                    st.visible.add(n)
+        elif k == "show_at":
+            if t >= op[2]:
+                for n in op[1]:
+                    st.visible.add(n)
+        elif k == "grow":
+            _, n, t0, t1 = op
+            if t >= t0:
+                st.visible.add(n)
+                if SCENE[n].wire is not None:
+                    st.grow[n] = min(1.0, (t - t0) / max(1e-6, t1 - t0))
+        elif k == "grow_seg":                 # grow a wire from one of its points to another (v1 = -1: to its end)
+            _, n, v0, v1, t0, t1 = op
+            if t >= t0:
+                st.visible.add(n)
+                L, kn = polyline_len(SCENE[n].curve), SCENE[n].knot
+                f0, f1 = L[kn[v0]] / L[-1], (1.0 if v1 == -1 else L[kn[v1]] / L[-1])
+                st.grow[n] = f0 + (f1 - f0) * min(1.0, (t - t0) / max(1e-6, t1 - t0))
+        elif k == "show":
+            for n in op[1]:
+                st.visible.add(n)
+        elif k == "drive_set":
+            st.drive_dy = op[1]
+        elif k == "hide_all":
+            st.visible.clear()
+        elif k == "hide":
+            for n in op[1]:
+                st.visible.discard(n)
+        elif k == "hide_at":
+            if t >= op[2]:
+                for n in op[1]:
+                    st.visible.discard(n)
+        elif k == "swap":
+            _, a, b, t0 = op
+            if t >= t0:
+                st.visible.discard(a)
+                st.visible.add(b)
+        elif k == "opacity":
+            SCENE[op[1]].actor.GetProperty().SetOpacity(op[2])
+        elif k == "opacity_at":
+            if t >= op[3]:
+                SCENE[op[1]].actor.GetProperty().SetOpacity(op[2])
+        elif k == "lift":
+            for n in op[1]:
+                st.lift[n] = op[2]
+        elif k == "unlift":
+            _, _, t0, t1 = op
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in list(st.lift):
+                st.lift[n] = 70.0 * (1 - f)
+            if f >= 1.0:
+                st.lift = {}
+        elif k == "lift_to":                  # move lifted parts (None: all of them) from h0 to h1 between t0 and t1
+            _, ns, h0, h1, t0, t1 = op
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in (list(st.lift) if ns is None else ns):
+                st.lift[n] = h0 + (h1 - h0) * f
+                if f >= 1.0 and h1 == 0.0:
+                    st.lift.pop(n, None)
+        elif k == "lift_to_at":               # lift_to that waits for t0 (D12: shelf first, then the lid)
+            _, ns, h0, h1, t0, t1 = op
+            if t >= t0:
+                f = ease((t - t0) / max(1e-6, t1 - t0))
+                for n in (list(st.lift) if ns is None else ns):
+                    st.lift[n] = h0 + (h1 - h0) * f
+                    if f >= 1.0 and h1 == 0.0:
+                        st.lift.pop(n, None)
+        elif k == "away_head":
+            st.head_dz = op[1]
+        elif k == "head_down":
+            _, _, t0, t1 = op
+            st.head_dz = 260.0 * (1 - ease((t - t0) / max(1e-6, t1 - t0)))
+        elif k == "head_path":                # the head goes through (t, x offset, z offset) points (F1, F4)
+            pts_ = op[1]
+            for (ta, xa, za), (tb, xb, zb) in zip(pts_[:-1], pts_[1:]):
+                if t <= tb or tb == pts_[-1][0]:
+                    f = ease((t - ta) / max(1e-6, tb - ta))
+                    st.head_dx, st.head_dz = xa + (xb - xa) * f, za + (zb - za) * f
+                    break
+        elif k == "drive_to":                 # gearbox + motor from d0 to d1 (no nod), from t0 on (E6 test fit)
+            _, d0, d1, t0, t1 = op[:5]
+            if t >= t0:
+                st.drive_dy = d0 + (d1 - d0) * ease((t - t0) / max(1e-6, t1 - t0))
+        elif k == "deck_turn":                # items turned together about their axis (F2: the deck stood up, F3: laid down)
+            _, ns, a0, a1, t0, t1 = op[:6]
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in ns:
+                spins[n] = a0 + (a1 - a0) * f
+                if t >= t1:
+                    st.spin[n] = a1
+        elif k == "press_in":                 # items that come in together from an offset at t0 (F4: wires into the groove)
+            _, ns, off, t0, t1 = op[:5]
+            f = ease((t - t0) / max(1e-6, t1 - t0))
+            for n in ns:
+                if t >= t0:
+                    st.visible.add(n)
+                    extras[n] = (1 - f) * np.array(off, float)
+        elif k == "slide_drive":
+            _, d0, t0, t1 = op
+            st.drive_dy = d0 * (1 - ease((t - t0) / max(1e-6, t1 - t0)))
+            st.nod = 4.0 * math.sin(2 * math.pi * min(1.0, max(0.0, (t - t0) / (t1 - t0))) * 2) * (1 if t < t1 else 0)
+        elif k == "nod":
+            T = step["dur"]
+            u = t / T
+            st.nod = P.NOD_MAX * math.sin(2 * math.pi * u) if u < 1.0 else 0.0
+        elif k == "orbit" or k == "review":   # the camera goes once round between t0 and t1 (render())
+            pass
+        elif k == "whole_fly":
+            _, off, t0, t1 = op
+            st.whole = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float)
+        elif k == "show_final":
+            for n, it in SCENE.items():
+                if not n.endswith(("_park", "_loose", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
+                        and not n.startswith(("tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
+                    # N1_*: the lid screws before the cover goes on; the cord before it is tied, its pegs and the gap gauge
+                    st.visible.add(n)
+        elif k == "print_bed":
+            pass
+    if "cord_wrap" in st.visible:                 # the cord on the drum, from the knot to the tangent point at 180 + nod
+        st.grow["cord_wrap"] = min(1.0, max(0.0, (180.0 + st.nod - WRAP[0]) / (WRAP[1] - WRAP[0])))
+    now = wires_now(step, t)                       # the wires being plugged at t (None: no wire is being plugged)
+    for n, it in SCENE.items():
+        if n in st.visible:
+            it.actor.VisibilityOn()
+            place(it, st, extras.get(n, st.persist.get(n, (0, 0, 0))), spins.get(n, st.spin.get(n, 0.0)))
+            if it.wire is not None:
+                look = 0 if now is None or it.wcol is None else (1 if n in now else 2)
+                shape = (round(st.grow.get(n, 1.0), 4), round(stretch_of(st, n), 3), look)
+                if shape != it.shown:
+                    pts = stretch_pts(it.curve, shape[1], STRETCH[n][1], it.sw, it.sdir) if shape[1] else it.curve
+                    it.mapper.SetInputData(it.pd if shape == (1.0, 0.0, 0) else wire_pd(it, partial(pts, shape[0]), look))
+                    it.shown = shape
+        else:
+            it.actor.VisibilityOff()
+
+
+WIRE_HOLD = 0.6                                    # a wire stays "the wire being plugged" this long after it is in (s)
+
+
+def wire_events(step):
+    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_seg / swap / press_in ops."""
+    if "_wev" not in step:
+        ev = []
+        for op in step["ops"]:
+            if op[0] == "grow":
+                ev.append((op[2], op[3], op[1]))
+            elif op[0] == "grow_seg":
+                ev.append((op[4], op[5], op[1]))
+            elif op[0] == "swap":
+                ev.append((op[3], op[3] + 0.3, op[2]))
+            elif op[0] == "press_in":
+                ev += [(op[3], op[4], n) for n in op[1]]
+        step["_wev"] = [e for e in ev if SCENE[e[2]].wcol is not None]
+    return step["_wev"]
+
+
+def wires_now(step, t):
+    """The electric wires being plugged at time t of a step; None before the first and after the last one (then every wire
+    is drawn as it is)."""
+    ev = wire_events(step)
+    if not ev or not min(e[0] for e in ev) <= t < max(e[1] for e in ev) + WIRE_HOLD:
+        return None
+    return {e[2] for e in ev if e[0] <= t < e[1] + WIRE_HOLD}
+
+
+def stretch_of(st, n):
+    """How far the moving end of a wire is lifted now (the lift of the part it is plugged into).  The spring and the
+    tied cord: how far the spring is stretched at this nod (0 at -40 deg, where the cord is tied, 30.4 mm at +40 deg)."""
+    if n not in STRETCH:
+        return 0.0
+    if STRETCH[n][0] == "@nod":
+        return P.spring_stretch(st.nod) if "cord_tied" in st.visible else 0.0
+    return st.lift.get(STRETCH[n][0], 0.0)
+
+
+# ---------------------------------------------------------------- rendering

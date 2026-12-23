@@ -71,11 +71,13 @@ class Network:
         config.write_text(f"interface={self.point}\ndriver=nl80211\nssid={name}\ncountry_code=KR\nieee80211d=1\n"
                           f"ieee80211n=1\nwmm_enabled=1\n{settings}")
         self._access_point = subprocess.Popen(["hostapd", config], stdout=subprocess.PIPE, text=True)
+        said = []
         for line in self._access_point.stdout:
+            said.append(line)
             if "AP-ENABLED" in line:
                 break
         else:
-            raise AssertionError(f"{name} did not start")
+            raise AssertionError(f"{name} did not start: {''.join(said)}{run('iw', 'reg', 'get')}")
         wait_for(lambda: self._connect(name))
         # Otherwise the kernel stays with whatever rate it is trying when the camera begins to send several frames in
         # one packet: these cards do not tell it how such packets have fared. It takes the new rate at the next

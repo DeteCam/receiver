@@ -9,6 +9,7 @@
 |---|---|
 | [놓을 수 있는 자리만 쓴 근접 측정](결과_놓을_수_있는_자리.md) | 대표 숫자, 자리를 고르는 규칙, 목표를 넘는지의 판정 |
 | [위치 추정 결과](결과_위치_추정.md) | 계산 조건, 머리 비교, 시험실, 약한 신호, 한계와 남은 계산 |
+| [부호와 단자를 가리는 새 규칙](결과_부호와_단자_구분.md) | 실물 AX210의 성질을 넣은 계산의 계획과 결과 |
 | [머리 덮개 결과](결과_머리_덮개.md) | 덮개를 씌웠을 때의 영향 |
 | [방 그림](시뮬레이션_방_그림.md) | 계산에 쓴 방의 생김새 |
 
@@ -43,6 +44,7 @@
 | | `add_front_end_gain.py` | 표에 스위치 뒤 회로의 이득을 곱합니다 |
 | | `antenna_pattern_3d.py`, `cable_length_budget.py` | 표 읽기, 케이블 길이 계산 |
 | 신호 | `synthesize_csi.py`, `signal_model.py` | CSI 합성과 하드웨어 위험 모형, 조건과 장면 |
+| | `measured_card.py` | 두 단자의 신호를 실물 AX210처럼 적은 뒤, 수신기의 프로그램으로 되돌립니다 |
 | 추정 | `grid_estimator.py`, `array_backend.py` | 격자 추정기, GPU와 CPU 전환 |
 | | `estimator_engine.py`, `head_config.py` | 위 모듈을 한 번에 불러오는 파일, 머리 설정 |
 | 실행 | `run_room_localization.py`, `run_move_closer.py` | 정해 둔 자리의 추정, 공중 자리의 근접 측정 |
@@ -51,11 +53,14 @@
 | | `score_real_spots.py` | 놓을 수 있는 자리의 채점, 공중 자리와의 짝 차이 |
 | | `score_exam_room_desks.py`, `summarize_exam_room_scores.py` | 시험실 책상 채점, 시험실 표와 짝 비교 |
 | 진단 | `diagnose_errors.py` | 높이 · 고각 · 원인 · 방향별 오차 |
+| | `count_sign_errors.py` | 근접 측정과 같은 측정에서 부호와 행이 틀린 비율만 셉니다 |
 | | `check_nod_parallax.py` | 끄덕임 시차의 합성과 추정 확인 |
 | | `sweep_hardware_risks_single_site.py`, `diagnose_calibration_polarization.py` | 하드웨어 위험을 하나씩 키운 계산, 보정 때 송신 편파 |
 | 그림 | `draw_room_figures.py`, `room_figure_style.py`, `room_figure_views.py` | 방 그림과 계산 흐름 그림 |
 
 신호를 만드는 코드와 추정하는 코드는 섞지 않습니다. 추정기가 참값을 보게 되면 결과를 믿을 수 없습니다.
+
+조건은 이름으로 고릅니다. `design`은 설계 조건, `real2`는 현실 조건입니다. `design_card`와 `real2_card`는 여기에 실물 AX210의 성질과 수신기의 규칙을 더한 것입니다. 이 둘은 `../csi_capture/tools/`의 파일을 불러 쓰므로 저장소를 통째로 받아야 돕니다.
 
 ### 2.2 나머지
 
@@ -145,6 +150,13 @@ for c in design real2; do
   python3 localization_3d/run_move_closer_real_spots.py $HELD $c 0,1,2 XT40W40r_p2_near_disp real_$c
   python3 localization_3d/score_real_spots.py results3d/real_$c/XT40W40r_p2_near_disp results3d/heads_$c/XT40W40r_p2_near_disp
 done
+# 같은 측정을 실물 카드의 성질과 수신기의 규칙으로. 가운데 두 줄은 부호와 행이 틀린 비율만 셉니다
+for c in design real2; do
+  python3 localization_3d/run_move_closer_real_spots.py $HELD ${c}_card 0,1,2 XT40W40r_p2_near_disp real_${c}_card
+  python3 localization_3d/count_sign_errors.py $HELD ${c}_card 0,1,2 results3d/real_${c}_card/XT40W40r_p2_near_disp signs
+  python3 localization_3d/count_sign_errors.py table results3d/signs/${c}_card
+  python3 localization_3d/score_real_spots.py results3d/real_${c}_card/XT40W40r_p2_near_disp results3d/real_$c/XT40W40r_p2_near_disp
+done
 # 시험실 앞벽 두 자리(사람이 앉은 방의 광선 추적은 4)의 첫 줄)
 for h in XT40W40r_p2_near_disp P0r_near_disp; do for c in design real2; do
   python3 localization_3d/score_exam_room_desks.py --pair-only $h $c none base exam_${h}_$c.npz
@@ -208,7 +220,7 @@ B와 D는 규칙을 고칠 때 쓰지 않기로 나눠 둔 방입니다. 머리�
 - **`boxes_nop.npy`에는 카메라를 숨긴 상자가 섞여 있습니다.** 새 계산에는 `nocam` 판을 씁니다.
 - **안테나 표는 2.4 GHz뿐입니다.** 막대 다이폴로 필름 안테나를 대신하고, PLA 뼈대는 넣지 않았습니다. 그래서 실물 보정표가 중요합니다.
 - **유리 뒤 카메라는 실제보다 불리하게 나옵니다.** Sionna RT는 6 mm 유리 뒤에서 직접파를 내지 않습니다.
-- **계산에서는 거리가 멀어져도 신호 대 잡음비가 나빠지지 않게 두었습니다.** 기준 안테나 쪽을 16.5 dB로 고정합니다. `design`은 단자 B 앞 감쇠기의 손실 6 dB도 넣지 않습니다. 그래서 멀거나 가려진 카메라는 실제로 더 나쁠 수 있습니다.
+- **계산에서는 거리가 멀어져도 신호 대 잡음비가 나빠지지 않게 두었습니다.** 기준 안테나 쪽을 16.5 dB로 고정합니다. `design`과 `design_card`는 단자 B 앞 감쇠기의 손실 6 dB도 잡음에 넣지 않습니다. 그래서 멀거나 가려진 카메라는 실제로 더 나쁠 수 있습니다.
 - **합격선은 결과를 본 뒤 바꾸지 않습니다.** 공간 종류마다 0.5 m 안 80%입니다.
 
 구조를 고를 때 비교한 다른 머리와 배선의 계산은 커밋 [`f446f4a`](https://github.com/DeteCam/receiver/tree/f446f4a/sim)에 있습니다.

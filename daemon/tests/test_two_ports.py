@@ -48,6 +48,8 @@ class TwoPorts(unittest.TestCase):
         self.assertEqual((line["result"], line["note"], line["kind"]), ("PASS", "카메라 3 m", "HT 20 MHz, 1 stream"))
         self.assertAlmostEqual(float(line["per_second"]), 40, delta=3)
         self.assertLess(float(line["spread_deg"]), 3)
+        self.assertAlmostEqual(float(line["level_gap_db"]), 10.4, delta=0.2)
+        self.assertLess(float(line["flips_per_s"]), 1.5)
         self.assertEqual(line["lost"], "5")
         self.assertNotIn(CAMERA, screen + str(line))
 
@@ -65,6 +67,13 @@ class TwoPorts(unittest.TestCase):
         word, screen = self.run_test(self.card(rate=12.0))
         self.assertEqual(word, "TOO FEW", screen)
 
+    def test_two_ports_that_cannot_be_told_apart(self):
+        capture = self.card()
+        self.fake.receiver.anchor, self.fake.receiver.noise = 1.0, 0.01
+        word, screen = self.run_test(capture)
+        self.assertEqual(word, "ALIKE", screen)
+        self.assertIn("Move one antenna", screen)
+
     def test_nothing_from_this_address(self):
         word, screen = self.run_test(self.card(), address="02:00:00:00:00:09")
         self.assertEqual(word, "NOTHING", screen)
@@ -73,8 +82,8 @@ class TwoPorts(unittest.TestCase):
 
     def test_only_one_port(self):
         capture = self.card()
-        both = self.fake.receiver.csi
-        self.fake.receiver.csi = lambda *arguments: both(*arguments)[:1]
+        both = self.fake.receiver.packet
+        self.fake.receiver.packet = lambda *arguments: {**(packet := both(*arguments)), "rows": packet["rows"][:1]}
         word, screen = self.run_test(capture)
         self.assertEqual(word, "FAIL", screen)
         self.assertIn("Only one port", screen)

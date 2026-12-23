@@ -213,6 +213,7 @@ def make_recording(records, visits, addresses, channel, guard_s=GUARD_S):
         csi=np.array([packet.csi for packet in packets], np.complex64),
         freq_hz=channel.centre_mhz(bandwidth_mhz) * 1e6 + _offsets(packets[0]),
         rssi=np.array([packet.rssi_dbm for packet in packets]),
+        gain=np.array([packet.gain for packet in packets], np.int16),
         t_host=np.array([packet.host_time_s for packet in packets]),
         t_card=np.array([packet.card_time_us for packet in packets], np.int64),
         source=source, pose=pose, state=state,

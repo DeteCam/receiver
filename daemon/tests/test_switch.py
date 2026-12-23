@@ -38,7 +38,8 @@ class Bench:
         self.plugged = self.mistakes.pop(len(self.asked), self.wanted)
         return "r" if "r을" in question and self.asked.count(question) == 1 else ""     # tries once more
 
-    def levels(self, state, time_s):
+    def levels_dbm(self, state, time_s):
+        """Of the port with the straight way, and of the other one."""
         antenna = self.level + self.walk(time_s)
         if self.plugged == STRAIGHT:
             lost = 0.0
@@ -49,8 +50,7 @@ class Bench:
             if self.opens(state) != self.plugged:
                 lost += self.isolation.get(self.plugged, ISOLATION)
         through = antenna + 10 * np.log10(10 ** (-lost / 10) + 10 ** (-self.floor / 10))
-        both = [-(antenna - 12.0), -through]                        # two attenuators on the straight way
-        return tuple(int(round(level)) for level in (both if self.switch_is_port else both[::-1]))
+        return antenna - 12.0, through                              # two attenuators on the straight way
 
 
 class Switch(unittest.TestCase):
@@ -67,12 +67,13 @@ class Switch(unittest.TestCase):
         self.addCleanup(fake.close)
         dither = np.random.default_rng(2)
 
-        def levels(state, time_s):
-            slow_state = truth.at(time_s - bench.delay_s)[0]
-            jitter = dither.normal(0, 0.6)                          # both ports see the packets fade a little
-            return tuple(int(round(level + jitter)) for level in bench.levels(slow_state, time_s))
+        def set_up(state, degrees, time_s):
+            straight, through = bench.levels_dbm(truth.at(time_s - bench.delay_s)[0], time_s)
+            fake.receiver.level_dbm = straight + dither.normal(0, 0.6)      # both ports see the packets fade a little
+            fake.receiver.anchor = 10 ** ((through - straight) / 20) * np.exp(0.7j)
 
-        fake.levels = levels
+        fake.set_up = set_up
+        fake.receiver.reference, fake.receiver.noise = 1 - bench.switch_is_port, 1e-3
         clock.after_each_wait.append(fake.advance)
         capture, screen = Capture(fake.folder, fake.launch, fake.debugfs, fake.cards), io.StringIO()
         self.head = FakeHead(clock, truth)
@@ -97,11 +98,11 @@ class Switch(unittest.TestCase):
         self.assertEqual(word, "합격", screen)
         self.assertEqual([port.state for port in ports], list(range(1, 17)))
         for port in ports:
-            self.assertAlmostEqual(port.loss_db, LOSS, delta=0.5)
-            self.assertAlmostEqual(port.isolation_db, ISOLATION, delta=2.5)
+            self.assertAlmostEqual(port.loss_db, LOSS, delta=0.1)
+            self.assertAlmostEqual(port.isolation_db, ISOLATION, delta=2.0)     # what the empty port shows adds to it
         lines = self.table()
         self.assertEqual([line["port"] for line in lines], [str(number) for number in range(1, 17)])
-        self.assertAlmostEqual(float(lines[4]["ch5"]), LOSS, delta=0.7)
+        self.assertAlmostEqual(float(lines[4]["ch5"]), LOSS, delta=0.1)
         self.assertGreater(float(lines[4]["off"]), 40)
         self.assertLess(float(lines[4]["settled_ms"]), 4)
         self.assertNotIn(CAMERA, screen + str(lines))
@@ -109,7 +110,7 @@ class Switch(unittest.TestCase):
     def test_people_may_walk_around(self):
         word, ports, screen = self.run_test(Bench(walk=lambda time_s: 7 * np.sin(time_s / 1.7)))
         self.assertEqual(word, "합격", screen)
-        self.assertLess(max(abs(port.loss_db - LOSS) for port in ports), 0.7)
+        self.assertLess(max(abs(port.loss_db - LOSS) for port in ports), 0.1)
 
     def test_the_switch_may_be_on_either_port_of_the_card(self):
         bench = Bench()

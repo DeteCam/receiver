@@ -99,8 +99,8 @@ class FakeCard:
         phases = self.rng.uniform(-np.pi, np.pi, (3, 16))
         self.ring = {(pose, antenna + 1): 0.15 * np.exp(1j * phases[p, antenna])
                      for p, pose in enumerate((-40.0, 0.0, 40.0)) for antenna in range(16)}
-        self.receiver = Receiver(self.rng, noise=0.05, weak_reference=0.0)
-        self.levels = lambda state, time_s: (47, 56)        # of the two ports, in -dBm
+        self.receiver = Receiver(self.rng, noise=0.05)
+        self.set_up = self._ring_of_the_pose    # called with (state, degrees, time) before each packet
         self.true_state = {}            # card's time in us -> (state, degrees)
         self.code, self.command = None, None
         self._temporary = tempfile.TemporaryDirectory()
@@ -173,12 +173,15 @@ class FakeCard:
         card_us = (int((time_s - self._begun) * 1e6 * (1 + CLOCK_ERROR)) + CARD_ZERO_US) % 2 ** 32
         self.true_state[card_us] = state, degrees
         old = self.rng.random() < self._others
-        self.receiver.ring = {state: self.ring.get((degrees, state), 0)}
-        rows = self.receiver.csi(state, 52 if old else 56)
+        self.set_up(state, degrees, time_s)
+        packet = self.receiver.packet(state, time_s, 52 if old else 56)
         late = 0.0005 + self.rng.exponential(0.001) + (0.03 if self.rng.random() < 0.05 else 0)
         arrives = max([time_s + late] + [entry[0] for entry in self._waiting])      # records keep their order
-        record = record_bytes(rows, card_us, arrives, mac, 0x4100 if old else HT20, self.levels(state, time_s))
+        record = record_bytes(**packet, card_us=card_us, host_s=arrives, mac=mac, rate=0x4100 if old else HT20)
         heapq.heappush(self._waiting, (arrives, len(self.true_state), record))
+
+    def _ring_of_the_pose(self, state, degrees, time_s):
+        self.receiver.ring = {state: self.ring.get((degrees, state), 0)}
 
     def _write(self, data):
         with open(self._file, "ab") as file:

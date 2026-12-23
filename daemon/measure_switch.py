@@ -26,6 +26,7 @@ from run_receiver import DATA
 
 from antenna_tagger import GUARD_S, arrival_times, tag          # detecam/neighbours.py has found the folders of these
 from head_link import STATES, HeadError, HeadLink
+from terminals import levels_dbm, row_sizes_db
 
 TABLE = "bench/switch.csv"
 PORTS = range(1, STATES)        # printed on the board: RF1 to RF16
@@ -163,7 +164,7 @@ class Bench:
         self._capture.poll()
         records = [record for record in self._capture.records[first:] if record.source == self._address]
         return (arrival_times([record.card_time_us for record in records], [record.host_time_s for record in records]),
-                np.array([record.rssi_dbm for record in records], float).reshape(-1, 2))
+                levels_of(records))
 
     def _wait_for(self, packets, since_s):
         until = self._clock() + LONGEST_S
@@ -176,9 +177,19 @@ class Bench:
         return levels[:, self._side] - levels[:, 1 - self._side]
 
     def _gap(self, levels):
-        """Mean over the packets: finer than the card's steps of 1 dB, which the fading blurs."""
+        """Mean over the packets, without the odd ones."""
         gaps = self._gaps(levels)
         return float(np.mean(gaps[np.abs(gaps - np.median(gaps)) <= STRAY_DB]))
+
+
+def levels_of(records):
+    """In dBm: [packet, port of the card]. The gains tell the gap to some tenths of a dB, the RSSI only to 1 dB."""
+    levels = np.array([record.rssi_dbm for record in records], float).reshape(-1, 2)
+    both = np.flatnonzero([record.csi.shape[0] == 2 for record in records])
+    if len(both):
+        fine, known, _ = levels_dbm([row_sizes_db(records[i].csi) for i in both], [records[i].gain for i in both])
+        levels[both[known]] = fine[known]
+    return levels
 
 
 # ---------------------------------------------------------------- the steps that a person follows

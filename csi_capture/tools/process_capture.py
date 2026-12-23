@@ -6,15 +6,17 @@ switches.csv has the columns time_s,state and one line for each SwitchChange of 
 """
 import argparse
 import csv
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
 
 from antenna_tagger import GUARD_S, UNKNOWN, arrival_times, tag
 from csi_record import read_file
-from flip_corrector import anchor_value, restore_signs, ring_antenna
-from phase_difference import level_db, phase_deg, port_ratio
+from flip_corrector import anchor_value, ring_antenna, signs_in_time
+from phase_difference import against_reference, level_db, phase_deg
 from source_filter import from_sources, normalize_mac
+from terminals import reference_terminal, to_terminals
 
 ALL_OFF = 0
 
@@ -27,26 +29,44 @@ class Measurement:
     ports: complex              # switched / reference port, sign restored
     ring: complex               # the same without the anchor: ring antenna / reference antenna
     flipped: bool
-    certainty: float            # of the sign, 0..1
-    reference_row: int
-    row_gap_db: float
+    certainty: float            # of the sign, 0.5..1
+    lead_db: float              # how much stronger the reference port is than the switched one
 
 
-def process(records, change_times_s, states, sources, stored_anchor=None, guard_s=GUARD_S, reference_row=None):
-    """Returns the measurements and the anchor value that was used. reference_row: see phase_difference.port_ratio."""
+def process(records, change_times_s, states, sources, stored_anchor=None, guard_s=GUARD_S, reference=None, band="2.4"):
+    """Returns the measurements and the anchor value that was used. Only the most frequent kind of packet is taken,
+    because each format and bandwidth may have its own phase. reference: 0 or 1, the terminal of the card with the
+    reference antenna; without it, the stronger one with all antennas off."""
     # Every packet on the channel helps to line up the clocks, so choose the sources only afterwards.
     arrival = arrival_times([r.card_time_us for r in records], [r.host_time_s for r in records])
     antenna = tag(arrival, change_times_s, states, guard_s)
     two_rows = np.array([r.csi.shape[0] == 2 for r in records], bool)
     chosen = np.flatnonzero(from_sources(records, sources) & two_rows & (antenna != UNKNOWN))
-    ratios = [port_ratio(records[i].csi, reference_row) for i in chosen]
-    values = np.array([ratio.value for ratio in ratios], complex)
+    kinds = [(records[i].frame_format, records[i].bandwidth_mhz, records[i].csi.shape) for i in chosen]
+    usual = Counter(kinds).most_common(1)[0][0]
+    chosen = np.array([i for i, kind in zip(chosen, kinds) if kind == usual])
+    signals, level, known, _ = to_terminals([records[i].csi for i in chosen], [records[i].gain for i in chosen], band,
+                                            np.zeros(len(chosen)), antenna[chosen])
+    chosen, signals, level = chosen[known], signals[known], level[known]
+    same_place = np.zeros(len(chosen))
+    if reference is None:
+        reference = reference_terminal(level, antenna[chosen])
+    cross, power = against_reference(signals, reference)
+    values = cross[:, 0] / power[:, 0]
     anchor = anchor_value(values[antenna[chosen] == ALL_OFF], stored_anchor)
-    restored, flipped, certainty = restore_signs(values, anchor)
-    ring = ring_antenna(restored, anchor)
-    return [Measurement(arrival[i], records[i].source, int(antenna[i]), complex(restored[k]), complex(ring[k]),
-                        bool(flipped[k]), float(certainty[k]), ratios[k].reference_row, ratios[k].row_gap_db)
-            for k, i in enumerate(chosen)], anchor
+    measurements = []
+    for source in dict.fromkeys(records[i].source for i in chosen):         # each sender's signs on their own
+        mine = np.flatnonzero([records[i].source == source for i in chosen])
+        signs = signs_in_time(cross[mine], power[mine], np.array([anchor]), arrival[chosen[mine]], same_place[mine],
+                              antenna[chosen[mine]])
+        restored = signs.sign * values[mine]
+        ring = ring_antenna(restored, anchor)
+        measurements += [
+            Measurement(arrival[i], source, int(antenna[i]), complex(restored[k]), complex(ring[k]),
+                        bool(signs.sign[k] < 0), float(signs.certainty[k]),
+                        float(level[mine[k], reference] - level[mine[k], 1 - reference]))
+            for k, i in enumerate(chosen[mine])]
+    return sorted(measurements, key=lambda m: m.time_s), anchor
 
 
 def read_switch_log(path):
@@ -61,11 +81,11 @@ def write_measurements(path, measurements, sources):
     with open(path, "w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(["time_s", "device", "antenna", "ports_deg", "ports_db", "ring_deg", "ring_db", "flipped", "certainty",
-                         "reference_row", "row_gap_db"])
+                         "lead_db"])
         for m in measurements:
             writer.writerow([f"{m.time_s:.6f}", device[m.source], m.antenna, f"{phase_deg(m.ports):.2f}", f"{level_db(m.ports):.2f}",
                              f"{phase_deg(m.ring):.2f}", f"{level_db(m.ring):.2f}", int(m.flipped), f"{m.certainty:.3f}",
-                             m.reference_row, f"{m.row_gap_db:.2f}"])
+                             f"{m.lead_db:.2f}"])
 
 
 def print_summary(measurements):
@@ -86,15 +106,16 @@ def main():
     parser.add_argument("--source", action="append", required=True, help="MAC address to keep; may be given several times")
     parser.add_argument("--anchor", type=complex, help="stored anchor value, such as 0.30-0.15j; without it all phases may be"
                                                        " off by 180 degrees together")
-    parser.add_argument("--reference-row", type=int, choices=(0, 1), help="row of the reference antenna; without it, the"
-                                                                           " stronger row of each packet")
+    parser.add_argument("--reference", type=int, choices=(0, 1), help="terminal of the reference antenna; without it,"
+                                                                       " the stronger one with all antennas off")
+    parser.add_argument("--band", choices=("2.4", "5"), default="2.4", help="in GHz (default: 2.4)")
     parser.add_argument("--guard-ms", type=float, default=GUARD_S * 1e3, help="drop packets this close to a switch change")
     parser.add_argument("--out", help="CSV with one line for each packet")
     options = parser.parse_args()
 
     records, skipped = read_file(options.capture)
     measurements, anchor = process(records, *read_switch_log(options.switches), options.source, options.anchor,
-                                   options.guard_ms / 1e3, options.reference_row)
+                                   options.guard_ms / 1e3, options.reference, options.band)
     print(f"{len(records)} records, {skipped} damaged bytes, {len(measurements)} usable packets")
     print(f"anchor {level_db(anchor):.1f} dB, {phase_deg(anchor):.1f} deg")
     print_summary(measurements)

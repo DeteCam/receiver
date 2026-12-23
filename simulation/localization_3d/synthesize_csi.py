@@ -34,11 +34,15 @@ Risk models (all off by default):
                              "ref_level_port" per port, the row that stays nearer that level over the port's
                              packets (smaller mean square distance); packets whose rows are within row_margin_db dropped.
                              stats: row_wrong_kept (kept packets whose reference row is the switch chain), row_dropped.
+  card (dict)                the card as our recordings show it, instead of agc, order_model, the random signs, and the
+                             aggregation: the call returns None and the packets at the two terminals (stats["packets"]),
+                             which measured_card.receive takes together for all poses of the spot.
 """
 import zlib
 import numpy as np
 
 C0 = 299792458.0
+N_OFF = 9       # with `card`: packets with all antennas off for each pose, as many as measured_card.OFF_AT can use
 # every value the text options may take; synth_risk stops at any other one
 ORDER_PROCS = ("naive", "refdrop", "stronger", "drop", "ref_level", "ref_level_port")
 AGC_KEYS = ("mode", "step_db", "ph_sig_deg", "amp_sig_db", "lvl_jit_db", "raw", "fix", "tab_ph_deg", "tab_amp_db", "state_err_db")
@@ -158,7 +162,7 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
                alpha_err_deg=3.0, alpha_err_db=0.25, anchor_delay_ns=1.5, iq_conj=False, iq_selftest=False,
                cal_in=None, order_model=None, ref_pad_db=0.0, order_proc="stronger", drop_margin_db=3.0,
                rss_read_noise_db=0.3, collide=None, qc_model=None, qc_thr=0.5, qc_rule=False, return_pkt=False,
-               sw_pad_db=0.0, ref_margin_db=0.5, row_margin_db=1.0):
+               sw_pad_db=0.0, ref_margin_db=0.5, row_margin_db=1.0, card=None):
     """cal_in: calibration residuals of another sweep of the SAME receiver (port_cal, anchor error, reference row);
     the draws are still made (stream alignment) but replaced, as one device's calibration does not change between
     two head orientations.  The residuals used are returned in stats['cal_out']."""
@@ -251,6 +255,30 @@ def synth_risk(paths_rn, cam_pos, node_pos, arr_pat, df_hz, rng, n_sweep=10, dyn
         alpha_cal = alpha_cal / pad               # the all-off calibration sees c / p
     if sw_pad_db:
         alpha_cal = alpha_cal * pad1
+    if card is not None:
+        if agc or order_model or p_swap or iq_conj or collide:
+            raise ValueError("card is a model of its own: not with agc, order_model, p_swap, iq_conj, or collide")
+        # the packets with all antennas off have random numbers of their own, so that all others are as without `card`
+        rc = np.random.default_rng(zlib.crc32(repr(rr.bit_generator.state).encode()) ^ 0x0FF)
+        Hr_off = np.broadcast_to(H_ref_static, (N_OFF, K))
+        if n_dyn > 0:
+            moved = np.exp(1j * np.radians(rc.normal(0.0, dyn_std_deg, (N_OFF, n_dyn))))
+            Hr_off = H_ref_stat + (moved * G_ref[dyn_mask]) @ Fq_dyn
+        Hm_off = alpha_true * Hr_off
+        if leak_db is not None:
+            Hm_off = Hm_off + (10.0 ** (leak_db / 20.0) * np.exp(1j * rc.uniform(0, 2 * np.pi, N))) @ H_ring_stat
+        turn = np.exp(1j * rc.uniform(0.0, 2.0 * np.pi, (N_OFF, 1)))
+        n_off = noise_std * (rc.standard_normal((2, N_OFF, K)) + 1j * rc.standard_normal((2, N_OFF, K)))
+        c_ref = 1.0 + 0j
+        if include_ref and cal_phase_deg > 0:       # the same draw as at the end of this function
+            c_ref = (10.0 ** (rng.normal(0.0, 0.2) / 20.0)) * np.exp(1j * np.radians(rng.normal(0.0, 2.0)))
+        if cal_in is not None:
+            c_ref = cal_in["c_ref"]
+        packets = dict(ref=Y0, sw=Y1 * s_true, keep=keep, off_ref=turn * pad * Hr_off + n_off[0],
+                       off_sw=turn * pad1 * Hm_off + n_off[1])
+        stored = np.mean(alpha_cal * np.exp(2j * np.pi * anchor_delay_ns * 1e-9 * df_hz))   # one number, as calibrated
+        return None, dict(packets=packets, anchor=complex(stored), pads=pad / pad1, los_frac=los_frac,
+                          cal_out=dict(port_cal=port_cal, a_err=a_err, c_ref=c_ref))
     bad = np.zeros((T, N), dtype=bool)          # ground truth: packet corrupted by some risk (for the QC study)
     if collide:
         # another transmitter overlaps the packet: an independent smooth frequency-selective term on each chain

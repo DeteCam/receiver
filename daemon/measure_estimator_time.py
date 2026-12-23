@@ -34,6 +34,8 @@ from detecam.locate import PoseModel, Stand  # noqa: E402
 from detecam.recording import POSES_DEG, Recording  # noqa: E402
 from detecam.responses import columns  # noqa: E402
 
+import card_model  # noqa: E402  (detecam/neighbours.py has found its folder)
+
 ROOMS = {"small room": (2.3, 3.6, 2.3), "lodging": (4.4, 5.2, 2.5), "largest room": (11.0, 8.0, 2.8)}
 GOAL_S, GOAL_BYTES = 5.0, 2e9
 PACKETS = 40                        # for each antenna and pose
@@ -43,9 +45,11 @@ def random_recording(dice):
     pose, state, _ = (axis.ravel() for axis in np.indices((len(POSES_DEG), 17, PACKETS)))
     shape = (len(pose), 1, len(LIKELY_FREQ_HZ))
     a = dice.normal(size=shape) + 1j * dice.normal(size=shape) + 3
-    csi = np.stack([a, (0.3 + 0.1 * (state[:, None, None] > 0)) * a], axis=1).astype(np.complex64)
+    switched = (0.3 + 0.1 * (state[:, None, None] > 0)) * a
+    csi, gain, rssi = card_model.write(np.stack([a, switched], axis=1), unit_dbm=-55.0)
     n = np.arange(len(pose))
-    return Recording(csi=csi, freq_hz=LIKELY_FREQ_HZ, rssi=np.zeros((len(n), 2)), t_host=n, t_card=n, source=0 * n,
+    return Recording(csi=csi.astype(np.complex64), freq_hz=LIKELY_FREQ_HZ, rssi=rssi, gain=gain, t_host=n / 26.0,
+                     t_card=(n * 1e6 / 26).astype(np.int64), source=0 * n,
                      pose=pose, state=state, angle=np.zeros((3, 17, 3)), switch_log=np.zeros((0, 3)),
                      short=np.zeros((0, 2)), meta={})
 

@@ -21,10 +21,12 @@ def rows(count=2, streams=1, subcarriers=56, seed=0):
 class ReadsRecords(unittest.TestCase):
     def test_every_field(self):
         csi = rows(2, 2, 996)
-        (record,), skipped = parse(record_bytes(csi, 123456789, 1767225600.25, rate=HE80, rssi=(40, 71)))
+        (record,), skipped = parse(record_bytes(csi, 123456789, 1767225600.25, rate=HE80, rssi=(40, 71),
+                                                gain=((124, -20), (160, 8))))
         self.assertEqual(skipped, 0)
         self.assertEqual((record.card_time_us, record.host_time_s), (123456789, 1767225600.25))
         self.assertEqual((record.source, record.rssi_dbm), (CAMERA, (-40, -71)))
+        self.assertEqual(record.gain, ((124, -20), (160, 8)))
         self.assertEqual((record.frame_format, record.bandwidth_mhz), ("HE", 80))
         np.testing.assert_array_equal(record.csi, csi)
 

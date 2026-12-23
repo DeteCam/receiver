@@ -5,31 +5,29 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from phase_difference import level_db, phase_deg, port_ratio  # noqa: E402
+from phase_difference import against_reference, level_db, phase_deg  # noqa: E402
 from synthetic_capture import Receiver  # noqa: E402
 
 
-class ComparesPorts(unittest.TestCase):
-    def packets(self, count=300, **habits):
-        receiver = Receiver(np.random.default_rng(2), flips=0, **habits)
-        return [port_ratio(receiver.csi(0)) for _ in range(count)]
-
+class ComparesTerminals(unittest.TestCase):
     def test_phase_and_level_in_noise(self):
-        for ratio in self.packets(anchor=0.33 * np.exp(-2.0j), noise=0.1):
-            self.assertAlmostEqual(phase_deg(ratio.value), np.degrees(-2.0), delta=12)
-            self.assertAlmostEqual(level_db(ratio.value), 20 * np.log10(0.33), delta=1.5)
+        for reference in (0, 1):
+            receiver = Receiver(np.random.default_rng(2), anchor=0.33 * np.exp(-2.0j), noise=0.1, reference=reference)
+            signals = np.array([receiver.signals(0) for _ in range(300)])
+            cross, power = against_reference(signals, reference)
+            self.assertEqual(cross.shape, (300, 1))
+            for value in cross[:, 0] / power[:, 0]:
+                self.assertAlmostEqual(phase_deg(value), np.degrees(-2.0), delta=12)
+                self.assertAlmostEqual(level_db(value), 20 * np.log10(0.33), delta=1.5)
 
-    def test_reference_is_the_stronger_row_wherever_it_is(self):
-        ratios = self.packets(weak_reference=0.5)
-        self.assertEqual({ratio.reference_row for ratio in ratios}, {0, 1})
-        for ratio in ratios:
-            self.assertAlmostEqual(phase_deg(ratio.value), np.degrees(0.7), delta=3)
-            self.assertAlmostEqual(ratio.row_gap_db, -20 * np.log10(0.30), delta=0.5)
-
-    def test_needs_two_rows_with_a_signal(self):
-        for csi in (np.ones((1, 1, 56)), np.stack([np.ones((1, 56)), np.zeros((1, 56))])):
-            with self.assertRaises(ValueError):
-                port_ratio(csi)
+    def test_groups_of_subcarriers(self):
+        ratio = np.array([1, 1j, -0.5, 2])
+        signals = np.stack([np.full(4, 3 - 1j), (3 - 1j) * ratio])[None, :, None]
+        groups = [[0], [1], [2, 3]]
+        cross, power = against_reference(signals, 0, groups)
+        np.testing.assert_allclose(cross / power, [[1, 1j, 0.75]])
+        cross, power = against_reference(signals, 1, groups)
+        np.testing.assert_allclose((cross / power)[:, :2], [[1, -1j]])
 
 
 if __name__ == "__main__":

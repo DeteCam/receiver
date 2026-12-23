@@ -7,6 +7,7 @@ import phone  # noqa: F401  (finds the package detecam)
 from detecam import locate
 from detecam.recording import POSES_DEG, Recording
 
+import card_model  # noqa: E402  (detecam/neighbours.py has found its folder)
 import estimator_engine as engine  # noqa: E402  (detecam.locate has made the simulation's folder known)
 
 SIZE = (2.3, 3.6, 2.3)
@@ -51,27 +52,26 @@ def conditions():
     return {**engine.cond_params("design", "2g4"), **exact, "sig_dims": (0.0, 0.0, 0.0), "near": True}
 
 
-def recording(x, df, calibration, packets=5, targets=1, seed=0):
-    """A recording whose responses are x: [pose, 17, column] of each transmitter. With flipped signs, rows in any order,
-    packets of any strength, and the antennas' ports in the order of the switch. Conjugated, as the card writes it."""
+def recording(x, df, calibration, packets=5, targets=1, seed=0, reference=0, flips_per_s=card_model.FLIPS_PER_S):
+    """A recording whose responses are x: [pose, 17, column] of each transmitter. As the card writes it (card_model.py):
+    with a sign that flips now and then, the stronger terminal first, packets of any strength, and conjugated. The
+    antennas' ports are in the order of the switch, and each pose ends with all antennas off. reference: the terminal of
+    the reference antenna."""
     dice = np.random.default_rng(seed)
     x = np.asarray(x).reshape(targets, len(POSES_DEG), 17, len(df))
     anchor = (calibration.anchor or ANCHOR) * np.exp(-2j * np.pi * 1.5e-9 * df)        # 1.5 ns longer than the way of A
-    csi, label = [], []
-    for source in range(targets):
-        for pose in range(len(POSES_DEG)):
-            for state in np.repeat(np.arange(-1, 17), packets):
-                a = x[source, pose, 16] * dice.uniform(0.5, 2.0) * np.exp(2j * np.pi * dice.random())
-                ring = 0.0
-                if state > 0:
-                    element = calibration.element_of_port[state - 1]
-                    ring = calibration.port[element] * x[source, pose, element] / x[source, pose, 16]
-                b = dice.choice((-1, 1)) * (ring + anchor) * a
-                csi.append((a, b) if dice.random() < 0.5 else (b, a))
-                label.append((source, pose, state))
-    source, pose, state = np.array(label).T
-    n = len(csi)
-    csi = np.conj(np.array(csi, np.complex64))[:, :, None, :]
-    return Recording(csi=csi, freq_hz=2437e6 + df, rssi=np.zeros((n, 2)),
-                     t_host=time.time() + np.arange(n), t_card=np.arange(n), source=source, pose=pose, state=state,
+    states = [-1, *range(17), 0]
+    pose, place, _, source = (axis.ravel() for axis in np.indices((len(POSES_DEG), len(states), packets, targets)))
+    state, n = np.array(states)[place], len(pose)
+    time_s = np.arange(n) / 26 / targets + 2 * 0.012 * (len(states) * pose + place) + 2.5 * pose
+    a = x[source, pose, 16] * (dice.uniform(0.5, 2.0, n) * np.exp(2j * np.pi * dice.random(n)))[:, None]
+    ring = np.zeros_like(a)
+    for port, element in enumerate(calibration.element_of_port, 1):
+        on = state == port
+        ring[on] = calibration.port[element] * (x[source, pose, element] / x[source, pose, 16])[on]
+    b = card_model.flips(time_s, dice, flips_per_s)[:, None] * (ring + anchor) * a
+    signals = np.conj(np.stack([b, a] if reference else [a, b], axis=1))[:, :, None, :]
+    csi, gain, rssi = card_model.write(signals, unit_dbm=-45.0)
+    return Recording(csi=csi, freq_hz=2437e6 + df, rssi=rssi, gain=gain, t_host=time.time() + time_s,
+                     t_card=(time_s * 1e6).astype(np.int64), source=source, pose=pose, state=state,
                      angle=np.full((3, 17, 3), np.nan), switch_log=np.zeros((0, 3)), short=np.zeros((0, 2)), meta={})

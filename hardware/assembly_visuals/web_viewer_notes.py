@@ -1,8 +1,8 @@
 """Korean notes for the web assembly viewer (export_web_viewer_data.py): what every drawn item is, for the items that the tables of
-hardware/조립_순서.md (0.1 printed parts, 0.2 screws) do not cover.  Taken from hardware/조립_순서.md, hardware/배선표.md and
-hardware/안테나_부착과_배선.md (design values, not checked on the real parts)."""
+hardware/조립_준비물.md (printed parts, screws) do not cover.  Taken from hardware/조립_순서.md, hardware/조립_준비물.md and
+hardware/배선표.md (design values, not checked on the real parts).  The step names are those of assembly_steps.STEPS."""
 
-# item name in make_assembly_video.build() -> (name shown, kind, note).  kind: 전자 · 받침 · 안테나 · 시험 · 벽
+# item name in scene_build.build() -> (name shown, kind, note).  kind: 전자 · 받침 · 안테나 · 시험 · 벽
 ITEMS = {
     # ---- head box: boards
     "carrier": ("CM4 보드(CM4-IO-BASE-A)", "전자",
@@ -19,14 +19,14 @@ ITEMS = {
     "pigtails": ("MHF4–SMA 피그테일 2가닥", "안테나",
                  "AX210의 두 단자에 딸깍 꽂는다(1 = 체인 A, 2 = 체인 B 이름표). 보드 밑에서 USB-C 쪽으로 빼 둔다."),
     "pig_sma": ("피그테일 SMA 끝 2개", "안테나",
-                "상자 왼쪽 뒤 구석 받침의 홈에 옆(+x)에서 밀어 넣고, 와셔 · 너트를 위에서 손으로 조인다. 앞 홈 = 체인 A, 벽 쪽 홈 = 체인 B."),
+                "상자 뒤쪽 받침 벽의 홈에 위에서 내려 끼우고 와셔 · 너트를 손으로 조인다. A에는 J1, B에는 감쇠기 2와 J4를 책상 위에서 먼저 끼워 둔다."),
     "pico": ("Raspberry Pi Pico H", "전자",
              "SP16T · 모터 드라이버 · 기울기 센서를 움직이는 작은 보드. 핀이 위로 오게 거꾸로 6 mm 기둥 4개에 올려 S5 4개로 고정한다."),
     "pico_pins": ("Pico 핀 1~40", "전자",
                   "번호는 기판에 적힌 1~40이다. 거꾸로 놓아 좌우가 바뀌어 보이므로 기판 뒷면의 GP 이름으로 확인한다."),
     "tmc": ("TMC2209 모터 드라이버", "전자",
             "모터를 돌리는 판(MKS TMC2209 V2.0). 딸린 방열판은 붙이지 않는다. 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 받침 틀의 살 두 줄에 얹고 "
-            "누름쇠(H20)와 N8로 누른다. Vref는 모터 라벨로 정한다(0.42 N·m · 1.5 A면 0.73 V, 상한 0.78 V. 2026-12-22에 모터 힘 식의 √2를 바로잡아 0.51 V · 0.55 V에서 고침). 상자에 넣기 전에 책상 위에서 15 V를 넣고 먼저 맞추고, 넣은 뒤에는 바닥 밑 구멍으로 확인하고 조금만 고친다."),
+            "누름쇠(H20)와 N8로 누른다. Vref는 모터 라벨로 정한다(1.3 A면 0.40 V에서 시작하고 상한은 0.51 V. 라벨이 1.5 A면 0.57 V와 0.73 V). 상자에 넣기 전에 책상 위에서 15 V를 넣고 먼저 맞추고, 넣은 뒤에는 바닥 밑 구멍으로 확인하고 조금만 고친다."),
     "tmc_pins": ("TMC2209 핀", "전자", "EN · STEP · DIR · VDD · GND(논리), VM · GND(모터 전원), 2B · 2A · 1A · 1B(모터). MS1 · MS2 · PDN · CLK는 비워 둔다."),
     "adxl": ("ADXL345 기울기 센서(GY-291)", "전자",
              "머리의 기울기를 잰다. 핀이 위로, x 화살표가 방 쪽을 보게 2 mm 기둥 2개에 얹어 N9 2개로 조인다. 켠 뒤 I2C 주소 0x53이 보이면 된다."),
@@ -39,35 +39,39 @@ ITEMS = {
                "꽂고, P3 같은 나머지 선은 남은 구멍에 꽂는다."),
     "wago_C": ("와고 C(5 V)", "전자", "221-415 5구. 벅 출력+, CM4 보드 USB-C 전원선(U2) 빨강, SP16T XH 단자 빨강이 모인다."),
     "wago_D": ("와고 D(GND)", "전자", "221-415 5구. 벅 출력−, U2 검정, SP16T XH 단자 검정이 모인다. 선 구멍이 A~C와 반대쪽."),
+    "mwago_2B": ("모터 와고 2B", "전자", "221-412 2구. 벅 옆 뒤 칸 아래. 모터 선 한 가닥과 D19를 잇는다. 선 구멍은 방 쪽."),
+    "mwago_2A": ("모터 와고 2A", "전자", "221-412 2구. 벅 옆 뒤 칸 위. 모터 선 한 가닥과 D20을 잇는다. 선 구멍은 방 쪽."),
+    "mwago_1B": ("모터 와고 1B", "전자", "221-412 2구. 벅 옆 앞 칸 아래. 모터 선 한 가닥과 D22를 잇는다. 선 구멍은 방 쪽."),
+    "mwago_1A": ("모터 와고 1A", "전자", "221-412 2구. 벅 옆 앞 칸 위. 모터 선 한 가닥과 D21을 잇는다. 선 구멍은 방 쪽."),
     "cap": ("전해 콘덴서 100 µF 35 V", "전자",
             "모터가 멈추고 돌 때 15 V가 출렁이는 것을 받는다. 와고 A · B가 마주 보는 끝 구멍(약 9~10 mm 떨어짐) 앞에 눕히고, 다리를 자르지 않고 "
             "곧게 꽂는다. + 다리는 와고 A, − 다리(띠 무늬 쪽)는 와고 B. 다리에는 피복 관을 씌운다(15 V 다리와 GND 다리가 닿지 않게)."),
     "cap_stripe": ("콘덴서 띠 무늬", "전자", "콘덴서 몸통의 − 표시 띠. 이쪽 다리가 와고 B(GND)로 간다."),
     "usb_plug_a": ("ㄱ자 USB-A 플러그(U1)", "전자",
                    "CM4 보드의 아래 USB-A 단자에 꽂고, 선이 RJ45 · Pico 쪽(+y)으로 나가게 한다. 단자에서 상자 벽까지 14 mm라 곧은 플러그는 "
-                   "들어가지 않고, HDMI 쪽으로 꺾인 플러그도 선을 되돌릴 자리가 없다. 산 케이블이 반대로 꺾이면 반대 옵션을 쓴다(배선표 2.4절)."),
+                   "들어가지 않고, HDMI 쪽으로 꺾인 플러그도 선을 되돌릴 자리가 없다. 산 케이블이 반대로 꺾였으면 다른 쪽으로 꺾인 것을 쓴다(조립 순서 C4)."),
     "usb_plug_micro": ("마이크로 USB 플러그(U1)", "전자", "Pico 기판 아래 단자(y 5 끝)에 꽂는다."),
     "usbc_plug": ("ㄱ자 USB-C 플러그(U2)", "전자", "CM4 보드 USB-C 전원 단자에 꽂는다. 단자에서 벽까지 24 mm라 곧은 플러그는 굽힐 자리가 없다."),
-    "motor_plug_tmc": ("모터 선 4핀 커넥터", "전자", "C15 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 TMC2209의 2B · 2A · 1A · 1B에 꽂는다. 전원이 있을 때는 꽂거나 빼지 않는다."),
-    "motor_plug_tmc_loose": ("모터 선 4핀 커넥터(아직 안 꽂음)", "전자",
-                             "C14에서 모터 선을 속 빈 축으로 빼는 동안 TMC2209 쪽 커넥터는 핀에 꽂지 않고 옆에 내려 둔다(그림에서는 선반 끝 위). C15 첫 전원 시험을 끝내고 "
-                             "보조배터리를 뺀 뒤에 꽂는다."),
+    "motor_plug_tmc": ("모터 선 듀폰 4개(D19~D22)", "전자", "C14 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 TMC2209의 2B · 2A · 1A · 1B에 하나씩 꽂는다. 전원이 있을 때는 꽂거나 빼지 않는다."),
+    "motor_plug_tmc_loose": ("모터 선 듀폰 4개(아직 안 꽂음)", "전자",
+                             "D19~D22의 드라이버 쪽 끝은 핀에 꽂지 않고 옆 바닥에 내려 둔다. C14 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 꽂는다."),
     "tie_bundle": ("케이블 타이(상자 안)", "전자", "상자 안 안테나 케이블 묶음을 느슨히 묶는다. U.FL이 당겨지지 않게 한다."),
     # ---- radio parts
     "wilk1": ("윌킨슨 분배기 1(기준용)", "안테나",
               "뚜껑 아래 홈 레일(+y 쪽, 오른쪽 벽 쪽)에 방 쪽에서 밀어 넣는다(딸깍). 기준 안테나 신호를 둘로 나눠 J1 · J2로 보낸다."),
-    "wilk2": ("윌킨슨 분배기 2(합치기)", "안테나", "뚜껑 아래 홈 레일(−y 쪽)에 밀어 넣는다. J2(기준)와 J3(SP16T)을 합쳐 감쇠기 2로 보낸다."),
+    "wilk2": ("윌킨슨 분배기 2(합치기)", "안테나", "뚜껑 아래 홈 레일(−y 쪽)에 밀어 넣는다. J2(기준)와 J3(SP16T)을 합쳐 J4로 보낸다."),
     "wilk1_adp": ("SMA–U.FL 어댑터(윌킨슨 1)", "안테나", "윌킨슨 1의 입력 단자에 돌려 끼운다. 기준 안테나 케이블의 U.FL을 받는다."),
     "att1": ("6 dB 감쇠기 1", "안테나", "SP16T 공통 포트(앞쪽 긴 변 가운데)에 손으로 돌려 끼운다. J3이 여기서 나간다."),
-    "att2": ("6 dB 감쇠기 2", "안테나", "윌킨슨 2의 합친 단자(+x 끝)에 돌려 끼운다. J4가 여기서 나간다."),
+    "att2": ("6 dB 감쇠기 2", "안테나", "C3에서 피그테일 B의 잭에 돌려 끼운다. 윌킨슨 2에서 온 J4가 여기에 꽂힌다."),
     "sp16t": ("SP16T 스위치(16 → 1)", "안테나",
               "고리 안테나 16개 가운데 하나를 골라 공통 포트로 보낸다. 선반 네 모서리 기둥 위에 놓고 모서리 턱에 딸깍 끼운다(8포트 긴 변이 벽 쪽)."),
     "sp16t_sma": ("SP16T SMA 잭 17개", "안테나", "포트 16개와 공통 포트 1개. 보드가 선반에서 2.6 mm 떠 있어 잭이 선반에 닿지 않는다."),
     "sp_pins": ("SP16T 제어 헤더(2줄 × 8)", "안테나", "CTRL1~9와 GND를 Pico에서 받는다. 헤더의 +5V · +3.3V 핀에는 아무것도 잇지 않는다(5 V는 XH 단자로만)."),
     "adapters": ("SMA–U.FL 어댑터 16개", "안테나", "SP16T 포트 16개에 손으로 돌려 끼운다. 안테나 케이블의 U.FL을 눈으로 보며 수직으로 눌러 꽂는다."),
-    "jplugs": ("점퍼 ㄱ자 플러그(뚜껑 쪽 끝)", "안테나", "D5에서 윌킨슨 1 · 2와 감쇠기 2에 미리 꽂아 두는 점퍼 끝. 손으로 돌려 끼우고 살짝 당겨 헛돌지 않는지 본다."),
-    "jplug_att1": ("점퍼 ㄱ자 플러그(감쇠기 1 쪽 끝)", "안테나", "D11에서 선반의 감쇠기 1(SP16T 공통 포트)에 꽂는 J3 끝. 위가 아니라 옆(왼쪽 축 쪽, −y)으로 눕힌다."),
-    "jplugs_pig": ("점퍼 ㄱ자 플러그(피그테일 쪽 끝)", "안테나", "D11에서 상자 구석 받침의 피그테일 A · B에 꽂는 J1 · J4 끝. 뚜껑을 상자 위 3 cm쯤으로 내린 뒤에 꽂는다(점퍼 여유가 4~5 cm, 계산값)."),
+    "jplugs": ("점퍼 ㄱ자 플러그(뚜껑 쪽 끝)", "안테나", "윌킨슨 1 · 2에 꽂는 점퍼 끝. 손으로 돌려 끼우고 살짝 당겨 헛돌지 않는지 본다."),
+    "jplugs_lid": ("점퍼 J1 · J3 · J4의 뚜껑 쪽 플러그", "안테나", "D11에서 분배기 1 · 2에 돌려 끼운다."),
+    "jplug_att1": ("점퍼 ㄱ자 플러그(감쇠기 1 쪽 끝)", "안테나", "선반의 감쇠기 1(SP16T 공통 포트)에 꽂는 J3 끝. 위가 아니라 옆(왼쪽 축 쪽, −y)으로 눕힌다."),
+    "jplugs_pig": ("점퍼 ㄱ자 플러그(피그테일 쪽 끝)", "안테나", "피그테일 A와 감쇠기 2(피그테일 B)에 꽂는 J1 · J4 끝. 상자에 넣기 전에 책상 위에서 먼저 끼워 둔다."),
     "guide_spine_lo": ("등뼈(아래 단)", "안내", "선이 함께 지나가는 길을 보이려고 그린 띠다. 실물에는 없고, 선끼리 잇는 곳도 아니다. 케이블은 판 위에서 이 길을 따라 뒤쪽 묶음 구멍으로 간다."),
     "guide_spine_up": ("등뼈(위 단)", "안내", "선이 함께 지나가는 길을 보이려고 그린 띠다. 실물에는 없고, 선끼리 잇는 곳도 아니다. 케이블은 판 위에서 이 길을 따라 뒤쪽 묶음 구멍으로 간다."),
     "guide_hole_lo": ("묶음 구멍(아래 판)", "안내", "아래 판 뒤쪽의 7 × 6.5 mm 구멍을 보이려고 그린 테두리. 케이블 묶음이 여기로 내려간다."),
@@ -98,6 +102,7 @@ ITEMS = {
     "clip_wall": ("빨래집게(줄 끝, E8~F3)", "안내",
                   "줄이 도르래 홈에서 빠지지 않게 줄 끝을 받침 벽 위에 살짝 당긴 채 물려 둔다. 수신기 부품이 아니다."),
     "clip_top": ("빨래집게(줄 끝, F3~G1b)", "안내", "덮개판을 덮은 뒤 줄 끝을 탑 위에 살짝 당긴 채 물려 둔다. G1b에서 줄을 묶을 때 푼다."),
+    "sink_tie_knot": ("합사 매듭", "전자", "방열판이 뜨지 않게 묶은 자리."),
     "cord_knot": ("줄 매듭(8자 매듭 두 번)", "받침",
                   "−40°에서 고리 끝 블록의 트인 쪽 면에 맞춰 표시한 자리에 짓는다. 지름 2~2.5 mm라 0.8 mm 틈을 빠져나가지 않는다. 남은 끝은 3 mm."),
     "pswitch": ("전원 스위치(KCD1 로커)", "받침",
@@ -107,10 +112,9 @@ ITEMS = {
     "wago_E": ("와고 E(15 V, 받침)", "받침", "221-412 2구. 스위치 앞쪽 바닥 홈에 선 구멍이 배터리 문 쪽을 보게 눌러 끼운다. P2 빨강과 스위치 선 SW1을 잇는다."),
     "bank": ("보조배터리(45 W)", "받침",
              "70 × 109 × 28 mm. 배터리 틀(B6) 안에 USB-C 단자가 문 쪽을 보게 넣는다. 받침의 무게추이기도 하다(빼고 끄덕이지 않는다)."),
-    "bank_label": ("보조배터리 윗면", "받침", "보조배터리 윗면 표시(그림)."),
     "gearbox": ("웜 감속기", "받침", "58 × 40 × 30.8 mm. 구동 탑 칸에 열린 쪽(+y)에서 밀어 넣는다. 출력축(D축)이 머리를 끄덕인다."),
     "dshaft": ("감속기 D축(8 mm)", "받침", "탑 벽 구멍을 지나 오른쪽 허브(H4)의 D 구멍에 들어간다. 머리를 천천히 앞뒤로 돌려 평면을 맞춘다."),
-    "motor": ("NEMA17 스테핑 모터", "받침", "감속기 아래 모터 칸에 세로로 들어간다. 옆 커넥터에 모터 선(P4)을 꽂는다."),
+    "motor": ("NEMA17 스테핑 모터", "받침", "감속기 아래 모터 칸에 세로로 들어간다. 벽 쪽(−x) 옆면의 커넥터에 모터 선(P4)을 꽂는다."),
     "motor_caps": ("모터 위아래 덮개", "받침", "NEMA17 모터 몸의 위아래 금속 덮개(그림)."),
     "feet": ("고무발 4개(18 × 10 mm)", "받침", "받침 바닥 네 귀퉁이 나사 구멍에 S9로 조인다. 네 개가 모두 바닥에 올라가야 한다."),
     "marker_10": ("AR 표식 ID 10", "받침",
@@ -118,7 +122,7 @@ ITEMS = {
     "marker_10_ink": ("AR 표식 ID 10 무늬", "받침", "ArUco 4 × 4, 표식 한 변 18 mm."),
     "marker_11": ("AR 표식 ID 11", "받침", "같은 카드의 ID 11. 오른쪽(스위치 쪽) 받침에 끼운다. 폰 AR이 두 장으로 수신기 자리 · 방향 · 기울기를 잰다."),
     "marker_11_ink": ("AR 표식 ID 11 무늬", "받침", "ArUco 4 × 4, 표식 한 변 18 mm."),
-    # ---- first power test (C15) and the wall (H)
+    # ---- first power test (C14) and the wall (H)
     "test_bank": ("보조배터리(첫 전원 시험)", "시험", "뚜껑을 닫기 전에 잠시 잇는 보조배터리."),
     "test_pd": ("PD 트리거(첫 전원 시험)", "시험", "딥 스위치 15 V. 축에서 나온 15 V · GND 끝을 출력 나사 단자에 잠시 잇는다(빨강을 책상 위 시험에서 표시해 둔 + 단자에). "
                 "선반을 얹은 뒤에는 와고 A · B에 탐침이 닿지 않으므로 15 V는 이 단자에서 잰다(14.3~15.7 V)."),
@@ -152,7 +156,7 @@ WIRES = {
                  "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm. USB-A 쪽 선이 RJ45 · Pico 쪽(+y)으로 나가는 것"),
     "buck_in": ("P5(+)", "벅 입력+ (빨강)", "와고 A", "벅에 달린 선"),
     "buck_in_g": ("P5(−)", "벅 입력− (검정)", "와고 B", "벅에 달린 선"),
-    "buck_out": ("P6(+)", "벅 출력+ (빨강)", "와고 C", "벅에 달린 선"),
+    "buck_out": ("P6(+)", "벅 출력+ (노랑)", "와고 C", "벅에 달린 선"),
     "buck_out_g": ("P6(−)", "벅 출력− (검정)", "와고 D", "벅에 달린 선"),
     "pw_vm": ("L1", "와고 A", "TMC2209 VM", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 빨강"),
     "pw_vmg": ("L2", "와고 B", "TMC2209 GND (VM 옆)", "듀폰 암–암 20 cm의 한쪽을 잘라 벗긴 선, 검정"),
@@ -165,36 +169,43 @@ WIRES = {
     "pw_xh": ("X1(+)", "와고 C", "SP16T XH 전원 단자 (빨강)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "pw_xhg": ("X1(−)", "와고 D", "SP16T XH 전원 단자 (검정)", "XH2.54 2핀 하네스 20 cm의 한쪽을 잘라 벗긴 선"),
     "x9v": ("P2", "와고 A", "속 빈 축을 지나 받침으로",
-            "빨강 실리콘선 22 AWG 65 cm, '15V' 이름표. C9에서 와고에 꽂아 CM4 방열판 위(선반 판 밑)로 눕히고, C13에서 속 빈 축에 꿴다"),
+            "빨강 실리콘선 22 AWG 65 cm, '15V' 이름표. C9에서 와고에 꽂아 CM4 방열판 위(선반 판 밑)로 눕히고, C12에서 속 빈 축에 꿴다"),
     "xgnd": ("P3", "와고 B", "속 빈 축을 지나 받침으로",
-             "검정 실리콘선 22 AWG 50 cm. C9에서 와고에 꽂아 CM4 방열판 위(선반 판 밑)로 눕히고, C13에서 속 빈 축에 꿴다"),
-    "xmot0": ("P4 (2B)", "TMC2209 2B", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품), 커넥터를 길게 세워 축을 지남. 그림의 선 색은 구분용"),
-    "xmot1": ("P4 (2A)", "TMC2209 2A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
-    "xmot2": ("P4 (1A)", "TMC2209 1A", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
-    "xmot3": ("P4 (1B)", "TMC2209 1B", "속 빈 축을 지나 모터로", "모터 선 4가닥(판매품)"),
+             "검정 실리콘선 22 AWG 50 cm. C9에서 와고에 꽂아 CM4 방열판 위(선반 판 밑)로 눕히고, C12에서 속 빈 축에 꿴다"),
+    "xmot0": ("D19", "TMC2209 2B", "모터 와고 2B", "듀폰 암–암 20 cm의 한쪽 하우징을 잘라 벗긴 선"),
+    "xmot1": ("D20", "TMC2209 2A", "모터 와고 2A", "듀폰 암–암 20 cm의 한쪽 하우징을 잘라 벗긴 선"),
+    "xmot2": ("D21", "TMC2209 1A", "모터 와고 1A", "듀폰 암–암 20 cm의 한쪽 하우징을 잘라 벗긴 선"),
+    "xmot3": ("D22", "TMC2209 1B", "모터 와고 1B", "듀폰 암–암 20 cm의 한쪽 하우징을 잘라 벗긴 선"),
+    "xp4_0": ("P4 (2B)", "모터 와고 2B", "속 빈 축을 지나 모터로", "모터에 딸린 케이블의 맨 선 한 가닥. 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "xp4_1": ("P4 (2A)", "모터 와고 2A", "속 빈 축을 지나 모터로", "모터에 딸린 케이블의 맨 선 한 가닥. 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "xp4_2": ("P4 (1A)", "모터 와고 1A", "속 빈 축을 지나 모터로", "모터에 딸린 케이블의 맨 선 한 가닥. 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "xp4_3": ("P4 (1B)", "모터 와고 1B", "속 빈 축을 지나 모터로", "모터에 딸린 케이블의 맨 선 한 가닥. 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
     "b9v": ("P2", "속 빈 축에서 내려온 빨강", "와고 E (받침 앞 칸)", "속 빈 축 아래 틈에서 왼쪽 탑 홈을 따라 내려가, 덮개판 내림 구멍을 지나 받침 앞 칸으로"),
     "bgnd": ("P3", "속 빈 축에서 내려온 검정", "PD 트리거 출력− 나사 단자", "속 빈 축 아래 틈에서 왼쪽 탑 홈을 따라 내려가, 덮개판 내림 구멍을 지나 받침 앞 칸으로"),
-    "bmot0": ("P4 (2B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot1": ("P4 (2A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot2": ("P4 (1A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bmot3": ("P4 (1B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6 또는 F7에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 구분용(실제 색은 케이블마다 다름)"),
-    "bsw_a": ("SW1", "와고 E (P2 옆)", "전원 스위치", "스위치에 달린 선 약 5 cm, 피복 11 mm"),
-    "b9v_sw": ("SW2", "전원 스위치", "PD 트리거 출력+ 나사 단자", "스위치에 달린 선 약 20 cm(모자라면 빨강 선을 와고로 이어 늘임), 피복 6 mm"),
-    "jumper1": ("J1", "윌킨슨 1", "피그테일 A (구석 받침 앞 홈)", "RG316 ㄱ자–ㄱ자 15 cm"),
+    "bmot0": ("P4 (2B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "bmot1": ("P4 (2A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "bmot2": ("P4 (1A)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "bmot3": ("P4 (1B)", "속 빈 축에서 내려온 모터 선", "모터 커넥터(F6에서 꽂음)", "받침 바닥 묶음 자리 2곳에 케이블 타이로 묶고, 남는 길이는 앞 칸 가운데 자리에 둥글게 감아 묶음(2026-12-19 밤). 그림의 선 색은 판매 그림을 따른 것이라 받은 케이블과 다를 수 있다"),
+    "bsw_a": ("SW1", "와고 E (P2 옆)", "전원 스위치", "스위치에 달린 검정 선 약 5 cm, 피복 11 mm. 검정이지만 GND가 아니라 15 V"),
+    "b9v_sw": ("SW2", "전원 스위치", "PD 트리거 출력+ 나사 단자", "스위치에 달린 빨강 선 약 20 cm, 피복 6 mm"),
+    "jumper1": ("J1", "윌킨슨 1", "피그테일 A", "RG316 ㄱ자–ㄱ자 15 cm"),
     "jumper2": ("J2", "윌킨슨 1", "윌킨슨 2 (상자 가운데 쪽 단자)", "RG316 ㄱ자–ㄱ자 15 cm, 두 플러그가 마주 보고 남는 길이는 둥근 고리로"),
     "jumper3": ("J3", "감쇠기 1 (SP16T 공통 포트)", "윌킨슨 2 (왼쪽 벽 쪽 단자)", "RG316 ㄱ자–ㄱ자 20 cm, 감쇠기 1 쪽 플러그는 옆으로 눕힘"),
-    "jumper4": ("J4", "감쇠기 2 (윌킨슨 2 합친 단자)", "피그테일 B (구석 받침 벽 쪽 홈)", "RG316 ㄱ자–ㄱ자 20 cm"),
+    "jumper4": ("J4", "윌킨슨 2 합친 단자", "감쇠기 2 (피그테일 B 끝)", "RG316 ㄱ자–ㄱ자 20 cm"),
     "tie_bundle": ("T", "상자 안 케이블 묶음", "느슨히 한 바퀴", "나일론 케이블 타이 2.5 × 100 mm"),
     "tie_pd": ("T", "벽 홈", "바닥 타이 길", "나일론 케이블 타이 2.5 × 100 mm"),
     "tie_p4": ("T", "모터 칸 앞 바닥 묶음 자리의 굴", "모터 선 위로 한 바퀴", "나일론 케이블 타이 2.5 × 100 mm"),
     "tie_coil": ("T", "앞 칸 가운데 바닥 묶음 자리의 굴", "감아 얹은 모터 선 위로 한 바퀴", "나일론 케이블 타이 2.5 × 100 mm"),
+    "sink_tie": ("PE 합사", "CM4 모서리 구멍", "맞은편 모서리 구멍",
+                 "CM4를 꽂기 전에 모서리 구멍 둘에 꿰어 두 끝을 위로 빼고, 방열판의 같은 구멍으로 빼서 묶는다"),
     "cord_wall": ("PE 줄", "인장 스프링의 가까운 고리", "줄 감는 고리(H23) 끝 블록의 틈 (G1b에서 묶음)",
                   "PE 4호 낚싯줄(지름 0.33 mm), 약 50 cm 잘라 씀. 스프링 → 도르래 2 뒤 → 도르래 1 밑 → 위로"),
-    "test_9v": ("시험", "PD 트리거(시험용) 출력", "축에서 나온 15 V · GND 끝", "첫 전원 시험 뒤 다시 푼다"),
+    "test_9v": ("시험 15 V", "PD 트리거(시험용) 출력+", "축에서 나온 P2 끝", "첫 전원 시험 뒤 다시 푼다"),
+    "test_gnd": ("시험 GND", "PD 트리거(시험용) 출력−", "축에서 나온 P3 끝", "첫 전원 시험 뒤 다시 푼다"),
     "lanyard": ("안전끈", "거치대 위쪽 끈 구멍", "위 고리 · 수건걸이", "흡착판으로 걸 때는 반드시 묶는다"),
 }
 
-# screw symbol -> how far to turn it (조립_순서.md 0.2 notes)
+# screw symbol -> how far to turn it (조립_준비물.md, the notes under the screw table)
 TIGHTEN = {
     "N": "나일론 나사: 손으로 조이는 정도에서 멈춘다(세게 조이면 나사산이 뭉개진다).",
     "N4": "폴리카보네이트 접시머리: 특히 살살 조인다(0.18 N·m에서 끊어진다는 제조사 참고값, 권장은 그 절반).",
@@ -214,7 +225,7 @@ TIGHTEN = {
 NUT_NOTE = ("너트는 나사보다 먼저 홈에 밀어 넣는다(핀셋. 안 들어가면 나사를 반대편에서 살짝 돌려 끌어당긴다). "
             "옆으로 넣는 너트는 평평한 면이 홈 벽에 닿게 넣는다.")
 
-# where the same symbol is used in more than one place (make_assembly_video item name -> text)
+# where the same symbol is used in more than one place (item name -> text)
 SCREW_WHERE = {
     "N1": "뚜껑(H2) → 상자 통(H1) 네 모서리",
     "N1c": "덮개(H21) 모서리 구멍 → 뚜껑 → 상자 통(뚜껑의 N1을 그대로 다시 씀)",
@@ -225,20 +236,20 @@ SCREW_WHERE = {
     "N5l": "아래 잠금 고리(H18) → 아래 판 아래 기둥, 아래에서",
 }
 
-# SD card (hardware/cad/print/README.md): one file per plate, the file number is the plate number (12-16: plate 06 is one file
+# SD card (hardware/cad/print/README.md): one file per plate, the file number is the plate number (plate 06 is one file
 # too, all plates are for the textured PEI sheet). (card file, plate key)
 SD_ORDER = [("01_base_tray", "01판"), ("02_deck_towers", "02판"), ("03_box_tray", "03판"), ("04_box_lid", "04판"),
             ("05_ring_plates", "05판"), ("06_fins", "06판"), ("07_column", "07판"),
             ("08_legs", "08판"), ("09_wall_bracket", "09판"), ("10_lock_rings", "10판"), ("11_bank_frame_tower_cover", "11판"),
             ("12_head_cover", "12판")]
-LATER = []                                  # plates not on the SD card (plate key, why): none since 2026-12-16
+LATER = []                                  # plates that are not on the SD card: (plate key, why)
 
 # parts drawn as details of another part (pins, printed marks, a sticker): left out of action names and of the
 # "준비물" list, still in the parts dictionary
 SUB = {"hdr40_pins", "pico_pins", "tmc_pins", "adxl_pins", "sp_pins", "sp16t_sma", "marker_10_ink",
-       "marker_11_ink", "bank_label", "pswitch_tabs", "dip", "motor_caps", "cap_stripe"}
+       "marker_11_ink", "pswitch_tabs", "dip", "motor_caps", "cap_stripe"}
 
-# D7, D10: an antenna cable is laid in three parts (make_assembly_video.wire_steps, op grow_seg): (first point, last point) ->
+# D7, D10: an antenna cable is laid in three parts (assembly_steps.wire_steps, op grow_seg): (first point, last point) ->
 # what the action does.  {a} {b} {label}: the cable's own words (assembly_tables.build_info).  The step's own labels name the ends.
 SEG_TEXT = {
     (0, 2): "필름에서 판 위로 끌어 등뼈를 따라 판 뒤 묶음 구멍까지",
@@ -249,7 +260,7 @@ SEG_TEXT = {
 LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
 LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기",   # lift_to of a group: named by its first part
              "B2_deck_towers": "덮개판(B2)"}
-# 12-16: the 6 wires from the head are laid part by part (make_assembly_video.build, base_wire): what laying each part means.
+# the 6 wires from the head are laid part by part (scene_wires.base_wires): what laying each part means.
 # {label} {a} {b}: the wire's own words (assembly_tables.build_info)
 # ... and the ends of each part, named in the viewer while the part is laid (None: the wire's own end, WIRES above)
 BASE_WIRES = ("b9v", "bgnd", "bmot0", "bmot1", "bmot2", "bmot3")
@@ -258,27 +269,27 @@ PART_ENDS = {                    # where a step's own label already names an end
     "lo": ("속 빈 축 아래 틈에서 나온 6가닥", "덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)"),
     "drop": ("덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)", "받침 앞 칸"),
     "tail": ("받침 앞 칸 (내림 구멍 아래)", None),
-    "tail_motor": ("받침 앞 칸 (내림 구멍 아래)", "탑 덮개 자리 앞 (바닥 묶음 자리 2곳을 지나)"),
-    "end": ("모터 선 끝: 탑 덮개 자리 앞", "모터 선을 모터에 꽂기"),
+    "tail_motor": ("받침 앞 칸 (내림 구멍 아래)", "받침 오른쪽 끝 (묶음 자리 2곳을 지나)"),
+    "end": ("모터 선 (F6에서 꽂은 채로)", "모터 커넥터(벽 쪽)"),
 }
 VARIANT_TEXT = {
     "lo": "{label} · 머리를 받침 앞에 세운 채 속 빈 축 아래 틈에서 덮개판 내림 구멍까지 (약 17 cm 남김)",
     "drop": "{label} · 끝을 덮개판 내림 구멍에 위에서 꿰어 받침 앞 칸으로 내리기",
     "tail": "{label} · 받침 앞 칸을 따라 {b}까지",
-    "tail_motor": "{label} · 앞 칸 바닥을 따라 보내 모터 칸 앞 묶음 자리에 묶고, 남는 길이는 앞 칸 가운데 묶음 자리에 감아 묶기 (모터에는 F7에서 꽂음)",
-    "end": "{label} · 받침 오른쪽 끝의 열린 곳으로 손을 넣어 모터 커넥터에 꽂기",
+    "tail_motor": "{label} · 앞 칸 바닥을 따라 받침 오른쪽 끝으로 보내기. 모터 칸 앞에서 묶고, 남는 길이는 앞 칸 가운데에 감아 묶음 (모터에는 F6에서 꽂음)",
+    "end": "{label} · F6에서 꽂은 채로 모터와 함께 제자리로 들어가기",
 }
-# 12-21: a wire that is laid in one step while the plug on its first end waits for a later one (scene name + "_loose"):
-# the step where that plug is put on, and the words that say so.  The motor cable goes out through the hollow shaft in C14,
-# and its 4-pin plug goes onto the TMC2209 only after the first power test (C15).  {label} {a} {b}: the wire's own words
-LOOSE_STEP = {"xmot0": "C15", "xmot1": "C15", "xmot2": "C15", "xmot3": "C15"}
-# 12-22: ... and where that end will go, in a word
+# a wire that is laid in one step while the plug on its first end waits for a later one (scene name + "_loose"):
+# the step where that plug is put on, and the words that say so.  The four motor wires D19..D22 are put into the WAGO 221-412 in
+# C7, and their other ends go onto the TMC2209 only after the first power test (C14).  {label} {a} {b}: the wire's own words
+LOOSE_STEP = {"xmot0": "C14", "xmot1": "C14", "xmot2": "C14", "xmot3": "C14"}
+# ... and where that end will go, in a word
 LOOSE_AT = {"xmot0": "TMC", "xmot1": "TMC", "xmot2": "TMC", "xmot3": "TMC"}
-# 12-22 night (one-pass assembly, hardware/조립_순서.md C9 · C12): P2 and P3 are plugged in C9 with the other power wires and
-# lie under the shelf, their free ends out of the hole in the left wall (name_park); in C13 the hollow trunnion is
+# hardware/조립_순서.md C9 · C12: P2 and P3 are plugged in C9 with the other power wires and
+# lie under the shelf, their free ends out of the hole in the left wall (name_park); in C12 the hollow trunnion is
 # threaded over them.  The viewer's words for the two actions, in place of the general ones
-PARK_TEXT = {n: "{label} · {a}에 꽂고 CM4 방열판 위로 눕혀, 끝은 왼쪽 벽의 축 구멍 밖으로 빼 두기 (C13에서 속 빈 축에 꿴다)" for n in ("x9v", "xgnd")}
-PLUG_TEXT = {n: "{label} · 벽 구멍 밖으로 빼 둔 끝을 속 빈 축 구멍에 넣어 아래 틈으로 빼내기" for n in ("x9v", "xgnd")}
+PARK_TEXT = {n: "{label} · {a}에 꽂고 CM4 방열판 위로 눕혀, 끝은 왼쪽 벽의 축 구멍 밖으로 빼 두기 (C12에서 속 빈 축에 꿴다)" for n in ("x9v", "xgnd", "xp4_0", "xp4_1", "xp4_2", "xp4_3")}
+PLUG_TEXT = {n: "{label} · 벽 구멍 밖으로 빼 둔 끝을 속 빈 축 구멍에 넣어 아래 틈으로 빼내기" for n in ("x9v", "xgnd", "xp4_0", "xp4_1", "xp4_2", "xp4_3")}
 LOOSE_TEXT = {
     "row": "{label} → {b} · {at}에는 {step}에서",                      # the list on the right of the step
     "chip": "{label} · {b}  (다른 끝 {a}: {step}에서)",                 # the wire being laid, under the title
@@ -286,7 +297,7 @@ LOOSE_TEXT = {
     "act": "{label} · {b} ({a}에는 아직 꽂지 않음, {step}에서 꽂음)",    # the viewer's line for laying it
 }
 
-# 12-19 night: the cord is one cord drawn in four shapes (make_assembly_video.bias_items): the viewer names it once
+# the cord is one cord drawn in four shapes (scene_build.bias_items): the viewer names it once
 SAME = {"cord_up": "cord_wall", "cord_tied": "cord_wall", "cord_wrap": "cord_wall"}
 # ... and what laying it another way means (op reshape: the first new shape -> words)
 RESHAPE_TEXT = {

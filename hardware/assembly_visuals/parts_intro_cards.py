@@ -1,8 +1,8 @@
-"""Parts introduction at the start of the assembly video and the web viewer (12-15): every part one by one, with its 3D
+"""Parts introduction at the start of the assembly video and the web viewer: every part one by one, with its 3D
 shape as drawn in make_assembly_video.py, its name, what it is for, and (for bought parts) the seller photo from the docs repository.
 
 Each section is one step (P1..P6).  Each entry:
-  key    the info key in export_web_viewer_data (name, count, print plate come from hardware/조립_순서.md and web_viewer_notes.py)
+  key    the info key in export_web_viewer_data (name, count, print plate come from hardware/조립_준비물.md and web_viewer_notes.py)
   items  scene items to show (one of each kind is enough: one fin, one screw with its nut)
   use    what it is for, one short line (the words are ours; the facts come from the documents)
   name, count   override the document's words where the bought part needs its own name
@@ -73,7 +73,7 @@ SECTIONS = [
         E("B3", ["B3_tower_cover"], "오른쪽 구동 탑의 열린 쪽을 닫는 덮개"),
         E("B4", ["B4_battery_door"], "받침 왼쪽 끝 문. 보조배터리를 넣고 끼워 닫는다"),
         E("B5", ["B5_tower_cap"], "왼쪽 탑 위에서 속 빈 축을 덮어 잡는 뚜껑"),
-        E("B6", ["B6_bank_sleeve"], "보조배터리를 문 쪽에 붙잡아 두는 틀"),
+        E("B6", ["B6_bank_sleeve"], "판스프링 4개로 보조배터리를 바닥에 눌러 덜컹거리지 않게 한다"),
         E("B8", ["B8_groove_cover"], "왼쪽 탑 바깥의 선 홈을 덮는 덮개"),
         E("W1", ["W1_wall_bracket"], "벽에 걸 때만 쓰는 거치대(흡착판 2개 또는 나사)", el=20),
         E("T1", ["T1_gap_gauge"], "조립 도구. 허브 면과 오른쪽 탑 벽 사이에 끼워 0.8 mm 틈을 맞춘 뒤 빼낸다(F8)", el=30),
@@ -84,7 +84,7 @@ SECTIONS = [
         E("cm4", ["cm4"], "수신기의 컴퓨터(CM4 Lite 4GB, 무선 내장)", name="Raspberry Pi CM4", count="1개", photo=["p17"], el=40),
         E("heatsink", ["heatsink"], "CM4 위에 얹어 열을 식힌다(1.0 mm 열전도 패드는 따로 산다)", name="CM4 방열판", count="1개", photo=["p09"], el=40),
         E("ax210", ["ax210"], "AX210은 안테나 신호(CSI)를 받는 무선랜 카드. M.2 어댑터로 CM4 보드 뒷면에 꽂는다",
-          name="AX210 무선랜 카드 + M.2 어댑터", count="1개씩", photo=["p08", "p19"], el=40),
+          name="AX210 무선랜 카드 + M.2 어댑터", count="1개씩", photo=["p08", "p19"], el=-38),      # from below: the side with the card
         E("microsd", [], "CM4가 쓰는 OS(운영체제)를 담는 카드. CM4 보드에 꽂는다", name="microSD 32 GB", count="1개",
           photo=["p20"], ctx=["carrier"], el=40),
         E("pico", ["pico", "pico_pins"], "SP16T 스위치 · 모터 드라이버 · 기울기 센서를 움직이는 작은 보드", name="Raspberry Pi Pico H",
@@ -103,9 +103,11 @@ SECTIONS = [
           photo=["p14"], el=40),
         E("pswitch", ["pswitch", "pswitch_tabs"], "받침 앞면에서 15 V를 켜고 끈다(선이 달려 나옴)", name="전원 스위치 (KCD1 로커)",
           count="1개", photo=["p41"], az=10),
-        E("wago_E", ["wago_E"], "받침 앞 칸에서 15 V 선과 스위치 선을 잇는다", name="와고 221-412 (2구)", count="1개",
-          photo=["p42"], el=40),
-        E("bank", ["bank", "bank_label"], "수신기 전원(20,000 mAh, PD 45 W). 받침의 무게추 역할도 한다", name="보조배터리",
+        E("mwago_2B", ["mwago_2B", "mwago_2A", "mwago_1B", "mwago_1A"], "모터 케이블 네 가닥(P4)과 드라이버로 가는 점퍼 D19 ~ D22를 한 가닥씩 잇는다",
+          name="와고 221-412 (2구): 모터 선", count="4개", photo=["p42"], ctx=["buck"], az=-35, el=40, size="mwago_2B"),
+        E("wago_E", ["wago_E"], "받침 앞 칸에서 15 V 선(P2)과 스위치 선(SW1)을 잇는다. 모터 선 4개와 여기 1개, 스위치 선을 늘일 때 쓸 1개까지 모두 6개가 필요하다",
+          name="와고 221-412 (2구): 받침", count="1개", photo=["p42"], el=40),
+        E("bank", ["bank"], "수신기 전원(20,000 mAh, PD 45 W). 받침의 무게추 역할도 한다", name="보조배터리",
           count="1개", photo=["p21"], el=35),
         E("motor", ["motor", "motor_caps", "gearbox", "dshaft"], "머리를 −40° · 0° · +40°로 끄덕인다(감속비 51 : 1)",
           name="NEMA17 스텝 모터 + 웜 감속기", count="1개", photo=["p11"], az=60),
@@ -123,19 +125,19 @@ SECTIONS = [
         E("adapters", ["adapters", "wilk1_adp"], "안테나 케이블의 U.FL을 SP16T · 분배기의 SMA 단자에 꽂게 한다",
           name="SMA–U.FL 어댑터", count="17개 (SP16T 16 + 윌킨슨 1)", photo=["p01"], el=40, size=False),
         E("wilk1", ["wilk1", "wilk2"], "기준 안테나 신호를 둘로 나누고(1번), 스위치 신호와 합친다(2번)", name="윌킨슨 분배기",
-          count="2개", photo=["p03"], el=-40, size="wilk1"),      # 12-21: from below, the face that carries the photo of the traces
-        E("att2", ["att1", "att2"], "신호 세기를 6 dB 낮춘다(SP16T 공통 포트에 1개, 윌킨슨 2에 1개)", name="6 dB 감쇠기",
+          count="2개", photo=["p03"], el=-40, size="wilk1"),      # from below, the face that carries the photo of the traces
+        E("att2", ["att1", "att2"], "신호 세기를 6 dB 낮춘다. 감쇠기 1은 SP16T 공통 포트에, 감쇠기 2는 피그테일 B 끝에 끼운다", name="6 dB 감쇠기",
           count="2개", photo=["p05"], el=40, size="att1"),
         E("pigtails", ["pigtails", "pig_sma"], "AX210의 두 안테나 단자를 SMA로 꺼낸다(상자 구석 받침에 고정)",
           name="MHF4–SMA 피그테일 (10 cm)", count="2가닥", photo=["p06"], ctx=["ax210"], el=40, size=False),
         E("jumper1", ["jumper1", "jumper2", "jumper3", "jumper4", "jplugs", "jplug_att1", "jplugs_pig"],
-          "분배기 · 감쇠기 · 피그테일 사이를 잇는 굵은 선(J1~J4)", name="RG316 SMA 점퍼 (ㄱ자–ㄱ자)",
+          "분배기 · 감쇠기 · 피그테일 사이를 잇는 굵은 선(J1 ~ J4)", name="RG316 SMA 점퍼 (ㄱ자–ㄱ자)",
           count="4개 (15 cm 2 · 20 cm 2)", photo=["p07"], el=35, size=False),
     ]),
     ("P5", "부품 소개 ⑤ 산 부품: 선 · 기타", WIRE, 2.2, [
         E("dup_sp1", ["dup_sp1", "dup_sp2", "dup_sp3", "dup_sp4", "dup_sp5", "dup_sp6", "dup_sp7", "dup_sp8", "dup_sp9", "dup_spgnd",
                       "dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_sda", "dup_scl", "dup_agnd"],
-          "Pico와 SP16T · 모터 드라이버 · 기울기 센서를 잇는 신호선(D1~D18)", name="듀폰 선 (암–암)", count="17가닥 + 예비",
+          "Pico와 SP16T · 모터 드라이버 · 기울기 센서를 잇는 신호선(D1 ~ D18). 같은 선을 L1 · L2와 D19 ~ D22에도 쓴다", name="듀폰 선 (암–암)", count="20 cm 16가닥 · 10 cm 7가닥",
           photo=["p26"], ctx=["pico", "sp16t", "tmc", "adxl"], el=40, size=False),
         E("dup_3v3", ["dup_3v3", "dup_3v3b"], "Pico의 3.3 V를 모터 드라이버와 기울기 센서 두 곳에 나눠 준다(D14)",
           name="듀폰 Y 갈래 (1 → 2)", count="1개", photo=["p27"], ctx=["pico", "tmc", "adxl"], el=40, size=False),
@@ -151,11 +153,11 @@ SECTIONS = [
         E("x9v", ["x9v", "xgnd", "b9v", "bgnd", "b9v_drop", "bgnd_drop", "b9v_tail", "bgnd_tail"], "15 V 전원을 받침에서 머리로 올린다(P2 빨강 · P3 검정, 속 빈 축을 지남)",
           name="실리콘선 22 AWG (빨강 · 검정)", count="빨강 65 cm · 검정 50 cm", photo=["p30"],
           ctx=["wago_A", "wago_B", "wago_E", "pdtrig", "H5_trunnion_left"], az=-60, el=20, size=False),
-        E("xmot0", ["xmot0", "xmot1", "xmot2", "xmot3"] + [f"bmot{i}{v}" for i in range(4) for v in ("", "_drop", "_tail", "_end")] + ["motor_plug_tmc"],
-          "모터 드라이버에서 모터로 가는 선(P4). 모터에 딸려 온다", name="모터 선 4가닥", count="1묶음",
-          ctx=["tmc", "motor", "H5_trunnion_left"], az=-60, el=20, size=False),
-        E("tie_pd", ["tie_pd", "tie_p4", "tie_coil"], "PD 트리거와 모터 선(바닥 묶음 자리 2곳)을 받침에 묶고, 상자 안 케이블 묶음을 느슨히 묶는다",
-          name="케이블 타이 (100 mm)", count="4개", photo=["p37"], ctx=["pdtrig", "B1_plinth_tray"], el=55, size=False, kind=OTHER),
+        E("xmot0", ["xmot0", "xmot1", "xmot2", "xmot3"] + [f"bmot{i}{v}" for i in range(4) for v in ("", "_drop", "_tail", "_end")] + ["motor_plug_tmc"] + [f"xp4_{i}" for i in range(4)],
+          "모터 케이블(P4)은 모터에 딸려 온다. 속 빈 축을 지나 모터 와고까지 오고, 거기서 드라이버까지는 점퍼 D19 ~ D22로 잇는다", name="모터 케이블 P4와 점퍼 D19 ~ D22", count="케이블 1개 · 점퍼 4가닥",
+          ctx=["tmc", "motor", "H5_trunnion_left", "mwago_2B", "mwago_2A", "mwago_1B", "mwago_1A"], az=-60, el=20, size=False),
+        E("tie_pd", ["tie_pd", "tie_p4", "tie_coil"], "PD 트리거, 점퍼 J2, 안테나 케이블 묶음, 받침 안의 모터 선 두 곳을 묶는다",
+          name="케이블 타이 (100 mm)", count="5개", photo=["p37"], ctx=["pdtrig", "B1_plinth_tray"], el=55, size=False, kind=OTHER),
         E("spring", ["spring"], "숨긴 줄을 당겨 머리를 늘 한쪽으로 기울게 한다. 그래서 기어 틈이 한쪽에 붙어 덜컹거리지 않는다",
           name="인장 스프링 (미스미 C-AUS10-75)", count="1개 + 예비 1", size="약 외경 10 mm · 길이 75 mm (선 1.2 mm)",
           ctx=["B1_plinth_tray"], az=20, el=45, kind=OTHER),
@@ -197,7 +199,7 @@ SECTIONS = [
           pull={"S13": 8, "washer_s13": 4}),
         E("BP1", ["BP1", "BP2"], "허브 면에서 오른쪽 탑 벽을 눌러 머리가 옆으로 놀지 않게 한다(볼 3 mm, 몸 끝이 허브 면과 같게)", pull={"BP1": 6},
           name="BP1 · BP2 · 볼 플런저 M5 × 8 (미스미 C-BPK M5)", count="2개"),
-        E("BP3", ["BP3"], "왼쪽 탑 뚜껑 위에서 속 빈 축을 V 받침에 눌러 둔다(끝까지 조인 뒤 한 바퀴 풂)", pull={"BP3": 6},
+        E("BP3", ["BP3"], "왼쪽 탑 뚜껑 위에서 속 빈 축을 V 받침에 눌러 둔다(볼이 닿을 때까지 넣고 한 바퀴 푼다)", pull={"BP3": 6},
           name="BP3 · 볼 플런저 M5 × 8 (미스미 C-BPK M5)", count="1개 (+ 예비 1 권함)"),
     ]),
 ]

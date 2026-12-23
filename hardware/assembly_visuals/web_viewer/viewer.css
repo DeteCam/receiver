@@ -46,10 +46,10 @@ body {
 button, input, select { font: inherit; color: inherit; }
 code { font-size: 0.92em; }
 
-.top { padding: 18px 16px 6px; }
+.top { padding: 12px 16px 2px; }
 .top-in { max-width: 1500px; margin: 0 auto; }
-.top h1 { margin: 0; font-size: 22px; line-height: 1.3; letter-spacing: -0.01em; }
-.top .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.top h1 { margin: 0; font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; }
+.top .sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 
 .wrap {
   max-width: 1500px; margin: 0 auto; padding: 10px 16px 16px;
@@ -67,7 +67,7 @@ code { font-size: 0.92em; }
 .stext { margin: 6px 0 0; color: var(--ink); font-size: 14.5px; }
 
 .stage {
-  position: relative; height: clamp(340px, calc(100vh - 330px), 720px); overflow: hidden;
+  position: relative; height: clamp(360px, calc(100vh - 262px), 780px); overflow: hidden;
   background: linear-gradient(180deg, var(--stage-a), var(--stage-b));
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);
   touch-action: none;
@@ -77,8 +77,12 @@ code { font-size: 0.92em; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; }
 .loading.err { color: #b3261e; padding: 20px; text-align: center; }
 
-.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.lab { position: absolute; left: 0; top: 0; will-change: transform; }
+/* all lines lie under all dots, and all dots under all words: the dot of one label never covers the words of another */
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; isolation: isolate; }
+.lab { position: absolute; left: 0; top: 0; }
+.lab .ln { z-index: 1; }
+.lab .dot { z-index: 2; }
+.lab .t { z-index: 3; }
 .lab .dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--tag-line); box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
 .lab .ln { position: absolute; left: 0; top: -0.75px; width: 0; height: 1.5px; background: var(--tag-line); transform-origin: 0 50%; }
 .lab .t {
@@ -92,7 +96,7 @@ code { font-size: 0.92em; }
 .lab.act .ln { background: var(--hl); }
 .lab.act .t { border-color: var(--hl); border-width: 2px; }
 
-/* measuring cards (M1..M6): dimension lines on the part, as in the video (make_assembly_video.draw_dims) */
+/* measuring cards (M1..M6): dimension lines on the part, as in the video (assembly_cards.draw_dims) */
 .dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .dims .ext { stroke: var(--dim); stroke-width: 1; opacity: .82; }
 .dims .dl { stroke: var(--dim); stroke-width: 2; stroke-linecap: round; }
@@ -114,7 +118,7 @@ code { font-size: 0.92em; }
 .notes.many .n { font-size: 13px; padding: 2px 8px; border-width: 1.5px; }
 
 .actnow {
-  position: absolute; left: 12px; top: 12px; max-width: min(520px, calc(100% - 24px));
+  position: absolute; left: 12px; top: 12px; max-width: min(520px, calc(100% - 24px - var(--listw, 0px)));
   background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--line); border-left: 4px solid var(--hl);
   border-radius: 10px; padding: 7px 12px 8px; box-shadow: 0 2px 10px rgba(0,0,0,.08); pointer-events: none;
 }
@@ -122,10 +126,10 @@ code { font-size: 0.92em; }
 .actnow .m { font-size: 15px; font-weight: 700; line-height: 1.4; }
 .actnow .s { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
 
-/* 12-21: wires in their colours: a swatch, the list of wires plugged so far, what the colours mean, the parts of this step */
+/* wires in their colours: a swatch, the list of wires plugged so far, what the colours mean, the parts of this step */
 .sw { display: inline-block; width: 13px; height: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.55); margin-right: 6px; vertical-align: baseline; flex: none; }
 .notes .n.w { color: var(--ink); border-color: var(--line); border-width: 1.5px; font-weight: 600; font-size: 13px; padding: 2px 9px; }
-.extras { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.extras { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px - var(--listw, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 .wlegend {
   display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; background: color-mix(in srgb, var(--card) 92%, transparent);
   border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600;
@@ -302,6 +306,7 @@ code { font-size: 0.92em; }
 .stepchip { font-size: 12.5px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 0 5px; }
 
 .foot { max-width: 1500px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 13px; }
+.foot p { margin: 0 0 6px; }
 
 @media (max-width: 999px) {
   .wrap { grid-template-columns: 1fr; }

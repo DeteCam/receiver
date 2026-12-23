@@ -90,14 +90,19 @@ def window():
     return WINDOW[0]
 
 
+def follow_parts():
+    """The pieces that an item is made of take its place and are shown or hidden with it."""
+    for it in SCENE.values():
+        if it.kids:
+            it.follow()
+
+
 def grab(fine=True):
     """The picture of the scene as it stands now.  fine: more samples for the soft shade (a third slower, less grain)."""
     samples = 32 if fine else 16
     if REN.GetSSAOKernelSize() != samples:
         REN.SetSSAOKernelSize(samples)
-    for it in SCENE.values():
-        if it.kids:
-            it.follow()
+    follow_parts()
     RW = window()
     RW.Render()
     w2i = vtk.vtkWindowToImageFilter()

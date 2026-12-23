@@ -38,15 +38,17 @@ class Folder(unittest.TestCase):
         return self.make_repository("receiver", {
             "daemon/run_receiver.py": "", f"daemon/scenarios/{SCENARIO}": "{}", "daemon/bluetooth_main.conf": "",
             "daemon/detecam-receiver.service": "[Service]\nExecStart=real\n", "daemon/ai_version.conf":
-            f"AI_COMMIT={ai}\n", "firmware/README.md": "", "csi_capture/README.md": "",
+            f"AI_COMMIT={ai}\n", "firmware/README.md": "", "csi_capture/install_csi.sh": BUILD_CSI,
             "simulation/localization_3d/grid_estimator.py": "", "simulation/images/large_picture": "x",
             "hardware/large_drawing": "x"})
 
     def make_repository(self, name, files):
+        """Files that begin with #! can be run."""
         for file, text in files.items():
             path = self.folder / name / file
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+            path.chmod(0o755 if text.startswith("#!") else 0o644)
         for command in ("init", "-q"), ("add", "."), ("commit", "-qm", "first"):
             self.git(*command, repository=name)
         return self.git("rev-parse", "HEAD", repository=name)
@@ -180,6 +182,14 @@ class CardTest(Folder):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
+BUILD_CSI = """#!/bin/bash
+[ "$HOME" = /home/detecam ] || exit 1
+cd "$(dirname "$0")"
+[ -z "${BREAKS:-}" ] || { echo "make: *** Error 2"; exit 2; }
+mkdir -p build
+[ -e build/installed ] || touch build/installed
+"""
+
 STAND_IN = """#!/bin/bash
 echo "$(basename "$0") $*" >> "$CALLS"
 case "$(basename "$0") $*" in
@@ -187,6 +197,7 @@ case "$(basename "$0") $*" in
     "dpkg --print-architecture") echo arm64 ;;
     "systemctl is-active "*) echo active ;;
     "dpkg-query "*) printf 'ii  linux-image-rpi-v8\\nun  linux-image-old\\nii  linux-headers-rpi-v8\\n' ;;
+    "runuser -u detecam -- "*) "${@:4}" || exit ;;
 esac
 [ "$(basename "$0")" != "${FAILS:-}" ]
 """
@@ -203,7 +214,8 @@ class InstallTest(Folder):
         (self.root / "boot/firmware/detecam/receiver.json").touch()
         (self.root / "boot/firmware/network-config").write_text("password")
         programs.mkdir()
-        for name in ("apt-get", "apt-mark", "dpkg", "dpkg-query", "systemctl", "timedatectl", "chown", "sleep"):
+        for name in ("apt-get", "apt-mark", "dpkg", "dpkg-query", "systemctl", "timedatectl", "chown", "sleep",
+                     "runuser"):
             (programs / name).write_text(STAND_IN)
             (programs / name).chmod(0o755)
         # git takes the small copies instead of GitHub, and it trusts only them
@@ -261,6 +273,22 @@ class InstallTest(Folder):
         self.assertEqual((self.root / "etc/NetworkManager/conf.d/90-detecam.conf").read_text(),
                          "[keyfile]\nunmanaged-devices+=driver:iwlwifi\n")
         self.assertIn("systemctl reload NetworkManager\n", calls)
+
+    def test_builds_the_csi_driver_and_restarts_once(self):
+        done = self.install("receiver")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(self.calls.read_text().endswith("systemctl reboot\n"))
+        self.assertTrue((self.root / "etc/detecam/setup-done").exists())
+        self.install("receiver")
+        self.assertNotIn("reboot", self.calls.read_text(), "the driver is not new any more")
+
+    def test_goes_on_when_the_csi_driver_cannot_be_built(self):
+        done = self.install("receiver", BREAKS="yes")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("The CSI driver is not installed", done.stdout)
+        self.assertIn("Done.", done.stdout)
+        self.assertNotIn("reboot", self.calls.read_text())
+        self.assertTrue((self.root / "etc/detecam/setup-done").exists())
 
     def test_starts_over_after_a_failure(self):
         self.assertNotEqual(self.install("fake-receiver", FAILS="chown").returncode, 0)

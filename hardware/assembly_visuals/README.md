@@ -1,6 +1,6 @@
-# 조립 영상과 3D 조립 뷰어
+# 조립 영상, 시험 영상, 3D 조립 뷰어
 
-> **이 문서로 알 수 있는 것**: 조립 영상, 3D 뷰어, 외형 그림이 어디에 있고 어떻게 다시 만드는지.
+> **이 문서로 알 수 있는 것**: 조립 영상, 책상 위 시험 영상, 3D 뷰어, 외형 그림이 어디에 있고 어떻게 다시 만드는지.
 > **상태**: 2026-12-23 기준. 모양과 치수는 모두 설계값이며, 만든 수신기를 찍은 사진이 아닙니다.
 
 수신기를 조립하는 차례를 그림으로 보여 주는 코드입니다. 출력 부품은 [CAD](../cad/README.md)에서 그대로 가져옵니다. 산 부품은 판매 페이지의 도면과 사진에 맞춰 그렸습니다. 조립하는 방법은 [조립 순서](../조립_순서.md)가 기준이고, 영상은 그 문서를 따릅니다.
@@ -10,6 +10,7 @@
 | 결과 | 자리 | 만드는 파일 |
 |---|---|---|
 | 조립 영상(1080p, 약 15분)과 짧은 gif | `../조립_시뮬레이션.mp4`, `.gif` | `make_assembly_video.py` |
+| [첫 관문 시험](../../csi_capture/첫_관문_시험.md)을 따라 하는 영상(4분 24초) | `../첫_시험_AX210_두_단자.mp4` | `make_test_videos.py` |
 | 돌려 볼 수 있는 3D 뷰어 | `web_viewer/index.html` | `export_web_viewer_data.py` |
 | 완성된 모습 그림 | `../images/수신기_외형_*.png` | `make_exterior_stills.py` |
 | 부품 앞면에 붙이는 사진 | `web_viewer/images/textures/` | `make_part_textures.py` |
@@ -65,6 +66,17 @@ xvfb-run -a -s "-screen 0 1920x1080x24" \
 
 그래픽 카드가 없는 4코어 컴퓨터에서 전체를 그리는 데 두 시간쯤 걸립니다. 먼저 `snap`으로 확인하는 것이 빠릅니다.
 
+### 시험 영상
+
+```bash
+xvfb-run -a -s "-screen 0 1920x1080x24" \
+  python3 hardware/assembly_visuals/make_test_videos.py first all
+```
+
+- `first`가 영상의 이름이고, 그 뒤의 낱말은 조립 영상과 같습니다. 단계 이름은 `first_test_steps.py`의 한국어 이름입니다. 예: `snap:AX210@3,책@9`
+- 결과는 `out/first_test/`에 쌓입니다. 4코어 컴퓨터에서 25분쯤 걸립니다.
+- **화면에 나오는 측정값은 예시입니다.** `record_test_screens.py`가 진짜 프로그램을 흉내 낸 신호로 돌려 `first_test_screens.json`에 적어 둔 것입니다. `daemon/record_two_ports.py`의 출력이 바뀌면 다시 돌립니다.
+
 ### 3D 뷰어, 외형 그림, 부품 사진
 
 ```bash
@@ -88,12 +100,14 @@ python3 hardware/assembly_visuals/make_part_textures.py
 | 부품과 나사를 놓는 자리 | `scene_build.py`, `scene_places.py` |
 | 빛, 재질, 색 | `studio.py`, `scene_style.py` |
 | 자막 상자와 선 목록의 모양 | `assembly_overlay.py`, `assembly_cards.py` |
+| 시험 영상의 단계, 자막, 움직임 | `first_test_steps.py` |
+| 시험 영상의 책상 위 물건과 노트북 화면 | `desk_parts.py`, `desk_scene.py`, `desk_screens.py` |
 | 뷰어에만 나오는 부품 설명 | `web_viewer_notes.py` |
 | 뷰어 화면의 재생, 빛, 카드, 이름표 | `web_viewer/viewer*.js` |
 
 나머지 파일은 위 파일이 함께 쓰는 도구입니다.
 
-- `assembly_play.py`: 단계를 시간에 따라 움직입니다.
+- `assembly_play.py`, `desk_play.py`: 단계를 시간에 따라 움직입니다. 뒤의 것은 시험 영상에 씁니다.
 - `assembly_tables.py`: 문서의 표를 읽습니다.
 - `bought_parts.py`: 산 부품을 한데 모읍니다.
 - `parts_common.py`, `scene_items.py`, `shapes.py`: 도형과 장면의 바탕입니다.
@@ -101,7 +115,7 @@ python3 hardware/assembly_visuals/make_part_textures.py
 
 ## 고칠 때 지킬 것
 
-- **문서와 함께 고칩니다.** 단계 이름이나 차례가 바뀌면 조립 순서, `assembly_steps.py`, `web_viewer_notes.py`를 같이 고칩니다.
+- **문서와 함께 고칩니다.** 단계 이름이나 차례가 바뀌면 조립 순서, `assembly_steps.py`, `web_viewer_notes.py`를 같이 고칩니다. 시험 영상은 첫 관문 시험 문서와 `first_test_steps.py`를 같이 고칩니다.
 - **표의 칸 이름을 지킵니다.** 코드는 [조립 준비물](../조립_준비물.md)의 "번호" 표와 "기호" 표, 조립 순서의 "소자" 표를 읽습니다. 칸 이름을 바꾸면 `assembly_tables.py`도 고칩니다.
 - **출력 부품의 모양은 여기서 고치지 않습니다.** CAD를 고치면 다음에 그릴 때 저절로 바뀝니다.
 - **선의 길은 제안입니다.** 어느 핀에서 어느 핀으로 가는지는 [배선표](../배선표.md)가 기준입니다. 실제 선은 휘는 대로 놓입니다.

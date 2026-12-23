@@ -80,9 +80,9 @@ SPLIT_FILLET = 0.9          # 45 deg fillet in the groove corner at the jaw (the
 # rf_cabling.py). The plug ends 1.25 mm before the front wall, the U.FL plugs behind the back edge 2.3 mm before the back wall
 SP_X = (-43.5, 16.5)
 SP_Y = 50.0
-# height: the CM4 heat sink (55 x 40 x 5 mm plate, parts list 9) may reach 12.6 mm over the carrier (CM4 on 3.0 mm stacking
-# connectors + 1 mm pad; 10.1 mm on 1.5 mm connectors without a pad). Its top then stays 1.45 mm under the shelf plate and
-# 2.25 mm under the adapter nuts. The dupont plugs on the header keep 3.4 mm to the lid (3 mm are needed to bend the wires)
+# height: the CM4 heat sink (the professor's, with its own pad: up to 7 mm together) may reach 13.6 mm over the carrier (CM4 on
+# 3.0 mm stacking connectors). Its top then stays 0.45 mm under the shelf plate and 1.25 mm under the adapter nuts. The dupont
+# plugs on the header keep 3.4 mm to the lid (3 mm are needed to bend the wires)
 SP_Z0 = -113.4                                  # board underside
 SP_ZM = SP_Z0 + 0.8                             # board mid plane = axis of the SMA jacks
 # read on the seller's photo taken straight from above (60 x 100 mm board as the scale, about +-0.4 mm): 10.5 mm between the
@@ -320,7 +320,7 @@ SHELF_SPRINGS = (((24.4, -62.0), (14.0, SH_X[1]), (-64.25, -59.75), "x0"),
                  ((-43.4, 69.5), (SH_X[0], -34.0), (67.5, 71.5), "x1"))
 SHELF_PINS = tuple(q[0] for q in SHELF_SPRINGS)     # where the lid pillars press on the shelf
 SHELF_STOP = 0.3                            # gap between the shelf ends and the ridges on the blocks that keep it in place in x
-CM4_SINK = 12.6                             # highest top of the CM4 heat sink over the carrier top (see SP_Z0)
+CM4_SINK = 13.6                             # highest top of the CM4 heat sink over the carrier top (see SP_Z0)
 PICO_SO = 6.0                               # Pico H standoffs (board upside down, micro-USB plug under it)
 # under the carrier: Waveshare M.2 M-key -> A-key adapter (parts list 19, Waveshare size drawing):
 # 22.5 mm wide, 80 mm long, break lines at 51 mm (through the "2242" ring) and 60 mm, A-key socket

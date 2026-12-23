@@ -111,6 +111,8 @@ FACES = {
     "18_IO_BASE_USB_윗면.jpg": dict(src="18_carrier/02", corners=[(107, 389), (216, 353), (250.5, 398), (144, 435)], size=(273, 198)),
     # M.2 M-key to A-key adapter, the 51 mm that stay (broken at the second row of holes) x 22.5 mm: the contacts on the left
     "19_M2어댑터_소켓면.jpg": dict(src="19_m2adapter/06", corners=[(107.9, 462), (735.3, 462), (735.3, 739), (107.9, 739)], size=(765, 338)),
+    # ... and the whole of it, 80 x 22.5 mm, as it is in the first bench test
+    "19_M2어댑터_자르기_전.jpg": dict(src="19_m2adapter/06", corners=[(107.9, 462), (1092, 462), (1092, 739), (107.9, 739)], size=(1200, 338)),
     # power bank, 70 x 109 mm
     "21_보조배터리_20000mAh_윗면.jpg": dict(src="21_보조배터리_20000mAh.jpg", corners=[(94, 44), (243, 74), (249, 325), (96, 294)],
                                      size=(280, 436)),

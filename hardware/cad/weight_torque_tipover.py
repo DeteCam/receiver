@@ -26,7 +26,7 @@ FOOT_EDGE = 6.0             # the contact patch of a foot reaches about this far
 PLATES = {
     1: (("B1_plinth_tray", "B3_tower_cover", "B4_battery_door"), 3, 0.20, 0.9021),
     2: (("B2_deck_towers", "B5_tower_cap", "H4_hub_right", "H5_trunnion_left", "H6_trunnion_clip", "H23_drum"), 4, 0.40, 0.9223),
-    3: (("H1_box_tray", "H3_sp16t_bridge", "H20_tmc_finger"), 3, 0.20, 0.9713),
+    3: (("H1_box_tray", "H3_sp16t_bridge", "H20_tmc_finger", "H24_window_cover"), 3, 0.20, 0.9713),
     4: (("H2_box_lid", "H8_rail_1", "H8_rail_2", "H15_centre_strip", "H12_rail_buttress"), 3, 0.20, 0.8820),
     5: (("H9_plate_upper", "H16_plate_lower"), 3, 0.20, 0.8702),
     6: (tuple(f"H10_fin_{k:02d}" for k in range(17)), 3, 0.20, 0.9922),

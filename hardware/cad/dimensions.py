@@ -168,6 +168,9 @@ BELL_X, BELL_Z = 39.4, (-191.0, -166.0)     # outside of the bell: half width of
 # power switch: KCD1-type 2-pin rocker (bezel 21 x 15 mm) on the front face of the tray at the right
 # end. Cut-out for a 2.0-3.0 mm panel: 19.6 x 13.0 mm (Wuerth WS-RSTV 21 x 15 drawing: 19.4-19.8 for 2-3 mm panels).
 LID_SX, LID_SY, LID_BOSS_R = 61.5, 72.75, 4.5   # lid screws 3.5 mm from both inner walls
+LID_BOSS_H = 10.8                               # their height: 1.6 mm under the nut slot, then a 45 deg cone into the corner
+LID_BOSS_CUT = 59.0                             # they end at this distance from the middle (0.8 mm beside the screw hole): the motor
+                                                # driver goes straight down beside the front right one
 SW_Y, SW_CUT_Y, SW_CUT_Z = 106.0, 13.0, 19.6
 SW_Z = (PL_Z0 + GRIP_C + DECK_Z0) / 2.0     # middle of the vertical band of the front face
 SW_BODY = (24.0, 15.0, 21.0)                # room kept behind the wall for the body + tabs + spade plugs (x depth, y, z)
@@ -320,34 +323,57 @@ ADXL_SO = 2.0                               # standoffs; plastic M3 x 6 into nut
 
 # air vents of the box: upright slots with round ends (estimate_box_temperature.py says how warm the box gets with them). Cool air
 # comes in through a low row in the back and the left wall and through the floor under the CM4. Warm air leaves through a high row
-# in the back wall and both side walls: with the cover on, the holes of the lid do not lead outside. The front wall stays closed
-# for its look, and at the right wall the motor driver and the motor WAGO would stand in front of a low row. The slots keep clear of
+# in the back wall and both side walls: with the cover on, the holes of the lid do not lead outside. The front wall has only the
+# window (WIN_Y), and at the right wall the motor driver and the motor WAGO would stand in front of a low row. The slots keep clear of
 # the hub, the trunnion flange, the rest blocks of the shelf (SHELF_BLK) and the lid bosses. If the box still gets too warm, a 40 mm
 # fan (holes 32 mm apart) can be screwed on from outside: its M3 screws go through the slots of the back wall (five pitches apart)
 VENT_W, VENT_PITCH = 4.0, 6.5
-VENT_LO, VENT_HI = (-140.5, -122.5), (-111.5, -95.5)                # z of the two rows (3.6 mm of wall left under the rim)
+VENT_LO, VENT_HI = (-140.5, -122.5), (-111.5, -97.0)                # z of the two rows (5.1 mm of wall left under the rim)
 VENT_BACK_Y = tuple(VENT_PITCH * k for k in range(-8, 9))           # back wall, both rows: y of the slots
 VENT_LEFT_X = tuple(s * x for s in (-1, 1) for x in (31.0, 37.5, 50.5, 57.0))               # left wall, low row: x of the slots
 VENT_SIDE_X = tuple(s * x for s in (-1, 1) for x in (24.5, 31.0, 37.5, 44.0, 50.5))         # both side walls, high row
 VENT_FLOOR = ((-25.0, 11.0), tuple(-62.0 + 6.0 * k for k in range(6)), 2.5)                 # floor: x range, y of the slots, width
+# pigtail B and attenuator 2 lie on the floor against the back wall and go down along it (y range): no low slots there (they would be
+# behind these parts anyway) and no ribs. The window cover has slots instead (WIN_VENT)
+VENT_PIG = (-54.0, -24.0)
+VENT_LOW_Y = tuple(y for y in VENT_BACK_Y if not VENT_PIG[0] < y < VENT_PIG[1])
+# a grid of ribs inside the back wall (depth, width): one on every web between the low slots, a band over them (z, its ends in y),
+# a band under the rim (its lower side) and between the two bands a rib on each web that no cable of the SP16T bends up along
+# (y range, on both sides of the middle)
+VENT_RIB = (1.4, 2.5, (-122.0, -115.0), (-23.5, 50.0), -96.9)
+VENT_RIB_HI = ((2.0, 3.5), (8.5, 11.0), (21.5, 24.0), (28.0, 30.5), (41.0, 43.5), (47.5, 50.0))
+
+# window in the front wall: with the lid on, a LAN cable and a USB plug still reach the sockets of the CM4 board (LAN y -36.4..-20.4,
+# USB-A y -53.9..-38.9, z up to -116). Under the LAN plug there is room for the flat screwdriver that presses its latch. The
+# upper corners are cut at 45 deg, so the box prints without support. A cover (H24) closes the window
+WIN_Y, WIN_Z, WIN_CUT = (-57.0, -19.5), (-138.0, -110.5), 6.0
+WIN_RIBS = ((-19.5, -14.6, 2.5, -137.4), (-62.0, -59.5, 1.5, -134.0), (7.5, 10.5, 2.5, -140.0))     # ribs inside the front wall:
+                                                # y0, y1, depth, z of the lower end (the cable U1 runs along the floor under the first)
+# the front wall is thicker inside: by how much, y range (not where the USB plug goes down). Beside the J3 plug of the shelf (y range,
+# above this z) it is less, so 0.8 mm of air is left
+WIN_THICK, WIN_THIN = (0.8, (-37.0, 60.0)), (0.4, (-14.0, 4.2), -116.5)
+WIN_HOOK = (-17.9, (-126.3, -117.6))            # recess in both for the hook of the cover, which holds behind the plain wall: y, z
+WIN_VENT = (4.0, 6.5, (-134.0, -120.0), 5)      # slots of the cover: width, pitch, z range, number
 # TMC2209 cradle
-TMC_SEAT = (39.45, 60.55, 57.95, 74.05)     # PCB seat of the TMC2209 cradle
+TMC_SEAT = (37.85, 58.95, 57.95, 74.05)     # PCB seat of the TMC2209 cradle: beside the lid boss, so the board goes straight down
 TMC_RIBS = ((-4.0, -2.8), (2.8, 4.0))       # x of the two ribs under the TMC2209, from the seat centre
 TMC_RIB_HALF = 4.6                          # the ribs touch the board within this of the seat centre in y (pin rows at 6.35)
-TMC_LUG = (30.5, 67.5)                      # x0 of the lug, y of the hold-down finger (nearer the EN row, away from the extra pin
+TMC_LUG = (28.9, 67.5)                      # x0 of the lug, y of the hold-down finger (nearer the EN row, away from the extra pin
                                             # at the VM corner)
 # read on two straight photos of the bought MKS TMC2209 V2.0 (its 2.54 mm pin grid as the scale): the board is about
 # 19.7 x 14.9 mm, the trimmer reaches 3.4 mm in from the short edge, and two single pins stand on the chip side in the
 # column of VM and EN, three and four steps from the motor row
-TMC_SINGLE = ((41.11, 67.27), (41.11, 69.81))
+TMC_SINGLE = ((39.51, 67.27), (39.51, 69.81))
 TMC_SPACER_TOP = 14.1                       # top of the pin spacers over the floor: ribs 10.0 + board 1.6 + spacer 2.5
 
 # CM4-IO-BASE-A (Waveshare drawing): 85 x 56 mm, holes 58 x 49. Its x leaves room for the plugs at both ends: the right-angle USB-C
 # power plug (U2) toward -x and the right-angle USB-A plug of the Pico cable (U1) toward +x
 CARRIER = (-39.0, 46.0, -74.0, -18.0)
 CARRIER_HOLES = ((-35.5, -70.5), (22.5, -70.5), (-35.5, -21.5), (22.5, -21.5))
-SHELF_BLK = ((20.0, 28.0), (-46.0, -40.0))  # x of the rest blocks of the shelf on both side walls: between CAM1 and the slide
+SHELF_BLK = ((20.0, 27.5), (-46.0, -40.0))  # x of the rest blocks of the shelf on both side walls: over CAM1 and the slide
                                             # switch, and behind the carrier screw at x -35.5 (a driver of 9 mm fits)
+SHELF_LEDGE = 2.0                           # how far the front support at the left wall stands out: the CM4 board (y -74) passes it
+                                            # on its way straight down, and so does the driver of the carrier screw (22.5, -70.5)
 # the four spring tongues of the shelf, one near each corner: (x, y) where the lid pillar presses, x range, y range, side of the
 # root. The two at the -y side stand clear of the wall: the jumpers J3 and J4 run along that wall and turn in the corner
 SHELF_SPRINGS = (((24.4, -62.0), (14.0, SH_X[1]), (-64.25, -59.75), "x0"),

@@ -38,9 +38,10 @@ def wall_conductance():
 
 def vent_rows():
     """The vents as rows (z0, z1, open length along the wall, slot width, wall thickness), mm. The round ends of the
-    upright slots are taken off as height of the same area."""
+    upright slots are taken off as height of the same area. The slots of the window cover (WIN_VENT) are left out: the USB
+    plugs stand behind some of them."""
     cut = (1.0 - math.pi / 4.0) * D.VENT_W / 2.0
-    low = len(D.VENT_BACK_Y) + len(D.VENT_LEFT_X)
+    low = len(D.VENT_LOW_Y) + len(D.VENT_LEFT_X)
     high = len(D.VENT_BACK_Y) + 2 * len(D.VENT_SIDE_X)
     rows = [(z0 + cut, z1 - cut, n * D.VENT_W, D.VENT_W, D.WALL_T)
             for n, (z0, z1) in ((low, D.VENT_LO), (high, D.VENT_HI))]

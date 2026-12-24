@@ -3,16 +3,17 @@ import math
 
 import numpy as np
 
-from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDIN, V_BOARDUP, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
-                            V_DRIVEIN, V_FINS, V_FRONT, V_HOT, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
-                            V_LIDUNDER, V_MARK, V_NOD, V_NODC, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5,
-                            V_RINGLOW, V_SP10, V_SPUP, V_STICK, V_STRIP, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, cam,
-                            corners, fit_view)
+from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOARDIN, V_BOARDUP, V_BOX, V_CLOSE, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
+                            V_DRIVEIN, V_FINS, V_FRONT, V_HOT, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP, V_LIDUNDER, V_MARK,
+                            V_METER, V_NOD, V_NODC, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5, V_RINGLOW, V_SP10, V_SPUP, V_STICK,
+                            V_STRIP, V_STRIPTOP, V_SWITCH, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, cam)
 from care_notes import CARE
-from parts_common import (CM4, CX0, CX1, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, Z_ADXL, Z_CM4, Z_CTOP, Z_SHELF,
-                          ZP, hdr40_pin, pico_pin, sp_pin, sp_ports)
-from parts_power import CAP_L, CAP_R, cap_axis, wago_port
-from scene_places import (ADXL_X_ARROW, CORD_BACK, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
+from parts_common import (CM4, CX0, CX1, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, ZP, Z_ADXL, Z_CM4, Z_CTOP, Z_SHELF,
+                          hdr40_pin, pico_pin, sp_pin, sp_ports)
+from parts_power import CAP_L, CAP_R, PD_SCREWS, cap_axis, wago_port
+from power_cable import DOOR_PORT, JOIN, SWITCH_OUT
+from scene_places import (ADXL_X_ARROW, CORD_BACK, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS,
+                          Z_RIM, Z_TOP,
                           fin_axis, port_tip, ring_pt, spine_x)
 from scene_props import CELL_AT, THREAD_Y
 from scene_wires import SINK_LANE
@@ -92,6 +93,9 @@ BW_DROP = [n + "_drop" for n in BWIRES]                                 # ... th
 BW_TAIL = [n + "_tail" for n in BWIRES]                                 # ... along the front strip (F2)
 BW_END = [f"bmot{i}_end" for i in range(4)]                             # the motor cable's last part, to the motor (F7)
 SWIRES = ["bsw_a", "bsw_b"]                                             # the switch's own two leads, to WAGO E and WAGO F (E3)
+SWITCH = ["pswitch", "pswitch_tabs"]
+SWITCH_DESK = [n + "_out" for n in SWIRES]                              # ... still joined as on the desk (E2, E3)
+SWITCH_FREE = [n + "_park" for n in SWIRES]                             # ... pulled out of the WAGOs, on the way through the hole
 PICO_UP = 40.0                                                          # C4: the Pico in hand above its posts
 DECK_UP = 90.0                                                          # E5-F1: the deck in hand above the tray
 DECK_TURN = 100.0          # F2, F3: the deck stands up on its left end, turned about the line through the hole (x axis) by this much
@@ -440,21 +444,32 @@ STEPS = [
     S("E1", "E1. 고무발과 너트 · S9 4개",
       "받침 통(B1) 안쪽의 육각 홈 4곳에 너트를 넣고, 밖에서 고무발 4개를 S9(M3 × 12) 4개로 조입니다. 기둥 6개의 옆 홈에는 S6용 너트 6개를 넣습니다.", 8.0, V_TRAY,
       ops=[("away_head", 260.0), ("fly", "B1_plinth_tray", (0, 0, -60), 0.2, 1.2)] + nuts("S9n", 4, 1.3, 2.3, (0, 0, 25))
-      + [("fly", "feet", (0, 0, -25), 2.4, 3.2)] + screws("S9", 4, 3.3, 5.3) + nuts("S6n", 6, 5.4, 7.8, (0, 0, 25))),
+      + [("fly", "feet", (0, 0, -25), 2.4, 3.2)] + screws("S9", 4, 3.3, 5.3)
+      + [("fly", f"S6n_{i}", (-math.copysign(25.0, x), 0, 0), 5.4 + 0.3 * i, 6.2 + 0.3 * i) for i, (x, _) in enumerate(P.BOSS_PTS)],
+      labels=[("S6 너트: 안쪽에서 옆으로", (P.BOSS_PTS[3][0] - 6.0, P.BOSS_PTS[3][1], P.DECK_Z0 - 8.0), dict(base=True, t0=5.4))]),
     S("E2", "E2. PD 트리거와 USB-C 케이블(P1)",
-      "딥 스위치를 15 V로 맞춥니다. 앞 칸의 낮은 벽 사이에 USB-C가 왼쪽, 나사 단자가 오른쪽으로 가게 놓고 케이블 타이 1개로 묶습니다. P1의 곧은 쪽을 꽂고, 반대쪽은 배터리 문 쪽 홈으로 보냅니다.", 6.0, V_STRIP,
+      "딥 스위치를 15 V로 맞춥니다. 앞 칸의 낮은 벽 사이에 USB-C가 왼쪽, 나사 단자가 오른쪽으로 가게 놓고 케이블 타이 1개로 묶습니다. "
+      "P1의 곧은 쪽을 꽂고, 반대쪽은 배터리 문 쪽 홈으로 보냅니다.", 8.4, V_STRIP,
       ops=[("opacity", "B1_plinth_tray", 0.5), ("fly", "pdtrig", (0, 0, 40), 0.3, 1.3), ("fly", "dip", (0, 0, 40), 0.3, 1.3),
-           ("grow", "tie_pd", 1.6, 2.8), ("fly", "usbc_cable_out", (0, 0, 40), 3.2, 4.8)],
+           ("grow", "tie_pd", 1.8, 3.0)] + [("fly", n, (0, 0, 40), 3.8, 5.6) for n in ["usbc_cable_out"] + SWITCH_DESK]
+      + [("path", SWITCH, ((3.8, SWITCH_OUT + [0, 0, 40]), (5.6, SWITCH_OUT)), "책상에서 이은 스위치는 앞벽 밖에 두기")],
       labels=[("PD 트리거(딥 스위치 15 V)", (P.PD_C[0], P.PD_C[1], P.PL_Z0 + 18), "base"),
-              ("P1 곧은 플러그", (P.PD_C[0], P.PD_ROOM[2] - 12.0, P.PL_Z0 + 10), dict(base=True, t0=3.4))]),
+              ("P1 곧은 플러그", (P.PD_C[0], P.PD_ROOM[2] - 12.0, P.PL_Z0 + 10), dict(base=True, t0=5.0)),
+              ("와고 E · F: 책상에서 이은 그대로", (JOIN[0], JOIN[1] + 8.0, P.PL_Z0 + 18.0), dict(base=True, t0=5.6, side="left"))]),
     S("E3", "E3. 전원 스위치",
       "스위치는 P1 안의 신호선(CC) 한 가닥만 끊고 잇습니다. 책상에서 이어 시험한 것을 옮깁니다. 와고 E와 F에서 스위치 선만 빼고, "
       "O(끔)로 둔 스위치를 선부터 넣어 앞면 구멍에 밖에서 밉니다. 선을 E와 F에 하나씩 다시 꽂고, 와고와 선을 P1에 대어 테이프로 "
-      "감아 앞 칸 가운데에 놓습니다.", 8.0, V_STRIP,
-      ops=[("fly", "pswitch", (40, 0, 0), 0.3, 1.5), ("fly", "pswitch_tabs", (40, 0, 0), 0.3, 1.5), ("grow", "bsw_a", 2.0, 3.6), ("grow", "bsw_b", 3.8, 5.4),
-           ("fly", "p1_tape", (0, 0, 30), 5.8, 6.8)],
-      labels=[("전원 스위치(O)", (P.PL_X - 4, P.SW_Y, P.SW_Z + 12), "base")],
-      note=[(4.0, "✓ 스위치 O(끔)")]),
+      "감아 앞 칸 가운데에 놓습니다.", 17.0, V_SWITCH,
+      ops=[("draw_out", SWITCH_DESK[0], 2.2, 3.4), ("draw_out", SWITCH_DESK[1], 3.2, 4.4),
+           ("carry", SWITCH_FREE, SWITCH_OUT, 4.4, 5.8, 7.6, "스위치 선 두 가닥을 앞면 구멍에 먼저 넣기"),
+           ("path", SWITCH, ((5.8, SWITCH_OUT), (7.6, (0, 0, 0))), "O로 둔 스위치를 앞면 구멍에 밖에서 밀어 넣기(딸깍)"),
+           ("hide_at", SWITCH_FREE[:1], 8.4), ("grow_seg", "bsw_a", 5, -1, 8.4, 10.2),
+           ("hide_at", SWITCH_FREE[1:], 10.6), ("grow_seg", "bsw_b", 5, -1, 10.6, 12.4), ("fly", "p1_tape", (0, 0, 30), 13.2, 14.6)],
+      labels=[("와고 E: 보조배터리 쪽 CC 선", (JOIN[0] - 4.0, JOIN[1] + 12.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.0, side="left")),
+              ("와고 F: PD 트리거 쪽 CC 선", (JOIN[0] - 4.0, JOIN[1] - 12.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.0)),
+              ("선부터 구멍에 넣기", (P.PL_X, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=4.8, t1=8.2)),
+              ("와고 E · F를 P1에 대고 테이프로", (JOIN[0], JOIN[1], P.PL_Z0 + 20.0), dict(base=True, t0=13.2))],
+      note=[(5.0, "✓ 스위치 O(끔)"), (14.8, "✓ P1의 가른 자리와 선을 테이프로")]),
     S("E4", "E4. AR 표식",
       "인쇄용 PDF를 100% 크기로 인쇄해 28 × 28 mm로 자릅니다. 앞면 왼쪽에 ID 10, 오른쪽에 ID 11을 끼웁니다. 폰 카메라가 이 두 장으로 수신기의 자리와 방향을 잽니다.", 7.0, V_MARK,
       ops=[("opacity", "B1_plinth_tray", 1.0), ("fly", "marker_10", (0, 0, 45), 0.6, 2.2), ("fly", "marker_10_ink", (0, 0, 45), 0.6, 2.2),
@@ -473,7 +488,7 @@ STEPS = [
            ("drive_to", 140.0, 36.0, 0.6, 2.4, "감속기 + 모터를 구동 탑 입구에 대 보기(눌림 돌기 앞까지만)"),
            ("drive_to", 36.0, 140.0, 4.4, 5.9, "커넥터 방향을 적고 다시 빼기"), ("hide_at", DRIVE, 6.6)],
       labels=[("모터 커넥터(벽 쪽)", ("on", "motor", (-24.4, P.MOTOR_Y, P.MOTOR_BOT + 5.1)), dict(base=True, t0=0.4, t1=4.4)),
-              ("눌림 돌기 앞에서 멈춤 (F7에서 처음 지남)", ("on", "B2_deck_towers", (P.GB_POCKET_X - P.GB_RIB_H, 126.0, P.GB_RIB_Z[0])),
+              ("눌림 돌기 앞에서 멈춤", ("on", "B2_deck_towers", (P.GB_POCKET_X - P.GB_RIB_H, 126.0, P.GB_RIB_Z[0])),
                dict(base=True, t0=2.4, t1=4.4)),
               ("커넥터 자리 (벽 쪽과 방 쪽)", ("on", "B2_deck_towers", (-P.PLUG_X, 112.0, -194.0)), dict(base=True, t0=3.0, t1=4.4, side="left"))],
       note=[(2.8, "✓ 돌기 앞에서 멈춤"), (3.6, "✓ 커넥터 방향 적기")]),
@@ -505,31 +520,39 @@ STEPS = [
       labels=[("속 빈 축 아래 틈에서 나온 6가닥", out_end_pt(), dict(t0=4.0)),
               ("덮개판 내림 구멍(판은 둘레가 막힘, 위에서 꿰기)", ("on", "B2_deck_towers", (50.0, -91.0, P.DECK_Z1 + 2.0)), dict(base=True, t0=5.6))]),
     S("F2", "F2. 받침에 잇기",
-      "덮개판의 왼쪽 끝을 받침 왼쪽 벽에 걸쳐 열어 둡니다. P2(빨강)를 PD 트리거의 +에, P3(검정)을 −에 조입니다. 모터 선은 앞 칸 바닥을 따라 오른쪽 끝으로 보내 케이블 타이로 두 곳을 묶고, 가운데에서는 남는 P1도 함께 묶습니다.", 14.0,
-      cam((35, 20, -222), 160, 58, 470),
-      ops=[("opacity", "B1_plinth_tray", 0.6), ("lift_to", DECK_SET, DECK_UP, 0.0, 0.3, 2.2),
+      "덮개판의 왼쪽 끝을 받침 왼쪽 벽에 걸쳐 열어 둡니다. P2(빨강)를 PD 트리거의 +에, P3(검정)을 −에 조입니다. 모터 선은 앞 칸 바닥을 따라 오른쪽 끝으로 보내 케이블 타이로 두 곳을 묶고, 가운데에서는 남는 P1도 함께 묶습니다.", 14.0, V_STRIPTOP,
+      ops=[("opacity", "B1_plinth_tray", 0.6), ("opacity", "B6_bank_sleeve", 0.5), ("lift_to", DECK_SET, DECK_UP, 0.0, 0.3, 2.2),
            ("deck_turn", DECK_SET, 0.0, DECK_TURN, 0.3, 2.2, "덮개판의 왼쪽 끝을 받침 통 왼쪽 끝 벽에 걸쳐 세우고 조금 젖혀 기대어 두기"),
-           ("grow", "bgnd_tail", 2.6, 4.0), ("grow", "b9v_tail", 4.2, 5.6)]
-      + [("grow", n, 8.4, 11.8) for n in BW_TAIL[2:]] + [("fly", "tie_p4", (0, 0, 25), 12.0, 12.6), ("fly", "tie_coil", (0, 0, 25), 12.8, 13.4)],
-      labels=[("P3 → PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=2.6, t1=4.1)),
-              ("P2 → PD 트리거 출력 +", (P.PD_C[0] - 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=4.2, t1=5.7)),
-              ("모터 선: 앞 칸 바닥을 따라", (61.0, -40.0, P.PL_Z0 + P.PL_FLOOR + 1.0), dict(base=True, t0=8.6, t1=12.0)),
-              ("묶음 자리 1: 모터 칸 앞 바닥", (P.TIE_P4[0], P.TIE_P4[1], P.PL_Z0 + P.PL_FLOOR + 8.0), dict(base=True, t0=12.0)),
-              ("묶음 자리 2: 앞 칸 가운데 (남는 길이는 감아 묶기)", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=12.8, side="left"))],
-      note=[(4.0, "✓ P3 → PD −"), (5.6, "✓ P2 → PD +"), (13.4, "✓ 모터 선 묶음 2곳")]),
-    S("F3", "F3. 전압 재고 덮개판 닫기 · S6 6개",
-      "전원을 넣기 전에 PD 트리거의 +와 −가 서로 통하지 않는지 봅니다. 스위치를 O로 두고 보조배터리를 이은 뒤 PD 트리거의 +와 − 사이를 잽니다. O에서는 0 V, I에서는 14.3 ~ 15.7 V입니다. 끄고 보조배터리를 뺀 뒤, 줄 끝을 탑 위에 물리고 S6(M3 × 12 접시머리) 6개를 조입니다.", 12.5,
-      fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, P.DECK_Z1)) + [(-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0)], 160, 60, (40, 92, 940, 520)),
-      # the whole deck with its six S6 and the clip on the tower, left of the list and over the caption of four lines
-      ops=[("fly", "test_bank_door", (0, -120, 0), 0.3, 1.5),
-           ("fly_out", "test_bank_door", (0, -120, 0), 3.6, 4.4),
-           ("deck_turn", DECK_SET, DECK_TURN, 0.0, 4.6, 6.2, "덮개판을 받침 통에 내려 덮기(줄 끝은 모터 칸 뒤쪽 가장자리로 위로 꿰기)"),
-           ("reshape", ["cord_wall", "clip_wall"], ["cord_up", "clip_top"], 5.4),
-           ("opacity_at", "B1_plinth_tray", 1.0, 6.2), ("opacity_at", "B2_deck_towers", 1.0, 6.2)] + screws("S6", 6, 6.8, 12.0),
-      labels=[("PD 트리거 출력 +", (P.PD_C[0] - 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.6, t1=4.4, side="left")),
-              ("PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=1.6, t1=4.4)),
-              ("줄 끝: 탑 위에 집게로", (-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0), dict(base=True, t0=6.2, t1=8.6))],
-      note=[(0.3, "✓ 전원 없이: +와 −가 안 통함"), (2.0, "✓ 스위치 O: 0 V"), (2.9, "✓ 스위치 I: 14.3 ~ 15.7 V"), (3.8, "✓ 끄고 P1 · 배터리 빼기")]),
+           ("grow", "bgnd_tail", 2.6, 4.4), ("grow", "b9v_tail", 4.8, 6.6)]
+      + [("grow", n, 7.2, 11.4) for n in BW_TAIL[2:]] + [("fly", "tie_p4", (0, 0, 25), 11.8, 12.6), ("fly", "tie_coil", (0, 0, 25), 13.2, 14.0)],
+      labels=[("P3 → PD 트리거 출력 −", (P.PD_C[0] + 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=2.6, t1=4.6, side="left")),
+              ("P2 → PD 트리거 출력 +", (P.PD_C[0] - 1.5, P.PD_ROOM[3] - 4.0, P.PL_Z0 + 13.0), dict(base=True, t0=4.8, t1=6.8, side="left")),
+              ("모터 선: 앞 칸 바닥을 따라", (61.0, -40.0, P.PL_Z0 + P.PL_FLOOR + 1.0), dict(base=True, t0=7.4, t1=11.8)),
+              ("묶음 자리 1: 모터 칸 앞 바닥", (P.TIE_P4[0], P.TIE_P4[1], P.PL_Z0 + P.PL_FLOOR + 8.0), dict(base=True, t0=11.8)),
+              ("묶음 자리 2: 앞 칸 가운데 (남는 길이는 감아 묶기)", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=13.2, side="left"))],
+      note=[(4.4, "✓ P3 → PD −"), (6.6, "✓ P2 → PD +"), (14.0, "✓ 모터 선 묶음 2곳")]),
+    S("F3a", "F3 (1/2). 전압 재기",
+      "보조배터리를 잇기 전에 PD 트리거의 +와 −가 서로 통하지 않는지 봅니다. 스위치를 O로 두고 P1로 보조배터리를 이으면 0 V, I로 두면 14.3 ~ 15.7 V여야 합니다. "
+      "수신기를 끄고 30초 뒤에 스위치를 O로 되돌린 다음 보조배터리를 뺍니다.", 15.0, V_METER,
+      ops=[("opacity", "B2_deck_towers", 0.25), ("fly", "prop_probe_minus", (0, 0, 40), 0.6, 1.5),
+           ("fly", "prop_probe_plus", (0, 0, 40), 0.9, 1.8), ("fly", "test_bank_door", (0, -90, 0), 3.2, 4.8),
+           ("reshape", ["pswitch"], ["pswitch_on"], 7.0), ("reshape", ["pswitch_on"], ["pswitch"], 10.6),
+           ("fly_out", "test_bank_door", (0, -90, 0), 12.0, 13.4),
+           ("fly_out", "prop_probe_minus", (0, 0, 40), 13.4, 14.2), ("fly_out", "prop_probe_plus", (0, 0, 40), 13.4, 14.2)],
+      labels=[("빨강 막대: PD 트리거 +", PD_SCREWS[1], dict(base=True, t0=1.8, t1=13.4, side="left")),
+              ("검정 막대: PD 트리거 −", PD_SCREWS[0], dict(base=True, t0=1.8, t1=13.4)),
+              ("P1로 보조배터리 잇기", (DOOR_PORT[0] - 8.0, DOOR_PORT[1], P.PL_Z0 + 16.0), dict(base=True, t0=4.4, t1=12.0)),
+              ("스위치 O(끔)", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=1.8, t1=7.0)),
+              ("스위치 I(켬)", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=7.0, t1=10.6)),
+              ("30초 뒤 스위치 O", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=10.6))],
+      note=[(2.4, "✓ 전원 없이: +와 −가 안 통함"), (5.4, "✓ 스위치 O: 0 V"), (8.2, "✓ 스위치 I: 14.3 ~ 15.7 V"), (13.4, "✓ 끄고 보조배터리 빼기")]),
+    S("F3b", "F3 (2/2). 덮개판 닫기 · S6 6개",
+      "줄 끝을 모터 칸의 뒤쪽 가장자리로 꿰어 탑 위에 집게로 물립니다. 덮개판을 내려 덮고 S6(M3 × 12 접시머리) 6개를 조입니다.", 11.0, V_CLOSE,
+      ops=[("opacity", "B2_deck_towers", 0.55),
+           ("deck_turn", DECK_SET, DECK_TURN, 0.0, 0.8, 3.0, "덮개판을 받침 통에 내려 덮기(줄 끝은 모터 칸 뒤쪽 가장자리로 위로 꿰기)"),
+           ("reshape", ["cord_wall", "clip_wall"], ["cord_up", "clip_top"], 2.0),
+           ("opacity_at", "B1_plinth_tray", 1.0, 3.0), ("opacity_at", "B2_deck_towers", 1.0, 3.0), ("opacity_at", "B6_bank_sleeve", 1.0, 3.0)] + screws("S6", 6, 4.0, 10.4),
+      labels=[("줄 끝: 탑 위에 집게로", (-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0), dict(base=True, t0=2.6, t1=6.0))]),
     S("F4a", "F4 (1/2). 줄 감는 고리 끼우기",
       "줄 감는 고리(H23)를 허브에 끼웁니다. 고리 안쪽의 홈을 허브의 돌기에 맞추고 턱에 닿을 때까지 밉니다.", 5.0,
       cam((HEAD_FRONT[0], 88.0, ZP + HEAD_FRONT[1]), 55, 22, 260),

@@ -90,7 +90,17 @@ V_BASER = cam((0, 110, -150), 50, 26, 460)
 V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P.CORD_R, P.PUL_Y, -172.0)], 50, 26, (240, 92, 1240, 488))
 #          F7: the gearbox and the motor from where they start (140 mm out) to their place, over the legend of the wire colours
 #          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
-V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # front strip (PD trigger, switch, WAGO E)
+V_STRIP = fit_view(corners((40.0, -116.0, P.PL_Z0), (84.0, 46.0, P.PL_Z0 + 38.0)), 194, 56, (40, 100, 930, 520))
+#          E2: the front strip from behind, over the wall of the bay: the PD trigger, P1 and its two WAGOs
+V_SWITCH = fit_view(corners((44.0, -72.0, P.PL_Z0), (112.0, 122.0, P.PL_Z0 + 40.0)), 186, 58, (40, 100, 1240, 500))
+#          E3: ... with the switch before the front wall and in it
+V_STRIPTOP = fit_view(corners((4.0, -100.0, P.PL_Z0), (84.0, 138.0, P.PL_Z0 + 38.0)), 172, 72, (40, 100, 930, 500))
+#          F2: the front strip almost from above (the head stands before it), so that the PD trigger is not hidden by the wall of the bay
+V_METER = fit_view(corners((-36.0, -224.0, P.PL_Z0), (70.0, -113.0, P.PL_Z0 + 28.0)) + corners((30.0, -94.0, P.PL_Z0), (84.0, 122.0, P.PL_Z0 + 38.0)),
+                   178, 72, (40, 130, 930, 520))
+#          F3a: ... with the power bank before the door
+V_CLOSE = fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, P.DECK_Z1)) + [(-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0)], 160, 60, (40, 92, 1240, 540))
+#          F3b: the whole deck with its six S6 and the clip on the tower
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
 _WALL, _YC = P.WALL_X - P.CUP_POST_H, (P.PL_Y0 + P.PL_Y1) / 2.0        # H1 to H4: the face of the wall, the middle of the bracket
 CUP_Z = (-140.0 - P.BASE_DROP - P.BASE_DEEPER, -250.0 - P.BASE_DROP - P.BASE_DEEPER)     # the bolts of its two suction cups

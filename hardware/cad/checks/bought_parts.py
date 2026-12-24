@@ -39,7 +39,8 @@ def head_rooms():
              ("TMC2209 soldered pin tails under the EN row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.1, 73.6, F + 10.0 - 2.0, F + 10.0)),
              # from the photos of the bought driver (P.TMC_SINGLE): the two single pins and their spacer, the EN row
              # with plugs on EN, STEP and DIR only (MS1 .. NC stay free), the capacitors of the chip side
-             ("TMC2209 spacer of the two single pins", (px - 1.27, px + 1.27, 66.0, 71.08, F + 11.6, F + P.TMC_SPACER_TOP)),
+             ("TMC2209 spacer of the two single pins",
+              (px - 1.27, px + 1.27, 66.0, 71.08, F + 11.6, F + P.TMC_SPACER_TOP)),
              ("TMC2209 single pin 1, up", (px - 0.35, px + 0.35, 66.92, 67.62, F + 11.6, F + 20.1)),
              ("TMC2209 single pin 2, up", (px - 0.35, px + 0.35, 69.46, 70.16, F + 11.6, F + 20.1)),
              ("TMC2209 motor row + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),

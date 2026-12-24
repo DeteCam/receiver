@@ -189,8 +189,8 @@ def cable_checks(W, rooms):
        "is the widest there is; never fold it", warn=True)
     pig = {n: r for n, r in r_min.items() if not n.startswith("J")}
     ok(min(pig.values()) >= 5.0, "pigtail cables turn gently behind and under the carrier", ", ".join(f"{n} {r:.1f}" for n, r in pig.items()) + " mm (0.81 mm coax)")
-    # the way in: A straight down; B down 3 mm in front of its seat and 7.5 mm nearer to the middle, at 10 mm over it toward the
-    # corner, under the band of the back wall and the lid boss, then down. The nut is turned back 1 mm
+    # the way in: A straight down; B down 3 mm in front of its seat and 7.5 mm nearer to the middle, at 10 mm over
+    # it toward the corner, under the band of the back wall and the lid boss, then down. The nut is turned back 1 mm
     way = {"A": [(0.0, 0.5, h) for h in (60.0, 45.0, 30.0, 20.0, 12.0, 8.0, 5.0, 2.5, 0.0)],
            "B": [(3.0, 8.0, h) for h in (60.0, 45.0, 30.0, 20.0, 15.0, 10.0)] + [(2.0, 5.5, 10.0), (1.0, 3.0, 10.0)]
                 + [(0.0, 0.5, h) for h in (10.0, 7.5, 5.0, 2.5, 0.0)]}
@@ -204,5 +204,5 @@ def cable_checks(W, rooms):
             if v > 0.01:
                 hit[f"{name} {dx:.1f}/{dy:.1f}/{dz:.1f}"] = round(v, 2)
     ok(not hit, "the two pigtail ends (attenuator 2 and the J4 plug already on B) go into their slots",
-       "A straight down; B down 3 mm in front of its seat and 7.5 mm nearer to the middle, at 10 mm over it into the corner, then down; no contact" if not hit
-       else f"contact {hit} (forward/right/height: mm3)")
+       "A straight down; B down 3 mm in front of its seat and 7.5 mm nearer to the middle, at 10 mm over it into the "
+       "corner, then down; no contact" if not hit else f"contact {hit} (forward/right/height: mm3)")

@@ -2,13 +2,15 @@
 import math
 
 from dimensions import (
-    ADXL_HOLES, ADXL_SO, AX_POCKET, BOARD_PAD, BUCK, BUCK_C, BUCK_PAD, BX, BY, CARRIER_HOLES, CLIP_GAP, FLOOR, LID_BOSS_CUT,
-    LID_BOSS_H, LID_BOSS_R, LID_PIN_GAP, LID_PIN_R, LID_SX, LID_SY, LID_T, M2_POST, MWAGO, MWAGO_H, MWAGO_X, MWAGO_Y0, PICO_SO,
-    POST_PTS, RAILS, RAIL_TEN, SHELF_BLK, SHELF_BUMP, SHELF_LEDGE, SHELF_PINS, SHELF_SPRINGS, SHELF_STOP, SH_NUTS, SH_X, SH_Z0,
-    SH_Z1, SOF_PIN, SOF_TRI, SPLIT_FILLET, SPLIT_G, SPLIT_GAP, SPLIT_PIL, SPLIT_SIDE, SPLIT_STOP, SPLIT_T, SPLIT_XS, SPLIT_Y,
-    SPLIT_Z, SP_X, SP_Y, SP_Z0, TMC_LUG, TMC_RIBS, TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, VENT_BACK_Y, VENT_FLOOR,
-    VENT_HI, VENT_LEFT_X, VENT_LO, VENT_LOW_Y, VENT_PIG, VENT_PITCH, VENT_RIB, VENT_RIB_HI, VENT_SIDE_X, VENT_W, WAGO_A_CUT, WAGO_D, WAGO_POS,
-    WAGO_W, WALL_T, WIN_CUT, WIN_HOOK, WIN_RIBS, WIN_THICK, WIN_THIN, WIN_VENT, WIN_Y, WIN_Z, ZP, Z_BOT, Z_RIM, Z_TOP)
+    ADXL_HOLES, ADXL_SO, AX_POCKET, BOARD_PAD, BUCK, BUCK_C, BUCK_PAD, BUCK_ROOM, BX, BY, CARRIER_HOLES, CLIP_GAP,
+    FLOOR, LID_BOSS_CUT, LID_BOSS_H, LID_BOSS_R, LID_PIN_GAP, LID_PIN_R, LID_SX, LID_SY, LID_T, M2_POST, MWAGO,
+    MWAGO_H, MWAGO_X, MWAGO_Y0, PICO_SO, POST_PTS, RAILS, RAIL_TEN, SHELF_BLK, SHELF_BUMP, SHELF_LEDGE, SHELF_PINS,
+    SHELF_SPRINGS, SHELF_STOP, SH_NUTS, SH_X, SH_Z0, SH_Z1, SOF_PIN, SOF_TRI, SPLIT_FILLET, SPLIT_G, SPLIT_GAP,
+    SPLIT_PIL, SPLIT_SIDE, SPLIT_STOP, SPLIT_T, SPLIT_XS, SPLIT_Y, SPLIT_Z, SP_X, SP_Y, SP_Z0, TMC_LUG, TMC_RIBS,
+    TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, VENT_FLOOR, VENT_FLOOR_MID, VENT_HI, VENT_HIGH_Y,
+    VENT_LEFT_X, VENT_LO, VENT_LOW_Y, VENT_PIG, VENT_PITCH, VENT_RIB, VENT_RIB_HI, VENT_SIDE_X, VENT_W, WAGO_A_CUT,
+    WAGO_D, WAGO_POS, WAGO_W, WALL_T, WIN_CUT, WIN_HOOK, WIN_RIBS, WIN_THICK, WIN_THIN, WIN_VENT, WIN_Y, WIN_Z, ZP,
+    Z_BOT, Z_RIM, Z_TOP)
 from solids import B, C, D, K, U, XY, XZ, YZ, col_ribs, csink, hexnut
 from rf_cabling import PIG_A, PIG_B, PIG_RIB, PIG_SLOT, PIG_THREAD, PIG_TROUGH, PIG_WALL, PIG_WALL_A, PIG_WALL_B, SMA_ADP_BACK
 from antenna_ring import post_screws
@@ -19,6 +21,8 @@ def vent_slots():
     """The air vents of the box (H1) as solids to cut: floor slots under the CM4, then the upright slots of the walls."""
     (x0, x1), ys, w = VENT_FLOOR
     out = [B(x0, x1, y - w / 2.0, y + w / 2.0, Z_BOT - 1, FLOOR + 0.1) for y in ys]
+    (y0, y1), xs, w = VENT_FLOOR_MID
+    out += [B(x - w / 2.0, x + w / 2.0, y0, y1, Z_BOT - 1, FLOOR + 0.1) for x in xs]
     r = VENT_W / 2.0
 
     def upright(p, q, along_x, rows):
@@ -29,17 +33,18 @@ def vent_slots():
                     out.append(U(B(c - r, c + r, p, q, z0 + r, z1 - r), *[C(r, (c, p, z), (c, q, z)) for z in (z0 + r, z1 - r)]))
                 else:
                     out.append(U(B(p, q, c - r, c + r, z0 + r, z1 - r), *[C(r, (p, c, z), (q, c, z)) for z in (z0 + r, z1 - r)]))
-    upright(-BX - 1.0, -BX + WALL_T + 0.1, False, ((VENT_LOW_Y, VENT_LO), (VENT_BACK_Y, VENT_HI)))
+    upright(-BX - 1.0, -BX + WALL_T + 0.1, False, ((VENT_LOW_Y, VENT_LO), (VENT_HIGH_Y, VENT_HI)))
     upright(-BY - 1.0, -BY + WALL_T + 0.1, True, ((VENT_LEFT_X, VENT_LO), (VENT_SIDE_X, VENT_HI)))
     upright(BY - WALL_T - 0.1, BY + 1.0, True, ((VENT_SIDE_X, VENT_HI),))
     return out
 
 
 def window_outline(gap=0.0):
-    """Outline (y, z) of the window in the front wall, its upper corners cut at 45 deg; gap > 0: smaller all round by that much."""
+    """Outline (y, z) of the window in the front wall, its upper corners cut at 45 deg; gap > 0: smaller all round."""
     (y0, y1), (z0, z1), c = WIN_Y, WIN_Z, WIN_CUT
     k = c + gap * (math.sqrt(2.0) - 1.0)
-    return [(y0 + gap, z0 + gap), (y1 - gap, z0 + gap), (y1 - gap, z1 - k), (y1 - k, z1 - gap), (y0 + k, z1 - gap), (y0 + gap, z1 - k)]
+    return [(y0 + gap, z0 + gap), (y1 - gap, z0 + gap), (y1 - gap, z1 - k), (y1 - k, z1 - gap), (y0 + k, z1 - gap),
+            (y0 + gap, z1 - k)]
 
 
 def wall_ribs():
@@ -55,15 +60,17 @@ def wall_ribs():
     for t, a, b, z1 in ((d, y0, ya, Z_RIM), (d, ya, yb, zm), (dm, ya, yb, Z_RIM), (d, yb, y1, Z_RIM)):
         out.append(D(B(xi - t, xi + 0.01, a - 0.01, b, FLOOR - 0.1, z1), hook))
     d, w, (za, zb), (y0, y1), zr = VENT_RIB
-    out.append(XZ([(-xi - 0.01, za - d), (-xi + d, za), (-xi + d, zb - d), (-xi - 0.01, zb)], y0, y1))
+    ybuck, over = BUCK_ROOM[2], FLOOR + BUCK_PAD + BUCK[2] + 1.0        # room of the buck: from this y on, up to this z
+    for low, ya, yb in ((za - d, y0, ybuck), (over, ybuck, y1)):
+        out.append(XZ([(-xi - 0.01, low), (-xi + d, low + d), (-xi + d, zb - d), (-xi - 0.01, zb)], ya, yb))
     out.append(XZ([(-xi - 0.01, zr - d), (-xi + d, zr), (-xi + d, Z_RIM), (-xi - 0.01, Z_RIM)], -y1, y1))
     for p, q in VENT_RIB_HI:
         for ya, yb in ((p, q), (-q, -p)):
-            low = zb - d if y0 < ya else zb                                   # beside the band it starts under 45 deg from the wall
+            low = zb - d if y0 < ya else zb                             # beside the band: from the wall under 45 deg
             out.append(XZ([(-xi - 0.01, low - d), (-xi + d, low), (-xi + d, zr + 0.1), (-xi - 0.01, zr + 0.1)], ya, yb))
     for a, b in zip(VENT_LOW_Y, VENT_LOW_Y[1:]):
         y = (a + b) / 2.0
-        if b - a < VENT_PITCH + 0.1 and y > VENT_PIG[1]:
+        if b - a < VENT_PITCH + 0.1 and VENT_PIG[1] < y < ybuck - w / 2.0:
             out.append(B(-xi - 0.01, -xi + d, y - w / 2.0, y + w / 2.0, FLOOR - 0.1, za + 0.1))
     return out
 
@@ -82,7 +89,8 @@ def box_tray():
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy, zb = sx * LID_SX, sy * LID_SY, Z_RIM - LID_BOSS_H
-            keep = B(LID_BOSS_CUT if sx > 0 else -BX + 0.5, BX - 0.5 if sx > 0 else -LID_BOSS_CUT, -BY + 0.5, BY - 0.5, FLOOR, Z_RIM)
+            keep = B(LID_BOSS_CUT if sx > 0 else -BX + 0.5, BX - 0.5 if sx > 0 else -LID_BOSS_CUT,
+                     -BY + 0.5, BY - 0.5, FLOOR, Z_RIM)
             add.append(C(LID_BOSS_R, (cx, cy, zb), (cx, cy, Z_RIM)).intersect(keep))
             # 45 deg cone that starts in the corner (touching both walls) and grows to the boss: no floating tip
             ax, ay = sx * (BX - WALL_T - 1.5), sy * (BY - WALL_T - 1.5)
@@ -90,7 +98,8 @@ def box_tray():
             add.append(K(1.5, far, (ax, ay, zb - (far - 1.5)), (ax, ay, zb)).intersect(
                 B(-BX + WALL_T - 0.5, BX - WALL_T + 0.5, -BY + WALL_T - 0.5, BY - WALL_T + 0.5, FLOOR, Z_RIM)).intersect(
                 B(cx - 12.0 if sx > 0 else cx - LID_BOSS_R, cx + LID_BOSS_R if sx > 0 else cx + 12.0,
-                  cy - 12.0 if sy > 0 else cy - LID_BOSS_R, cy + LID_BOSS_R if sy > 0 else cy + 12.0, FLOOR, Z_RIM)).intersect(keep))
+                  cy - 12.0 if sy > 0 else cy - LID_BOSS_R, cy + LID_BOSS_R if sy > 0 else cy + 12.0,
+                  FLOOR, Z_RIM)).intersect(keep))
             cut.append(C(1.7, (cx, cy, Z_RIM - 13.0), (cx, cy, Z_RIM + 0.1)))
             cut.append(B(cx - 6.5 if sx > 0 else cx - 3.3, cx + 3.3 if sx > 0 else cx + 6.5,
                          cy - 2.85, cy + 2.85, Z_RIM - 9.2, Z_RIM - 6.4))     # nut slot opens toward the inside (the
@@ -106,13 +115,14 @@ def box_tray():
     for a in (90, 210, 330):
         x, z = 15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, -BY - 0.1, z), (x, -BY + WALL_T + 0.1, z)))
-    # seats of the SP16T shelf: a solid rest block near each corner with a 45 deg support to the wall, and a short ledge beside the
-    # +x block of the right wall. At the front of the left wall there is only a narrow ledge: the CM4 board goes straight down past
-    # it. A longer ledge would meet the trunnion flange nuts, and a ledge at the -x end would keep the driver from the carrier
-    # screw at (-35.5, -70.5)
+    # seats of the SP16T shelf: a solid rest block near each corner with a 45 deg support to the wall, and a short
+    # ledge beside the +x block of the right wall. At the front of the left wall there is only a narrow ledge: the
+    # CM4 board goes straight down past it. A longer ledge would meet the trunnion flange nuts, and a ledge at the
+    # -x end would keep the driver from the carrier screw at (-35.5, -70.5)
     yl = -BY + WALL_T                                    # left wall inside face
     yr = BY - WALL_T                                     # right wall inside face (the pad stands 3 mm out of it)
-    add.append(YZ([(yl - 0.01, SH_Z0), (yl + SHELF_LEDGE, SH_Z0), (yl + SHELF_LEDGE, SH_Z0 - 2.0), (yl - 0.01, SH_Z0 - 4.01)],
+    yo = yl + SHELF_LEDGE
+    add.append(YZ([(yl - 0.01, SH_Z0), (yo, SH_Z0), (yo, SH_Z0 - 2.0), (yl - 0.01, SH_Z0 - 4.01)],
                   17.0, SHELF_BLK[0][1]))
     add.append(B(17.0, SH_X[1], yr - 6.0, yr + 0.01, SH_Z0 - 2.0, SH_Z0))
     add.append(YZ([(yr + 0.01, SH_Z0 - 2.0), (yr - 6.0, SH_Z0 - 2.0), (yr + 0.01, SH_Z0 - 8.0)], 17.0, SH_X[1]))
@@ -125,14 +135,15 @@ def box_tray():
                 ya, yb = (wall - 0.01, wall + d) if sgn > 0 else (wall - d, wall + 0.01)
                 add.append(B(xa, xb, ya, yb, SH_Z0 - 4.0, SH_Z0))
                 add.append(YZ([(wall, SH_Z0 - 3.99), (wall + sgn * d, SH_Z0 - 3.99), (wall, SH_Z0 - 4.0 - d)], xa, xb))
-            # ridge at the end of the shelf, so that it cannot creep along x (0.3 mm of play, 45 deg lead-in). The front ones are thin:
-            # the clamp of the motor driver (H20) goes down beside the right one
+            # ridge at the end of the shelf, so that it cannot creep along x (0.3 mm of play, 45 deg lead-in). The
+            # front ones are thin: the clamp of the motor driver (H20) goes down beside the right one
             e, o = (SH_X[1], 1.0) if xa > 0 else (SH_X[0], -1.0)          # end of the plate, direction out of it
             face, back, lead = (xb, e + SHELF_STOP + 0.8, 0.4) if o > 0 else (xa, e - SHELF_STOP - 1.1, 0.6)
             over = abs(back - face)
             ya, yb = (wall - 0.01, wall + wide) if sgn > 0 else (wall - wide, wall + 0.01)
-            add.append(XZ([(face - o * 0.01, SH_Z0 - over - 0.01), (back, SH_Z0), (back, SH_Z1 - 0.2), (e + o * (SHELF_STOP + lead), SH_Z1 - 0.2),
-                           (e + o * SHELF_STOP, SH_Z1 - 0.8), (e + o * SHELF_STOP, SH_Z0 - 0.01), (face - o * 0.01, SH_Z0 - 0.01)], ya, yb))
+            add.append(XZ([(face - o * 0.01, SH_Z0 - over - 0.01), (back, SH_Z0), (back, SH_Z1 - 0.2),
+                           (e + o * (SHELF_STOP + lead), SH_Z1 - 0.2), (e + o * SHELF_STOP, SH_Z1 - 0.8),
+                           (e + o * SHELF_STOP, SH_Z0 - 0.01), (face - o * 0.01, SH_Z0 - 0.01)], ya, yb))
             # 0.6 mm pockets in the rest blocks under the tips of the shelf's spring tongues (right wall only: the tongues at the
             # left wall reach past their blocks)
             if sgn < 0:
@@ -254,36 +265,44 @@ def box_tray():
 
 def window_cover():
     """H24: cover of the window in the front wall; put on and taken off by hand, without a tool.
-    A plate lies on the outside over the edge of the window. The tab at its left end goes behind the wall first, then a push on
-    the right end snaps the hook in. The hook sits at the end of a hairpin spring that reaches 6 mm into the box, over the cable U1
-    and beside the LAN socket (while a LAN plug is in, the cover is off). The hook has 45 deg faces: a pull on the ridge at the right
-    end takes the cover off. Printed standing on its upper edge: all bending goes along the layers. The tab and the spring grow
-    under 45 deg out of the plate, leg by leg up to the hook, so nothing starts in the air and no support is needed."""
+    A plate lies on the outside over the edge of the window. The tab at its left end goes behind the wall first,
+    then a push on the right end snaps the hook in. The hook sits at the end of a hairpin spring that reaches 6 mm
+    into the box, over the cable U1 and beside the LAN socket (while a LAN plug is in, the cover is off). The hook
+    has 45 deg faces: a pull on the ridge at the right end takes the cover off. Printed standing on its upper edge:
+    all bending goes along the layers. The tab and the spring grow under 45 deg out of the plate, leg by leg up to
+    the hook, so nothing starts in the air and no support is needed."""
     (y0, y1), (z0, z1) = WIN_Y, WIN_Z
     xo, xi = BX, BX - WALL_T                                                  # outside and inside of the front wall
-    t, over, top = 2.0, 2.5, z1 + 1.2                                         # plate: thickness, overlap; its upper edge
+    t, over, top = 2.0, 2.5, z1 + 1.2                                   # plate: thickness, overlap; its upper edge
     ya, yb, zb, c = y0 - over, y1 + over, z0 - 2.3, 0.6
     plate = XY([(xo, ya), (xo + t - c, ya), (xo + t, ya + c), (xo + t, yb - c), (xo + t - c, yb), (xo, yb)], zb, top)
-    ridge = XY([(xo + t - 0.1, yb - 3.0), (xo + t + 2.0, yb - 3.8), (xo + t + 2.0, yb - c), (xo + t - 0.1, yb - c - 0.8)], zb + 1.5, top)
-    lip = XZ([(xo + 0.1, z0 + 3.7), (xi + 0.3, z0 + 1.5), (xi + 0.3, z0 + 0.3), (xo + 0.1, z0 + 0.3)], y0 + 4.0, y1 - 4.0)
-    tab = XY([(xo + 0.1, y0 + 0.4), (xi - 0.3, y0 + 0.4), (xi - 0.3, y0 - 1.3), (xi - 0.7, y0 - 1.7), (xi - 2.2, y0 - 1.7), (xi - 2.2, y0 + 2.2),
-              (xo + 0.1, y0 + 2.2)], -124.0, top)
+    xr = xo + t
+    ridge = XY([(xr - 0.1, yb - 3.0), (xr + 2.0, yb - 3.8), (xr + 2.0, yb - c), (xr - 0.1, yb - c - 0.8)],
+               zb + 1.5, top)
+    lip = XZ([(xo + 0.1, z0 + 3.7), (xi + 0.3, z0 + 1.5), (xi + 0.3, z0 + 0.3), (xo + 0.1, z0 + 0.3)],
+             y0 + 4.0, y1 - 4.0)
+    tab = XY([(xo + 0.1, y0 + 0.4), (xi - 0.3, y0 + 0.4), (xi - 0.3, y0 - 1.3), (xi - 0.7, y0 - 1.7),
+              (xi - 2.2, y0 - 1.7), (xi - 2.2, y0 + 2.2), (xo + 0.1, y0 + 2.2)], -124.0, top)
     # what goes through the window keeps 0.4 mm from its cut corners, and grows under 45 deg from there (print)
     g, k = 0.4 * math.sqrt(2.0), 40.0
     yl, yr = y0 + WIN_CUT, y1 - WIN_CUT
     zt, low = z1 - g - (yl - (y0 + 2.2)), -130.0                              # the tab starts here at the plate
-    tab = tab.intersect(XZ([(xo + 1.0, zt), (xo, zt), (xo - 10.0, zt - 10.0), (xo - 10.0, low), (xo + 1.0, low)], y0 - 5.0, y0 + 5.0))
+    tab = tab.intersect(XZ([(xo + 1.0, zt), (xo, zt), (xo - 10.0, zt - 10.0), (xo - 10.0, low), (xo + 1.0, low)],
+                           y0 - 5.0, y0 + 5.0))
     # hairpin: in through the window, round, and back to the wall, 0.8 mm thick; the hook stands 0.6 mm behind the wall
-    xe, ye, w, r = xi - 3.5, y1 - 0.4, 0.8, 4.8                               # inner end, outer face of the leg with the hook
+    xe, ye, w, r = xi - 3.5, y1 - 0.4, 0.8, 4.8                         # inner end, outer face of the leg with the hook
     leg = B(xe, xo + 0.1, ye - r, ye - r + w, -125.5, top)
-    back = XY([(xe, ye - r), (xe, ye), (xi - 2.05, ye), (xi - 1.05, y1 + 0.6), (xi - 0.62, y1 + 0.6), (xi + 0.38, ye), (xo - 0.6, ye),
-               (xo - 0.6, ye - w), (xe + w, ye - w), (xe + w, ye - r)], -125.5, top)
-    yi, za_, zb_ = ye - r + w, top - (xo - xe), top - (xo - xe) - (r - 2.0 * w)       # the turn starts at the first leg, the second leg at the turn
-    back = back.intersect(YZ([(yi - 2.0, top), (yi, top), (yi, za_), (yi + 10.0, za_ - 10.0), (yi + 10.0, low), (yi - 2.0, low)], xe - 1.0, xo + 1.0))
-    back = back.intersect(XZ([(xe - 1.0, top), (xe + w, top), (xe + w, zb_), (xe + w + 10.0, zb_ - 10.0), (xe + w + 10.0, low), (xe - 1.0, low)],
-                             ye - r - 1.0, y1 + 3.0))
+    back = XY([(xe, ye - r), (xe, ye), (xi - 2.05, ye), (xi - 1.05, y1 + 0.6), (xi - 0.62, y1 + 0.6), (xi + 0.38, ye),
+               (xo - 0.6, ye), (xo - 0.6, ye - w), (xe + w, ye - w), (xe + w, ye - r)], -125.5, top)
+    # the turn starts at the first leg, the second leg at the turn
+    yi, za_, zb_ = ye - r + w, top - (xo - xe), top - (xo - xe) - (r - 2.0 * w)
+    back = back.intersect(YZ([(yi - 2.0, top), (yi, top), (yi, za_), (yi + 10.0, za_ - 10.0), (yi + 10.0, low),
+                              (yi - 2.0, low)], xe - 1.0, xo + 1.0))
+    back = back.intersect(XZ([(xe - 1.0, top), (xe + w, top), (xe + w, zb_), (xe + w + 10.0, zb_ - 10.0),
+                              (xe + w + 10.0, low), (xe - 1.0, low)], ye - r - 1.0, y1 + 3.0))
     pin = U(leg, back)
-    room = YZ([(yl - k, z1 - k - g), (yl, z1 - g), (yr, z1 - g), (yr + k, z1 - k - g), (yr + k, z0 - 5.0), (yl - k, z0 - 5.0)], xi - 20.0, xo + 0.1)
+    room = YZ([(yl - k, z1 - k - g), (yl, z1 - g), (yr, z1 - g), (yr + k, z1 - k - g), (yr + k, z0 - 5.0),
+               (yl - k, z0 - 5.0)], xi - 20.0, xo + 0.1)
     s = U(plate, ridge, U(lip, tab, pin).intersect(room))
     w, p, (za, zb_), n = WIN_VENT                                             # air slots, as in the walls of the box
     ym = (y0 + y1) / 2.0
@@ -292,8 +311,10 @@ def window_cover():
         s = D(s, B(xo - 0.1, xo + t + 0.1, y - w / 2.0, y + w / 2.0, za + w / 2.0, zb_ - w / 2.0),
               *[C(w / 2.0, (xo - 0.1, y, z), (xo + t + 0.1, y, z)) for z in (za + w / 2.0, zb_ - w / 2.0)])
     # under 45 deg from the upper edge of the plate, inside and outside
-    return D(s, XZ([(xo, top + 0.01), (xo - 30.0, top - 30.0), (xo - 30.0, top + 1.0), (xo, top + 1.0)], ya - 1.0, yb + 1.0),
-             XZ([(xo + t, top + 0.01), (xo + t + 5.0, top - 5.0), (xo + t + 5.0, top + 1.0), (xo + t, top + 1.0)], ya - 1.0, yb + 1.0))
+    return D(s, XZ([(xo, top + 0.01), (xo - 30.0, top - 30.0), (xo - 30.0, top + 1.0), (xo, top + 1.0)],
+                   ya - 1.0, yb + 1.0),
+             XZ([(xo + t, top + 0.01), (xo + t + 5.0, top - 5.0), (xo + t + 5.0, top + 1.0), (xo + t, top + 1.0)],
+                ya - 1.0, yb + 1.0))
 
 
 def tmc_finger():
@@ -314,8 +335,9 @@ def tmc_finger():
     s = U(B(lx0, lx0 + 1.2, ly - 3.0, ly + 3.0, z0, zc),                                     # heel
           B(lx0, x1, ly - 3.0, ly + 3.0, z0 + 0.6, zc),                                      # in the channel
           B(lx0 - 0.6, x1 + 0.3, ly - 4.5, ly + 4.5, FLOOR + 12.2, zt),                      # over the lug
-          XY([(x1, pa - 4.8), (px + 5.89, pa - 4.8), (px + 5.89, pa - 0.7), (px + 7.89, en - 3.75), (px + 13.54, en - 3.75),
-              (px + 13.54, en - 0.65), (px + 1.54, en - 0.65), (px + 1.54, en - 1.7), (x1, en - 1.7)], zc, zt))
+          XY([(x1, pa - 4.8), (px + 5.89, pa - 4.8), (px + 5.89, pa - 0.7), (px + 7.89, en - 3.75),
+              (px + 13.54, en - 3.75), (px + 13.54, en - 0.65), (px + 1.54, en - 0.65), (px + 1.54, en - 1.7),
+              (x1, en - 1.7)], zc, zt))
     head = C(3.2, (xs, ly, zh), (xs, ly, zt + 0.1))
     # printed on its flat top, the head recess closes over two layers bridged crosswise before the round hole starts
     slot = C(3.2, (xs, ly, zh - 0.2), (xs, ly, zh + 0.1)).intersect(B(xs - 1.7, xs + 1.7, ly - 4.0, ly + 4.0, zh - 0.3, zh + 0.2))

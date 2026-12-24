@@ -38,15 +38,17 @@ def wall_conductance():
 
 def vent_rows():
     """The vents as rows (z0, z1, open length along the wall, slot width, wall thickness), mm. The round ends of the
-    upright slots are taken off as height of the same area. The slots of the window cover (WIN_VENT) are left out: the USB
-    plugs stand behind some of them."""
+    upright slots are taken off as height of the same area. The slots of the window cover (WIN_VENT) are left out: the
+    USB plugs stand behind some of them."""
     cut = (1.0 - math.pi / 4.0) * D.VENT_W / 2.0
     low = len(D.VENT_LOW_Y) + len(D.VENT_LEFT_X)
-    high = len(D.VENT_BACK_Y) + 2 * len(D.VENT_SIDE_X)
+    high = len(D.VENT_HIGH_Y) + 2 * len(D.VENT_SIDE_X)
     rows = [(z0 + cut, z1 - cut, n * D.VENT_W, D.VENT_W, D.WALL_T)
             for n, (z0, z1) in ((low, D.VENT_LO), (high, D.VENT_HI))]
-    (x0, x1), ys, w = D.VENT_FLOOR                      # the floor row has no height, its third value is the area
-    return rows + [(D.Z_BOT, D.Z_BOT, len(ys) * (x1 - x0) * w, w, D.WALL_T - D.AX_POCKET[4])]
+    (x0, x1), ys, w = D.VENT_FLOOR                      # the floor rows have no height, their third value is the area
+    (y0, y1), xs, wm = D.VENT_FLOOR_MID
+    return rows + [(D.Z_BOT, D.Z_BOT, len(ys) * (x1 - x0) * w, w, D.WALL_T - D.AX_POCKET[4]),
+                   (D.Z_BOT, D.Z_BOT, len(xs) * (y1 - y0) * wm, wm, D.WALL_T)]
 
 
 def open_area(row):
@@ -99,7 +101,7 @@ def main():
     ap.add_argument("--power", type=float, nargs="+", default=POWERS, help="heat in the box, W")
     a = ap.parse_args()
     rows = vent_rows()
-    print("open area: low row %.0f, high row %.0f, floor %.0f mm2; walls, floor and lid %.2f W/K"
+    print("open area: low row %.0f, high row %.0f, floor %.0f + %.0f mm2; walls, floor and lid %.2f W/K"
           % (*(open_area(r) for r in rows), wall_conductance()))
     for p in a.power:
         t, flow = box_air(p, a.room)

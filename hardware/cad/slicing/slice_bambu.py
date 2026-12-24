@@ -87,7 +87,8 @@ B2_BRIDGE = {"bridge_angle": "90"}
 # B6: its walls stand across the layers and carry what a hand puts on them, so they are printed solid (8 lines in 3.25 mm).
 B6_SOLID = {"wall_loops": "4", "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}
 # H24: a 2 mm plate, 31 mm high, stands on its edge, so it gets a brim. Solid, because its hook and spring are small.
-H24_BRIM = {"brim_type": "outer_only", "brim_width": "5", "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}
+H24_BRIM = {"brim_type": "outer_only", "brim_width": "5", "sparse_infill_density": "100%",
+            "sparse_infill_pattern": "zig-zag"}
 
 # plate name: (description, set of settings, preview colour, [(STL name, centre x, centre y, turn in deg[, part settings])])
 PLATES = {
@@ -100,8 +101,8 @@ PLATES = {
                    ("H5_trunnion_left", 124.5, 56.0, 0), ("H23_drum", 170.5, 56.0, 0), ("H6_trunnion_clip", 209.0, 56.0, 0),
                    ("T1_gap_gauge", 239.0, 56.0, 0)]),
     "03판_상자통": ("H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠, H24 창 덮개(세워서, 브림 5 mm)", "기본", WHITE,
-               [("H1_box_tray", 85.0, 140.0, 0), ("H3_sp16t_bridge", 200.0, 140.0, 0), ("H20_tmc_finger", 200.0, 45.0, 0),
-                ("H24_window_cover", 85.0, 40.0, 90, H24_BRIM)]),
+               [("H1_box_tray", 85.0, 140.0, 0), ("H3_sp16t_bridge", 200.0, 140.0, 0),
+                ("H20_tmc_finger", 200.0, 45.0, 0), ("H24_window_cover", 85.0, 40.0, 90, H24_BRIM)]),
     "04판_상자뚜껑": ("H2 상자 뚜껑, H8 레일 2개, H15 가운데 띠, H12 레일 받침", "기본", WHITE,
                 [("H2_box_lid", 85.0, 140.0, 0), ("H8_rails_x2", 175.0, 140.0, 0), ("H15_centre_strip", 215.0, 175.0, 90),
                  ("H12_rail_buttress", 215.0, 100.0, 0)]),

@@ -6,10 +6,10 @@ import numpy as np
 
 import parts_radio as R
 from desk_parts import BOARD_BROWN, TAPE, ribbon
-from parts_common import (BLACK, CREAM, EDGE_GREEN, GOLD, HOLE, NYLON, O, P, PTFE, SILVER, STEEL, X, Z, Z_SHELF, Body, Face, angle_plug, attenuator,
-                          board, frame, header, hex_body, pillow, ufl_adapter)
-from parts_power import USB_A_TAIL, USB_MICRO_TAIL, usb_a_angled, usb_micro_angled
-from shapes import box, cyl, lathe, soft_box
+from parts_common import (BLACK, CREAM, EDGE_GREEN, GOLD, HOLE, NYLON, O, P, PTFE, SILVER, STEEL, X, Z, Z_SHELF, Body, Face, along_x, angle_plug,
+                          attenuator, board, frame, header, hex_body, pillow, ufl_adapter, usb_a_shell)
+from parts_power import usb_micro_shell, usb_neck
+from shapes import box, cyl, lathe, rounded, soft_box
 
 FACE = P.SMA_JACK[1]                               # an SMA jack ends this far from the edge of its board
 WIDE, LONG = P.SP_X[1] - P.SP_X[0], 2.0 * P.SP_Y   # the switch board
@@ -284,11 +284,18 @@ def polarity_flag():
 
 
 def usb_plug(big):
-    """A right-angle USB plug, A (big) or micro-B: x into the socket, origin at its mouth; the cable leaves toward -y."""
-    return usb_a_angled() if big else usb_micro_angled()
+    """A straight USB plug, A (big) or micro-B (usual sizes): x into the socket, origin at its mouth; the cable leaves toward -x."""
+    b = Body()
+    if big:
+        usb_a_shell(b, -0.5, 11.4, 6.0, 2.25)
+        b.add("plastic", BLACK, soft_box(-21.0, 0.0, -7.8, 7.8, -3.9, 3.9, 0.9))
+    else:
+        usb_micro_shell(b).add("plastic", BLACK, along_x(rounded(-5.4, 5.4, -4.3, 2.9, 2.6), [], -17.0, 0.0))
+    r, at = (3.4, (-21.0, 0.0, 0.0)) if big else (3.0, (-17.0, 0.0, -0.7))
+    return b.put(Body().add("plastic", BLACK, usb_neck(0.0, 0.0, 0.0, r, 3)), frame(at, (0.0, -1.0, 0.0)))
 
 
-USB_TAIL = {True: np.array(USB_A_TAIL), False: np.array(USB_MICRO_TAIL)}
+USB_TAIL = {True: np.array((-29.9, 0.0, 0.0)), False: np.array((-25.9, 0.0, -0.7))}          # where the cable comes out
 
 
 def coil(turns, r, rise, n=26):

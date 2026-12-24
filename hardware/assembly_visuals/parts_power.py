@@ -96,7 +96,7 @@ def motor_nut(phase):
 # the capacitor C1 lies on the floor in front of the facing end ports of WAGO A (+ leg, port 4) and
 # WAGO B (- leg, port 0), 8.8 mm apart; its short legs wear sleeves cut from the leftover 22 AWG black wire, so only the
 # 11 mm inside the WAGO is bare (hardware/배선표.md 2.4절). Can drawn 8 x 13 mm, leg pitch 3.5 mm (size not measured)
-CAP_R, CAP_L, CAP_GAP, CAP_PITCH = 4.0, 13.0, 7.0, 3.5     # can radius, length, can bottom to the WAGO entry face, leg pitch
+CAP_R, CAP_L, CAP_GAP, CAP_PITCH = 4.0, 13.0, 3.0, 3.5     # can radius, length, can bottom to the WAGO entry face, leg pitch
 CAP_PORTS = (("A", 4), ("B", 0))                            # + leg, - leg (stripe)
 
 
@@ -160,12 +160,16 @@ def usb_plug_a():
     return Body().put(usb_a_angled(), USB_A_AT)
 
 
-def usb_micro_angled(ribs=3):
-    """The angled micro-USB plug, its wide side with the two latches toward -z.  Without ribs: cut off behind the hard neck."""
-    b = Body()
+def usb_micro_shell(b):
+    """The metal of a micro-USB plug, its wide side with the two latches toward -z."""
     shell = [(-3.4, -0.9), (-3.4, 0.15), (-2.6, 0.9), (2.6, 0.9), (3.4, 0.15), (3.4, -0.9)]
     b.add("metal", SILVER, along_x(shell[::-1], [[(-3.1, -0.62), (-3.1, 0.05), (-2.45, 0.62), (2.45, 0.62), (3.1, 0.05), (3.1, -0.62)]], -0.5, 5.4))
-    b.add("matte", HOLE, box(0.0, 5.1, -2.5, 2.5, -0.55, 0.55))
+    return b.add("matte", HOLE, box(0.0, 5.1, -2.5, 2.5, -0.55, 0.55))
+
+
+def usb_micro_angled(ribs=3):
+    """The angled micro-USB plug.  Without ribs: cut off behind the hard neck."""
+    b = usb_micro_shell(Body())
     b.add("plastic", BLACK, along_x(rounded(-5.6, 5.6, -4.55, 3.15, 2.8), [], -8.0, 0.0), usb_neck(-9.2, -5.6, -0.7, 3.4, ribs))
     return b.put(pillow(-13.1, -3.0, -5.6, 5.6, -4.55, 3.15, 3.0, 2.8, "plastic", BLACK))
 

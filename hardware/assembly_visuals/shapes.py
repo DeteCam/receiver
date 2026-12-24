@@ -405,8 +405,10 @@ def polyline_len(pts):
 
 
 def partial(pts, f):
-    """First fraction f (0..1) of a polyline."""
+    """First fraction f (0..1) of a polyline; f < 0: its last -f."""
     pts = np.asarray(pts, float)
+    if f < 0:
+        return partial(pts[::-1], -f)[::-1]
     L = polyline_len(pts)
     s = max(1e-3, f) * L[-1]
     k = int(np.searchsorted(L, s))

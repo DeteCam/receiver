@@ -322,7 +322,7 @@ def wire_list(step):
                 if n.startswith("xp4_") and n.endswith("_park"):       # the four wires of the motor cable: one row
                     if n != "xp4_3_park":
                         continue
-                    s = "✓ P4 네 가닥 · 모터 와고 4개"
+                    s = "✓ P4 네 가닥 · 왼쪽 벽 구멍 밖으로"
                 elif n.endswith("_park"):                     # only its first end is plugged in this step
                     s = f"✓ {w[0]} · {w[1]}"
                 elif any(op[0] == "swap" and op[2] == n for op in step["ops"]):
@@ -367,6 +367,10 @@ def wire_overlay(d, step, t, head_pos, st, avoid=(), right=W):
     txt = f"{lab} · {a} → {b}" if not n.endswith("_park") or is_pulled(step, n) else f"{lab} · {a}  (다른 끝 {b}: 나중에)"
     if n.endswith("_loose"):
         txt = loose_text("chip", n)
+    if n.startswith("xp4_") and n.endswith("_park"):          # joined on the desk: here its plug goes out of the box
+        txt = f"{lab} · {a}에 미리 이은 선: 왼쪽 벽 구멍 밖으로"
+    if any(op[0] == "grow_back" and op[1] == n for op in step["ops"]):
+        txt = f"{lab} · {a}  (다른 끝 {b}: 미리 꽂음)"
     cw = d.textlength("지금 꽂는 선", font=fc)
     tw = d.textlength(txt, font=fb)
     d.rounded_rectangle((24, 84, 24 + cw + tw + 78, 120), 10, fill=(255, 255, 255, 238), outline=(205, 120, 20, 255), width=2)

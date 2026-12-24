@@ -50,7 +50,7 @@
 | 실행 | `run_room_localization.py`, `run_move_closer.py` | 정해 둔 자리의 추정, 공중 자리의 근접 측정 |
 | | `run_move_closer_real_spots.py` | 가구 윗면과 벽 거치대만 쓰는 근접 측정 |
 | 채점 | `score_3d_error.py`, `score_move_closer.py` | 3차원 오차, 근접 측정과 화장실 절차 |
-| | `score_real_spots.py` | 놓을 수 있는 자리의 채점, 공중 자리와의 짝 차이 |
+| | `score_real_spots.py` | 놓을 수 있는 자리의 채점, 다른 계산과의 짝 차이 |
 | | `score_exam_room_desks.py`, `summarize_exam_room_scores.py` | 시험실 책상 채점, 시험실 표와 짝 비교 |
 | 진단 | `diagnose_errors.py` | 높이 · 고각 · 원인 · 방향별 오차 |
 | | `count_sign_errors.py` | 근접 측정과 같은 측정에서 부호와 행이 틀린 비율만 셉니다 |
@@ -150,7 +150,7 @@ for c in design real2; do
   python3 localization_3d/run_move_closer_real_spots.py $HELD $c 0,1,2 XT40W40r_p2_near_disp real_$c
   python3 localization_3d/score_real_spots.py results3d/real_$c/XT40W40r_p2_near_disp results3d/heads_$c/XT40W40r_p2_near_disp
 done
-# 같은 측정을 실물 카드의 성질과 수신기의 규칙으로. 가운데 두 줄은 부호와 행이 틀린 비율만 셉니다
+# 같은 측정을 실물 카드의 성질과 수신기의 규칙으로. 지금 대표 숫자가 이 값입니다. 가운데 두 줄은 부호와 행이 틀린 비율만 셉니다
 for c in design real2; do
   python3 localization_3d/run_move_closer_real_spots.py $HELD ${c}_card 0,1,2 XT40W40r_p2_near_disp real_${c}_card
   python3 localization_3d/count_sign_errors.py $HELD ${c}_card 0,1,2 results3d/real_${c}_card/XT40W40r_p2_near_disp signs

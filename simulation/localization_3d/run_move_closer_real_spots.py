@@ -8,8 +8,9 @@ Spots: real_spots.py.  The next spot is chosen as in run_move_closer.py, except 
   * a third and a fourth close spot are used only while the last one moved the estimate by more than 0.3 m
 Results and what they mean: simulation/결과_놓을_수_있는_자리.md
 
-Usage: python3 localization_3d/run_move_closer_real_spots.py <rooms> <design|real2> <seeds> <cfg> <tag> [options]
+Usage: python3 localization_3d/run_move_closer_real_spots.py <rooms> <condition> <seeds> <cfg> <tag> [options]
        rooms: A | B | C | D | all (without the exam rooms) | room names separated by commas
+       condition: design | real2 | design_card | real2_card (_card: the AX210 as measured, with the receiver's rule)
        --close-on F     no wall mount for the close spots (the first two are still the pre-registered pair)
        --first-on F     no wall mount for the first two spots either: the two furniture tops farthest apart, facing the
                         middle of the room; a camera with no unused furniture top left stops there

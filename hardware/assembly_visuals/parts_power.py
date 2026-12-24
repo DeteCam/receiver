@@ -314,25 +314,22 @@ def dip():
     return b
 
 
-def wago_e():
-    x0, x1, y0, y1 = P.WAGO_E
-    return Body().put(lever_nut(2, 13.2), frame(((x0 + x1) / 2.0 + 6.6, y0 + P.WAGO_D, Z_BASE), (-1.0, 0.0, 0.0)))
-
-
-def pswitch():
-    """The power switch in the front wall of the base: black frame, red rocker (its photo) in the OFF position."""
+def pswitch(on=False):
+    """The power switch in the front wall of the base: black frame, red rocker (its photo), off or on."""
     b = Body()
     x, y, z = P.PL_X, P.SW_Y, P.SW_Z
     b.add("plastic", BLACK, soft_box(x - 0.1, x + 2.0, y - 7.5, y + 7.5, z - 10.5, z + 10.5, 0.7),
           soft_box(x - P.PL_WALL - 13.0, x, y - 6.2, y + 6.2, z - 9.4, z + 9.4, 0.4),
           *[box(x - P.PL_WALL - 6.0, x - P.PL_WALL - 0.1, y - 3.0, y + 3.0, *sorted((z + s * 9.4, z + s * 10.6))) for s in (-1, 1)])
     b.add("matte", HOLE, box(x + 1.99, x + 2.03, y - 5.9, y + 5.9, z - 8.0, z + 8.0))
-    xs = ((x + 2.5, z - 7.5), (x + 3.0, z), (x + 6.0, z + 7.5))          # rocker, seen from the side: the ON half stands out
+    low, high = (x + 6.0, x + 2.5) if on else (x + 2.5, x + 6.0)         # rocker, seen from the side: its I half is the upper one
+    xs = ((low, z - 7.5), (x + 3.0, z), (high, z + 7.5))
     face = [(x + 2.0, y - 5.5, z + 7.5), (x + 2.0, y + 5.5, z + 7.5), (x + 2.0, y + 5.5, z - 7.5), (x + 2.0, y - 5.5, z - 7.5)]
     for (xa, za), (xb, zb) in zip(xs[:-1], xs[1:]):
         b.photo("41_전원스위치_시소.jpg", with_photo(quad_face([(xb, y - 5.5, zb), (xb, y + 5.5, zb), (xa, y + 5.5, za), (xa, y - 5.5, za)]), face))
     red = (0.70, 0.13, 0.08)
-    side = Body().add("plastic", red, plate([(x + 1.0, z - 7.5), (x + 2.49, z - 7.5), (x + 2.99, z), (x + 5.99, z + 7.5), (x + 1.0, z + 7.5)], [], -5.5, 5.5))
+    side = Body().add("plastic", red, plate([(x + 1.0, z - 7.5), (low - 0.01, z - 7.5), (x + 2.99, z), (high - 0.01, z + 7.5), (x + 1.0, z + 7.5)],
+                                            [], -5.5, 5.5))
     return b.put(side, frame((0.0, y, 0.0), X, (0.0, -1.0, 0.0)))
 
 

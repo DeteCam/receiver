@@ -12,7 +12,7 @@ from scene_items import SCENE, add, add_body, add_wire, cad_poly
 from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
                           FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
 from scene_style import CORD, GROUT, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
-from scene_wires import antenna_cables, base_wires, cable_p1, jumpers, motor_wires, power_wires, signal_wires, test_wires
+from scene_wires import antenna_cables, base_wires, jumpers, motor_wires, power_wires, signal_wires, test_wires
 from shapes import box, cyl, hex_bolt, hexnut, lathe, merge, screw_mark, screw_pd, soft_box, sphere, unit
 
 
@@ -42,10 +42,11 @@ def printed():
 
 def bought():
     """The bought parts, in the look of their seller photos (bought_parts.py)."""
-    drive, base = ("gearbox", "dshaft", "motor", "motor_caps"), ("bank", "pdtrig", "dip", "wago_E", "pswitch", "pswitch_tabs", "feet", "test_bank", "test_pd")
+    drive = ("gearbox", "dshaft", "motor", "motor_caps")
+    base = ("bank", "pdtrig", "dip", "pswitch", "pswitch_on", "pswitch_tabs", "feet", "usbc_cable", "usbc_cable_out", "p1_tape", "test_bank_door",
+            "test_bank", "test_p1", "test_pd")
     for n, body in parts().items():
         add_body(n, body, group="drive" if n in drive else "" if n in base else "head")
-    add_body("usbc_cable", cable_p1())
     px0, px1 = P.PD_ROOM[:2]
     zf = Z_BASE
     add_wire("tie_pd", [(px0 - 2.3, P.PD_TIE_Y, zf - 0.8), (px0 - 2.3, P.PD_TIE_Y, zf + 7.2), (px1 + 2.3, P.PD_TIE_Y, zf + 7.2),

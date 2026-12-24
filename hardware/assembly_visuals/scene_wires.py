@@ -6,13 +6,14 @@ import math
 import numpy as np
 
 from bought_parts import TEST_PD_AT
-from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, Body, frame, pico_pin, sp_pin, sp_ports, tmc_pin
-from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_PORT, PD_WIRES, U2_AXIS, bank_port, cap_axis, motor_nut,
-                         p1_elbow, p1_straight, usb_pico_ways, wago_entry)
+from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, pico_pin, sp_pin, sp_ports, tmc_pin
+from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_WIRES, U2_AXIS, cap_axis, motor_nut, usb_pico_ways,
+                         wago_entry)
+from power_cable import R_P1, p1_points, switch_lead
 from scene_items import add, add_wire
 from scene_places import DECK_HINGE, G, HEAD_FRONT, OUT_END, PMAP, SP_CTRL, XH_PIN, YS, ring_pt, spine_x
 from scene_style import HOUSING, TIE, WIRE
-from shapes import merge, polyline_len, smooth_pts, soft_box, tube
+from shapes import merge, polyline_len, soft_box
 
 
 # the motor cable P4 in the base lies on the floor of the front strip and is tied at the two tie points of the
@@ -81,8 +82,8 @@ def p4_centre():
 
 
 def p4_drape(c, nr, zf0, z_start):
-    """z of the centre line: on the floor (or on a tie block where any of the 4 wires is over it), a later pass on top
-    of an earlier one, never steeper than P4_SLOPE, starting at the drop end (z_start)."""
+    """z of the centre line: on the floor (or on a tie block, or on the cable P1, where any of the 4 wires is over it), a later
+    pass on top of an earlier one, never steeper than P4_SLOPE, starting at the drop end (z_start)."""
     s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
     half = 1.5 * P4_PITCH + 0.55
     base = np.full(len(c), zf0 + 0.55)
@@ -92,6 +93,12 @@ def p4_drape(c, nr, zf0, z_start):
             w = c + (i - 1.5) * P4_PITCH * nr
             on |= (np.abs(w[:, 0] - tx) < 4.5 + 1.15) & (np.abs(w[:, 1] - ty) < 4.5 + 1.15)   # clear of the block edge
         base[on] = zf0 + 3.4 + 0.55
+    p1, reach = p1_points(), R_P1 + 0.55
+    for i in range(4):
+        w = c + (i - 1.5) * P4_PITCH * nr
+        d = np.linalg.norm(w[:, None, :] - p1[None, :, :2], axis=2)
+        top = np.where(d < reach, p1[None, :, 2] + np.sqrt(np.maximum(reach ** 2 - d ** 2, 0.0)), -1e9)
+        base = np.maximum(base, top.max(axis=1))
     z = base.copy()
     for _ in range(20):                                  # each pass can lift a turn one layer; stop when nothing moves
         prev = z.copy()
@@ -389,7 +396,6 @@ def base_wires():
     # end (F2), bmot*_end = the motor cable's last part up the motor cavity to the motor (F6)
     zf0 = P.PL_Z0 + P.PL_FLOOR                         # wires run inside the tray's front strip, under the deck
     hx, hz = HEAD_FRONT
-    sx0 = P.PL_X - P.PL_WALL - 21.0
 
     # the 6 wires side by side: x in the tower groove and the drop slot (gx), place (y, z) in the run (2 rows of 3, between
     # the plugs of the groove cover B8 at y -89.5 and the inner wall at y -84)
@@ -422,21 +428,16 @@ def base_wires():
         add_wire(name + "_lo", loose(dx), color, r, ends=(None, None))
         add_wire(name + "_drop", drop(dx), color, r, k=0.4, ends=(None, None))
         add_wire(name + "_tail", [(47 + dx, -84, zt)] + tail, color, r, k=0.5, ends=(None, end))
-    # in the front strip: P2 (red) over the PD trigger to WAGO E (221-412 in its pocket, entries toward -y; it comes down
-    # between the wall-bracket peg boss and WAGO E); switch lead A joins it there, switch lead B goes to the PD trigger +
-    # screw; P3 (black) to the PD trigger - screw; the motor cable on the room side of the strip, past the bay end wall to
-    # the motor end of the tray (laid so that no wire passes through a part)
-    e_port = [np.array([P.WAGO_E[0] + 3.3 + 6.5 * k, P.WAGO_E[2] - 0.5, zf0 + 3.5]) for k in range(2)]
+    # in the front strip: P2 (red) and P3 (black) over the PD trigger into its + and - screws; the motor cable over P1 and the floor
+    # on the room side of the strip, past the bay end wall to the motor end of the tray (no wire passes through a part)
     pd_minus, pd_plus = PD_WIRES                       # where the wires enter the green terminal of the PD trigger (its +y face)
-    sw_a, sw_b = (sx0 - 1.0, P.SW_Y + 2.6, P.SW_Z + 4.0), (sx0 - 1.0, P.SW_Y - 2.6, P.SW_Z - 4.0)
-    base_wire("b9v", [(44, -60, zf0 + 18.5), (44, 60, zf0 + 16.5), e_port[0] + [0, -1, 9], e_port[0] + [0, -1, 2.5], e_port[0]],
+    base_wire("b9v", [(45.2, -77, zf0 + 23.0), (49.6, -65, zf0 + 22.4), (51.0, -50, zf0 + 19.6), (51.6, -30, zf0 + 17.4), (52.2, -14, zf0 + 14.5),
+                      pd_plus + [0, 4, 1.2], pd_plus],
               WIRE["red"], 0.9, "strip")
-    # both leads of the switch carry +15 V: the black one (SW1) goes to WAGO E, the red one (SW2) to the PD trigger +
-    add_wire("bsw_a", [e_port[1], e_port[1] + [0, -1, 2.5], e_port[1] + [0, -1, 11], (52.8, 96, zf0 + 14.5), (55.6, 105, zf0 + 19.5), sw_a],
-             WIRE["black"], 0.8, k=0.5, ends=("strip", None))
-    add_wire("b9v_sw", [sw_b, (51, 98, zf0 + 17.5), (50.5, 66, zf0 + 18), (51.0, 0, zf0 + 18), (52.1, -10, zf0 + 15), pd_plus + [0, 4, 1.2],
-                        pd_plus], WIRE["red"], 0.8, k=0.5, ends=(None, "strip"))
-    base_wire("bgnd", [(45.6, -52, zf0 + 17.5), (45.4, -30, zf0 + 17.0), (46.0, -14, zf0 + 14.5), pd_minus + [0, 4, 1.2], pd_minus],
+    # the two leads of the switch are signal wires: SW1 (black) to WAGO E and SW2 (red) to WAGO F, on the CC wire of P1
+    for k, (name, colour) in enumerate((("bsw_a", "black"), ("bsw_b", "red"))):
+        add_wire(name, switch_lead(k), WIRE[colour], 0.8, k=0.9, ends=("strip", None))
+    base_wire("bgnd", [(45.6, -70, zf0 + 18.2), (45.6, -52, zf0 + 17.4), (45.4, -30, zf0 + 17.0), (46.0, -14, zf0 + 14.5), pd_minus + [0, 4, 1.2], pd_minus],
               WIRE["black"], 0.9, "strip")
     # the motor cable on the floor, its slack coiled round TIE_COIL, tied there and at TIE_P4 (motor_tails)
     p4_wires, p4_ties = motor_tails(zf0, zt)
@@ -447,20 +448,6 @@ def base_wires():
                  WIRE[MOTOR_COLOURS[i]], 0.55, k=0.5, ends=(None, "ph"))
     for nm, pts in p4_ties.items():
         add_wire(nm, pts, TIE, 0.6)
-
-
-P1_END, P1_ELBOW_END = np.array([0.0, -24.5, 0.0]), np.array([25.0, -7.6, 0.0])      # where the cable leaves the two plugs of P1
-
-
-def cable_p1():
-    """P1, the short USB-C cable between the power bank (right-angle plug) and the PD trigger (straight plug), as one body."""
-    b, port = Body(), bank_port(0)
-    b.put(p1_straight(), frame(PD_PORT, (0, 1, 0)))
-    b.put(p1_elbow(), frame(port, (0, 1, 0), (1, 0, 0)))
-    a, z = PD_PORT + P1_END, port + P1_ELBOW_END
-    way, _ = smooth_pts(np.array([a, a + [0, -4, 0.3], [54.0, -84.0, a[2] + 2.5], [57.0, z[1] - 0.5, z[2] - 2.0], [52.0, z[1], z[2]], z]), 0.9)
-    b.add("matte", (0.10, 0.10, 0.11), tube(way, 1.9))
-    return b
 
 
 def test_wires():

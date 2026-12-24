@@ -275,8 +275,8 @@ def apply(st, t, step, frames_t):
             st.whole = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float)
         elif k == "show_final":
             for n, it in SCENE.items():
-                if not n.endswith(("_park", "_loose", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
-                        and not n.startswith(("tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
+                if not n.endswith(("_park", "_loose", "_lo", "_out", "_on")) and it.group not in ("wall", "wallplane") \
+                        and not n.startswith(("test_", "prop_", "tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
                     # N1_*: the lid screws before the cover goes on; the cord before it is tied, its pegs and the gap gauge
                     st.visible.add(n)
         elif k == "print_bed":

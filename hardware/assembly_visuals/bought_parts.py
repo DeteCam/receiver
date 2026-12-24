@@ -17,7 +17,8 @@ from parts_boards import (HDR40, TMC_BOARD, adxl, adxl_pins, ax210, carrier, cm4
 from parts_power import (BANK_PORTS, BUCK_LEADS, CAP_GAP, CAP_L, CAP_PITCH, CAP_PORTS, CAP_R, MOTOR_NUTS, ORANGE, PD_GREEN, PD_PORT,
                          PD_SCREWS, PD_WIRES, PD_X0, PD_Y0, PD_Z1, SLEEVE, U2_AXIS, Z_BASE, _pd_faces, bank, bank_port, buck, cap,
                          cap_axis, cap_stripe, dip, lever_nut, motor_nut, p1_elbow, p1_straight, pdtrig, pswitch, pswitch_tabs,
-                         usb_pico_ways, usb_plug_a, usb_plug_micro, usbc_plug, wago, wago_e, wago_entry, wago_port)  # noqa: F401
+                         usb_pico_ways, usb_plug_a, usb_plug_micro, usbc_plug, wago, wago_entry, wago_port)  # noqa: F401
+from power_cable import bank_at_door, cable_p1, cable_p1_out, table_bank, table_cable, tape_strips
 from parts_radio import (SP_SCREWS, adapters, att1, att2, film, jumper_plugs, sp16t, sp16t_sma, sp_jack_frames, sp_pins, splitter,
                          wilk1_adp)  # noqa: F401
 from parts_drive import (GB_M6, UP, dshaft, feet, gearbox, motor, motor_caps, octagon, suction_cup)  # noqa: F401
@@ -26,8 +27,7 @@ from parts_drive import (GB_M6, UP, dshaft, feet, gearbox, motor, motor_caps, oc
 # the plugs of the SMA jumpers in the groups that go on together: J2 between the splitters (D5), the lid ends of the other three
 # (D11), J3 on attenuator 1 (C10a, rides on the shelf of the SP16T), the ends on the pigtails (C3, stay in the box)
 JUMPER_GROUPS = {"jplugs": ("J2a", "J2b"), "jplugs_lid": ("J1a", "J3b", "J4a"), "jplug_att1": ("J3a",), "jplugs_pig": ("J1b", "J4b")}
-# the first power test (C14) stands on the table: the power bank beside the left axle and the PD trigger in front of it
-TEST_BANK_AT = (0.0, -141.0 - (P.BANK_Y0 + P.BANK[1]), P.Z_BOT - Z_BASE)
+# the first power test (C14) stands on the table: the PD trigger beside the left axle, P1 with its switch and the power bank
 TEST_PD_AT = (-(PD_X0 + 5.5), -114.0 - PD_WIRES[0][1], P.Z_BOT - Z_BASE)
 
 
@@ -42,7 +42,8 @@ def parts():
     out.update(wilk1=splitter(0), wilk2=splitter(1), wilk1_adp=wilk1_adp(), att1=att1(), att2=att2(), sp16t=sp16t(), sp16t_sma=sp16t_sma(),
                sp_pins=sp_pins(), adapters=adapters())
     out.update({name: jumper_plugs(plugs) for name, plugs in JUMPER_GROUPS.items()})
-    out.update(bank=bank(), pdtrig=pdtrig(), dip=dip(), wago_E=wago_e(), pswitch=pswitch(), pswitch_tabs=pswitch_tabs(),
+    out.update(bank=bank(), pdtrig=pdtrig(), dip=dip(), pswitch=pswitch(), pswitch_on=pswitch(True), pswitch_tabs=pswitch_tabs(),
                gearbox=gearbox(), dshaft=dshaft(), motor=motor(), motor_caps=motor_caps(), feet=feet())
-    out.update(test_bank=moved_body(out["bank"], TEST_BANK_AT), test_pd=moved_body(Body().put(out["pdtrig"]).put(out["dip"]), TEST_PD_AT))
+    out.update(usbc_cable=cable_p1(), usbc_cable_out=cable_p1_out(), p1_tape=tape_strips(), test_bank_door=bank_at_door())
+    out.update(test_bank=table_bank(), test_p1=table_cable(TEST_PD_AT), test_pd=moved_body(Body().put(out["pdtrig"]).put(out["dip"]), TEST_PD_AT))
     return out

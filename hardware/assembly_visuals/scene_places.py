@@ -53,7 +53,7 @@ XH_PIN = {"pw_xh": XH_Y + 1.25, "pw_xhg": XH_Y - 1.25}     # the black wire is t
 YS, G = -11.25, (-45.0, -11.25)               # spine line and the bundle (as in hardware/cad/printed_parts.py)
 BUNDLE_HOLE = (-48.5, -41.5, -14.5, -8.0)     # bundle hole in the plates, the centre strip and the lid
 PMAP = [2, 6, 3, 12, 4, 9, 5, 13, 10, 15, 7, 11, 0, 14, 1, 8]     # element -> port index (simulation/results/cable_length_budget_XT40W40.txt)
-PORT_NAME = [f"B{i + 1}" for i in range(8)] + ["R1", "L1", "R2", "L2", "R3", "L3", "R4", "L4"]   # hardware/조립_순서.md section 4
+PORT_NAME = [f"B{i + 1}" for i in range(8)] + ["R1", "L1", "R2", "L2", "R3", "L3", "R4", "L4"]   # hardware/배선표.md section 6
 SWEEP = ["R4", "R3", "R2", "R1"] + [f"B{i + 1}" for i in range(8)] + ["L1", "L2", "L3", "L4"]   # around the shelf, -y side first
 
 

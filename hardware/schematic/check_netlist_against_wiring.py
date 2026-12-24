@@ -2,7 +2,7 @@
 """Compare a netlist exported from a KiCad schematic of the receiver with the wiring table.
 
 The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3, SP16T header 4.1),
-hardware/회로_설계.md 5.1 (radio chain) and hardware/조립_순서.md (element-to-port pairs), not from the schematic generator.
+hardware/회로_설계.md 5.1 (radio chain) and hardware/배선표.md section 6 (element-to-port pairs), not from the schematic generator.
 The script also reads the tables of hardware/배선표.md and checks that they still say the same as this typed list, and that
 the firmware values of the SP16T table (4.2) follow from its H and L columns and its element numbers from the same pairs.
 
@@ -59,7 +59,7 @@ WIRES = [
     ("J2", ("PS1", "2"), ("PS2", "2")),
     ("M.2 card - adapter", ("A8", "M2"), ("A9", "AE")), ("M.2 adapter - CM4 board", ("A9", "M"), ("A6", "M2")),
 ]
-# ring element -> SP16T port (조립_순서.md)
+# ring element -> SP16T port (배선표.md section 6)
 PORT_OF_ELEMENT = {0: "B3", 2: "B4", 14: "B2", 4: "B5", 12: "B1", 6: "B6", 1: "B7", 10: "B8", 15: "R1", 8: "R2", 3: "R3", 13: "R4",
                    5: "L1", 11: "L2", 7: "L3", 9: "L4"}
 for element, port in sorted(PORT_OF_ELEMENT.items()):

@@ -111,6 +111,56 @@ def progress(img, step, t, idx, n_steps):
     return img
 
 
+CARE_F, CARE_DY = 19, 27                                      # letters and rows of the amber box
+CARE_X = (150.0, W - 40.0)                                    # its rows run from here to here, beside the tag
+
+
+def care_rows(lines, d):
+    """The lines of care_notes in rows of [(x, words), ...]: two short lines that follow each other share a row, and the
+    second ones stand under each other when all of them have the room."""
+    f = font(CARE_F, True)
+    wd, room = [d.textlength(s, font=f) + 14 for s in lines], CARE_X[1] - CARE_X[0]
+    rows, i = [], 0
+    while i < len(lines):
+        two = i + 1 < len(lines) and wd[i] + 30 + wd[i + 1] <= room
+        rows.append((i, i + 1) if two else (i,))
+        i += len(rows[-1])
+    second = [r for r in rows if len(r) == 2]
+    x2 = CARE_X[0] + 30 + max((wd[r[0]] for r in second), default=0.0)
+    same = all(x2 + wd[r[1]] <= CARE_X[1] for r in second)
+    return [[(CARE_X[0] if j == 0 else x2 if same else CARE_X[0] + wd[r[0]] + 30, lines[k]) for j, k in enumerate(r)]
+            for r in rows]
+
+
+def below(step, d=None):
+    """What stands under the picture of a step: (lines of the caption, top of its box, rows of the amber box, top of that
+    box).  Without care notes the two tops are the same."""
+    if "_below" not in step:
+        d = d or Pen(Image.new("RGB", (8, 8)))
+        # 2 ~ 3 and M3 × 10 stay on one line
+        text = re.sub(r" ([~×]) ", "\u00a0\\1\u00a0", step["text"]).replace(" · ", "\u00a0· ")
+        lines = wrap(text, font(22), W - 120, d)
+        rows = care_rows(step.get("care") or (), d)
+        y_cap = H - 40 - (18 + 32 * len(lines))
+        step["_below"] = lines, y_cap, rows, y_cap - (20 + CARE_DY * len(rows) if rows else 0)
+    return step["_below"]
+
+
+def care_box(d, rows, y0):
+    """The amber box over the caption: what to mind in this step, there as long as the step lasts."""
+    f, ft = font(CARE_F, True), font(17, True)
+    y1 = y0 + 14 + CARE_DY * len(rows)
+    d.rounded_rectangle((24, y0, W - 24, y1), 10, fill=(255, 243, 208, 244), outline=(205, 125, 15, 255), width=2)
+    wd = d.textlength("꼭 지킬 것", font=ft)
+    d.rounded_rectangle((34, y0 + 8, 34 + wd + 20, y0 + 7 + CARE_DY), 7, fill=(200, 105, 5, 255))
+    d.text((44, y0 + 8), "꼭 지킬 것", font=ft, fill=(255, 255, 255, 255))
+    for j, row in enumerate(rows):
+        for x, s in row:
+            y = y0 + 7 + CARE_DY * j
+            d.ellipse((x, y + 10, x + 6, y + 16), fill=(200, 105, 5, 255))
+            d.text((x + 14, y), s, font=f, fill=(70, 35, 0, 255))
+
+
 def change_times(step):
     """The times at which something written on the picture of a step comes or goes: between two of them, with the camera and
     the parts at rest, the picture stays the same."""
@@ -138,13 +188,15 @@ def overlay(img, step, t, head_pos=None, st=None):
     d.rounded_rectangle((24, 20, 24 + tw + 36, 74), 12, fill=(255, 255, 255, 228), outline=(40, 70, 120, 255), width=2)
     d.text((42, 26), step["title"], font=ft, fill=(20, 30, 50, 255))
     # instruction
-    lines = wrap(step["text"], fb, W - 120, d)
-    hh = 18 + 32 * len(lines)
-    d.rounded_rectangle((24, H - 40 - hh, W - 24, H - 34), 12, fill=(255, 255, 255, 232), outline=(200, 205, 215, 255), width=1)
+    lines, y_cap, rows, y_top = below(step, d)
+    d.rounded_rectangle((24, y_cap, W - 24, H - 34), 12, fill=(255, 255, 255, 232), outline=(200, 205, 215, 255),
+                        width=1)
     for i, ln in enumerate(lines):
-        d.text((44, H - 40 - hh + 8 + 32 * i), ln, font=fb, fill=(25, 30, 40, 255))
+        d.text((44, y_cap + 8 + 32 * i), ln, font=fb, fill=(25, 30, 40, 255))
+    if rows:                                                  # what to mind (care_notes)
+        care_box(d, rows, y_top)
     if st is not None and wire_events(step):                  # what the wire colours mean, in every step that lays a wire
-        wire_legend(d, H - 40 - hh)
+        wire_legend(d, y_top)
     # labels: (text, point[, "base" | options]); options t0 / t1 (when shown), tag (a small chip on the point), base
     fl, ftag = font(18, True), font(16, True)
     i = 0
@@ -210,18 +262,21 @@ def overlay(img, step, t, head_pos=None, st=None):
         fn = font(17, True)
         rows = wire_list(step)
         wd = max(d.textlength(s, font=fn) for _, s, _ in rows) + 46
-        pitch = 31 if len(rows) <= 12 else 26                # the 15 rows of C9 end above the colour legend
+        # the 15 rows of C9 begin beside the title and end above the colour legend
+        y0 = 100 if len(rows) <= 12 or 60 + tw > W - 30 - wd else 28
+        pitch = min(31.0, (y_top - 44 - y0) / len(rows))
         for j, (t1, s, c) in enumerate(rows):
             if t < t1:
                 continue
-            yy = 100 + pitch * j
-            d.rounded_rectangle((W - 30 - wd, yy, W - 30, yy + 27), 7, fill=(255, 255, 255, 236), outline=(40, 140, 80, 255), width=2)
-            d.rounded_rectangle((W - 30 - wd + 8, yy + 8, W - 30 - wd + 26, yy + 19), 3, fill=rgb255(c), outline=(60, 60, 60, 255))
-            d.text((W - 30 - wd + 34, yy + 1), s, font=fn, fill=(20, 90, 40, 255))
-        y_right, right = 100 + pitch * len(rows) + 8, W - 30 - wd
+            yy, hr = y0 + pitch * j, min(27.0, pitch + 1)
+            d.rounded_rectangle((W - 30 - wd, yy, W - 30, yy + hr), 7, fill=(255, 255, 255, 236), outline=(40, 140, 80, 255), width=2)
+            d.rounded_rectangle((W - 30 - wd + 8, yy + hr / 2 - 5.5, W - 30 - wd + 26, yy + hr / 2 + 5.5), 3, fill=rgb255(c),
+                                outline=(60, 60, 60, 255))
+            d.text((W - 30 - wd + 34, yy + hr / 2 - 12.5), s, font=fn, fill=(20, 90, 40, 255))
+        y_right, right = y0 + pitch * len(rows) + 8, W - 30 - wd
     if st is not None and wire_events(step):
         wire_overlay(d, step, t, head_pos, st, boxes, right)
-    part_cards(d, step, t, y_right, H - 40 - hh - (44 if wire_events(step) else 8), boxes + later)
+    part_cards(d, step, t, y_right, y_top - (44 if wire_events(step) else 8), boxes + later)
     return img
 
 

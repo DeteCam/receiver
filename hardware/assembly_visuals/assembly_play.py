@@ -40,7 +40,7 @@ class State:
         self.drive_dy = 0.0
         self.persist = {}         # name -> offset kept after a step (screws left half way)
         self.spin = {}            # name -> turn kept after a step (twist rings)
-        self.grow = {}            # wire name -> grown part (0..1), kept between steps (a cable grows over D7a-c)
+        self.grow = {}            # wire name -> grown part (0..1), kept between steps (a cable grows over D7b-d)
 
 
 def head_names():

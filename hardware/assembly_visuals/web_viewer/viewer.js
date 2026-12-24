@@ -30,6 +30,7 @@ function goStep(si, opt) {
   try { history.replaceState(null, '', '#' + steps[si].code); } catch (e) { /* file:// */ }
   store.set('step', steps[si].code);
   renderHead();
+  resize();
   renderTicks();
   renderActs();
   renderUses();
@@ -359,9 +360,12 @@ window.addEventListener('hashchange', () => {
   if (i >= 0 && i !== ui.si) goStep(i, { play: false });
 });
 
+const size = { w: 0, h: 0 };
 function resize() {
+  $('.view').style.setProperty('--head', $('.stephead').offsetHeight + 'px');     // the text of the step takes its room from the picture
   const w = stage.clientWidth, h = stage.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h || (w === size.w && h === size.h)) return;
+  size.w = w; size.h = h;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   if (viewOff) { camera.clearViewOffset(); viewOff = ''; }

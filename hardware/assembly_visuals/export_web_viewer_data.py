@@ -555,7 +555,7 @@ def step_row(step, mo, info, of, names, cards):
     e = dict(code=step["code"], title=step["title"], text=step["text"], dur=num(step["dur"], 3),
              view=[[num(x) for x in pos], [num(x) for x in foc]],
              orbit=num(next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0)),
-             labels=labels(step, mo["points"]), note=notes(step), acts=acts, uses=uses(acts, info, of), tracks=mo["tracks"], rig=mo["rig"])
+             labels=labels(step, mo["points"]), care=list(step.get("care", ())), note=notes(step), acts=acts, uses=uses(acts, info, of), tracks=mo["tracks"], rig=mo["rig"])
     if has_op(step, "print_bed"):                         # the list of the print plates
         e["plates"] = 1
     if has_op(step, "show_final"):                        # the finished receiver: the first picture and the last but the wall

@@ -28,7 +28,8 @@ import vtk
 from PIL import Image
 
 from assembly_cards import LIGHT, WIN_C, card_side, draw_dims, intro_card, intro_card_at, intro_pose, intro_scene, measure_card
-from assembly_overlay import INTRO, Pen, STEP_PARTS, WIRE_ENDS, change_times, font, overlay, progress, project, step_parts
+from assembly_overlay import (INTRO, Pen, STEP_PARTS, WIRE_ENDS, below, change_times, font, overlay, progress, project,
+                              step_parts)
 from assembly_play import apply, ease, State
 from assembly_steps import STEPS, measure_intro
 from assembly_views import corners, fit_view
@@ -43,9 +44,23 @@ WIRE_WIN = (0.30, -0.05)      # in the steps of WIRE_ENDS the picture stands thi
                               # wires on the right
 
 
+ROOM = (92.0, 570.0)          # the views of assembly_steps fill the picture between the title and the caption, here
+
+
+def framed(step):
+    """(view, window centre) of a step in the film.  Where the amber box of care_notes stands on the caption, the
+    picture is made smaller and moves up, so that it ends above the box.  The viewer shows the view as it is."""
+    (pos, foc), wc = step["view"], np.array(WIRE_WIN if step["code"] in WIRE_ENDS else (0.0, 0.0))
+    if step.get("care") and not any(op[0] == "print_bed" for op in step["ops"]):     # (A1 is fitted over the boxes)
+        s = min(1.0, (below(step)[3] - 8.0 - ROOM[0]) / (ROOM[1] - ROOM[0]))
+        pos = np.asarray(foc) + (np.asarray(pos) - np.asarray(foc)) / s
+        wc = wc * s - (0.0, (H / 2.0 - ROOM[0]) * (1.0 - s) / (H / 2.0))
+    return (pos, foc), wc
+
+
 def win_centre(step, prev, t):
     """Window centre of a step at time t: it glides from the centre of the step before (prev, None = a cut), like the camera."""
-    wc = np.array(WIRE_WIN if step["code"] in WIRE_ENDS else (0.0, 0.0))
+    wc = framed(step)[1]
     f = ease(t / 1.2) if prev is not None else 1.0
     return (1 - f) * np.asarray(prev if prev is not None else wc, float) + f * wc
 
@@ -190,7 +205,7 @@ def pose_step(step, t, st, last_view, last_wc):
     rv = next((op for op in step["ops"] if op[0] == "review"), None)
     if rv is not None and t > rv[1]:                           # once round the box at the end of a wiring step
         orbit += 360.0 * ease((t - rv[1]) / (rv[2] - rv[1]))
-    set_cam(step["view"], last_view, t, step, extra_az=orbit)
+    set_cam(framed(step)[0], last_view, t, step, extra_az=orbit)
     REN.GetActiveCamera().SetWindowCenter(*win_centre(step, last_wc if last_view is not None else None, t))
     head = None
     if st.nod or st.head_dz or st.head_dx:
@@ -277,8 +292,8 @@ def render(which):
         bed = any(op[0] == "print_bed" for op in step["ops"])
         if bed:
             print_bed(True)
-            step["view"] = fit_view(PRINT_BOUNDS, -90, 62, (40, 100, 1240, 588))
-        view, wc = (None, None) if cards else (step["view"], win_centre(step, None, 9.0))       # after the cards: a cut
+            step["view"] = fit_view(PRINT_BOUNDS, -90, 62, (40, 100, 1240, below(step)[3] - 10))
+        view, wc = (None, None) if cards else framed(step)                                      # after the cards: a cut
         film = (which == "all" and code not in done) or code in which.split(",")
         nf = int(round(step["dur"] * DRAW_FPS))
         if which == "cards" and cards:

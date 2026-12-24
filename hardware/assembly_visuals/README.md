@@ -29,7 +29,9 @@
 | 부품 소개 ① ~ ⑥ | `P1` ~ `P6` | 부품을 하나씩 보여 줌 |
 | 안 맞으면 잴 곳 ① ~ ⑥ | `M1` ~ `M6` | 조립하다 안 맞는 부품의 잴 자리와 CAD에 넣은 값 |
 
-A3, B6, G4, G6 ~ G9는 영상에 없습니다. 이 단계는 문서로 봅니다.
+A3, B6, D7a, G4, G6 ~ G9는 영상에 없습니다. 이 단계는 문서로 봅니다.
+
+단계마다 조심할 것은 호박색 "꼭 지킬 것"에 따로 모아 보여 줍니다. 영상에서는 자막 바로 위에, 뷰어에서는 자막 바로 밑에 나옵니다. 자막에는 할 일만 적습니다.
 
 ## 다시 만들기
 
@@ -100,13 +102,14 @@ python3 hardware/assembly_visuals/make_part_textures.py
 | 고칠 것 | 파일 |
 |---|---|
 | 단계의 제목, 자막, 움직임, 이름표 | `assembly_steps.py` |
+| 단계마다 꼭 지킬 것 | `care_notes.py` |
 | 화면이 보는 방향과 거리 | `assembly_views.py` |
 | 부품 소개 카드, 잴 곳 카드 | `parts_intro_cards.py`, `measure_cards.py` |
 | 선과 케이블이 지나는 길 | `scene_wires.py` |
 | 산 부품의 모양 | `parts_boards.py`, `parts_power.py`, `parts_radio.py`, `parts_drive.py` |
 | 부품과 나사를 놓는 자리 | `scene_build.py`, `scene_places.py` |
 | 빛, 재질, 색 | `studio.py`, `scene_style.py` |
-| 자막 상자와 선 목록의 모양 | `assembly_overlay.py`, `assembly_cards.py` |
+| 자막 상자, "꼭 지킬 것" 상자, 선 목록의 모양 | `assembly_overlay.py`, `assembly_cards.py` |
 | 시험 영상의 단계, 자막, 움직임 | `first_test_steps.py`, `switch_test_steps.py` |
 | 시험 영상의 책상 위 물건과 노트북 화면 | `desk_parts.py`, `desk_scene.py`, `desk_screens.py` |
 | SP16T 시험에만 나오는 물건, 놓는 자리, 화면 | `switch_parts.py`, `switch_scene.py`, `switch_screens.py` |
@@ -124,6 +127,7 @@ python3 hardware/assembly_visuals/make_part_textures.py
 ## 고칠 때 지킬 것
 
 - **문서와 함께 고칩니다.** 단계 이름이나 차례가 바뀌면 조립 순서, `assembly_steps.py`, `web_viewer_notes.py`를 같이 고칩니다. 시험 영상도 같습니다. 첫 관문 시험은 `first_test_steps.py`, SP16T 도착 시험은 `switch_test_steps.py`와 함께 고칩니다.
+- **"꼭 지킬 것"도 문서를 따릅니다.** 문서에 주의점을 더하거나 바꾸면 `care_notes.py`의 그 단계도 고칩니다. 한 줄은 60자, 한 단계는 다섯 줄까지이고, 넘으면 오류가 납니다. 글이 길어진 만큼 단계의 시간은 저절로 늘어납니다.
 - **표의 칸 이름을 지킵니다.** 코드는 [조립 준비물](../조립_준비물.md)의 "번호" 표와 "기호" 표, 조립 순서의 "소자" 표를 읽습니다. 칸 이름을 바꾸면 `assembly_tables.py`도 고칩니다.
 - **출력 부품의 모양은 여기서 고치지 않습니다.** CAD를 고치면 다음에 그릴 때 저절로 바뀝니다.
 - **선의 길은 제안입니다.** 어느 핀에서 어느 핀으로 가는지는 [배선표](../배선표.md)가 기준입니다. 실제 선은 휘는 대로 놓입니다.

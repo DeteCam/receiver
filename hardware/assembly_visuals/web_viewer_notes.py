@@ -6,7 +6,7 @@ hardware/배선표.md (design values, not checked on the real parts).  The step 
 ITEMS = {
     # ---- head box: boards
     "carrier": ("CM4 보드(CM4-IO-BASE-A)", "전자",
-                "CM4를 꽂는 받침 보드. 상자 바닥 왼쪽 뒤 기둥 4개(9 mm)에 S4 4개로 고정한다. USB-C 전원 단자가 벽 쪽, "
+                "CM4를 꽂는 받침 보드. 상자 바닥 왼쪽 뒤 기둥 4개(9 mm)에 놓고 S4 3개로 고정한다. USB-C 전원 단자가 벽 쪽, "
                 "USB-A · RJ45가 방 쪽을 본다. 5 V는 USB-C(U2)로만 받는다."),
     "hdr40_pins": ("CM4 보드 40핀 헤더", "전자",
                    "아무것도 꽂지 않는다. 듀폰 커넥터를 꽂으면 16.5 mm인데 선반 밑까지 13.0 mm라 들어가지 않는다. 전원도 넣지 않는다."),

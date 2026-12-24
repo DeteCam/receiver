@@ -131,7 +131,7 @@ def fasteners():
     for i, (x, z) in enumerate(TRUN_PTS):
         scr(f"S3_{i}", (x, -BY - 3.0, z), (0, 1, 0), 10.0, "flat", STEEL)
         nut(f"S3n_{i}", (x, -BY + 3.7, z), (0, 1, 0), STEEL)
-    for i, (x, y) in enumerate(CARRIER_PTS):
+    for i, (x, y) in enumerate(CARRIER_PTS[:1] + CARRIER_PTS[2:]):            # the hole beside the BOOT switch is under a ledge: empty
         scr(f"S4_{i}", (x, y, Z_CTOP), (0, 0, -1), 6.0, "pan", STEEL)
     for i, (x, y) in enumerate(PICO_PTS):
         scr(f"S5_{i}", (x, y, Z_PICO + 1.0), (0, 0, -1), 5.0, "pan", STEEL)

@@ -47,8 +47,10 @@ def carrying_screws():
 
     down = (0, 0, -1)
     # hub H4 on the right wall, trunnion H5 on the left wall
-    add("S1 hub", [(x, P.BY + 4.0, P.ZP + z) for (x, z) in _ring(17.0, (45, 135, 225, 315))], (0, -1, 0), 12.0,
-        nut=4.4 + P.WALL_T, spin=60.0)
+    # the two upper screws of the hub are shorter: longer ones would reach into the way of the shelf H3
+    for angles, length in (((45, 135), 10.0), ((225, 315), 12.0)):
+        add("S1 hub", [(x, P.BY + 4.0, P.ZP + z) for (x, z) in _ring(17.0, angles)], (0, -1, 0), length,
+            nut=4.4 + P.WALL_T, spin=60.0)
     add("S3 trunnion", [(x, -P.BY - 2.8, P.ZP + z) for (x, z) in _ring(15.0, (90, 210, 330))], (0, 1, 0), 10.0,
         flat=True, nut=2.8 + P.WALL_T)
     # set screws of the hub: their tips stand on the shaft, at r 3 on the flat and at r 4 on the round

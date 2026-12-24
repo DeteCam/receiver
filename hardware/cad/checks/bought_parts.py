@@ -8,6 +8,7 @@ def head_rooms():
     F = P.FLOOR
     cx0, cx1, cy0, cy1 = P.CARRIER
     top = F + 9.0 + 1.6
+    px = P.TMC_SINGLE[0][0]                         # x of the EN column of the motor driver
     rooms = [("CM4-IO-BASE-A board", (cx0, cx1, cy0, cy1, F + 9.0, top)),
              ("40-pin header", (cx0 + 6.6, cx0 + 58.7, cy1 - 5.5, cy1 - 0.5, top, top + 8.5)),
              (f"CM4 + heat sink (room up to {P.CM4_SINK} mm over the carrier; the sink in use reaches 11 mm)",
@@ -38,15 +39,16 @@ def head_rooms():
              ("TMC2209 soldered pin tails under the EN row", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 71.1, 73.6, F + 10.0 - 2.0, F + 10.0)),
              # from the photos of the bought driver (P.TMC_SINGLE): the two single pins and their spacer, the EN row
              # with plugs on EN, STEP and DIR only (MS1 .. NC stay free), the capacitors of the chip side
-             ("TMC2209 spacer of the two single pins", (39.84, 42.38, 66.0, 71.08, F + 11.6, F + P.TMC_SPACER_TOP)),
-             ("TMC2209 single pin 1, up", (40.76, 41.46, 66.92, 67.62, F + 11.6, F + 20.1)),
-             ("TMC2209 single pin 2, up", (40.76, 41.46, 69.46, 70.16, F + 11.6, F + 20.1)),
+             ("TMC2209 spacer of the two single pins",
+              (px - 1.27, px + 1.27, 66.0, 71.08, F + 11.6, F + P.TMC_SPACER_TOP)),
+             ("TMC2209 single pin 1, up", (px - 0.35, px + 0.35, 66.92, 67.62, F + 11.6, F + 20.1)),
+             ("TMC2209 single pin 2, up", (px - 0.35, px + 0.35, 69.46, 70.16, F + 11.6, F + 20.1)),
              ("TMC2209 motor row + plugs", (P.TMC_SEAT[0] + 0.4, P.TMC_SEAT[1] - 0.4, 58.4, 61.0, F + 11.6, F + 28.1)),
-             ("TMC2209 spacers of the EN row", (39.84, 60.16, 71.08, 73.62, F + 11.6, F + P.TMC_SPACER_TOP)),
-             ("TMC2209 plug on EN", (39.84, 42.4, 71.05, 73.62, F + 11.6, F + 28.1)),
-             ("TMC2209 free pins MS1 .. NC", (43.3, 54.16, 72.0, 72.7, F + 11.6, F + 20.1)),
-             ("TMC2209 plugs on STEP and DIR", (55.06, 60.16, 71.05, 73.62, F + 11.6, F + 28.1)),
-             ("TMC2209 chip and capacitors", (42.6, 60.0, 61.2, 71.0, F + 11.6, F + 13.4)),
+             ("TMC2209 spacers of the EN row", (px - 1.27, px + 19.05, 71.08, 73.62, F + 11.6, F + P.TMC_SPACER_TOP)),
+             ("TMC2209 plug on EN", (px - 1.27, px + 1.29, 71.05, 73.62, F + 11.6, F + 28.1)),
+             ("TMC2209 free pins MS1 .. NC", (px + 2.19, px + 13.05, 72.0, 72.7, F + 11.6, F + 20.1)),
+             ("TMC2209 plugs on STEP and DIR", (px + 13.95, px + 19.05, 71.05, 73.62, F + 11.6, F + 28.1)),
+             ("TMC2209 chip and capacitors", (px + 1.49, px + 18.89, 61.2, 71.0, F + 11.6, F + 13.4)),
              ("ADXL345 board on its standoffs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[3], F + P.ADXL_SO, F + P.ADXL_SO + 1.6)),
              ("ADXL345 pins up + plugs", (P.ADXL_BOARD[0], P.ADXL_BOARD[1], P.ADXL_BOARD[2], P.ADXL_BOARD[2] + 3.4, F + P.ADXL_SO + 1.6, F + P.ADXL_SO + 1.6 + 2.5 + 14.0))]
     for (ya, yb), (sx0, sx1) in zip(P.SPLIT_Y, P.SPLIT_XS):

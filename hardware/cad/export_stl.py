@@ -6,7 +6,7 @@ import os
 import cadquery as cq
 
 from dimensions import POST_PTS
-from head_box import box_lid, box_tray, sp16t_bridge, tmc_finger
+from head_box import box_lid, box_tray, sp16t_bridge, tmc_finger, window_cover
 from tilt_drive import drum, gap_gauge, hub_right, trunnion_clip, trunnion_left
 from antenna_ring import (
     _fin_local, centre_strip, column, column_sleeve, fin, lock_ring, lower_plate, post, rail_buttress, rails, upper_plate)
@@ -34,6 +34,7 @@ PARTS = {
     "H17_lock_ring_upper": (lambda: lock_ring(1), "head", None, 1),
     "H18_lock_ring_lower": (lambda: lock_ring(-1), "head", None, 1),
     "H20_tmc_finger": (tmc_finger, "head", ("x", 180), 1),     # printed on its flat top
+    "H24_window_cover": (window_cover, "head", ("x", 180), 1),  # printed standing on its upper edge
     "H21_head_cover": (head_cover, "head", ("x", 180), 1),     # printed on its roof
     "H22_cover_soffit": (cover_soffit, "head", ("x", 180), 2),  # front strip; the back one is the same part
     "B1_plinth_tray": (plinth_tray, "base", None, 1),

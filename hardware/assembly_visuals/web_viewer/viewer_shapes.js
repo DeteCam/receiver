@@ -241,6 +241,10 @@ function bentPts(it, h) {
   return it.pts.map((p, j) => p.clone().addScaledVector(it.sd, it.sw[j] * h));
 }
 function partialPts(P, L, f) {
+  if (f < 0) {                          // its last -f: a wire that was plugged at its last end before (assembly_play: grow_back)
+    const Q = P.slice().reverse();
+    return partialPts(Q, cumLen(Q), -f).slice().reverse();
+  }
   const total = L[L.length - 1], s = Math.max(1e-3, f) * total;
   let k = 1;
   while (k < L.length && L[k] < s) k++;
@@ -248,7 +252,7 @@ function partialPts(P, L, f) {
   const t = (s - L[k - 1]) / Math.max(1e-9, L[k] - L[k - 1]);
   return P.slice(0, k).concat([P[k - 1].clone().lerp(P[k], t)]);
 }
-// grown part g (0..1 of its length) and lifted end h (mm): the shape assembly_play.apply() gives the tube
+// grown part g (0..1 of its length, 0..-1 from its last end) and lifted end h (mm): the shape assembly_play.apply() gives the tube
 // look (electric wires only): 1 = the wire being plugged now, 2 = a wire plugged before, 0 = as it is
 function setShape(it, g, h, look) {
   if (!it.pts) return;
@@ -257,7 +261,7 @@ function setShape(it, g, h, look) {
   h = it.sw || it.keys ? Math.round(h * 4) / 4 : 0;
   if (g === it.grown && h === it.bent && look === it.look) return;
   if (!it.fulls.includes(it.mesh.geometry)) it.mesh.geometry.dispose();
-  if (g >= 1 && !h) it.mesh.geometry = it.fulls[look] || (it.fulls[look] = shapeOf(it, it.pts, look));
+  if (Math.abs(g) >= 1 && !h) it.mesh.geometry = it.fulls[look] || (it.fulls[look] = shapeOf(it, it.pts, look));
   else {
     const P = bentPts(it, h);
     it.mesh.geometry = shapeOf(it, partialPts(P, h ? cumLen(P) : it.cum, g), look);

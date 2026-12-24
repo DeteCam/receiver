@@ -86,7 +86,7 @@ def card(d, box, title=None):
 
 
 def signal_way(d, box, t):
-    """The two halves of the signal: straight to port 1, and through the switch to port 2."""
+    """The two halves of the signal: straight to port 2, and through the switch to port 1."""
     x0, y0, x1, y1 = box
     card(d, box, "신호가 가는 길")
     f, b = font(16), font(17, True)
@@ -121,8 +121,8 @@ def signal_way(d, box, t):
     d.text((xs["half"] + 50, mid - 12), "신호를 반씩 나눔", font=f, fill=SOFT)
     part(xs["middle"], top, 104, "감쇠기 2개", BLUE, "일부러 12 dB 약하게")
     part(xs["middle"], low, 104, "스위치", AMBER, "여기서 얼마나 잃나")
-    part(xs["end"], top, 112, "AX210 단자 1", BLUE)
-    part(xs["end"], low, 112, "AX210 단자 2", AMBER)
+    part(xs["end"], top, 112, "AX210 단자 2", BLUE)
+    part(xs["end"], low, 112, "AX210 단자 1", AMBER)
     d.text((x0 + 18, y1 - 32), "두 단자의 세기를 견주면 스위치에서 잃은 양만 남습니다", font=b, fill=(170, 30, 90, 255))
 
 
@@ -223,9 +223,9 @@ def loss_bars(d, box, ports, now=None):
 
 
 def switching(d, box, t, every=1.0, late=0.05):
-    """The strength at port 2 while the switch goes to and fro."""
+    """The strength at port 1 while the switch goes to and fro."""
     x0, y0, x1, y1 = box
-    card(d, box, "단자 2의 세기 (예시)")
+    card(d, box, "단자 1의 세기 (예시)")
     ax, bx, up, down = x0 + 20, x1 - 20, y0 + 66, y1 - 40
     pts, span = [], 5.0
     for i in range(int(bx - ax) + 1):

@@ -96,7 +96,7 @@ def motor_nut(phase):
 # the capacitor C1 lies on the floor in front of the facing end ports of WAGO A (+ leg, port 4) and
 # WAGO B (- leg, port 0), 8.8 mm apart; its short legs wear sleeves cut from the leftover 22 AWG black wire, so only the
 # 11 mm inside the WAGO is bare (hardware/배선표.md 2.4절). Can drawn 8 x 13 mm, leg pitch 3.5 mm (size not measured)
-CAP_R, CAP_L, CAP_GAP, CAP_PITCH = 4.0, 13.0, 7.0, 3.5     # can radius, length, can bottom to the WAGO entry face, leg pitch
+CAP_R, CAP_L, CAP_GAP, CAP_PITCH = 4.0, 13.0, 3.0, 3.5     # can radius, length, can bottom to the WAGO entry face, leg pitch
 CAP_PORTS = (("A", 4), ("B", 0))                            # + leg, - leg (stripe)
 
 

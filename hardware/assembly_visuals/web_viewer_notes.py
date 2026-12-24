@@ -282,6 +282,8 @@ SEG_TEXT = {
     (2, 5): "판 뒤 묶음 구멍에서 두 레일 사이를 지나 뚜껑 묶음 구멍까지 내리기",
     (5, -1): "{b}에 꽂기",
 }
+# a wire whose far end was plugged on the desk before the part went into the box (C5): its near end now (C8b, C9)
+BACK_TEXT = "{label} · {b}에 미리 꽂은 선의 다른 끝을 {a}에 꽂기"
 # lift_to without a list of parts: everything that was held above the box (the lid with all on it, and the shelf)
 LIFT_ALL = "들어 올려 둔 뚜껑과 선반"
 LIFT_ON_CELLS = "들고 있던 뚜껑을 건전지 4개 위에 얹기"
@@ -324,6 +326,8 @@ LOOSE_AT = {"xmot0": "TMC", "xmot1": "TMC", "xmot2": "TMC", "xmot3": "TMC"}
 # lie under the shelf, their free ends out of the hole in the left wall (name_park); in C12 the hollow trunnion is
 # threaded over them.  The viewer's words for the two actions, in place of the general ones
 PARK_TEXT = {n: "{label} · {a}에 꽂고 CM4 방열판 위로 눕혀, 끝은 왼쪽 벽의 축 구멍 밖으로 빼 두기 (C12에서 속 빈 축에 꿴다)" for n in ("x9v", "xgnd", "xp4_0", "xp4_1", "xp4_2", "xp4_3")}
+PARK_TEXT.update({f"xp4_{i}": "{label} · {a}에 미리 이은 선을 CM4 방열판 위로 눕혀, 모터 플러그부터 왼쪽 벽의 축 구멍 밖으로 빼 두기 "
+                              "(C12에서 속 빈 축에 꿴다)" for i in range(4)})
 PLUG_TEXT = {n: "{label} · 벽 구멍 밖으로 빼 둔 끝을 속 빈 축 구멍에 넣어 아래 틈으로 빼내기" for n in ("x9v", "xgnd", "xp4_0", "xp4_1", "xp4_2", "xp4_3")}
 # ... and J1, J3 and J4, which hang over the wall of the box until the lid stands on the batteries (D7a)
 PARK_TEXT.update(jumper1="{label} · {b}에 끼운 채, 남은 끝은 왼쪽 뒤 구석에서 상자 밖으로 걸쳐 두기 (D7a에서 꽂음)",

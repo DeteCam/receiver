@@ -63,11 +63,13 @@ V_BOARDUP = fit_view(corners((-40.0, -75.0, -76.0), (52.0, -17.0, -54.0)), 125, 
 V_BOARDIN = fit_view(corners((-56.0, -76.0, -76.0), (66.0, -17.0, -54.0)) + corners((32.0, -62.0, P.FLOOR), (66.0, 12.0, P.FLOOR + 6.0)), 40, 60, (40, 100, 930, 515))
 #          C3: from the front, the board in hand and the floor under it, where U1 is laid before the board comes down
 V_PICO = cam((42, 40, -132), 205, 64, 250)
-V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # from the room side (USB-C plug at the back)
-V_POWER = cam((-2, 17, -136), -90, 60, 312)                    # C9: from the left wall side, the WAGO row across the picture
+V_WAGO = fit_view(corners((-66.0, -14.0, P.FLOOR), (36.0, 76.0, P.FLOOR + 26.0)), 25, 62, (335, 92, 1240, 585))       # from the room side
+# C8b and C9 between the card with the parts of the step and the list of wires (WIRE_WIN moves them 192 to the left in the film):
+V_DUPONT = fit_view(corners((4.0, -22.0, P.FLOOR), (62.0, 76.0, P.FLOOR + 27.0)), 205, 62, (565, 140, 1036, 585))  # Pico, driver, sensor
+V_POWER = fit_view(corners((-66.0, -34.0, P.FLOOR), (62.0, 78.0, P.FLOOR + 24.0)), -90, 60, (445, 126, 1034, 585))
+#         from the left wall side, the WAGO row across the picture
 V_SPUP = cam((-6, 0, -44), 205, 50, 330)                       # C10a: the shelf held 70 mm above the box
 V_SP10 = cam((-13, 0, -114), 205, 58, 340)                   # C10b: 40 px higher, so that the catch lip by the wall is over the caption
-V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)

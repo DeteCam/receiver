@@ -203,6 +203,11 @@ def apply(st, t, step, frames_t):
                 st.visible.add(n)
                 if SCENE[n].wire is not None:
                     st.grow[n] = min(1.0, (t - t0) / max(1e-6, t1 - t0))
+        elif k == "grow_back":                # a wire plugged at its last end before grows back to its first one (-1: all of it)
+            _, n, t0, t1 = op
+            if t >= t0:
+                st.visible.add(n)
+                st.grow[n] = -min(1.0, max(1e-3, (t - t0) / max(1e-6, t1 - t0)))
         elif k == "grow_seg":                 # grow a wire from one of its points to another (v1 = -1: to its end)
             _, n, v0, v1, t0, t1 = op
             if t >= t0:
@@ -355,11 +360,11 @@ WIRE_HOLD = 0.6                                    # a wire stays "the wire bein
 
 
 def wire_events(step):
-    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_seg / swap / press_in ops."""
+    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_back / grow_seg / swap / press_in ops."""
     if "_wev" not in step:
         ev = []
         for op in step["ops"]:
-            if op[0] == "grow":
+            if op[0] in ("grow", "grow_back"):
                 ev.append((op[2], op[3], op[1]))
             elif op[0] == "grow_seg":
                 ev.append((op[4], op[5], op[1]))

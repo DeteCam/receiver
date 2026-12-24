@@ -337,6 +337,9 @@ def actions(step, info, of):
             acts.append(dict(k="part", items=list(op[1]), t0=op[3], t1=op[4]))
         elif k == "grow":
             acts.append(dict(k="wire" if info[of[op[1]]]["kind"] == "선" else "part", items=[op[1]], t0=op[2], t1=op[3]))
+        elif k == "grow_back":                             # ... a wire whose last end was plugged before (C8b, C9)
+            lab, a, b = I.WIRES[op[1]][:3]
+            acts.append(dict(k="wire", items=[op[1]], t0=op[2], t1=op[3], text=I.BACK_TEXT.format(label=lab, a=a, b=b)))
         elif k == "grow_seg":                              # one part of a cable: from its point v0 to v1 (-1: its end)
             _, n, v0, v1, t0, t1 = op
             if (v0, v1) not in I.SEG_TEXT:

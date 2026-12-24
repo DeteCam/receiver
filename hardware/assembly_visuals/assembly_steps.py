@@ -3,8 +3,8 @@ import math
 
 import numpy as np
 
-from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDIN, V_BOARDUP, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
-                            V_DRIVEIN, V_FINS, V_FRONT, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
+from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDIN, V_BOARDUP, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE, V_DUPONT,
+                            V_DRIVEIN, V_FINS, V_FRONT, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
                             V_LIDUNDER, V_MARK, V_NOD, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5,
                             V_RINGLOW, V_SP10, V_SPUP, V_STICK, V_STRIP, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, cam,
                             corners, fit_view)
@@ -15,7 +15,7 @@ from parts_power import CAP_L, CAP_R, cap_axis, wago_port
 from scene_places import (ADXL_X_ARROW, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
                           fin_axis, port_tip, ring_pt, spine_x)
 from scene_props import CELL_AT, THREAD_Y
-from scene_wires import SINK_LANE
+from scene_wires import LOOSE_X0, LOOSE_Y0, SINK_LANE
 
 
 def S(code, title, text, dur, view, parts=None, ops=(), labels=(), note=None):
@@ -47,6 +47,12 @@ def nuts(prefix, n, t0, t1, off=(0, 0, 0)):
 def grow(names, t0, t1):
     dt = (t1 - t0) / max(1, len(names))
     return [("grow", n, t0 + i * dt, t0 + (i + 0.95) * dt) for i, n in enumerate(names)]
+
+
+def grow_back(names, t0, t1):
+    """Wires that sit on their last end already (plugged on the desk) go back to their first one, one after another."""
+    dt = (t1 - t0) / max(1, len(names))
+    return [("grow_back", n, t0 + i * dt, t0 + (i + 0.95) * dt) for i, n in enumerate(names)]
 
 
 BP3_IN = 1.0 + 0.8 / P.PLUNGER_L        # F5: BP3 goes one turn (0.8 mm) further than its last place, until its ball is pushed in
@@ -283,45 +289,60 @@ STEPS = [
       + screws("N9", 2, 5.0, 7.0),
       labels=[("모터 드라이버와 누름쇠", (50, 66, FLOOR + 14)), ("기울기 센서", (15, 57, Z_ADXL + 2)), ("x 화살표: 앞(방 쪽)", ADXL_X_ARROW)]),
     S("C7", "C7. 와고와 벅 넣기 · N10 2개",
-      "와고 A ~ D를 레버가 위로 오게 바닥 홈에 끼웁니다. D만 반대로 놓습니다. 벅은 선이 와고 쪽으로 나가게 놓고 N10(M3 × 10 나일론) 2개로 조입니다. 모터 와고 4개는 벅과 오른쪽 벽 사이에 두 개씩 겹쳐 둡니다.", 9.5, V_WAGO,
-      ops=[("fly", f"wago_{w}", (0, 0, 40), 0.3 + 0.6 * i, 1.0 + 0.6 * i) for i, w in enumerate("ABCD")]
-      + [("fly", "buck", (0, 0, 40), 3.0, 4.0)] + screws("N10", 2, 4.2, 5.8)
-      + [("fly", n, (0, 0, 40), 6.0 + 0.4 * i, 6.8 + 0.4 * i) for i, n in enumerate(MOTOR_WAGOS)] + [("show_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 8.3)],
+      "와고 A ~ D를 레버가 위로 오게 바닥 홈에 끼웁니다. D만 반대로 놓습니다. 뒤 칸에 모터 와고 2B, 2A를 왼쪽으로 7 mm 비켜 내렸다가 오른쪽 벽 쪽으로 밀고, "
+      "연필 끝으로 누릅니다. 벅을 선이 와고 쪽으로 나가게 놓고 N10(M3 × 10 나일론) 2개로 조입니다. 앞 칸에는 1B, 1A를 곧장 넣습니다.", 15.5, V_WAGO,
+      ops=[("fly", f"wago_{w}", (0, 0, 40), 0.3 + 0.7 * i, 1.0 + 0.7 * i) for i, w in enumerate("ABCD")]
+      + [("path", (n,), ((3.6 + 2.2 * i, (0, -7, 40)), (4.4 + 2.2 * i, (0, -7, 13.5)), (5.0 + 2.2 * i, (0, 0, 13.5)), (5.6 + 2.2 * i, (0, 0, 0))))
+         for i, n in enumerate(MOTOR_WAGOS[:2])]                                # past the corner post, then over the wall of the bay
+      + [("show_at", XMOT_LOOSE[:2], 7.9), ("fly", "buck", (0, 0, 40), 8.2, 9.2)] + screws("N10", 2, 9.4, 11.6)
+      + [("fly", n, (0, 0, 40), 11.8 + 0.8 * i, 12.6 + 0.8 * i) for i, n in enumerate(MOTOR_WAGOS[2:])]
+      + [("show_at", XMOT_LOOSE[2:] + ["motor_plug_tmc_loose"], 13.5)],
       labels=[("A 15 V", wago_port("A", 4) + [0, 4, 6]), ("B GND", wago_port("B", 2) + [0, 4, 6]), ("C 5 V", wago_port("C", 4) + [0, 4, 6]),
-              ("D GND", wago_port("D", 4) + [0, -4, 6]), ("벅 15 V → 5 V (N10 2개)", (-31.5, 44, FLOOR + 22)), ("모터 와고 4개", (-26.0, 66.0, FLOOR + 18.0), dict(t0=6.0))]),
+              ("D GND", wago_port("D", 4) + [0, -4, 6]),
+              ("뒤 칸 2B · 2A", (-55.5, 66.0, FLOOR + 27.0), dict(t0=3.6)),
+              ("벅 15 V → 5 V (N10 2개)", (-31.5, 44, FLOOR + 22), dict(t0=8.4)),
+              ("앞 칸 1B · 1A", (-26.0, 66.0, FLOOR + 26.0), dict(t0=11.8)),
+              ("D19 ~ D22의 드라이버 쪽은 C14에서", (LOOSE_X0 + 4.0, LOOSE_Y0 + 7.0, FLOOR + 3.0), dict(t0=13.6, side="left"))]),
     S("C8a", "C8 (1/2). 신호선: Pico에서 안테나 스위치로 (D1 ~ D10)",
       "Pico의 핀 4 · 5 · 6 · 7 · 9 · 10 · 11 · 12 · 14(GP2 ~ GP10)와 핀 3(GND)에 듀폰 선 10가닥을 꽂습니다. 스위치 쪽 끝은 C10에서 꽂으므로 위로 세워 둡니다.", 7.0, V_PICO,
       ops=grow([n + "_park" for n in SPW], 0.3, 6.5)),
     S("C8b", "C8 (2/2). 신호선: 드라이버와 기울기 센서로 (D11 ~ D18)",
-      "드라이버에는 핀 15를 EN, 16을 STEP, 17을 DIR, 18을 GND에 꽂습니다. 센서에는 핀 19를 SDA, 20을 SCL, 38을 GND에 꽂습니다. 3.3 V(핀 36)는 Y 갈래 선으로 드라이버 VDD와 센서 VCC에 함께 줍니다.", 12.6, V_PICO,
-      ops=grow(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 0.3, 7.5)
-      + review(8.0, 4.4)),
+      "드라이버에 미리 꽂은 D11 ~ D15의 다른 끝을 Pico에 꽂습니다. EN은 핀 15, STEP은 16, DIR은 17, GND는 18, VDD는 핀 36(3.3 V)입니다. "
+      "기울기 센서의 SDA는 핀 19, SCL은 20, GND는 38에 잇고, VCC는 D14의 Y 갈래에서 받습니다.", 13.6, V_DUPONT,
+      ops=grow_back(["dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3"], 0.3, 4.8)      # their far ends are on the TMC2209 since C5
+      + grow(["dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 4.8, 8.4) + review(9.0, 4.4)),
     S("C9", "C9. 머리 쪽 전원선 꽂기",
-      "벅, 드라이버 L1 · L2, 콘덴서(띠가 있는 다리가 B), CM4 전원 U2, 스위치 전원 X1, P2 · P3의 차례로 꽂습니다. 모터 플러그와 P2 · P3의 끝은 왼쪽 벽의 축 구멍으로 내보내고, 상자 안의 6가닥은 방열판 위에 나란히 눕힙니다. 끝나면 전원 없이 도통을 확인합니다.", 18.9, V_POWER,
-      ops=[("fly", "cap", (0, 0, 40), 5.8, 6.6), ("fly", "cap_stripe", (0, 0, 40), 5.8, 6.6), ("fly", "usbc_plug", (-20, 0, 0), 7.0, 7.7)] + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g", "pw_vm", "pw_vmg", "pw_cap", "pw_capg",
-                                                              "pw_usbc", "pw_usbcg", "pw_xh_park", "pw_xhg_park", "x9v_park", "xgnd_park"] + [n + "_park" for n in XP4], 3.4, 13.2)
-      + review(13.9, 4.7),                      # every power wire in this step, P2 and P3 too (the shelf of C10b covers WAGO B and C)
+      "벅, 드라이버에 미리 꽂은 L1 · L2, 콘덴서(띠가 있는 다리가 B), CM4 전원 U2, 스위치 전원 X1의 차례로 와고에 꽂습니다. 선 끝은 핀셋이나 긴 코 플라이어로 잡아 넣습니다. "
+      "왼쪽 벽의 축 구멍으로 모터 플러그를 먼저, 그다음 P2와 P3의 끝을 내보냅니다. 상자 안의 6가닥은 방열판 위에 나란히 눕힙니다. 끝나면 전원 없이 도통을 확인합니다.", 21.4, V_POWER,
+      ops=[("show", ["usbc_plug"]), ("fly", "cap", (0, 0, 40), 5.0, 5.8), ("fly", "cap_stripe", (0, 0, 40), 5.0, 5.8)]
+      + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g"], 0.8, 3.6) + grow_back(["pw_vm", "pw_vmg"], 3.6, 5.0)     # from the TMC2209 (C5)
+      + grow(["pw_cap", "pw_capg"], 5.9, 7.1) + grow(["pw_usbc", "pw_usbcg", "pw_xh_park", "pw_xhg_park"], 7.1, 10.3)
+      + grow([n + "_park" for n in XP4] + ["x9v_park", "xgnd_park"], 10.3, 15.4)
+      + review(16.0, 4.8),                      # every power wire in this step, P2 and P3 too (the shelf of C10b covers WAGO B and C)
       labels=[("40핀: 비워 둠", hdr40_pin(4)),
-              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=7.6)),
-              ("P2 · P3 · 모터 선은 방열판 위로", (SINK_LANE, -30.0, SINK_TOP + 1.0), dict(t0=11.0, side="left"))]),
+              ("콘덴서: + 다리 A · − 다리 B (피복 관)", cap_axis() + [0, CAP_L / 2.0, CAP_R], dict(t0=5.0)),
+              ("선 6가닥은 방열판 위로", (SINK_LANE, -30.0, SINK_TOP + 1.0), dict(t0=10.6, side="left"))]),
     S("C12", "C12. 속 빈 축 달기 · S3 3개 (C11 · C10보다 먼저)",
-      "모터 플러그, P2, P3의 차례로 축(H5)의 넓은 판 쪽에서 넣어 뺍니다. 축을 왼쪽 벽 바깥에 대고, 상자 안에서 너트를 잡으며 S3(M3 × 10 접시머리) 3개로 조입니다. 선반을 얹으면 손이 닿지 않아 C12, C11, C10의 차례로 합니다.", 6.0, V_TRUN,
+      "모터 플러그, P2, P3의 차례로 축(H5)의 넓은 판 쪽에서 넣어 뺍니다. 축을 왼쪽 벽 바깥에 대고, 상자 안에서 너트를 긴 코 플라이어로 잡으며 S3(M3 × 10 접시머리) 3개로 조입니다. 너트를 테이프로 벽에 붙여 두어도 됩니다. "
+      "선반을 얹으면 손이 닿지 않아 C12, C11, C10의 차례로 합니다.", 6.0, cam((4, -88, ZP + 2), -38, 30, 300),
       ops=[("fly", "H5_trunnion_left", (0, -50, 0), 0.2, 1.4),
            ("swap", "x9v_park", "x9v", 1.4), ("swap", "xgnd_park", "xgnd", 1.5)] + [("swap", n + "_park", n, 1.6) for n in XP4]       # the trunnion is threaded over P2 and P3
-      + nuts("S3n", 3, 1.5, 2.4, (0, 30, 0)) + screws("S3", 3, 2.5, 5.6),
-      labels=[("선 6가닥: 축 구멍에 넣어 아래 틈으로", (0.0, -99.0, FLOOR + 21.2), dict(t1=2.6, side="left"))]),
+      + [("opacity_at", n, 0.4, 1.7) for n in ("H1_box_tray", "H5_trunnion_left")] + nuts("S3n", 3, 1.8, 3.6, (0, 30, 0))      # the nuts are held from inside the box
+      + [("opacity_at", n, 1.0, 4.2) for n in ("H1_box_tray", "H5_trunnion_left")] + screws("S3", 3, 4.4, 7.6),
+      labels=[("선 6가닥: 축 구멍에 넣어 아래 틈으로", (0.0, -99.0, FLOOR + 21.2), dict(t1=1.9, side="left")),
+              ("너트 3개는 상자 안에서", (0.0, -P.BY + 5.0, ZP + 21.0), dict(t0=1.9, t1=4.4))]),
     S("C11a", "C11 (1/2). 허브에 볼 플런저 넣기 · BP1 · BP2",
       "허브(H4)에서 상자에 닿을 면의 구멍 2개에 볼 플런저 BP1 · BP2를 2.5 mm 육각 렌치로 돌려 넣습니다. 볼만 1 mm쯤 나옵니다.", 8.0,
-      cam((10, 118, ZP), -35, 30, 270),
-      ops=[("carry", ["H4_hub_right"], (0, 70, 0), 0.2, 5.8, 7.2), ("screw_carry", "BP1", (0, 70, 0), 1.2, 3.0, 5.8, 7.2),
-           ("screw_carry", "BP2", (0, 70, 0), 3.2, 5.0, 5.8, 7.2)],
-      labels=[("BP1 (앞 위)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 62.0, ZP + P.PLUNGER_R * 0.5), dict(t0=1.2, t1=5.8)),
-              ("BP2 (뒤 아래)", (-P.PLUNGER_R * 0.866, P.HUB_FACE + 62.0, ZP - P.PLUNGER_R * 0.5), dict(t0=3.2, t1=5.8, side="left")),
+      cam((10, 134, ZP), -35, 30, 300),
+      ops=[("carry", ["H4_hub_right"], (0, 100, 0), 0.2, 5.8, 7.2), ("screw_carry", "BP1", (0, 100, 0), 1.2, 3.0, 5.8, 7.2),
+           ("screw_carry", "BP2", (0, 100, 0), 3.2, 5.0, 5.8, 7.2)],                    # far enough out for the key
+      labels=[("BP1 (앞 위)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 92.0, ZP + P.PLUNGER_R * 0.5), dict(t0=1.2, t1=5.8)),
+              ("BP2 (뒤 아래)", (-P.PLUNGER_R * 0.866, P.HUB_FACE + 92.0, ZP - P.PLUNGER_R * 0.5), dict(t0=3.2, t1=5.8, side="left")),
               ("허브를 상자 오른쪽 벽에 댐 (볼은 바깥 면 쪽)", (0.0, P.HUB_FACE - 6.0, ZP + 14.0), dict(t0=7.2))],
       note=[(5.2, "✓ 몸 끝이 바깥 면과 같은 높이, 볼만 나옴")]),
     S("C11b", "C11 (2/2). 허브 달기 · S1 4개 · S2 · S2b",
       "허브를 상자 오른쪽 벽에 대고, 상자 안에서 너트를 누르며 S1 4개로 조입니다. 위쪽 2개는 M3 × 10, 아래쪽 2개는 M3 × 12입니다. "
-      "고정나사 S2(위)와 S2b(앞)는 살짝 물려 둡니다.", 6.8, V_HUB,
+      "고정나사 S2(위)와 S2b(앞)는 살짝 물려 둡니다.", 6.8, cam((8, 88, ZP + 2), 38, 30, 305),
       ops=screws("S1", 4, 0.4, 4.0) + [("screw_part", "S2", 4.2, 5.1, 0.6), ("screw_part", "S2b", 5.4, 6.3, 0.6)],
       labels=[("D 구멍(감속기 축)", (0, 88.5, ZP)), ("S2", (0, 85.6, ZP + 16), dict(t0=4.2)), ("S2b", (14.5, 85.6, ZP - 4.0), dict(t0=5.4)),
               ("BP1 · BP2 (볼이 약 1 mm 나옴)", (P.PLUNGER_R * 0.866, P.HUB_FACE + 1.0, ZP + P.PLUNGER_R * 0.5), dict(t0=0.3, t1=4.2))]),
@@ -349,11 +370,11 @@ STEPS = [
               ("전원 소켓(X1)", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H), dict(t0=4.9)),
               ("J3은 왼쪽 벽 밖으로", (-24.0, -88.0, FLOOR + 59.0), dict(t0=4.9, t1=10.8, side="left"))]),
     S("C13", "C13. 선 정리",
-      "축 밖으로 나온 6가닥(P2 · P3 · 모터 선 4가닥)을 꼬이지 않게 고릅니다. 모터 점퍼 D19 ~ D22는 드라이버 옆에 그대로 둡니다.", 9.6, V_BOX,
+      "축 밖으로 나온 6가닥(P2 · P3 · 모터 선 4가닥)을 꼬이지 않게 고르고, 하나씩 살짝 당겨 선반에 눌린 선이 없는지 봅니다. 모터 점퍼 D19 ~ D22는 드라이버 옆에 그대로 둡니다.", 9.6, V_BOX,
       ops=review(1.5, 7.5),
       labels=[("속 빈 축", (0, -86, ZP + 12))]),
     S("C14", "C14. 뚜껑을 닫기 전에 처음 켜기",
-      "P2를 PD 트리거의 +, P3을 −에 잠시 잇습니다. 스위치를 O로 두고 P1을 꽂은 뒤 I로 켭니다. 출력 단자가 14.3 ~ 15.7 V인지 재고 CM4, Pico, 드라이버의 EN, 기울기 센서, Vref를 차례로 봅니다. CM4를 끄고 보조배터리를 뺀 다음 모터 점퍼 D19 ~ D22를 드라이버에 꽂습니다.", 9.5, V_TEST,
+      "P2를 PD 트리거의 +, P3을 −에 잠시 잇습니다. 스위치를 O로 두고 P1을 꽂은 뒤 I로 켭니다. 출력 단자가 14.3 ~ 15.7 V인지 재고, 랜선이나 블루투스로 CM4에 들어가 Pico, 드라이버의 EN, 기울기 센서, Vref를 차례로 봅니다. CM4를 끄고 보조배터리를 뺀 다음 모터 점퍼 D19 ~ D22를 드라이버에 꽂습니다.", 9.5, V_TEST,
       ops=[("show", ["test_bank", "test_p1", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("grow", "test_gnd", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.9),
            ("show_at", XMOT, 6.9), ("fly", "motor_plug_tmc", (0, 0, 10), 6.9, 7.7)],     # the plug goes on after the test
       note=[(1.6, "✓ PD 트리거 단자 14.3 ~ 15.7 V"), (2.4, "✓ CM4 · Pico 켜짐"), (3.2, "✓ 드라이버 EN 전압"), (4.0, "✓ 기울기 센서 0x53"),

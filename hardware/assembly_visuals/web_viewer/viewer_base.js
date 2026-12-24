@@ -44,7 +44,7 @@ const PACE = {                          // detailed mode: seconds to move the ca
 const CARD_MIN = 4;                     // detailed mode: least seconds a parts card stays (the video gives 1.6 to 2.4 s)
 const MEASURE_MIN = (c) => 4 + 2 * c.dims.length;   // detailed mode: a measuring card (M1..M6) stays longer, 2 s more for each line
 const NEAR = { screw: 150, nut: 140, plug: 150, wire: 180, part: 210, turn: 280 };
-const SECTIONS = { 0: '시작', P: 'P. 부품 소개', M: 'M. 받으면 잴 것', A: 'A. 출력과 다듬기', B: 'B. 고리', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침',
+const SECTIONS = { 0: '시작', P: 'P. 부품 소개', M: 'M. 안 맞으면 잴 곳', A: 'A. 출력과 다듬기', B: 'B. 고리', C: 'C. 머리 상자', D: 'D. 뚜껑과 고리', E: 'E. 받침',
   F: 'F. 받침 배선과 머리 얹기', G: 'G. 확인과 덮개', H: 'H. 벽에 걸기' };
 const KIND_ORDER = ['출력', '전자', '안테나', '받침', '나사', '너트', '선', '시험', '벽'];
 const A1_TEXT = '출력 부품을 판별로 뽑습니다(Bambu Lab X1 Carbon, PLA, 서포트 없음). 목록에서 판을 누르면 그 판의 부품이 조립된 자리에서 빛납니다. '

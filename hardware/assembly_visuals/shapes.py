@@ -305,10 +305,8 @@ def cross_recess(c, axis, r, deep):
     return merge(*out)
 
 
-def screw_pd(head, axis, length, kind="pan", d=3.0):
-    """Screw whose head bears on the point `head`, shank going along `axis`: threaded shank, pan or countersunk head."""
-    a = unit(axis)
-    h = np.asarray(head, float)
+def shank_pd(h, a, length, d):
+    """The threaded shank of a screw, from the point h along the unit vector a."""
     r = d / 2.0
     pitch = 0.5 * max(1.0, d / 3.0)
     k = max(2, int(round((length - 0.6) / pitch)))
@@ -316,7 +314,22 @@ def screw_pd(head, axis, length, kind="pan", d=3.0):
     for i in range(k):                                    # rings instead of a helix: at this size they look the same
         s = 0.3 + i * (length - 0.6) / k
         prof += [(s, r - 0.24), (s + 0.5 * pitch, r)]
-    shank = lathe(h, a, [(0.0, r - 0.1)] + prof + [(length - 0.3, r - 0.24), (length, r - 0.55)], n=12, angle=70.0)
+    return lathe(h, a, [(0.0, r - 0.1)] + prof + [(length - 0.3, r - 0.24), (length, r - 0.55)], n=12, angle=70.0)
+
+
+def hex_bolt(head, axis, length, d=6.0, af=10.0, k=4.0):
+    """Hexagon bolt whose head (af across flats, k high) bears on the point `head`, shank going along `axis`."""
+    a = unit(axis)
+    h = np.asarray(head, float)
+    return merge(shank_pd(h, a, length, d), hexnut(h - a * k / 2.0, a, af, k))
+
+
+def screw_pd(head, axis, length, kind="pan", d=3.0):
+    """Screw whose head bears on the point `head`, shank going along `axis`: threaded shank, pan or countersunk head."""
+    a = unit(axis)
+    h = np.asarray(head, float)
+    r = d / 2.0
+    shank = shank_pd(h, a, length, d)
     if kind == "flat":
         rh = d                                            # countersunk head, its top flush with `head`
         hd = lathe(h, a, [(0.0, rh - 0.15), (0.15, rh), (1.65, r)], n=22, angle=30.0)

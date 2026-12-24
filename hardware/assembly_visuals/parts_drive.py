@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from parts_common import CAST, HOLE, O, P, PIN, RUBBER, SILVER, STEEL, X, ZP, Body, Face, frame, loft, screw_slot
-from shapes import box, lathe, plate, quad_face, rounded, soft_box, unit, wall_face, with_photo
+from shapes import box, lathe, plate, quad_face, rounded, soft_box, sphere, unit, wall_face, with_photo
 
 
 UP = ((0.0, 0.0, 1.0), (0.0, 1.0, 0.0))        # frame for things along y: their x is world z, their y is world x, their z is world y
@@ -104,17 +104,47 @@ def feet():
     return b
 
 
+# the lever suction cup, read from the seller photos (+-2 mm): x away from the wall, origin on the wall under the M6 post
+CUP_C = (0.0, 0.0, -P.CUP_PIN)                         # the middle of the cup is beside the post
+PIN_UP, PIN_LOCKED = 24.5, 29.0                        # height of the lever pin over the wall: lever up, lever pressed down
+CUP_BLACK = (0.05, 0.05, 0.055)
+
+
 def suction_cup():
-    """Suction cup, 65 mm, with its M6 post and the lever pressed down: x away from the wall, origin on the wall under the post."""
-    b, c = Body(), (0.0, 0.0, -19.0)                       # the dome is off to the side of the post, as on the photos
-    black = (0.05, 0.05, 0.055)
-    b.add("plastic", (0.50, 0.52, 0.53), lathe(c, X, [(0.0, 31.5), (0.2, 33.0), (1.3, 33.0), (1.7, 31.8)], n=56, ends=False))
-    b.add("glossy", black, lathe(c, X, [(1.2, 32.0), (2.4, 31.6), (4.0, 30.2), (7.5, 26.5), (11.0, 21.0), (14.0, 14.5), (15.6, 9.0), (16.2, 0.0)], n=56, ends=False, angle=60.0))
-    b.add("plastic", black, lathe(O, X, [(3.0, 9.2), (9.0, 8.4), (27.2, 7.9), (28.0, 7.2), (28.0, 4.9)], n=36, ends=False))
-    b.add("metal", SILVER, lathe(O, X, [(27.9, 4.95), (27.9, 3.2), (27.4, 2.6), (14.0, 2.6)], n=30, ends=False))
-    b.add("matte", HOLE, lathe(O, X, [(16.0, 2.65), (16.0, 0.02)], n=20, ends=False))
-    b.add("plastic", black, *[soft_box(13.5, 24.0, s * 4.6 - 1.3, s * 4.6 + 1.3, -24.5, -13.5, 0.5) for s in (-1, 1)],
-          soft_box(17.5, 23.0, -3.1, 3.1, -26.0, -14.5, 0.8), soft_box(19.0, 23.0, -5.2, 5.2, -51.0, -24.5, 0.9),
-          *[soft_box(22.7, 23.8, -4.6, 4.6, z, z + 1.1, 0.25) for z in np.arange(-49.0, -31.0, 2.6)])
-    b.add("metal", STEEL, lathe((20.5, -6.2, -19.0), (0, 1, 0), [(0.0, 1.2), (12.4, 1.2)], n=12))
+    """The suction cup without its lever: clear rubber disc with a tab, black dome, M6 post at its side, and the stem in the
+    middle that the lever pulls."""
+    b, black = Body(), CUP_BLACK
+    clear = (0.78, 0.83, 0.86)
+    b.add("clear", clear, lathe(CUP_C, X, [(0.0, 31.5), (0.4, 33.0), (1.8, 33.0), (2.4, 31.8)], n=56))
+    b.add("clear", clear, soft_box(0.3, 2.1, -2.6, 2.6, -P.CUP_PIN - 38.5, -P.CUP_PIN - 32.0, 0.4),
+          sphere((2.6, 0.0, -P.CUP_PIN - 40.6), 3.1, 18))
+    b.add("glossy", black, lathe(CUP_C, X, [(1.6, 30.6), (2.2, 31.8), (4.3, 31.8), (5.0, 31.1), (5.0, 29.2)], n=56, ends=False))
+    top, rise = 17.5, 12.5                                 # the dome: a cap of a ball
+    ball = (29.4 ** 2 + rise ** 2) / (2.0 * rise)
+    cap = [(top - ball + math.sqrt(ball ** 2 - r * r), r) for r in np.linspace(29.4, 0.0, 12)]
+    b.add("glossy", black, lathe(CUP_C, X, cap, n=56, ends=False, angle=60.0))
+    h = P.CUP_POST_H
+    b.add("plastic", black, lathe(O, X, [(3.0, 11.2), (10.0, 10.7), (h - 2.9, 10.3), (h - 2.8, 9.9), (h - 2.4, 9.9), (h - 2.3, 10.3),
+                                         (h - 0.6, 10.3), (h, 9.7), (h, 4.8), (h - 1.4, 4.7)], n=40, ends=False))
+    b.add("metal", SILVER, lathe(O, X, [(h - 1.3, 4.7), (h - 1.3, 3.3)], n=30, ends=False),
+          lathe(O, X, [(h - 1.3 - 0.5 * i, 3.3 if i % 2 else 2.7) for i in range(26)], n=30, ends=False, angle=70.0))
+    b.add("matte", HOLE, lathe(O, X, [(h - 13.8, 3.3), (h - 13.8, 0.02)], n=20, ends=False))
+    b.add("plastic", black, soft_box(14.0, PIN_LOCKED + 2.6, -3.1, 3.1, -P.CUP_PIN - 4.2, -P.CUP_PIN + 4.2, 1.2))
     return b
+
+
+def cup_lever():
+    """The lever of the suction cup, pressed down.  Its two cheeks are the cam that rests on the dome; turned a quarter about its
+    pin it stands up (assembly_play.py, op "lever").  Outlines in (along the handle, toward the post) from the pin."""
+    q, black = Body(), CUP_BLACK
+    cheek = [(-5.6, -10.8), (-3.8, -12.6), (12.0, -12.6), (12.0, -5.0), (9.0, 4.4), (6.2, 7.0), (-2.6, 7.0), (-5.6, 4.0)]
+    q.add("plastic", black, plate(cheek, [], 3.4, 6.5), plate(cheek, [], -6.5, -3.4))
+    under = [(2.0, -12.6), (12.0, -13.2), (22.0, -13.6), (32.0, -13.2), (37.8, -12.0), (39.2, -10.8)]
+    over = [(38.6, -9.4), (32.0, -9.8), (24.0, -9.4), (16.0, -8.0), (10.0, -5.4), (6.5, -4.2), (2.0, -4.2)]
+    q.add("plastic", black, plate(under + over, [], -6.5, 6.5))
+    u, w = np.array(over[::-1]).T
+    for s in np.arange(16.5, 37.0, 3.0):                   # the ridges for the thumb
+        t = float(np.interp(s, u, w))
+        q.add("plastic", black, soft_box(s - 0.6, s + 0.6, t - 0.5, t + 0.6, -5.2, 5.2, 0.25))
+    q.add("metal", STEEL, lathe(O, (0, 0, 1), [(-6.9, 1.2), (-6.7, 1.5), (6.7, 1.5), (6.9, 1.2)], n=16))
+    return Body().put(q, frame((PIN_LOCKED, 0.0, -P.CUP_PIN), (0, 0, -1), (0, -1, 0)))

@@ -15,7 +15,7 @@ from assembly_steps import STEPS
 from assembly_views import cam
 from parts_common import P
 from scene_build import build
-from scene_items import REN, add
+from scene_items import REN, SCENE, add
 from scene_places import COVER_SET
 from scene_style import HERE
 
@@ -39,7 +39,7 @@ apply(st, 1.0, STEPS[0], None)                          # the finished receiver,
 FINAL = set(st.visible) - {"ground"}
 COVER = set(COVER_SET) | {f"N1c_{i}" for i in range(4)}
 LID_SCREWS = {f"N1_{i}" for i in range(4)}
-WALL = {"wall", "W1_wall_bracket", "cup_0", "cup_1", "lanyard"}
+WALL = {n for n, it in SCENE.items() if it.group in ("wall", "wallplane")}
 LOWER = Image.new("L", (W, H), 255)                         # mask of the part with the shadow of the feet
 LOWER.paste(0, (0, 0, W, 560))
 LOWER.paste(Image.linear_gradient("L").resize((W, 80)), (0, 560))

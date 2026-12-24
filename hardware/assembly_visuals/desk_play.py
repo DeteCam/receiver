@@ -77,15 +77,42 @@ def add_cable(name, points, r, colour, rig=None, far=None, held=15.0, loose=0.6)
     return it
 
 
-def add_hose(name, ends, length, r, colour, low=-1e9, sag=0.0):
+def add_hose(name, ends, length, r, colour, low=-1e9, sag=0.0, faces=()):
     """A cable of this length (mm) between two plugs.  ends: twice (rig, where the cable begins, the way it leaves), in the
-    place where the rig is at rest.  low: the height of the desk under it.  sag: how much it hangs down (0 .. 1)."""
+    place where the rig is at rest.  low: the height of the desk under it.  sag: how much it hangs down (0 .. 1).
+    faces: undersides (rig, x0, x1, y0, y1, z at rest) that the cable lies on, not in, while they look up."""
     it = add(name, tube([(0, 0, 0), (1, 0, 0)], r), colour)
-    it.rig, it.hose, it.cable_r = None, (name, ends, length, low + r, sag), r
+    it.rig, it.hose, it.cable_r, it.faces = None, (name, ends, length, low + r, sag), r, faces
     return it
 
 
-def hose_way(name, p0, d0, p1, d1, length, low=-1e9, sag=0.0, n=40):
+def facing_up(faces, places, r):
+    """The undersides as they lie now: (x0, x1, y0, y1, height of a cable on it, how far it is turned up: 0 .. 1)."""
+    out = []
+    for rig, x0, x1, y0, y1, z in faces:
+        m = places.get(rig, STILL)
+        turned = float(np.clip((-m[2, 2] - 0.8) / 0.2, 0.0, 1.0))
+        if turned > 0.0:
+            c = np.array([moved_to(m, (x, y, z)) for x in (x0, x1) for y in (y0, y1)])
+            out.append((c[:, 0].min(), c[:, 0].max(), c[:, 1].min(), c[:, 1].max(), c[:, 2].mean() + r, turned))
+    return out
+
+
+def laid_on(p, faces, steep=1.5):
+    """The points of a cable that lies on the faces under it and comes down beyond their edges, no steeper than this."""
+    z = p[:, 2].copy()
+    for x0, x1, y0, y1, top, turned in faces:
+        on = (p[:, 0] > x0) & (p[:, 0] < x1) & (p[:, 1] > y0) & (p[:, 1] < y1)
+        z[on] += turned * np.maximum(0.0, top - z[on])
+    step = steep * np.linalg.norm(np.diff(p[:, :2], axis=0), axis=1)
+    for i in range(1, len(z) - 1):
+        z[i] = max(z[i], z[i - 1] - step[i - 1])
+    for i in range(len(z) - 2, 0, -1):
+        z[i] = max(z[i], z[i + 1] - step[i])
+    return np.column_stack([p[:, :2], z])
+
+
+def hose_way(name, p0, d0, p1, d1, length, low=-1e9, sag=0.0, n=40, faces=()):
     """The points of a hose from p0 (it leaves along d0) to p1 (along d1, seen from that plug): the smooth curve of that length."""
     p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
     away = float(np.linalg.norm(p1 - p0))
@@ -95,7 +122,8 @@ def hose_way(name, p0, d0, p1, d1, length, low=-1e9, sag=0.0, n=40):
     h = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, 3 * s ** 2 - 2 * s ** 3, s ** 2 - s ** 3
 
     def way(pull):
-        return h[0] * p0 + h[1] * pull * d0 + h[2] * p1 + h[3] * pull * d1
+        p = h[0] * p0 + h[1] * pull * d0 + h[2] * p1 + h[3] * pull * d1
+        return laid_on(p, faces) if faces else p
 
     a, b = 0.0, 8.0 * length
     for _ in range(26):
@@ -133,7 +161,8 @@ def put(it, places):
         shown = tuple(np.round([m for m, _, _ in at], 3).ravel())
         if shown != it.shown:
             (p0, d0), (p1, d1) = ((np.array(moved_to(m, p)), m[:3, :3] @ d) for m, p, d in at)
-            it.mapper.SetInputData(tube(hose_way(name, p0, d0, p1, d1, length, low, sag), it.cable_r))
+            way = hose_way(name, p0, d0, p1, d1, length, low, sag, faces=facing_up(it.faces, places, it.cable_r))
+            it.mapper.SetInputData(tube(smooth_pts(way, 0.9)[0] if it.faces else way, it.cable_r))
             it.shown = shown
         return
     m = places.get(it.rig, STILL)

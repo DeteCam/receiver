@@ -108,8 +108,8 @@ function actSub(a) {
     const c = nf.cable || '';
     if (a.items.length < 2) return c;
     // a bundle of antenna cables (D7, D10): the computed lengths of all of them, not just the first
-    const mm = a.items.map((n) => +(((info[items[nameIndex[n]].k] || {}).cable || '').match(/셈 길이 (\d+) mm/) || [0, 0])[1]);
-    return mm.every((v) => v > 0) ? c.replace(/셈 길이 \d+ mm/, `셈 길이 ${Math.min(...mm)}~${Math.max(...mm)} mm`) : c;
+    const mm = a.items.map((n) => +(((info[items[nameIndex[n]].k] || {}).cable || '').match(/계산한 길이 (\d+) mm/) || [0, 0])[1]);
+    return mm.every((v) => v > 0) ? c.replace(/계산한 길이 \d+ mm/, `계산한 길이 ${Math.min(...mm)}~${Math.max(...mm)} mm`) : c;
   }
   return '';
 }
@@ -127,9 +127,9 @@ function renderGuide(p) {
   const ol = el('ol', 'guide');
   [
     ['선 색', '은 배선표를 따랐습니다. 지금 꽂는 선은 굵게, 먼저 꽂은 선은 옅게 보입니다.'],
-    ['재생', '을 누르면(스페이스 키) 조립 영상과 같은 순서로 움직입니다. P 부품 소개, M 받으면 잴 것, A 출력부터 H 벽에 걸기까지 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
+    ['재생', '을 누르면(스페이스 키) 조립 영상과 같은 순서로 움직입니다. P 부품 소개, M 안 맞으면 잴 곳, A 출력부터 H 벽에 걸기까지 한 단계가 끝나면 다음 단계로 넘어갑니다.'],
     ['부품 소개(P1~P6)', '에서는 부품을 하나씩 따로 보여 주고, 옆 카드에 이름 · 수량 · 용도와 판매 페이지 사진이 나옵니다. 흐리게 보이는 것은 그 부품이 들어가는 자리 둘레입니다.'],
-    ['받으면 잴 것(M1~M6)', '에서는 사서 받은 부품 가운데 출력 판 모양을 정하는 곳을 분홍 치수선으로 보여 줍니다. 숫자는 CAD에 넣은 설계값이고, 잰 값이 다르면 그 판을 뽑기 전에 CAD를 고칩니다.'],
+    ['안 맞으면 잴 곳(M1~M6)', '에서는 산 부품 가운데 출력 판 모양을 정하는 곳을 분홍 치수선으로 보여 줍니다. 뽑기 전에 재지 않아도 됩니다. 조립하다 안 맞는 부품만 재고, CAD에 넣은 값과 다르면 CAD를 고쳐 그 판만 다시 뽑습니다.'],
     ['자세히', '를 켜 두면 나사 · 너트 · 선 하나마다 카메라가 가까이 가서 천천히 보여 주고, 부품 카드도 읽을 시간을 줍니다. 끄면 조립 영상과 같은 빠르기입니다.'],
     ['이 단계', ' 탭에는 지금 단계의 동작(부품 소개에서는 카드)이 차례대로 있습니다. 줄을 누르면 그 동작부터 다시 봅니다.'],
     ['부품을 누르면', ' 이름, 하는 일, 나사 규격과 조이는 정도가 나옵니다. 준비물 탭은 이 단계에서 쓰는 것, 부품 사전은 전체 목록입니다.'],
@@ -139,7 +139,7 @@ function renderGuide(p) {
   p.append(ol);
 }
 function renderCards(p, s) {
-  p.append(el('p', 'hint', s.measure ? `잴 부품 ${s.cards.length}개입니다. 분홍 치수선이 잴 곳이고, 숫자는 설계값(mm)입니다. 줄을 누르면 그 부품으로 갑니다.`
+  p.append(el('p', 'hint', s.measure ? `잴 부품 ${s.cards.length}개입니다. 분홍 치수선이 잴 곳이고, 숫자는 CAD에 넣은 값(mm)입니다. 줄을 누르면 그 부품으로 갑니다.`
     : `부품 ${s.cards.length}개를 하나씩 봅니다. 줄을 누르면 그 부품 카드로 갑니다.`));
   const ol = el('ol', 'rows');
   ui.tl.acts.forEach((a, i) => {
@@ -305,7 +305,7 @@ function renderUses() {
   const p = $('#p-use'), s = steps[ui.si];
   p.textContent = '';
   if (s.plates) { p.append(el('p', 'hint', '출력 판은 "이 단계" 탭에 있습니다.')); return; }
-  if (s.measure) { p.append(el('p', 'hint', '받으면 잴 것 단계입니다. 잴 부품은 "이 단계" 탭에 있고, 줄을 누르면 그 부품으로 갑니다. 버니어캘리퍼스(또는 자)를 준비합니다.')); return; }
+  if (s.measure) { p.append(el('p', 'hint', '안 맞으면 잴 곳 단계입니다. 부품은 "이 단계" 탭에 있고, 줄을 누르면 그 부품으로 갑니다. 조립하다 안 맞는 부품이 있을 때만 자로 재 봅니다.')); return; }
   if (s.intro) { p.append(el('p', 'hint', '부품 소개 단계입니다. 부품 목록은 "이 단계" 탭에 있고, 줄을 누르면 그 부품 카드로 갑니다.')); return; }
   const g = useRows(s.uses);
   if (!g.length) { p.append(el('p', 'hint', s.code === '0' ? '완성품입니다. 부품 사전 탭에서 모든 부품을 볼 수 있습니다.' : '이 단계에서 새로 쓰는 부품이 없습니다.')); return; }

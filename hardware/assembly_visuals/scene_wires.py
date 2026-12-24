@@ -8,11 +8,11 @@ import numpy as np
 from bought_parts import TEST_PD_AT
 from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, Body, frame, pico_pin, sp_pin, sp_ports, tmc_pin
 from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_PORT, PD_WIRES, U2_AXIS, bank_port, cap_axis, motor_nut,
-                         p1_elbow, p1_straight, usb_pico_way, wago_entry)
+                         p1_elbow, p1_straight, usb_pico_ways, wago_entry)
 from scene_items import add, add_wire
 from scene_places import DECK_HINGE, G, HEAD_FRONT, OUT_END, PMAP, SP_CTRL, XH_PIN, YS, ring_pt, spine_x
 from scene_style import HOUSING, TIE, WIRE
-from shapes import merge, smooth_pts, soft_box, tube
+from shapes import merge, polyline_len, smooth_pts, soft_box, tube
 
 
 # the motor cable P4 in the base lies on the floor of the front strip and is tied at the two tie points of the
@@ -142,6 +142,9 @@ def motor_tails(zf0, z_start):
     return wires, ties
 
 
+UFL_LANE = -107.1                  # height of the antenna cables in the box: under the plugs and rails on the lid, over the SP16T's jacks
+
+
 def antenna_cables():
     """Film -> spine in its tier plane -> bundle -> box -> port of the SP16T (cable layout "back2" of the simulation)."""
     ports, zs = sp_ports(), Z_SHELF + 0.8
@@ -152,16 +155,18 @@ def antenna_cables():
         else:
             x, y = ring_pt(k, 53.0)
             pts = [(x, y, zt), (spine_x(k), YS, zt)]
-        pts += [(G[0], YS, zt), (G[0], YS, zt - 1.0), (G[0], YS, P.Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, -103.5)]
+            if k % 2 and spine_x(k) < -40.0:           # the lower plate: the bundle lies between two rails, open toward +x and -x
+                pts[1:] = [(-51.5 if x < -40.0 else -36.0, YS + math.copysign(8.5, y), zt), (-50.0 if x < -40.0 else -37.5, YS, zt)]
+        pts += [(G[0], YS, zt), (G[0], YS, zt - 1.0), (G[0], YS, P.Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, UFL_LANE + 3.0)]
         if k < 16:                                     # the plug snaps on along the axis of the adapter, the cable leaves upward
             (p, d) = ports[PMAP[k]]
             d = np.array([d[0], d[1], 0.0])
             tip = np.array([p[0], p[1], zs]) + (P.SMA_UFL[1] + 0.4) * d
-            pts += [(tip[0] * 0.6 + G[0] * 0.4, tip[1] * 0.6 + YS * 0.4, -103.5), tuple(tip + 0.6 * d + [0, 0, 6.5]), tuple(tip + 0.3 * d + [0, 0, 1.0])]
+            pts += [(tip[0] * 0.6 + G[0] * 0.4, tip[1] * 0.6 + YS * 0.4, UFL_LANE), tuple(tip + 0.6 * d + [0, 0, 6.0]), tuple(tip + 0.3 * d + [0, 0, 1.0])]
         else:
             d = np.array([1.0, 0.0, 0.0])
             y = (P.SPLIT_Y[0][0] + P.SPLIT_Y[0][1]) / 2.0
-            pts += [(-40, 20, -100), (30, 26, -97), (P.SPLIT_XS[0][1] + P.SMA_UFL[1] + 1.2, y + 2.0, P.SPLIT_MID + 1.0)]
+            pts += [(-41, 14, -96.0), (-28, 30, -95.0), (30, 31, -95.0), (47, 33, -95.4), (P.SPLIT_XS[0][1] + P.SMA_UFL[1] + 1.2, y + 2.0, P.SPLIT_JACK + 0.6)]
         add_wire(f"ufl_{k:02d}", pts, WIRE["coax"], r=0.55, group="head", k=0.55, ends=(None, "ufl"), plug=-d)
 
 
@@ -173,7 +178,7 @@ def jumpers():
 
 
 SP_LANE = -109.4                   # height of the control wires over the board of the SP16T (its parts end at -110, the lid rails at -106)
-UNDER_SHELF = -119.7               # height of a wire that passes under the SP16T shelf (underside -118.0)
+UNDER_SHELF = P.SH_Z0 - 1.2        # height of a wire that passes under the SP16T shelf (its underside is SH_Z0, -119.0)
 
 
 def signal_wires():
@@ -215,7 +220,7 @@ def signal_wires():
         if nm == "dup_agnd":
             way = [(48.0, 17.0, -113.5), (36.0, 25.5, -115.5), (27.5, 32.0, UNDER_SHELF), (12.0, 44.0, UNDER_SHELF - 0.4)]
         else:
-            way = [(a[0] - 5.0, a[1], -118.4), (29.0, (a[1] + b[1]) / 2, UNDER_SHELF)]
+            way = [(a[0] - 5.0, a[1], UNDER_SHELF + 1.3), (29.0, (a[1] + b[1]) / 2, UNDER_SHELF)]
         add_wire(nm, [a, a + up] + way + [b + low, b], WIRE[c], 0.65, "head", ends=dd)
 
 
@@ -230,11 +235,20 @@ def into(w, k):
     return [e + [0, 3.0 * P.WAGO_POS[w][2], 0.3], e]
 
 
+def follow(it, reach, at_end=True):
+    """Lets only the last `reach` mm of a wire before its end follow the part in which it is plugged; the rest stays where it lies."""
+    s = polyline_len(it.curve)
+    u = np.clip(1.0 - (s[-1] - s if at_end else s) / reach, 0.0, 1.0)
+    it.sw = u * u * (3.0 - 2.0 * u)
+
+
 def power_wires():
     """USB and power in the box.  Laid so that they do not tangle (hardware/배선표.md 2.4 says which port, not which way;
     these ways are a suggestion): the four leads of the buck lie on the floor of the alley between the WAGO row and the buck, the
     two wires to the TMC2209 run above them, U2 comes over WAGO A and B."""
-    add_wire("usb_pico", usb_pico_way(), WIRE["black"], 1.6, "head", ends=(None, None))
+    down, rest = usb_pico_ways()
+    follow(add_wire("usb_pico", down, WIRE["black"], 1.75, "head", ends=(None, None)), 80.0, at_end=False)
+    follow(add_wire("usb_pico_end", rest, WIRE["black"], 1.75, "head", ends=(None, None)), 50.0)
     red, blk, bare = WIRE["red"], WIRE["black"], (None, "strip")
     # the bought buck: red + in, black - in, black - out, yellow + out, 5 mm apart in the middle of its long side
     x, y = P.BUCK_C[0], P.BUCK_C[1] - P.BUCK[1] / 2.0 + 0.5
@@ -294,20 +308,24 @@ def power_wires():
         add_wire(nm + "_park", low + park, WIRE[c], 0.7, "head", ends=("strip", "xh"))
     # P2 and P3 are plugged in C9 with the other power wires, while every WAGO can be reached
     # (from C10b on the shelf with the SP16T covers WAGO B and four of the five ports of WAGO C).  So they lie under the shelf:
-    # side by side on the heat sink of the CM4 (its top is 22.4 mm over the floor), under the solid strip of the plate by the
-    # wall (underside 24.65) and through the hole in the wall.  Until the hollow trunnion is on (C12) their free ends stick out
-    # of that hole (x9v_park, xgnd_park); the trunnion is threaded over them and they leave through its slot
+    # side by side over the heat sink of the CM4 (its top is 21.6 mm over the floor) where the shelf has its big window, under the
+    # solid strip of the plate by the wall (underside 23.65) and through the hole in the wall.  Until the hollow trunnion is on
+    # (C12) their free ends stick out of that hole (x9v_park, xgnd_park); the trunnion is threaded over them and they leave
+    # through its slot
     for name, w, k, dx, c in (("x9v", "A", 0, -1.1, red), ("xgnd", "B", 3, 1.1, blk)):      # port 0 of B is the capacitor's (C1 -)
         e = wago_entry(w, k)
-        way = [e, e + [0, 3, 0.3], e + [0.1, 4.3, 4.5], e + [1.5, 2.4, 9.5], fz(dx, -14.0, 21.6)]
+        way = [e, e + [0, 3, 0.3], e + [0.1, 4.3, 4.5], e + [1.5, 2.4, 9.5], fz(dx + SINK_LANE, -14.0, 21.6)]
         add_wire(name, way + through_wall(dx, False), c, 0.9, "head", ends=("strip", None))
         add_wire(name + "_park", way + through_wall(dx, True), c, 0.9, "head", ends=("strip", "strip"))
+
+
+SINK_LANE = -4.6                    # x of the middle of the six wires over the heat sink: under the big window of the shelf
 
 
 def through_wall(dx, park):
     """From the heat sink of the CM4 through the hole in the left wall: out of the hole (park, C9), or through the hollow
     trunnion and down out of its slot (from C12 on)."""
-    way = [fz(dx, -27.0, 23.4), fz(dx, -62.0, 23.4), fz(dx, -77.0, 23.2)]
+    way = [fz(dx + SINK_LANE, -27.0, 22.6), fz(dx + SINK_LANE, -52.0, 22.6), fz(dx, -65.0, 22.5), fz(dx, -71.0, 22.5), fz(dx, -77.5, 23.2)]
     if park:
         return way + [fz(dx * 1.1, -88.0, 22.6), fz(dx * 1.4, -99.0, 21.4)]
     return way + [np.array([dx * 0.6, -84.5, ZP - 3.5]), OUT_END + [dx * 0.45, 0, 0]]
@@ -348,7 +366,7 @@ def motor_wires():
             way = [q, q + [3.0, 0, 0.3], np.array([-39.4, q[1] - 1.0, FLOOR + 17.0]), fz(-36.0, 57.5, 22.3), fz(-24.0 + 2.0 * i, 40.0, 22.3)]
         else:
             way = [q, q + [3.0, 0, 0.3], np.array([-10.5, q[1] - 1.0, FLOOR + 16.0 + i]), fz(-10.0, 58.0, 22.0), fz(-9.0 + 2.0 * i, 40.0, 22.4)]
-        way += [fz(dx * 1.4 - 2.0, 16.0, 21.6), fz(dx, -14.0, 22.6)]
+        way += [fz(dx * 1.4 - 4.4, 16.0, 21.6), fz(dx + SINK_LANE, -14.0, 22.4)]
         mc = WIRE[MOTOR_COLOURS[i]]
         add_wire(f"xp4_{i}", way + through_wall(dx, False), mc, 0.55, "head", ends=("strip", None))
         add_wire(f"xp4_{i}_park", way + through_wall(dx, True), mc, 0.55, "head", ends=("strip", None))

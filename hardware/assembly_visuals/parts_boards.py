@@ -2,10 +2,11 @@
 its two pigtails, Pico H, TMC2209 and ADXL345 (GY-291).  See parts_common.py for what a Body is."""
 import numpy as np
 
-from parts_common import (ADXL_PINS, BLACK, CM4, CREAM, CX0, CX1, CY0, CY1, DARK, EDGE_BLUE, EDGE_GREEN, FLOOR, GOLD, HOLE, NYLON, O, P, PIN,
-                          SILVER, SINK_TOP, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO, Z_TMC, adxl_pin, along_x, block,
-                          board, Body, Face, frame, hdr40_pin, header, hex_body, jack_mouth, pico_pin, pin, pins, thread, tmc_pin, usb_c_shell)
-from shapes import box, cross_recess, cyl, disc, lathe, plate, quad_face, rounded, soft_box, tube, unit, with_photo
+from parts_common import (ADXL_PINS, BLACK, CARD, CARD_SCREW, CM4, CREAM, CX0, CX1, CY0, CY1, DARK, EDGE_BLUE, EDGE_GREEN, FLOOR, GOLD, HOLE, NYLON, O, P, PIN,
+                          SILVER, SINK_AT, SINK_TOP, SOCKETS, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO,
+                          Z_TMC, adxl_pin, along_x, block, board, Body, Face, frame, hdr40_pin, header, hex_body, jack_mouth,
+                          pico_pin, pin, pins, thread, tmc_pin, usb_c_shell)
+from shapes import box, cross_recess, cyl, lathe, quad_face, soft_box, tube, with_photo
 
 
 def fpc(length, n):
@@ -86,12 +87,12 @@ def carrier():
     block(b, top, "metal", SILVER, 66.9, 70.7, 46.5, 55.6, 1.4, 3.5)
     block(b, top, "plastic", BLACK, 67.6, 70.1, 47.1, 53.1, 3.0, 5.5)
     for v0, v1 in ((8.7, 12.0), (42.6, 46.0)):             # the two sockets the CM4 sits on
-        block(b, top, "plastic", DARK, 21.6, 44.2, v0, v1, 0.0, 1.2)
+        block(b, top, "plastic", DARK, 21.6, 44.2, v0, v1, 0.0, 0.5)
         for a in (v0, v1 - 0.9):
-            block(b, top, "plastic", DARK, 21.6, 44.2, a, a + 0.9, 0.0, 2.9, 0.15)
-        block(b, top, "plastic", DARK, 23.0, 42.8, (v0 + v1) / 2 - 0.35, (v0 + v1) / 2 + 0.35, 1.0, 2.6, 0.1)
-        block(b, top, "metal", GOLD, 23.4, 42.4, v0 + 0.95, v0 + 1.05, 0.9, 2.5, 0.02)
-        block(b, top, "metal", GOLD, 23.4, 42.4, v1 - 1.05, v1 - 0.95, 0.9, 2.5, 0.02)
+            block(b, top, "plastic", DARK, 21.6, 44.2, a, a + 0.9, 0.0, 1.4, 0.15)
+        block(b, top, "plastic", DARK, 23.0, 42.8, (v0 + v1) / 2 - 0.35, (v0 + v1) / 2 + 0.35, 0.4, 1.2, 0.1)
+        block(b, top, "metal", GOLD, 23.4, 42.4, v0 + 0.95, v0 + 1.05, 0.4, 1.1, 0.02)
+        block(b, top, "metal", GOLD, 23.4, 42.4, v1 - 1.05, v1 - 0.95, 0.4, 1.1, 0.02)
     b.put(fpc(23.0, 15), frame((CX0 + 6.6, CY0 + 0.5, Z_CTOP), (1.0, 0.0, 0.0)))        # CAM0, CAM1, the display socket
     b.put(fpc(22.2, 15), frame((CX0 + 36.4, CY0 + 0.5, Z_CTOP), (1.0, 0.0, 0.0)))
     b.put(fpc(21.0, 15), frame((CX0 + 0.5, CY1 - 17.0, Z_CTOP), (0.0, -1.0, 0.0)))
@@ -131,65 +132,60 @@ def cm4():
     top.raised(b, 37.5, 45.0, 2.5, 10.0, 0.9, BLACK)
     top.raised(b, 1.5, 4.5, 7.5, 10.5, 1.1, GOLD, "metal")
     for ya, yb in ((-30.0, -26.7), (-64.0, -60.6)):        # the plugs on its underside
-        b.add("plastic", DARK, soft_box(-17.4, 5.2, ya + 0.6, yb - 0.6, Z_CM4 - 1.9, Z_CM4, 0.2))
+        b.add("plastic", DARK, soft_box(-17.4, 5.2, ya + 0.6, yb - 0.6, Z_CM4 - 0.9, Z_CM4, 0.2))
     return b
 
 
 def heatsink():
-    """Black anodised heat sink, 55 x 40 x 5 mm: rows of short fins, none in the corners with the screw holes."""
-    b, (x0, x1, y0, y1), z1 = Body(), CM4, SINK_TOP
-    z0 = z1 - 5.0
-    out = rounded(x0, x1, y0, y1, 3.0)
-    slot = [(x0 + 7.2, y0), (x0 + 11.2, y0), (x0 + 11.2, y0 + 4.5), (x0 + 7.2, y0 + 4.5)]          # the notch over the U.FL socket
-    k = max(range(len(out)), key=lambda i: (out[i][1] < y0 + 0.01, -out[i][0]))
-    outline = out[:k + 1] + [slot[0], slot[3], slot[2], slot[1]] + out[k + 1:]
-    colour = (0.075, 0.075, 0.085)
-    b.add("plastic", colour, plate(outline, [disc(x, y, 1.5) for x in (x0 + 3.5, x1 - 3.5) for y in (y0 + 3.5, y1 - 3.5)], z0, z0 + 1.6))
-    nx, ny = 11, 10
-    px, py = (x1 - x0) / nx, (y1 - y0) / ny
-    for i in range(nx):
-        for j in range(ny):
-            xa, xb, ym = x0 + px * i + 0.55, x0 + px * (i + 1) - 0.55, y0 + py * (j + 0.5)
-            corner = (xa < x0 + 7.0 or xb > x1 - 7.0) and (ym < y0 + 7.0 or ym > y1 - 7.0)
-            if not corner and not (xa < x0 + 11.5 and ym < y0 + 5.0):
-                b.add("plastic", colour, soft_box(xa, xb, ym - 0.55, ym + 0.55, z0 + 1.5, z1, 0.12))
-    b.add("matte", (0.55, 0.62, 0.74), box(x0 + 24.5, x0 + 39.5, y1 - 30.5, y1 - 15.5, Z_CM4 + 3.3, z0))           # thermal pad on the processor
+    """The heat sink that the professor gave, as on photos of the board: bright aluminium, 14.1 x 14.1 x 5.3 mm, seven thin fins
+    along the board, on the processor with its own white pad."""
+    b, (xm, ym), a, h, t = Body(), SINK_AT, 14.1 / 2.0, 5.3, 0.6
+    colour, z0 = (0.84, 0.85, 0.86), SINK_TOP - h
+    b.add("metal", colour, soft_box(xm - a, xm + a, ym - a, ym + a, z0, z0 + 1.1, 0.12))
+    for y in np.linspace(ym - a, ym + a - t, 7):
+        b.add("metal", colour, soft_box(xm - a, xm + a, y, y + t, z0 + 0.5, SINK_TOP, 0.12))
+    return b.add("matte", (0.94, 0.94, 0.92), box(xm - a, xm + a, ym - a, ym + a, Z_CM4 + 3.3, z0))
+
+
+def wireless_card():
+    """The AX210NGW, its label with the two antenna sockets looking down."""
+    b, (x, y, z) = Body(), CARD
+    face = Face("08_AX210_윗면.jpg", (x, y, z), (x, y - 22.0, z), (x + 30.0, y, z))
+    board(b, (x, x + 30.0, y - 22.0, y), z, z + 0.8, [], 0.0, EDGE_GREEN, (0.06, 0.30, 0.19), face)
+    b.add("metal", GOLD, lathe((x + 0.02, y - 11.0, z - 0.02), (0, 0, 1), [(0.0, 1.9), (0.84, 1.9)], n=20, ends=False))
+    face.raised(b, 0.6, 21.3, 3.7, 25.2, 1.2, SILVER, "metal")
+    for at in SOCKETS.values():
+        b.add("metal", GOLD, lathe(at, (0, 0, -1), [(0.0, 1.15), (0.35, 1.15), (0.35, 0.9), (0.9, 0.9), (0.9, 0.7), (0.1, 0.7)], n=18, ends=False),
+              lathe(at, (0, 0, -1), [(0.0, 0.2), (0.8, 0.2)], n=8))
     return b
 
 
 def ax210():
     """The M.2 adapter (broken at its second row of holes) plugged into the socket under the carrier, and the AX210 hanging
-    under it, its label looking down."""
+    under it."""
     b, zt = Body(), FLOOR + P.M2_POST[4]
     xa, xb = CX0 + P.M2_U0 - P.M2_LEN, CX0 + P.M2_U0
     ya, yb = CY1 - P.M2_V - P.M2_W / 2.0, CY1 - P.M2_V + P.M2_W / 2.0
     low = Face("19_M2어댑터_소켓면.jpg", (xb, yb, zt), (xa, yb, zt), (xb, ya, zt))
-    board(b, (xa, xb, ya, yb), zt, zt + 0.8, [(xb - 41.5, yb - 11.5, 1.7)], 0.0, (0.06, 0.06, 0.07), (0.055, 0.055, 0.065), low)
+    board(b, (xa, xb, ya, yb), zt, zt + 0.8, [(*CARD_SCREW, 1.7)], 0.0, (0.06, 0.06, 0.07), (0.055, 0.055, 0.065), low)
     low.raised(b, 8.5, 14.0, 0.4, 22.1, 3.4, (0.20, 0.23, 0.28))
     low.raised(b, 44.5, 49.0, 2.0, 6.5, 2.6, CREAM)
-    b.put(Body().add("metal", SILVER, lathe(O, Z, [(0.0, 2.6), (2.0, 2.6), (2.0, 1.5), (0.0, 1.5)], n=20, ends=False)), low.place(41.5, 11.5))
-    xc, yc, zc = P.PIG_MHF["A"][0] - 1.8, yb - 0.25, zt - 2.8
-    card = Face("08_AX210_윗면.jpg", (xc, yc, zc), (xc, yc - 22.0, zc), (xc + 30.0, yc, zc))
-    board(b, (xc, xc + 30.0, yc - 22.0, yc), zc, zc + 0.8, [], 0.0, EDGE_GREEN, (0.06, 0.30, 0.19), card)
-    b.add("metal", GOLD, lathe((xc + 0.02, yc - 11.0, zc - 0.02), (0, 0, 1), [(0.0, 1.9), (0.84, 1.9)], n=20, ends=False))
-    card.raised(b, 0.6, 21.3, 3.7, 25.2, 1.2, SILVER, "metal")
-    for i, u in enumerate((15.2, 19.75)):
-        b.put(Body().add("metal", GOLD, lathe(O, Z, [(0.0, 1.15), (0.35, 1.15), (0.35, 0.9), (0.9, 0.9), (0.9, 0.7), (0.1, 0.7)], n=18, ends=False),
-                         lathe(O, Z, [(0.0, 0.2), (0.8, 0.2)], n=8)), card.place(u, 1.8))
-    return b
+    b.add("metal", SILVER, lathe((*CARD_SCREW, zt), (0, 0, -1), [(0.0, 2.6), (2.0, 2.6), (2.0, 1.5), (0.0, 1.5)], n=20, ends=False))
+    return b.put(wireless_card())
+
+
+def snap_plug(nm):
+    """The gold MHF4 plug of pigtail A (on the socket with a 1 on the card) or B (with a 2); its cable leaves toward -x."""
+    x, y, z = SOCKETS[nm]
+    return Body().add("metal", GOLD, lathe((x, y, z - 1.15), (0, 0, 1), [(0.0, 0.9), (0.12, 1.05), (0.9, 1.05), (1.1, 0.95)], n=20),
+                      cyl((x - 0.7, y, z - 0.6), (x - 2.4, y, z - 0.6), 0.55, 10))
 
 
 def pigtails():
-    """The two MHF4 - SMA pigtails: thin black coax with the gold MHF4 plugs on the AX210."""
-    b, r = Body(), P.PIG_CABLE_R
+    """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210."""
+    b = Body()
     for nm in "AB":
-        way = np.asarray(P.rf_cable(nm), float)
-        b.add("plastic", BLACK, tube(way, r + 0.05, 10))
-        x, y, _ = P.PIG_MHF[nm]
-        z = FLOOR + P.M2_POST[4] - 2.8                    # the underside of the card; the plug snaps on from below
-        d = unit(np.append((way[1] - way[0] if np.linalg.norm(way[0][:2] - [x, y]) < np.linalg.norm(way[-1][:2] - [x, y]) else way[-2] - way[-1])[:2], 0.0))
-        b.add("metal", GOLD, lathe((x, y, z - 1.15), (0, 0, 1), [(0.0, 0.9), (0.12, 1.05), (0.9, 1.05), (1.1, 0.95)], n=20),
-              cyl((x, y, z - 0.6) + 0.7 * d, (x, y, z - 0.6) + 2.4 * d, 0.55, 10))
+        b.add("plastic", BLACK, tube(np.asarray(P.rf_cable(nm), float), P.PIG_CABLE_R + 0.05, 10)).put(snap_plug(nm))
     return b
 
 

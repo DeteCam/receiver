@@ -25,8 +25,8 @@ def plain(s):
     return s.replace("**", "").replace("`", "").strip()
 
 
-def md_table(path, first):
-    """Rows (dicts) of the first table in a markdown file whose first header cell is `first`."""
+def md_table(path, *first):
+    """Rows (dicts) of the first table in a markdown file whose header starts with the cells `first`."""
     rows, head = [], None
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -37,14 +37,14 @@ def md_table(path, first):
                 continue
             cells = [c.strip() for c in line.strip("|").split("|")]
             if head is None:
-                if cells[0] == first:
+                if tuple(cells[:len(first)]) == first:
                     head = cells
                 continue
             if set(cells[0]) <= set("-: "):
                 continue
             rows.append(dict(zip(head, [plain(c) for c in cells])))
     if not rows:
-        raise SystemExit(f"table '{first}' not found in {path}")
+        raise SystemExit(f"table '{' | '.join(first)}' not found in {path}")
     return rows
 
 
@@ -54,7 +54,7 @@ def docs():
     screws = {r["기호"]: r for r in md_table(ready, "기호")}
     ports = {int(r["소자"]): r for r in md_table(os.path.join(HW, "조립_순서.md"), "소자")}
     plates, keys = [], set()
-    for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판"):
+    for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판", "올리는 부품"):
         key = r["판"].split("_")[0]
         if key in keys:                                 # one file per plate (06판 too), all for the textured PEI sheet
             raise SystemExit(f"two rows for {key} in the plate table of hardware/cad/print/README.md")
@@ -146,12 +146,12 @@ def build_info(scene, parts, screws, ports, plates):
             k = int(n[4:])
             if k == 16:
                 info[n] = dict(name="기준 안테나 케이블", kind="선", label="기준", a="가운데 날개의 필름", b="윌킨슨 1 어댑터(U.FL)",
-                               cable="필름에 달린 1.13 mm 케이블, 약 21 cm(셈)",
+                               cable="필름에 달린 1.13 mm 케이블, 약 21 cm(계산값)",
                                note="가운데 띠 위 등뼈를 따라 묶음 구멍으로 내려 윌킨슨 1로 보낸다.")
             else:
                 r = ports[k]
                 info[n] = dict(name=f"안테나 케이블 · 소자 {k}", kind="선", label=f"소자 {k}", a=f"소자 {k} 필름({r['단']} 단)",
-                               b=f"SP16T 포트 {r['포트']} 어댑터", cable=f"필름에 달린 1.13 mm 케이블 300 mm판, 셈 길이 {r['합']}",
+                               b=f"SP16T 포트 {r['포트']} 어댑터", cable=f"필름에 달린 1.13 mm 케이블 300 mm판, 계산한 길이 {r['합']}",
                                note="자기 단의 판 위에서 뒤쪽으로 비스듬히(약 45°) 등뼈에 모아, 판 뒤 묶음 구멍 → 두 레일 사이 → 뚜껑 아래로 "
                                     "내린다. U.FL은 눈으로 보며 수직으로 눌러 딸깍 꽂는다(테이프 없음).")
             of[n] = n

@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from parts_boards import SILVER, thread
-from parts_common import (BLACK, CREAM, CX0, CY1, DARK, EDGE_GREEN, FLOOR, GOLD, HOLE, NYLON, O, P, X, Z, Z_CARRIER, Z_CTOP,
+from parts_common import (BLACK, CARD, CARD_SCREW, CREAM, CX0, CY1, DARK, FLOOR, GOLD, HOLE, NYLON, O, P, X, Z, Z_CARRIER, Z_CTOP,
                           Body, Face, along_x, board, frame, hex_body, jack_mouth, lettering, pillow, relief_rings, usb_c_shell)
 from shapes import box, cyl, lathe, plate, polydata, soft_box, sphere, with_normals
 
@@ -16,7 +16,6 @@ Z_DESK = Z_CARRIER - 0.6 - BOOK
 ZT = FLOOR + P.M2_POST[4]                          # the underside of the adapter when it is plugged (the side with the socket)
 AX1, AX0 = CX0 + P.M2_U0, CX0 + P.M2_U0 - 80.0     # its ends along x: the contacts, the far end
 AY0, AY1 = CY1 - P.M2_V - P.M2_W / 2.0, CY1 - P.M2_V + P.M2_W / 2.0
-CARD = (P.PIG_MHF["A"][0] - 1.8, AY1 - 0.25, ZT - 2.8)     # corner of the AX210 when it is plugged; its label looks down
 PAPER = (0.93, 0.91, 0.84)
 BOARD_BROWN = (0.72, 0.55, 0.36)
 TAPE = (0.95, 0.78, 0.12)
@@ -26,37 +25,16 @@ def adapter():
     """The whole M-key to A-key adapter (80 mm), plugged into the socket under the carrier."""
     b = Body()
     low = Face("19_M2어댑터_자르기_전.jpg", (AX1, AY1, ZT), (AX0, AY1, ZT), (AX1, AY0, ZT))
-    board(b, (AX0, AX1, AY0, AY1), ZT, ZT + 0.8, [(AX1 - u, AY1 - 11.45, r) for u, r in ((41.7, 1.7), (51.0, 1.65), (60.1, 1.5))], 0.0,
+    board(b, (AX0, AX1, AY0, AY1), ZT, ZT + 0.8, [(*CARD_SCREW, 1.7)] + [(AX1 - u, AY1 - 11.45, r) for u, r in ((51.0, 1.65), (60.1, 1.5))], 0.0,
           (0.06, 0.06, 0.07), (0.055, 0.055, 0.065), low)
     low.raised(b, 8.5, 14.0, 0.4, 22.1, 3.4, (0.20, 0.23, 0.28))
     low.raised(b, 44.6, 49.1, 2.0, 6.3, 2.6, CREAM)
-    b.put(Body().add("metal", SILVER, lathe(O, Z, [(0.0, 2.6), (2.0, 2.6), (2.0, 1.5), (0.0, 1.5)], n=20, ends=False)), low.place(41.7, 11.45))
-    return b
+    return b.add("metal", SILVER, lathe((*CARD_SCREW, ZT), (0, 0, -1), [(0.0, 2.6), (2.0, 2.6), (2.0, 1.5), (0.0, 1.5)], n=20, ends=False))
 
 
 def adapter_light():
     """The light on the adapter that is on when the card works."""
     return Body().add("glossy", (0.25, 1.0, 0.35), soft_box(AX1 - 48.6, AX1 - 46.0, AY1 - 20.8, AY1 - 19.4, ZT - 0.75, ZT, 0.1))
-
-
-def wireless_card():
-    """AX210NGW by itself, its label looking down."""
-    b, (x, y, z) = Body(), CARD
-    face = Face("08_AX210_윗면.jpg", (x, y, z), (x, y - 22.0, z), (x + 30.0, y, z))
-    board(b, (x, x + 30.0, y - 22.0, y), z, z + 0.8, [], 0.0, EDGE_GREEN, (0.06, 0.30, 0.19), face)
-    b.add("metal", GOLD, lathe((x + 0.02, y - 11.0, z - 0.02), (0, 0, 1), [(0.0, 1.9), (0.84, 1.9)], n=20, ends=False))
-    face.raised(b, 0.6, 21.3, 3.7, 25.2, 1.2, SILVER, "metal")
-    for u in (15.2, 19.75):
-        b.put(Body().add("metal", GOLD, lathe(O, Z, [(0.0, 1.15), (0.35, 1.15), (0.35, 0.9), (0.9, 0.9), (0.9, 0.7), (0.1, 0.7)], n=18, ends=False),
-                         lathe(O, Z, [(0.0, 0.2), (0.8, 0.2)], n=8)), face.place(u, 1.8))
-    return b
-
-
-def snap_plug(nm):
-    """The small plug of an antenna cable on socket A (the 2 on the card) or B (the 1)."""
-    x, y, _ = P.PIG_MHF[nm]
-    return Body().add("metal", GOLD, lathe((x, y, CARD[2] - 1.15), (0, 0, 1), [(0.0, 0.9), (0.12, 1.05), (0.9, 1.05), (1.1, 0.95)], n=20),
-                      cyl((x - 0.7, y, CARD[2] - 0.6), (x - 2.4, y, CARD[2] - 0.6), 0.55, 10))
 
 
 SD_AT = (CX0 - 2.2, CY1 - 30.5 + 5.5, Z_CARRIER - 1.5)     # corner of the memory card in its socket; its label looks down
@@ -84,7 +62,7 @@ def card_reader():
 # ---------------------------------------------------------------- antennas
 BOX = (-132.0, -76.0, -212.0, -118.0, Z_DESK, Z_DESK + 46.0)       # the small box that holds the antennas up
 BOX_Y, JACK_Z = (BOX[2] + BOX[3]) / 2.0, BOX[5] + 5.4
-JACKS = {"A": (BOX[0] - 1.0, BOX_Y + 20.0, JACK_Z), "B": (BOX[0] - 1.0, BOX_Y - 20.0, JACK_Z)}     # where they pass the bracket
+JACKS = {"A": (BOX[0] - 1.0, BOX_Y - 20.0, JACK_Z), "B": (BOX[0] - 1.0, BOX_Y + 20.0, JACK_Z)}     # where they pass the bracket
 HINGE = (22.8, 0.0, 2.0)                           # of an antenna, in the frame of its socket
 
 
@@ -201,14 +179,14 @@ def tape_roll():
 
 def card_screw():
     """The short round screw that holds the AX210 on the nut of the adapter; it comes from the side of the label."""
-    x, y, z = AX1 - 41.7, AY1 - 11.45, CARD[2]
+    x, y, z = *CARD_SCREW, CARD[2]
     return Body().add("metal", SILVER, lathe((x, y, z), (0, 0, -1), [(-3.2, 0.95), (0.0, 0.95), (0.02, 2.3), (0.7, 2.2), (1.2, 1.4)], n=24, angle=50.0)) \
         .add("matte", HOLE, box(x - 1.3, x + 1.3, y - 0.22, y + 0.22, z - 1.24, z - 1.1), box(x - 0.22, x + 0.22, y - 1.3, y + 1.3, z - 1.24, z - 1.1))
 
 
 def screwdriver():
     """A small cross-head driver in the head of that screw, pointing away from the adapter."""
-    x, y, z = AX1 - 41.7, AY1 - 11.45, CARD[2] - 0.9
+    x, y, z = *CARD_SCREW, CARD[2] - 0.9
     b = Body().add("metal", SILVER, lathe((x, y, z), (0, 0, -1), [(0.0, 0.5), (1.6, 1.5), (52.0, 1.5)], n=18))
     return b.add("plastic", (0.85, 0.22, 0.14), lathe((x, y, z), (0, 0, -1), [(48.0, 3.0), (52.0, 5.6), (60.0, 6.4), (108.0, 6.4), (116.0, 4.6)], n=10, angle=20.0))
 

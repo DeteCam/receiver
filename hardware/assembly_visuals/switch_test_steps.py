@@ -18,6 +18,7 @@ from assembly_views import cam, corners, fit_view
 from desk_play import T, hop, hose_way, ramp, shift, then, turn
 from desk_scene import READER, ROUTER, build as build_scene
 from first_test_steps import AMBER, FLIP_AT, GREEN, GREY, HOST, RED, idle_screen, ticks, waves
+from parts_common import SOCKETS
 from scene_items import SCENE
 from scene_style import HERE, WIRE
 from switch_scene import CABLE_2, HARNESS, JACK, PIG, REST, between, header_pin, place, plugged, spun
@@ -234,13 +235,13 @@ MENU_LINES += [(7.2, "good", RUN["menu"]["lines"][0]), (7.2, "", RUN["menu"]["li
 # ---------------------------------------------------------------- the third part: the radio cables
 RIGS = ("board", "cm4", "sink", "memory", "kit", "card", "screw", "plug_A", "plug_B")
 UPSIDE_DOWN = then(turn("x", 180.0, FLIP_AT), shift(0.0, 0.0, 15.6))
-OLD_ENDS = {"old_A": place((-128.0, -96.0, Z + 3.0), (1.0, 0.2, 0.0)), "old_B": place((-128.0, -78.0, Z + 3.0), (1.0, 0.2, 0.0))}
-ON_BOOKS = {"pig_A": place((-56.0, 4.0, Z + 34.5), (-1.0, 0.0, 0.0)), "pig_B": place((-56.0, -86.0, Z + 34.5), (-1.0, 0.0, 0.0))}
+OLD_ENDS = {"old_A": place((-128.0, -78.0, Z + 3.0), (1.0, 0.2, 0.0)), "old_B": place((-128.0, -96.0, Z + 3.0), (1.0, 0.2, 0.0))}
+ON_BOOKS = {"pig_A": place((-56.0, 4.0, Z + 34.5), (-1.0, 0.0, 0.0)), "pig_B": place((-56.0, -92.0, Z + 34.5), (-1.0, 0.0, 0.0))}
 
 
 def socket_at(nm):
     """The antenna socket of the card for this pigtail, while the board lies on its back."""
-    return tuple(of(UPSIDE_DOWN, *D.P.PIG_MHF[W.SOCKET[nm]][:2], D.CARD[2] - 1.15))
+    return tuple(of(UPSIDE_DOWN, *SOCKETS[nm][:2], SOCKETS[nm][2] - 1.15))
 
 
 def turned_over(f):
@@ -408,7 +409,7 @@ def lay_parts(t):
         out[f"c{k + 1}a"], out[f"c{k + 1}b"] = lie(x, y, up, 6.0, right), lie(x, y - wide, up, 6.0, left)
     out["c3a"], out["c3b"] = lie(-300.0, -76.0, right), lie(-300.0, -173.0, left)
     for k, nm in enumerate("AB"):
-        here = np.array([*D.P.PIG_MHF[W.SOCKET[nm]][:2], D.CARD[2] - 1.15])
+        here = np.array(SOCKETS[nm]) - [0.0, 0.0, 1.15]
         out["pig_" + nm], out["mhf_" + nm] = lie(-350.0 + 22.0 * k, -110.0, left), shift(*(np.array([-352.0 + 22.0 * k, -160.0, Z + 1.5]) - here))
     out["roll"] = shift(-52.0, -168.0, 0.0)
     for k in range(9):

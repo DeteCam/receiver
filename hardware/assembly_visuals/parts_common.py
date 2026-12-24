@@ -214,8 +214,12 @@ Z_SHELF = P.SP_Z0                     # top of the SP16T shelf
 Z_ADXL = FLOOR + P.ADXL_SO            # bottom of the GY-291 board on its standoffs
 Z_TMC = FLOOR + 10.0                  # bottom of the TMC2209 board in its seat
 CM4 = (-30.9, 24.1, -65.4, -25.4)     # the 55 x 40 mm module: over the two sockets of the carrier (its real outline)
-Z_CM4 = Z_CTOP + 3.0                  # its underside (3.0 mm board to board, the maker's 3-D file)
-SINK_TOP = FLOOR + 22.4               # top of the heat sink (the CAD allows for up to 23.2 with an uncompressed pad)
+Z_CM4 = Z_CTOP + 1.5                  # its underside: the sockets of the bought carrier are 1.5 mm high (photo of the board)
+SINK_TOP = Z_CTOP + 11.0              # top of the heat sink on the processor (photos of the board, +-0.3 mm) ...
+SINK_AT = (0.2, -47.9)                # ... and its middle
+CARD = (P.PIG_MHF["A"][0], P.PIG_MHF["B"][1] + 15.2, FLOOR + P.PIG_MHF["A"][2] + 0.6)      # a corner of the AX210 (30 mm toward +x,
+CARD_SCREW = (CARD[0], CARD[1] - 11.0)            # 22 toward -y, its label looks down), its screw in the middle of that end ...
+SOCKETS = {nm: (CARD[0] + 1.8, P.PIG_MHF[nm][1], CARD[2]) for nm in "AB"}      # ... and its antenna sockets: PIG_MHF is where the cables leave the plugs
 
 
 def pico_pin(n):
@@ -270,9 +274,9 @@ def sp_ports():
     return out
 
 
-# the XH power socket of the SP16T (seller photo from right above): cream, its mouth level with the common-port long
+# the XH power socket of the SP16T (photos of the board that came): cream, its mouth level with the common-port long
 # edge (+x), so the plug goes in sideways, toward -x; pins 2.5 mm apart
-XH_Y, XH_W, XH_D, XH_H = P.SP_PWR_Y, 7.4, 7.3, 6.1
+XH_Y, XH_W, XH_D, XH_H = P.SP_PWR_Y, 7.4, 7.3, 6.6
 XH_IN = 0.0                                   # board edge -> mouth of the socket
 XH_AXIS = 3.0                                 # pin axis over the board top
 
@@ -311,18 +315,20 @@ def jack_mouth(b, s, metal, r=2.9):
     b.add("matte", HOLE, lathe(O, X, [(s - 0.6, 0.41), (s - 0.6, 0.02)], n=14, ends=False))
 
 
+JACK_UP = 0.5                         # axis of an edge jack over the face of the board that carries its pin (the CAD's SP_ZM, SPLIT_JACK)
+
+
 def edge_jack(metal, t):
-    """SMA jack on the edge of a board t mm thick: x out of the board, z = its upper face, origin on the board edge at half
-    its thickness."""
-    b = Body()
-    b.add("metal", metal, soft_box(0.0, 1.65, -4.75, 4.75, -3.17, 3.17, 0.18))
+    """SMA jack on the edge of a board t mm thick: x out of the board, z out of the face with the traces, where its pin lies;
+    origin on the axis of the jack at the edge of the board."""
+    b, top = Body(), -JACK_UP
+    b.add("metal", metal, soft_box(0.0, 1.65, -4.75, 4.75, -4.0, 4.0, 0.18))
     b.add("metal", metal, lathe(O, X, [(1.6, 2.72), (3.9, 2.72)] + thread(3.9, 8.8, 3.17) + [(9.15, 2.9)], n=28, ends=False))
     jack_mouth(b, P.SMA_JACK[1], metal)
-    for s in (-1, 1):
-        lo, hi = sorted((s * t / 2.0, s * (t / 2.0 + 0.95)))
+    for lo, hi in ((top, top + 0.95), (top - t - 0.95, top - t)):
         for y in (-3.9, 3.9):
             b.add("metal", metal, soft_box(-4.0, 0.3, y - 0.5, y + 0.5, lo, hi, 0.12))
-    b.add("metal", GOLD, soft_box(-2.0, 0.2, -0.42, 0.42, t / 2.0, t / 2.0 + 0.55, 0.1))
+    b.add("metal", GOLD, soft_box(-2.0, 0.2, -0.42, 0.42, top, 0.42, 0.1))
     return b
 
 

@@ -11,7 +11,7 @@ import parts_power as W
 import switch_parts as S
 from desk_play import add_cable, add_hose, shift, turn
 from desk_scene import item, picture
-from parts_common import P, X, Body, frame
+from parts_common import P, X, Z_CARRIER, Body, frame
 from scene_items import add_wire
 from scene_style import WIRE
 from switch_screens import breadboard_face, meter_face, supply_face
@@ -116,9 +116,6 @@ def in_bread(p):
 
 
 # ---------------------------------------------------------------- the items
-SOCKET = {"A": "B", "B": "A"}                      # pigtail A goes on the socket with a 1 on the card, B on the one with a 2
-
-
 def radio():
     item("carton", Body().put(S.carton(), frame((-165.0, -130.0, D.Z_DESK), X)))
     item("switch", S.switch(), "switch")
@@ -136,14 +133,15 @@ def radio():
         for rig in (a, b):
             item("plug_" + rig, plug() if rig != "c2b" else plug().put(S.colour_band()), rig)
         add_hose(name, ((a, at, way), (b, at, way)), long, 1.25, WIRE["rg316"], D.Z_DESK)
+    under = [("board", P.CARRIER[0], P.CARRIER[1], P.CARRIER[2], P.CARRIER[3], Z_CARRIER), ("kit", D.AX0, D.AX1, D.AY0, D.AY1, D.ZT)]
     for nm in "AB":
-        x, y, _ = D.P.PIG_MHF[SOCKET[nm]]
-        item("mhf_" + nm, D.snap_plug(SOCKET[nm]), "mhf_" + nm)
-        at = (x - 2.4, y, D.CARD[2] - 0.6), (-1.0, 0.0, 0.0)
+        x, y, z = B.SOCKETS[nm]
+        item("mhf_" + nm, B.snap_plug(nm), "mhf_" + nm)
+        at = (x - 2.4, y, z - 0.6), (-1.0, 0.0, 0.0)
         item("pig_" + nm, B.pigtail_jack(), "pig_" + nm)
-        add_hose("pigtail_" + nm, (("mhf_" + nm, *at), ("pig_" + nm, S.PIG_TAIL, (-1.0, 0.0, 0.0))), 70.3, 0.6, WIRE["coax"], D.Z_DESK)
-        x, y, _ = D.P.PIG_MHF[nm]                  # the antenna cables of the first test, before they are taken off
-        add_hose("old_" + nm, (("plug_" + nm, (x - 2.4, y, D.CARD[2] - 0.6), (-1.0, 0.0, 0.0)), ("old_" + nm, (0.0, 0.0, 0.0), X)), 160.0, 0.6, WIRE["coax"], D.Z_DESK)
+        add_hose("pigtail_" + nm, (("mhf_" + nm, *at), ("pig_" + nm, S.PIG_TAIL, (-1.0, 0.0, 0.0))), 70.3, 0.6, WIRE["coax"], D.Z_DESK, faces=under)
+        # the antenna cables of the first test, before they are taken off
+        add_hose("old_" + nm, (("plug_" + nm, *at), ("old_" + nm, (0.0, 0.0, 0.0), X)), 160.0, 0.6, WIRE["coax"], D.Z_DESK, faces=under)
 
 
 def control():

@@ -131,11 +131,25 @@ def cap_stripe():
 
 
 # ---------------------------------------------------------------- USB plugs
+# The cable U1 (part 32), sizes from the seller's photos (+-0.5 mm).  Both plugs: x into the socket, origin at its mouth, the
+# cable leaves toward -y.  Its middle leaves the USB-A plug at x = -8.6, the micro-USB plug at x = -9.2, z = -0.7.
+USB_A_TAIL, USB_MICRO_TAIL = (-8.6, -17.0, 0.0), (-9.2, -14.3, -0.7)       # where the cable comes out of the ribs
+
+
+def usb_neck(x, y, z, r, ribs):
+    """The neck of an angled plug from y toward -y: 2.5 mm of hard rubber, then its ribs."""
+    prof = [(-0.6, r), (2.2, r), (2.5, r - 0.3)]
+    for i in range(ribs):
+        s = 2.5 + 2.1 * i
+        prof += [(s + 0.05, r - 1.0), (s + 0.8, r - 1.0), (s + 0.85, r - 0.25), (s + 1.1, r), (s + 1.8, r), (s + 2.05, r - 0.25)]
+    return lathe((x, y, z), (0, -1, 0), prof, n=26, angle=50.0)
+
+
 def usb_a_angled():
-    """An angled USB-A plug: x into the socket, origin at its mouth; the cable leaves toward -y."""
+    """The angled USB-A plug."""
     b = Body()
     usb_a_shell(b, -0.5, 11.4, 6.0, 2.25)
-    return b.add("plastic", BLACK, soft_box(-12.5, 0.0, -7.5, 7.5, -4.2, 4.2, 0.9), relief_rings((-6.3, -7.3, 0.0), (0, -1, 0), 2.9, 4))
+    return b.add("plastic", BLACK, soft_box(-13.8, 0.0, -8.15, 8.15, -4.0, 4.0, 0.9), usb_neck(-8.6, -8.15, 0.0, 3.5, 3))
 
 
 USB_A_AT = frame((51.0, CY1 - 28.3, Z_CTOP + 4.0), (-1.0, 0.0, 0.0))       # the lower USB-A socket of the CM4 board
@@ -146,24 +160,35 @@ def usb_plug_a():
     return Body().put(usb_a_angled(), USB_A_AT)
 
 
-def usb_micro_angled():
-    """An angled micro-USB plug, as usb_a_angled()."""
+def usb_micro_angled(ribs=3):
+    """The angled micro-USB plug, its wide side with the two latches toward -z.  Without ribs: cut off behind the hard neck."""
     b = Body()
-    shell = [(-3.4, 0.9), (-3.4, -0.15), (-2.6, -0.9), (2.6, -0.9), (3.4, -0.15), (3.4, 0.9)]
-    b.add("metal", SILVER, along_x(shell, [[(-3.1, 0.62), (-3.1, -0.05), (-2.45, -0.62), (2.45, -0.62), (3.1, -0.05), (3.1, 0.62)]], -0.5, 5.4))
+    shell = [(-3.4, -0.9), (-3.4, 0.15), (-2.6, 0.9), (2.6, 0.9), (3.4, 0.15), (3.4, -0.9)]
+    b.add("metal", SILVER, along_x(shell[::-1], [[(-3.1, -0.62), (-3.1, 0.05), (-2.45, 0.62), (2.45, 0.62), (3.1, 0.05), (3.1, -0.62)]], -0.5, 5.4))
     b.add("matte", HOLE, box(0.0, 5.1, -2.5, 2.5, -0.55, 0.55))
-    return b.add("plastic", BLACK, soft_box(-11.5, 0.0, -4.0, 4.0, -3.3, 3.3, 0.8), relief_rings((-7.0, -3.8, 0.0), (0, -1, 0), 2.6, 4))
+    b.add("plastic", BLACK, along_x(rounded(-5.6, 5.6, -4.55, 3.15, 2.8), [], -8.0, 0.0), usb_neck(-9.2, -5.6, -0.7, 3.4, ribs))
+    return b.put(pillow(-13.1, -3.0, -5.6, 5.6, -4.55, 3.15, 3.0, 2.8, "plastic", BLACK))
 
 
 def usb_plug_micro():
-    """U1, the angled micro-USB end under the upside-down Pico; its cable leaves toward +x."""
-    return Body().put(usb_micro_angled(), frame((48.5, 2.5, Z_PICO - 1.4), (0.0, 1.0, 0.0)))
+    """U1, the angled micro-USB end under the upside-down Pico; its cable leaves toward +x.  The front wall of the box is so near
+    that the ribs are cut off."""
+    return Body().put(usb_micro_angled(0), frame((48.5, 2.7, Z_PICO - 1.4), (0.0, 1.0, 0.0)))
 
 
-def usb_pico_way():
-    """U1 between its plugs."""
-    return [(57.0, -4.5, Z_PICO - 1.4), (60.0, -5.5, FLOOR + 4.8), (62.0, -11.0, FLOOR + 6.0), (62.0, -20.0, FLOOR + 9.5),
-            (59.0, -27.0, Z_CTOP + 3.8), (57.3, -31.0, Z_CTOP + 4.0), (57.3, -34.0, Z_CTOP + 4.0)]
+def usb_pico_ways():
+    """U1 between its plugs, 22 cm of cable in two parts: from the USB-A plug down to the floor, then one and a half turns in front
+    under the CM4 board and round the corner into the micro-USB plug.  Heights over the floor of the box."""
+    mx, my = 46.5, -46.0                                                     # the middle of the turns
+    down = [(59.6, -29.5, 14.6), (59.6, -25.0, 14.5), (58.2, -19.5, 13.0), (53.5, -15.5, 10.0), (46.5, -14.6, 6.3), (39.5, -16.8, 3.4),
+            (34.6, -23.0, 2.1), (32.6, -32.0, 2.0), (mx - 14.0, my, 2.0)]
+    turns = [(180, 14.0, 2.0), (210, 14.0, 2.0), (240, 14.0, 2.0), (270, 14.0, 2.0), (300, 14.0, 2.0), (330, 14.0, 2.0), (360, 13.8, 2.0),
+             (390, 13.4, 2.0), (420, 12.8, 2.0), (450, 12.0, 2.0), (480, 11.2, 2.0), (510, 10.5, 2.0), (540, 10.2, 2.0), (570, 10.1, 2.0),
+             (600, 10.1, 2.0), (630, 10.1, 2.0), (660, 10.3, 2.6), (690, 11.2, 4.4)]
+    up = [(60.6, -43.0, 5.6), (62.6, -34.0, 3.6), (62.7, -24.0, 2.2), (62.8, -17.0, 2.7)]
+    up += [(56.6 + 6.3 * math.sin(a), -12.8 + 6.3 * math.cos(a), 3.0 + 0.9 * math.cos(a)) for a in np.radians((90.0, 67.5, 45.0, 22.5, 0.0))]
+    ring = [(mx + r * math.cos(math.radians(a)), my + r * math.sin(math.radians(a)), z) for a, r, z in turns]
+    return [[(x, y, FLOOR + z) for x, y, z in way] for way in (down, ring + up)]
 
 
 U2_AXIS = np.array([CX0 - 15.25, CY1 + 10.8, Z_CTOP + 1.65])      # where the cable of U2 leaves its strain relief (+y)

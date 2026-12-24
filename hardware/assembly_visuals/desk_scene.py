@@ -16,8 +16,6 @@ FLOOR = D.Z_DESK - 730.0
 ANTENNAS = np.array([D.BOX[0] - 24.0, D.BOX_Y, D.JACK_Z + 90.0])      # the middle between the two antennas
 ROUTER = np.array([330.0, ANTENNAS[1] - 2100.0, FLOOR + 900.0])
 LENS = np.array([0.0, 37.0, 72.0])                                    # of the camera, above the middle of its foot
-SCREW = (D.AX1 - 41.7, D.AY1 - 11.45)
-PORT = (D.JACKS["A"][0] - 9.75, D.JACKS["A"][1], D.JACK_Z)
 CABLE = (0.05, 0.05, 0.055)
 
 
@@ -58,7 +56,7 @@ def build(screen, idle):
     item("sink", B.heatsink(), "sink")
     item("memory", D.memory_card(), "memory")
     item("adapter", D.adapter(), "kit")
-    item("card", D.wireless_card(), "card")
+    item("card", B.wireless_card(), "card")
     item("screw", D.card_screw(), "screw")
     item("driver", D.screwdriver(), "driver")
     item("tape", D.board_tape(), "board")
@@ -66,11 +64,11 @@ def build(screen, idle):
     item("bracket", D.bracket().put(D.bracket_jack(), frame(D.JACKS["A"], (-1.0, 0.0, 0.0))).put(D.bracket_jack(), frame(D.JACKS["B"], (-1.0, 0.0, 0.0))), "bracket")
     item("bracket_tapes", D.bracket_tapes(), "bracket")
     z = D.CARD[2] - 0.6
-    ways = {"A": [(-22.0, -48.2, z), (-42.0, -48.4, z - 1.0), (-64.0, -51.0, z - 3.0), (-86.0, -68.0, z + 8.0), (-101.0, -98.0, -114.0), (-103.0, -126.0, -110.0)],
-            "B": [(-22.0, -52.75, z), (-42.0, -53.2, z - 1.0), (-62.0, -57.0, z - 3.0), (-79.0, -80.0, z + 6.0), (-90.0, -112.0, -113.0), (-99.0, -160.0, -110.5)]}
+    ways = {"A": [(-20.2, -54.0, z), (-42.0, -54.4, z - 1.0), (-62.0, -58.0, z - 3.0), (-79.0, -80.0, z + 6.0), (-90.0, -112.0, -113.0), (-99.0, -160.0, -110.5)],
+            "B": [(-20.2, -49.4, z), (-42.0, -49.5, z - 1.0), (-64.0, -51.5, z - 3.0), (-86.0, -68.0, z + 8.0), (-101.0, -98.0, -114.0), (-103.0, -126.0, -110.0)]}
     for nm in "AB":
         x, y, zj = D.JACKS[nm]
-        item("plug_" + nm, D.snap_plug(nm), "plug_" + nm)
+        item("plug_" + nm, B.snap_plug(nm), "plug_" + nm)
         add_cable("cable_" + nm, ways[nm] + [(x + 25.0, y - 0.5, zj), (x + 14.6, y, zj)], 0.6, CABLE, "plug_" + nm, "bracket", held=5.0, loose=0.85)
         at = frame(D.JACKS[nm], (-1.0, 0.0, 0.0))
         item("foot_" + nm, Body().put(D.antenna_foot(), at), "foot_" + nm)
@@ -115,7 +113,7 @@ def lay_cables(name, plugs, over, bracket):
     """The antenna cables again, for a step in which the plugs and the bracket lie on the desk.  plugs: {"A", "B"} -> the ends of
     the cables; over: the height that they have to clear next to them; bracket: how far it is from its place on the box.  They
     move with the rigs hose_A and hose_B."""
-    for nm, far, wide in (("A", 0.0, 0.0), ("B", 10.0, 7.0)):
+    for nm, far, wide in (("B", 0.0, 0.0), ("A", 10.0, 7.0)):
         p, j = np.asarray(plugs[nm], float), np.array(D.JACKS[nm]) + bracket
         low = D.Z_DESK + 2.0
         way = [p, p + [-6.0, -0.3, 0.6], p + [-11.0 - wide, -6.0 - wide, 2.0], [p[0] - 7.0 - wide, p[1] - 17.0 - wide, over + 2.0],

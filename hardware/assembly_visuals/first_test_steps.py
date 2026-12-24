@@ -12,7 +12,8 @@ import desk_screens as S
 from assembly_overlay import Pen
 from assembly_views import cam, corners, fit_view
 from desk_play import T, hop, moved_to, ramp, shift, then, turn
-from desk_scene import ANTENNAS, BRACKET_WORK, CHARGER, LENS, READER, ROUTER, SCREW, WAVES, build as build_scene, camera_at, lay_cables
+from desk_scene import ANTENNAS, BRACKET_WORK, CHARGER, LENS, READER, ROUTER, WAVES, build as build_scene, camera_at, lay_cables
+from parts_common import SOCKETS
 from scene_style import HERE
 
 NAME = "첫_시험_AX210_두_단자"
@@ -25,6 +26,7 @@ KIT_WORK = then(turn("x", 180.0, (0.0, YC, ZK)), shift(-182.0, 44.0, -23.0))    
 FLIP_AT, FLIP_BY = (0.0, -46.0, -132.85), np.array([-193.0, 46.0, -12.4])
 BOARD_WORK = then(turn("x", 180.0, FLIP_AT), shift(*FLIP_BY))                           # the board upside down
 LAID = shift(*BRACKET_WORK)                                                             # the bracket on its edge on the desk
+BOOT_SWITCH = (D.CX0 + 68.8, D.CY1 - 51.0, D.Z_CTOP + 5.0)
 BOARD = ("board", "cm4", "sink", "memory")
 KIT = ("kit", "card", "screw", "driver", "plug_A", "plug_B")
 TILT = -22.0
@@ -84,9 +86,9 @@ def waves(t, source, reach, speed, every, t0=0.0, t1=1e9, to=None):
 # ---------------------------------------------------------------- the steps
 def put_card_in(t):
     s, tilt = ramp(t, 1.2, 3.6, 34.0, 0.0), ramp(t, 4.6, 5.8, TILT, 0.0)
-    card = then(slid((8.6, YC, D.CARD[2] + 0.4), s, tilt), KIT_WORK)
+    card = then(slid((D.CARD[0] + 30.0, YC, D.CARD[2] + 0.4), s, tilt), KIT_WORK)
     down = ramp(t, 6.6, 7.8, -40.0, -2.4) + ramp(t, 8.0, 9.6, 0.0, 2.4)
-    spin = turn("z", ramp(t, 8.0, 9.6, 0.0, 900.0), (*SCREW, 0.0))
+    spin = turn("z", ramp(t, 8.0, 9.6, 0.0, 900.0), (*D.CARD_SCREW, 0.0))
     away = ramp(t, 10.0, 10.8, 0.0, -90.0)
     return {"kit": KIT_WORK, "card": card, "screw": then(spin, shift(0.0, 0.0, down), KIT_WORK),
             "driver": then(spin, shift(0.0, 0.0, down + away), KIT_WORK)}
@@ -225,12 +227,11 @@ CARD_LINES += [(3.6, k, w) for k, w in (
 
 BOOT_LINES = [(0.0, "dim", "# 전원을 켜고 2분쯤 뒤, 같은 공유기에 붙은 노트북에서"), (0.6, "$", "$ ", "ssh detecam@detecam-01.local"),
               (2.2, "$", HOST, "journalctl -fu detecam-setup"), (3.8, "", "Program: receiver d4fef7c31389b5b4d64b6e89892579f1da0aa1cb"),
-              (4.6, "dim", "  (내려받고 드라이버를 만드는 동안 20 ~ 30분 기다립니다. 걸리는 시간은 어림한 값입니다)"),
-              (6.6, "good", "Done. detecam-receiver.service is active."), (7.2, "key", "Restarting once, because the CSI driver is new."),
-              (8.6, "dim", "# 저절로 한 번 다시 켜집니다. 2분쯤 뒤 다시 접속해서"), (9.2, "$", "$ ", "ssh detecam@detecam-01.local"),
-              (10.6, "$", HOST, "lspci | grep -i network"), (11.8, "good", "01:00.0 Network controller: Intel Corporation Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2"),
-              (12.4, "dim", "# 이 줄이 나오면 보드가 AX210을 알아본 것입니다. 재는 프로그램은 이 폴더에 있습니다"),
-              (13.0, "$", HOST, "cd /opt/detecam/receiver/daemon")]
+              (4.6, "dim", "  (내려받고 설치하는 동안 기다립니다. 켠 뒤 여기까지 3분쯤, 추정)"),
+              (6.0, "", "Taking the driver and VesperCSI from csi_capture/prebuilt/6.12.75+rpt-rpi-v8."),
+              (6.8, "good", "The CSI driver is running, and the AX210 is ready."), (7.6, "good", "Done. detecam-receiver.service is active."),
+              (8.6, "dim", "# 이 두 줄이 나오면 보드가 AX210을 알아본 것입니다. Ctrl-C로 보기를 멈춥니다"),
+              (9.2, "dim", "# 재는 프로그램은 이 폴더에 있습니다"), (9.6, "$", HOST, "cd /opt/detecam/receiver/daemon")]
 
 SCAN = "sudo python3 list_devices.py --mine 카메라_주소"
 REST_LINES = [(0.0, "dim", "# 공유기가 40 MHz를 쓰면 한 번 더 (위 40+ / 아래 40-)"), (0.4, "$", "$ ", RECORD + "공유기_주소 --channel 6 --width 40+"),
@@ -246,6 +247,7 @@ WHAT_NEXT = [(GREEN, "PASS", "두 단자가 위상을 냅니다. 공유기와 �
              (RED, "FAIL: ... moves", "사람과 물건을 멈추고 다시 잽니다. 세 번 이어지면 자르지 말고 멈춥니다"),
              (RED, "FAIL: Only one port", "전원을 끄고, 케이블이 '딸깍' 끼워졌는지와 안테나 조임을 봅니다"),
              (AMBER, "TOO FEW", "패킷이 모자랍니다. 노트북에서 ping을 보내 공유기를 바쁘게 합니다"),
+             (AMBER, "ALIKE", "두 안테나의 세기가 같아 가려낼 수 없습니다. 하나를 몇 cm 옮기고 다시 잽니다"),
              (GREY, "NOTHING", "주소와 채널이 맞는지 봅니다. 송신기는 1 m 넘게 떼어 둡니다")]
 
 
@@ -268,7 +270,7 @@ RUNS_SHORT = S.screen(RUNS["router"]["lines"], 0.0, 1.0)
 
 def build():
     build_scene(laptop_screen(), idle_screen())
-    at = {nm: (D.P.PIG_MHF[nm][0] - 2.4, D.P.PIG_MHF[nm][1], D.CARD[2] - 0.6) for nm in "AB"}
+    at = {nm: (x - 2.4, y, z - 0.6) for nm, (x, y, z) in SOCKETS.items()}
     lay_cables("kit_cable", {nm: moved_to(KIT_WORK, p) for nm, p in at.items()}, D.Z_DESK + 6.0, BRACKET_WORK)
     lay_cables("board_cable", {nm: moved_to(BOARD_WORK, p) for nm, p in at.items()}, D.Z_DESK + 25.0, BRACKET_WORK)
     lay_cables("part_cable", {nm: np.array(moved_to(KIT_WORK, p)) + PARTS_BY for nm, p in at.items()}, D.Z_DESK + 3.0, BRACKET_WORK + [*PARTS_BY[:2], 0.0])
@@ -339,7 +341,7 @@ STEPS = [
     T("CM4", "3. CM4를 보드에 꽂기", "은색 무선 모듈이 있는 쪽이 USB-C 단자 쪽입니다. 거꾸로도 꽂히니 꼭 확인하고, 양 끝을 번갈아 눌러 끝까지 끼웁니다.",
       9.0, V_BOOKS, TABLE + ["books", "board", "cm4"], put_cm4_on,
       labels=[("은색 무선 모듈", (-16.6, -37.4, -124.0), dict(t0=4.6, side="left")), ("USB-C (전원)", (-40.0, -28.7, -130.0), dict(t0=0.6, side="left"))], cut=True),
-    T("방열판", "4. 방열판 붙이기", "교수님이 주신 방열판의 보호 종이를 떼고 CM4 위에 바로 붙입니다. (그림의 방열판은 실제와 모양이 다를 수 있습니다)",
+    T("방열판", "4. 방열판 붙이기", "교수님이 주신 방열판의 보호 종이를 떼고 CM4의 칩 위에 바로 붙입니다. 열전도 패드가 이미 붙어 있어 더 넣을 것이 없습니다.",
       6.0, V_BOOKS, TABLE + ["books", "board", "cm4", "sink"], put_sink_on),
     T("카드", "5. 뒤집어서 microSD 꽂기", "보드를 뒤집고, 구워 둔 카드를 금색 단자가 보드를 보게 밀어 넣습니다. 어댑터가 이 자리를 덮으므로 카드가 먼저입니다.",
       8.5, V_FLIP, TABLE + ["books", "board", "cm4", "sink", ("memory", 3.4)], put_memory_in, labels=[("microSD", (-226.0, 2.5, -143.0), dict(t0=6.3, side="left"))], cut=True),
@@ -353,10 +355,10 @@ STEPS = [
     T("안테나", "8. 안테나 세우기", "금속 받침을 작은 상자 앞에 테이프로 붙이고, 안테나 두 개를 끝까지 돌려 끼운 뒤 밑동을 꺾어 똑바로 세웁니다.",
       10.0, V_AERIAL, TABLE + ["books", "board", "cm4", "sink", "memory", "tape", "box", ("bracket_tapes", 2.7), ("foot_A", 3.6), ("stick_A", 3.6), ("foot_B", 5.4), ("stick_B", 5.4)] + KIT_ITEMS,
       raise_antennas),
-    T("전원", "9. 랜선 먼저, 전원은 맨 나중", "공유기와 이은 랜선을 꽂고, 마지막에 5 V 3 A USB-C 전원을 꽂습니다. 켜져 있는 동안에는 카드와 어댑터를 빼지 않습니다.",
-      9.0, V_PLUGS, SETUP + CABLES, plug_in, labels=[("① 랜선", (62.0, -28.0, -122.0), dict(t0=1.0)), ("② 5 V 3 A", (-58.0, -28.0, -128.0), dict(t0=4.4))]),
-    T("켜기", "10. 켜고 기다리기", "처음 켤 때 프로그램과 측정용 드라이버를 스스로 설치하고 한 번 다시 켜집니다. 그동안 전원을 빼지 않습니다.",
-      16.5, V_ALL, BEFORE, draw=big_terminal("노트북", BOOT_LINES, 460.0), changes=ticks((0.6, 1.8), (2.2, 3.4), (9.2, 10.4), (10.6, 11.6), (13.0, 14.2))),
+    T("전원", "9. 랜선 먼저, 전원은 맨 나중", "BOOT 스위치가 OFF인지 보고 랜선을 꽂습니다. ON이면 카드를 읽지 않습니다. 마지막에 5 V 3 A USB-C 전원을 꽂고, 켜져 있는 동안에는 아무것도 빼지 않습니다.",
+      9.0, V_PLUGS, SETUP + CABLES, plug_in, labels=[("BOOT 스위치: OFF", BOOT_SWITCH, dict(t1=4.2)), ("① 랜선", (62.0, -28.0, -122.0), dict(t0=1.0)), ("② 5 V 3 A", (-58.0, -28.0, -128.0), dict(t0=4.4))]),
+    T("켜기", "10. 켜고 기다리기", "처음 켤 때 프로그램과 측정용 드라이버를 스스로 내려받아 설치합니다. 켠 뒤 3분쯤 걸리고(추정), 그동안 전원을 빼지 않습니다.",
+      13.5, V_ALL, BEFORE, draw=big_terminal("노트북", BOOT_LINES, 460.0), changes=ticks((0.6, 1.8), (2.2, 3.4), (9.6, 10.8))),
     T("공유기", "시험 1. 공유기 1분", "공유기는 1 m 넘게 떼고, 노트북으로 ping을 보내 바쁘게 합니다. 재는 1분 동안은 사람도 물건도 움직이지 않습니다.",
       _router[3] + 5.0, v_room(2.45), ROUTER_ROOM, lambda t: router_minute(t, *_router[2:]), draw=_router[0], changes=_router[1], cut=True),
     T("하나", "시험 2. 안테나를 하나만 달고 1분", "어느 단자가 어느 안테나인지 알아봅니다. 이번에는 FAIL이 나와도 정상입니다. 두 dBm 가운데 센 쪽이 앞인지 뒤인지만 적습니다.",
@@ -372,7 +374,7 @@ STEPS = [
     T("나머지", "시험 4. 넓은 채널, 5 GHz, 기기 찾기", "같은 명령에서 채널과 폭만 바꿔 1분씩 더 재고, 마지막에 주변 기기를 훑어 우리 카메라를 알아보는지 봅니다. (화면은 예시)",
       15.0, V_ALL, ROOM, draw=big_terminal(ON_CM4, REST_LINES, 420.0, 15.0), changes=ticks((0.4, 3.3), (4.1, 7.0), (7.8, 10.4)), cut=True),
     T("결과", "결과 읽기", "끝에서 두 번째 줄의 첫 낱말만 보면 됩니다. 결과는 CM4 안의 표에 한 줄씩 저절로 쌓이고, 기기의 주소는 적히지 않습니다.",
-      13.0, V_ALL, ROOM, draw=lambda d, t: S.table(d, (70, 100, 1210, 500), "판정 줄의 첫 낱말이", WHAT_NEXT, t, 1.3), changes=[0.6 + 1.3 * i for i in range(5)]),
+      13.0, V_ALL, ROOM, draw=lambda d, t: S.table(d, (70, 100, 1210, 500), "판정 줄의 첫 낱말이", WHAT_NEXT, t, 1.3), changes=[0.6 + 1.3 * i for i in range(6)]),
     T("끝", "끝낼 때", "sudo poweroff 를 치고 10초 뒤에 전원을 뺍니다. 합격이면 어댑터를 자르고 조립 순서 C2로 가고, 불합격이면 아무것도 자르지 않습니다.",
       9.0, V_ALL, ROOM, orbit=14.0),
 ]

@@ -37,7 +37,7 @@ function interp(tr, t, out, disc) {
     for (const tr of s.trk) cur[tr.i] = trackEnd(tr);
     if (s.rig) rig = trackEnd(s.rig);
     s.short = s.title.replace(/^[A-Z]\d+[a-z]?( · [A-Z]\d+)?( \(\d\/\d\))?\.\s*|^완성:\s*/, '');    // the code stands beside it
-    s.sec = /^[0-9A-Z]/.test(s.code) ? s.code[0] : 'G';                                       // '완성' ends part G
+    s.sec = /^[0-9A-Z]/.test(s.code) ? s.code[0] : s.code === '시작' ? 'S' : 'G';              // '완성' ends part G
     if (s.intro) for (const c of s.cards) { c.showSet = new Set(c.show); c.ctxSet = new Set(c.ctx); }
     if (s.wev) { s.w0 = Math.min(...s.wev.map((e) => e[0])); s.w1 = Math.max(...s.wev.map((e) => e[1])) + WIRES.hold; }
   }

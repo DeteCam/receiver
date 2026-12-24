@@ -4,17 +4,17 @@ import math
 import numpy as np
 
 from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDIN, V_BOARDUP, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
-                            V_DRIVEIN, V_FINS, V_FRONT, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
+                            V_DRIVEIN, V_FINS, V_FRONT, V_HOLD, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
                             V_LIDUNDER, V_MARK, V_NOD, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5,
-                            V_RINGLOW, V_SP10, V_SPUP, V_STICK, V_STRIP, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, cam,
+                            V_RINGLOW, V_SP10, V_SPUP, V_STICK, V_STRIP, V_TAGS, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, V_WEIGHT, cam,
                             corners, fit_view)
 from care_notes import CARE
 from parts_common import (CM4, CX0, CX1, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, Z_ADXL, Z_CM4, Z_CTOP, Z_SHELF,
                           ZP, hdr40_pin, pico_pin, sp_pin, sp_ports)
 from parts_power import CAP_L, CAP_R, cap_axis, wago_port
-from scene_places import (ADXL_X_ARROW, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
-                          fin_axis, port_tip, ring_pt, spine_x)
-from scene_props import CELL_AT, THREAD_Y
+from scene_places import (ADXL_X_ARROW, CORNERS, DECK_SET, G, HEAD_FRONT, HUB_PTS, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS,
+                          Z_RIM, Z_TOP, fin_axis, port_tip, ring_pt, spine_x)
+from scene_props import CELL_AT, THREAD_Y, tag_at
 from scene_wires import SINK_LANE
 
 
@@ -42,6 +42,13 @@ def nuts(prefix, n, t0, t1, off=(0, 0, 0)):
     for i in range(n):
         ops.append(("fly", f"{prefix}_{i}", off, t0 + i * dt, t0 + (i + 0.9) * dt))
     return ops
+
+
+def boss_nuts(prefix, tier, t0, t1):
+    """The nuts of N5 go into the slots of the bosses from outside, toward the axis of the ring (B2, B5)."""
+    dt = (t1 - t0) / 3.0
+    return [("fly", f"{prefix}_{i}", (40.0 * math.cos(math.radians(a)), 40.0 * math.sin(math.radians(a)), 0.0), t0 + i * dt, t0 + (i + 0.9) * dt)
+            for i, a in enumerate(P.BOSS_A[tier])]
 
 
 def grow(names, t0, t1):
@@ -96,6 +103,8 @@ PICO_UP = 40.0                                                          # C4: th
 DECK_UP = 90.0                                                          # E5-F1: the deck in hand above the tray
 DECK_TURN = 100.0          # F2, F3: the deck stands up on its left end, turned about the line through the hole (x axis) by this much
 DRIVE = ["gearbox", "dshaft", "motor", "motor_caps"]
+TAGS_UP = [f"prop_tag_{k:02d}" for k in range(0, 16, 2)]                # B6: the number tags on the loose cables of the upper plate ...
+TAGS_LO = [f"prop_tag_{k:02d}" for k in range(1, 16, 2)]                # ... and of the lower one
 LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail_1", "H8_rail_2", "H12_rail_buttress"] + POSTS \
     + [f"N2_{i}" for i in range(5)] + [f"N2n_{i}" for i in range(5)] + [f"N4f_{i}" for i in range(3)] + [f"N4fn_{i}" for i in range(3)] \
     + ["wilk1", "wilk2", "wilk1_adp", "jplugs"]
@@ -217,17 +226,31 @@ STEPS = [
     S("0", "DeteCam 수신기 조립",
       "부품 소개부터 완성까지, 조립 순서 문서의 차례대로 보여 줍니다. 설계값으로 그린 그림이며 실물 사진이 아닙니다. 접착제 없이 나사와 끼움으로 고정합니다.", 4.5, V_TITLE,
       ops=[("show_final", None)]),
+    S("시작", "시작하기 전에",
+      "선을 꽂고 빼는 동안에는 보조배터리 케이블(P1)을 빼 둡니다. 전원은 책상 위 시험, 단계 C14와 F3, 그리고 G1부터만 넣습니다. "
+      "기판을 만지기 전에 접지된 금속을 먼저 만져 정전기를 뺍니다.", 12.0,
+      cam((10.0, 6.0, -186.0), -24, 14, 640),
+      ops=[("show_final", None)],
+      labels=[("전원 스위치는 O(끔)", (P.PL_X, P.SW_Y, P.SW_Z + 6.0), dict(t0=1.2)),
+              ("배터리 문: P1은 이 안쪽에 꽂음", (10.0, P.PL_Y0, P.PL_Z0 + 24.0), dict(t0=1.2, side="left"))]),
     S("A1+A2", "A1 · A2. 출력하고 다듬기 (PLA, 12판)",
-      "판 12개를 텍스처 PEI 판에서 서포트 없이 뽑습니다. 받침은 파란색, 머리는 흰색입니다. 모두 41시간 44분, 1,336 g입니다(슬라이서 계산값). 홈과 구멍의 실밥을 떼고, 필름을 붙이기 전에 날개 하나를 판 홈에 꽂아 봅니다.", 7.0, V_PRINT,
+      "판 12개를 텍스처 PEI 판에서 서포트 없이 뽑습니다. 받침은 파란색, 머리는 흰색입니다. 모두 42시간 11분, 1,340 g입니다(슬라이서 계산값). 홈과 구멍의 실밥을 떼고, 필름을 붙이기 전에 날개 하나를 판 홈에 꽂아 봅니다.", 7.0, V_PRINT,
       ops=[("hide_all", None), ("print_bed", None)]),
+    S("A3", "A3. 필름 1장을 먼저 붙여 하루 두고 보기",
+      "날개 하나에 필름 1장만 붙여 하루 둡니다. 들뜨지 않으면 나머지를 붙입니다. 붙이는 방법은 B1과 같습니다.", 7.0,
+      cam((60.0, -3.0, 32.0), -48, 42, 182),
+      ops=[("show", FINS[:1]), ("fly", FILMS[0], (0.0, -18.0, 18.0), 1.4, 2.8)],
+      labels=[("출력할 때 윗면(다림질한 면)", ("on", "H10_fin_00", (60.0, -16.0, 24.5)), dict(t0=1.2, t1=2.8, side="left")),
+              ("모서리를 작은 홈 네 곳에 맞춤", ("on", "film_00", (55.8, 11.0, 52.5)), dict(t0=2.8, side="left"))],
+      note=[(3.6, "✓ 30초 누르기"), (4.8, "✓ 하루 두기"), (6.0, "✓ 들뜬 곳이 없는지 보기")]),
     S("B1", "B1. 필름 안테나 17장을 날개에 붙이기",
       "날개의 홈 네 곳이 표시하는 9 × 35 mm 자리를 알코올로 닦아 말리고, 필름 모서리를 홈에 맞춰 30초 누릅니다. "
       "위 날개 8장, 아래 날개 8장, 가운데 날개 1장입니다.", 10.0, V_FINS,
-      ops=[("show", FINS)] + [("fly", f, (0, 0, 25), 0.4 + 0.35 * i, 0.9 + 0.35 * i) for i, f in enumerate(FILMS)]),
+      ops=[("show", FINS)] + [("fly", f, (0, 0, 25), 0.4 + 0.35 * i, 0.9 + 0.35 * i) for i, f in enumerate(FILMS[1:])]),
     S("B2", "B2. 위 잠금 고리 대기 · N5 3개",
       "위 고리 판(H9) 아래 기둥 3개의 옆 홈에 나일론 너트를 넣습니다. 잠금 고리(H17)를 밑에 대고 N5(M3 × 10 나일론) 3개를 밑에서 살짝 물립니다.", 8.0, V_RING,
       ops=[("hide", FINS + FILMS), ("fly", "H9_plate_upper", (0, 0, 60), 0.2, 1.4), ("ring_set", "H17_lock_ring_upper", TW),
-           ("fly", "H17_lock_ring_upper", (0, 0, -50), 1.6, 2.8)] + nuts("N5un", 3, 3.0, 4.2, (40, 0, 0))
+           ("fly", "H17_lock_ring_upper", (0, 0, -50), 1.6, 2.8)] + boss_nuts("N5un", 1, 3.0, 4.2)
       + [("screw_part", n, 4.4 + 0.9 * i, 5.2 + 0.9 * i, 0.35) for i, n in enumerate(N5U)],
       labels=[("잠금 고리(연 자리)", (55, 25, 15)), ("판 아래 기둥 · 너트", (P.BOSS_RAD * math.cos(math.radians(145.5)), P.BOSS_RAD * math.sin(math.radians(145.5)), 26))]),
     S("B3", "B3. 위 날개 8장 꽂기",
@@ -240,17 +263,43 @@ STEPS = [
     S("B5", "B5. 아래 고리 판도 똑같이 (반시계 방향으로 잠금)",
       "아래 고리 판(H16)에 잠금 고리(H18), 아래 날개 8장, N5 3개로 똑같이 만듭니다.", 9.0, V_RING5,
       ops=[("fly", "H16_plate_lower", (0, 0, -60), 0.2, 1.2), ("ring_set", "H18_lock_ring_lower", -TW),
-           ("fly", "H18_lock_ring_lower", (0, 0, -50), 1.0, 2.0)] + nuts("N5ln", 3, 2.0, 2.6, (40, 0, 0))
+           ("fly", "H18_lock_ring_lower", (0, 0, -50), 1.0, 2.0)] + boss_nuts("N5ln", -1, 2.0, 2.6)
       + [("screw_part", n, 2.6 + 0.3 * i, 3.0 + 0.3 * i, 0.35) for i, n in enumerate(N5L)] + fin_fly(FINS_LO, 3.6, 0.35)
       + [("ring_turn", "H18_lock_ring_lower", -TW, 0.0, 6.9, 7.7)] + [("screw_part", n, 7.8 + 0.35 * i, 8.1 + 0.35 * i, 1.0, 0.35) for i, n in enumerate(N5L)]),
-    S("C1", "C1. 상자에 너트 넣기",
-      "모서리 옆 홈에 N1용 나일론 너트 4개, 오른쪽 벽 안쪽에 S1용 강철 너트 4개, 드라이버 받침 귀에 N8용 1개를 넣습니다. 바닥 밑의 육각 홈에는 N9 · N10용 나일론 너트를 2개씩 넣습니다.", 8.0, V_BOX,
-      parts=["H1_box_tray"], ops=[("hide", PLATES + FINS + FILMS + RINGS + N5U + N5L + [f"N5un_{i}" for i in range(3)] + [f"N5ln_{i}" for i in range(3)]),
-                                  ("fly", "H1_box_tray", (0, 0, -60), 0.0, 1.0)]
-      + nuts("N1n", 4, 1.2, 3.0, (0, 0, 30)) + nuts("S1n", 4, 3.1, 4.9, (0, 0, 30))
+    S("B6", "B6. 케이블에 번호표 붙이기",
+      "판을 묶음 구멍이 먼 쪽에 오게 놓습니다. 마스킹 테이프에 번호를 적어 커넥터에서 2 cm쯤에 감습니다. "
+      "번호는 위에서 볼 때 반시계로 셉니다. 위 판은 짝수, 아래 판은 홀수입니다.", 13.0, V_TAGS,
+      ops=[("hide", LO_SET), ("show", UP_SET + ["prop_cables_up"])] + [("fly", n, (0, 0, 30), 1.2 + 0.5 * i, 1.7 + 0.5 * i) for i, n in enumerate(TAGS_UP)]
+      + [("hide_at", UP_SET + ["prop_cables_up"] + TAGS_UP, 6.6), ("show_at", LO_SET + ["prop_cables_lo"], 6.6)]
+      + [("fly", n, (0, 0, 30), 7.2 + 0.5 * i, 7.7 + 0.5 * i) for i, n in enumerate(TAGS_LO)],
+      labels=[(f"{k}", tuple(tag_at(k)[0]), dict(t0=1.6 + 0.25 * k, t1=6.6, tag=True)) for k in range(0, 16, 2)]
+      + [(f"{k}", tuple(tag_at(k)[0]), dict(t0=7.6 + 0.25 * (k - 1), tag=True)) for k in range(1, 16, 2)]
+      + [("위 판: 맨 앞이 0", (*ring_pt(0, 72.0), 40.0), dict(t0=1.0, t1=6.6)), ("아래 판: 맨 앞 바로 오른쪽이 1", (*ring_pt(1, 72.0), -40.0), dict(t0=7.0)),
+         ("묶음 구멍(먼 쪽)", (G[0], G[1], 40.0), dict(t0=1.0, t1=6.6, side="left"))]),
+    S("C0", "C0. 상자에 넣기 전에 책상에서 끝낼 것",
+      "상자에 넣으면 손이 닿지 않는 것들입니다. 모두 맞아야 단계 C3으로 갑니다. 감속기는 전원 없이 잡고, 출력축에서 10 cm 되는 곳에 "
+      "약 370 g을 1분 매답니다. 축이 돌지 않아야 합니다.", 11.0, V_WEIGHT,
+      ops=[("hide", PLATES + FINS + FILMS + RINGS + N5U + N5L + [f"N5un_{i}" for i in range(3)] + [f"N5ln_{i}" for i in range(3)]
+            + ["prop_cables_lo"] + TAGS_LO), ("show", DRIVE), ("fly", "prop_weight", (0, -40, 0), 1.0, 2.2)],
+      labels=[("출력축에서 10 cm", (96.0, 84.0, ZP + 4.0), dict(t0=2.2, side="left")), ("약 370 g을 1분", (108.0, 84.0, ZP - 60.0), dict(t0=2.6, side="left")),
+              ("감속기 + 모터: 손으로 잡음", ("on", "gearbox", (0.0, 120.0, ZP + 16.0)), dict(t0=1.2, side="left"))],
+      note=[(2.4, "✓ 선을 자르고 벗기기"), (3.6, "✓ SP16T 도착 시험"), (4.8, "✓ 전원 · 모터 시험(점검 문서 3절)"), (6.0, "✓ 감속기가 저절로 안 돎"),
+            (7.2, "✓ 기울기 센서 영점 · 감도")]),
+    S("C1a", "C1 (1/2). 상자에 너트 넣기",
+      "모서리 옆 홈에 N1용 나일론 너트 4개, 오른쪽 벽 안쪽에 S1용 강철 너트 4개, 드라이버 받침 귀에 N8용 1개를 넣습니다. 바닥 밑의 육각 홈에는 "
+      "N9 · N10용 나일론 너트를 2개씩 넣습니다.", 8.0, V_BOX,
+      parts=["H1_box_tray"], ops=[("hide", DRIVE + ["prop_weight"]), ("fly", "H1_box_tray", (0, 0, -60), 0.0, 1.0)]
+      + [("fly", f"N1n_{i}", (math.copysign(25.0, -x), 0, 0), 1.2 + 0.45 * i, 1.6 + 0.45 * i) for i, (x, _) in enumerate(CORNERS)]
+      + nuts("S1n", 4, 3.1, 4.9, (0, -25, 0))
       + [("fly", "N8n", (0, -20, 0), 5.0, 5.6)] + nuts("N9n", 2, 5.7, 6.6, (0, 0, -20)) + nuts("N10n", 2, 6.7, 7.6, (0, 0, -20)),
-      labels=[("N1 너트(나일론)", (P.LID_SX, P.LID_SY, Z_RIM - 7.8)), ("벅 너트(N10, 바닥 밑)", (P.BUCK_C[0], P.BUCK_C[1], FLOOR + 3.0)),
-              ("피그테일 자리", (P.PIG_A[0], P.PIG_A[2] + 8.5, FLOOR + 9.5))]),
+      labels=[("N1 너트: 안쪽 옆에서", (P.LID_SX, P.LID_SY, Z_RIM - 7.8), dict(t0=1.2)),
+              ("S1 너트: 안쪽에서", (HUB_PTS[0][0], 74.0, HUB_PTS[0][1]), dict(t0=3.1)),
+              ("벅 너트(N10, 바닥 밑)", (P.BUCK_C[0], P.BUCK_C[1], FLOOR + 3.0), dict(t0=6.7))]),
+    S("C1b", "C1 (2/2). 상자 드는 법",
+      "뚜껑을 닫을 때까지 상자는 바닥을 받쳐 듭니다. 바람구멍이 난 벽은 손으로 밀거나 쥐지 않습니다. 뒤 벽의 윗가장자리가 가장 약합니다(계산값).", 10.0, V_HOLD,
+      ops=[("show_at", ["prop_hold_floor"], 1.2), ("show_at", ["prop_no_push"], 3.0), ("hide_at", ["prop_no_push", "prop_hold_floor"], 10.4)],
+      labels=[("바닥을 받쳐 들기", (-42.0, -50.0, P.Z_BOT - 38.0), dict(t0=1.2)),
+              ("바람구멍 난 벽은 밀지 않기", (-104.0, 0.0, -112.0), dict(t0=3.0, side="left"))]),
     S("C2", "C2. CM4 보드 완성",
       "M.2 어댑터를 '2242' 점선에서 꺾어 끊고 보드 뒷면에 꽂습니다. AX210을 어댑터에 꽂아 딸려 온 나사로 고정하고 피그테일 2개를 끼웁니다. "
       "microSD와 CM4를 꽂습니다. CM4는 은색 무선 모듈이 있는 쪽이 보드의 USB-C 쪽입니다. 방열판은 밑에 붙은 패드로 CPU 위에 바로 붙이고, "
@@ -669,7 +718,7 @@ STEPS[1:1] = intro_steps()
 
 def measure_steps():
     """M1..M6: where to measure a bought part that does not fit the plate drawn around it
-    (measure_cards.py), one card per part, between the parts introduction and A1. The step list is made here, at import;
+    (measure_cards.py), one card per part, between the parts introduction and 시작. The step list is made here, at import;
     the points of the dimension lines come from the scene after build() (measure_intro())."""
     import measure_cards as MC
     out = []
@@ -688,5 +737,5 @@ def measure_intro():
             for code, title, text, cards, dur in MC.steps()}
 
 
-_A1 = next(i for i, st_ in enumerate(STEPS) if st_["code"] == "A1+A2")
-STEPS[_A1:_A1] = measure_steps()
+_FIRST = next(i for i, st_ in enumerate(STEPS) if st_["code"] == "시작")
+STEPS[_FIRST:_FIRST] = measure_steps()

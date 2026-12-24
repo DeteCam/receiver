@@ -56,8 +56,10 @@ V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX
                   (40, 92, 935, 490))                                       # C14: power bank, PD trigger and the open box in one picture
 V_RING = cam((0, 0, 0), 28, 26, 440)
 V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 553))   # B1: all 17 fins over the caption of three lines
+V_TAGS = fit_view(ring((0.0, 0.0), 180.0, -46.0, 46.0), 0, 62)                    # B6: a plate with its loose cables, the bundle hole at the far side
 V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
+V_HOLD = cam((0.0, 0.0, -140.0), 212, 9, 560)                  # C1b: the back wall with its slots and the arrows under the floor
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_BOARDUP = fit_view(corners((-40.0, -75.0, -76.0), (52.0, -17.0, -54.0)), 125, 62, (40, 92, 930, 520))     # C2: the CM4 board held over the box
 V_BOARDIN = fit_view(corners((-56.0, -76.0, -76.0), (66.0, -17.0, -54.0)) + corners((32.0, -62.0, P.FLOOR), (66.0, 12.0, P.FLOOR + 6.0)), 40, 60, (40, 100, 930, 515))
@@ -88,6 +90,7 @@ V_BASER = cam((0, 110, -150), 50, 26, 460)
 V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P.CORD_R, P.PUL_Y, -172.0)], 50, 26, (240, 92, 1240, 488))
 #          F7: the gearbox and the motor from where they start (140 mm out) to their place, over the legend of the wire colours
 #          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
+V_WEIGHT = cam((36.0, 104.0, P.ZP - 34.0), 28, 16, 460)          # C0: the gearbox with the weight on its shaft
 V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # front strip (PD trigger, switch, WAGO E)
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
 _WALL, _YC = P.WALL_X - P.CUP_POST_H, (P.PL_Y0 + P.PL_Y1) / 2.0        # H1 to H4: the face of the wall, the middle of the bracket

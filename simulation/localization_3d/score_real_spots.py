@@ -1,8 +1,8 @@
 """Scores of run_move_closer_real_spots.py (docs U23).  [simulation]
-Usage: python3 localization_3d/score_real_spots.py <folder with .npz> [<folder of run_move_closer.py results>]
-       [--close A,B]
-       second folder = the same rooms and head on the grid of points in the air (HOME_POL=pair:2, HOME_REFINE=1); the four
-       spots are then compared camera by camera, with a 95 % interval from drawing the rooms again
+Usage: python3 localization_3d/score_real_spots.py <folder with .npz> [<folder of another run>] [--close A,B]
+       second folder = the same rooms, seeds, and head in another run.  The two are compared camera by camera, with a
+       95 % interval from drawing the rooms again.  The other run is this program under another condition, or
+       run_move_closer.py on the grid of points in the air (HOME_POL=pair:2, HOME_REFINE=1), which has four spots only
        --close A,B = stop after A to B close spots, as soon as one moved the estimate by 0.3 m or less; for files made
        with --close-spots, which hold every spot (without it the number of close spots in the file is used)
 Prints the shares of the 3-D error for four spots and for the closing rule, by kind of space, room and seed, and where the
@@ -38,26 +38,35 @@ def closing_rule(z, fewest, most):
     return n_close
 
 
-def load(folder, air=None, close=None):
+def errors(z, close):
+    """3-D error of every camera after four spots and after the closing rule (None if the file has no close spots of its
+    own), and the number of close spots that the rule took."""
+    def err(p):
+        return np.linalg.norm(p - z["cams"], axis=1)
+    if "kst" not in z.files:
+        return err(z["ref_pair_2"]), None, None
+    n_close = closing_rule(z, *close) if close else z["kst"]
+    steps = np.stack([z[f"ref_pair_{k}" if k >= 2 else f"est_pair_{k}"] for k in range(len(z["spot"]))])
+    return err(z["ref_pair_2"]), err(steps[n_close, np.arange(len(n_close))]), n_close
+
+
+def load(folder, other=None, close=None):
     """One dict per file: 3-D errors of every camera and the statistics of its close spots."""
     rows = []
     for f in sorted(os.listdir(folder)):
         if not f.endswith(".npz") or f.endswith(".tmp.npz"):
             continue
         z = np.load(os.path.join(folder, f), allow_pickle=True)
-        cams, spot = z["cams"], z["spot"]
-        n_close = closing_rule(z, *close) if close else z["kst"]
-        steps = np.stack([z[f"ref_pair_{k}" if k >= 2 else f"est_pair_{k}"] for k in range(len(spot))])
-        err = lambda p: np.linalg.norm(p - cams, axis=1)  # noqa: E731
+        spot = z["spot"]
+        four, closing, n_close = errors(z, close)
         used = (spot >= 0) & (np.arange(len(spot))[:, None] <= n_close)
-        row = dict(room=str(z["scene"]), seed=int(z["seed"]), four=err(z["ref_pair_2"]),
-                   closing=err(steps[n_close, np.arange(len(cams))]), n=2 + n_close,
+        row = dict(room=str(z["scene"]), seed=int(z["seed"]), four=four, closing=closing, n=2 + n_close,
                    level=z["level"][1:3], nvis=z["nvis"][1:3],          # of the first two close spots
                    wall=(z["typ"][spot] == "W")[used], dist=z["dist"][used])
-        if air and os.path.exists(os.path.join(air, f)):
-            y = np.load(os.path.join(air, f), allow_pickle=True)
-            assert np.allclose(y["cams"], cams), f"{f}: the two folders have other cameras"
-            row["air"] = err(y["ref_pair_2"])
+        if other and os.path.exists(os.path.join(other, f)):
+            y = np.load(os.path.join(other, f), allow_pickle=True)
+            assert np.allclose(y["cams"], z["cams"]), f"{f}: the two folders have other cameras"
+            row["other"] = dict(zip(("four", "closing"), errors(y, close)[:2], strict=True))
         rows.append(row)
     return rows
 
@@ -79,10 +88,9 @@ def print_totals(rows):
 
 
 def print_rooms(rows):
-    """Table of the rooms; returns the differences (real spots - air, %p) of the rooms that have both."""
-    diff = []
+    """Table of the rooms."""
     print("  room          files | 4 spots  closing  spots | no spot in 0.5-1.3 m  none in 0.3-2.0 m  none sees the estimate"
-          " | wall mount  distance med | air, 4 spots  difference")
+          " | wall mount  distance med | the other run less: 4 spots  closing")
     order = list(R.KIND.values())
     for room in sorted({r["room"] for r in rows}, key=lambda s: (order.index(R.KIND[s]), s)):
         rr = [r for r in rows if r["room"] == room]
@@ -91,38 +99,55 @@ def print_rooms(rows):
                 f"{join('n', rr).mean():.2f} |        {100 * np.mean(level >= 1):5.1f} %            {100 * np.mean(level >= 2):5.1f} %"
                 f"             {100 * np.mean(nvis == 0):5.1f} %       |  {100 * join('wall', rr).mean():5.1f} %     "
                 f"{np.median(join('dist', rr)):.2f} m    |")
-        both = [r for r in rr if "air" in r]
-        if both:
-            a, b = share(join("four", both)), share(join("air", both))
-            diff.append(a - b)
-            line += f"    {b:5.1f}       {a - b:+5.1f}"
+        for key in ("four", "closing"):
+            this, that = paired(rr, key)
+            if len(that):
+                line += f"  {share(this) - share(that):+7.1f}"
         print(line)
-    return diff
+
+
+def paired(rows, key):
+    """The errors in this run and in the other one, of the cameras that both have."""
+    both = [r for r in rows if "other" in r and r["other"][key] is not None]
+    if not both:
+        return np.empty(0), np.empty(0)
+    return join(key, both), np.concatenate([r["other"][key] for r in both])
+
+
+def print_differences(rows):
+    """This run less the other one, with an interval from drawing the rooms again."""
+    for name, key in (("four spots", "four"), ("closing rule", "closing")):
+        by_room = [paired([r for r in rows if r["room"] == room], key) for room in sorted({r["room"] for r in rows})]
+        diff = np.array([share(this) - share(that) for this, that in by_room if len(that)])
+        if not len(diff):
+            continue
+        rng = np.random.default_rng(0)
+        boot = [np.mean(diff[rng.integers(0, len(diff), len(diff))]) for _ in range(4000)]
+        this, that = paired(rows, key)
+        here, there = this <= 0.5, that <= 0.5
+        print(f"  {name}, same {len(this)} cameras: {share(this):.1f} (this run) - {share(that):.1f} (the other) = "
+              f"{diff.mean():+.1f} %p [{np.percentile(boot, 2.5):+.1f}, {np.percentile(boot, 97.5):+.1f}], "
+              f"better in {int(np.sum(diff > 0))} of {len(diff)} rooms; "
+              f"cameras within 0.5 m only here {np.sum(here & ~there)}, only there {np.sum(there & ~here)}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder")
-    ap.add_argument("air", nargs="?")
+    ap.add_argument("other", nargs="?")
     ap.add_argument("--close", type=lambda v: tuple(int(n) for n in v.split(",")), metavar="A,B")
     a = ap.parse_args()
-    folder, air = a.folder, a.air
-    for d in [folder] + ([air] if air else []):
+    folder, other = a.folder, a.other
+    for d in [folder] + ([other] if other else []):
         if not os.path.isdir(d):
             raise SystemExit(f"no such folder: {d}")
-    rows = load(folder, air, a.close)
+    rows = load(folder, other, a.close)
     if not rows:
         raise SystemExit(f"no .npz in {folder}; make them with run_move_closer_real_spots.py")
     print(f"### {folder}: {len(rows)} files, {len(join('four', rows))} cameras   [simulation]")
     print_totals(rows)
-    diff = print_rooms(rows)
-    if diff:
-        both = [r for r in rows if "air" in r]
-        diff, rng = np.array(diff), np.random.default_rng(0)
-        boot = [np.mean(diff[rng.integers(0, len(diff), len(diff))]) for _ in range(4000)]
-        print(f"  four spots, same cameras: {share(join('four', both)):.1f} (real spots) - {share(join('air', both)):.1f} (air) = "
-              f"{diff.mean():+.1f} %p [{np.percentile(boot, 2.5):+.1f}, {np.percentile(boot, 97.5):+.1f}], "
-              f"better in {int(np.sum(diff > 0))} of {len(diff)} rooms")
+    print_rooms(rows)
+    print_differences(rows)
 
 
 if __name__ == "__main__":

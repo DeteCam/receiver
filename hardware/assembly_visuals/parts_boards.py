@@ -3,7 +3,7 @@ its two pigtails, Pico H, TMC2209 and ADXL345 (GY-291).  See parts_common.py for
 import numpy as np
 
 from parts_common import (ADXL_PINS, BLACK, CARD, CARD_SCREW, CM4, CREAM, CX0, CX1, CY0, CY1, DARK, EDGE_BLUE, EDGE_GREEN, FLOOR, GOLD, HOLE, NYLON, O, P, PIN,
-                          SILVER, SINK_AT, SINK_TOP, SOCKETS, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO,
+                          SILVER, SINK_AT, SINK_TOP, SOCKETS, TMC_X, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO,
                           Z_TMC, adxl_pin, along_x, block, board, Body, Face, frame, hdr40_pin, header, hex_body, jack_mouth,
                           pico_pin, pin, pins, thread, tmc_pin, usb_c_shell)
 from shapes import box, cross_recess, cyl, lathe, quad_face, soft_box, tube, with_photo
@@ -175,7 +175,7 @@ def ax210():
 
 
 def snap_plug(nm):
-    """The gold MHF4 plug of pigtail A (on the socket with a 1 on the card) or B (with a 2); its cable leaves toward -x."""
+    """The gold MHF4 plug of pigtail A (on the socket with a 2 on the card) or B (with a 1); its cable leaves toward -x."""
     x, y, z = SOCKETS[nm]
     return Body().add("metal", GOLD, lathe((x, y, z - 1.15), (0, 0, 1), [(0.0, 0.9), (0.12, 1.05), (0.9, 1.05), (1.1, 0.95)], n=20),
                       cyl((x - 0.7, y, z - 0.6), (x - 2.4, y, z - 0.6), 0.55, 10))
@@ -231,7 +231,7 @@ def pico_pins():
     return pins([pico_pin(n) for n in range(1, 41)], 7.0)
 
 
-TMC_BOARD = (40.11, 59.82, 58.58, 73.42)
+TMC_BOARD = (TMC_X - 9.89, TMC_X + 9.82, 58.58, 73.42)
 
 
 def tmc():

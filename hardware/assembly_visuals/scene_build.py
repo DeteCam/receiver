@@ -124,7 +124,7 @@ def fasteners():
         scr(f"N9_{i}", (x, y, Z_ADXL + 1.6), (0, 0, -1), 6.0, "pan", NYLON)
         nut(f"N9n_{i}", (x, y, P.Z_BOT + 1.25), (0, 0, 1), NYLON)
     for i, (x, z) in enumerate(HUB_PTS):
-        scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 12.0, "pan", STEEL)
+        scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 10.0 if i < 2 else 12.0, "pan", STEEL)      # the upper two are shorter
         nut(f"S1n_{i}", (x, 74.5, z), (0, 1, 0), STEEL)
     scr("S2", (0.0, 85.6, ZP + 15.0), (0, 0, -1), 12.0, "pan", STEEL)              # M3 x 12, tip on the shaft flat (3.0 mm)
     a2 = math.radians(P.HUB_S2B_DEG)                                          # S2b, M3 x 10 from the front, tip on the round (4.0 mm)
@@ -132,7 +132,7 @@ def fasteners():
     for i, (x, z) in enumerate(TRUN_PTS):
         scr(f"S3_{i}", (x, -BY - 3.0, z), (0, 1, 0), 10.0, "flat", STEEL)
         nut(f"S3n_{i}", (x, -BY + 3.7, z), (0, 1, 0), STEEL)
-    for i, (x, y) in enumerate(CARRIER_PTS[:1] + CARRIER_PTS[2:]):            # the hole beside the BOOT switch is under a ledge: empty
+    for i, (x, y) in enumerate(CARRIER_PTS):
         scr(f"S4_{i}", (x, y, Z_CTOP), (0, 0, -1), 6.0, "pan", STEEL)
     for i, (x, y) in enumerate(PICO_PTS):
         scr(f"S5_{i}", (x, y, Z_PICO + 1.0), (0, 0, -1), 5.0, "pan", STEEL)

@@ -41,7 +41,8 @@ def name_of(case):
 def visits(z, yaw):
     """{(spot, 45-degree step or -1): cameras} of every measurement in the results file z."""
     groups = {}
-    for j, step in z["first"]:
+    first = z["first"] if "first" in z.files else ((0, -1), (1, -1))        # older files: always the room's own pair
+    for j, step in first:
         groups.setdefault((int(j), int(step)), []).extend(range(len(z["cams"])))
     for k in range(1, len(z["spot"])):
         for cam in np.flatnonzero((z["spot"][k] >= 0) & (k <= z["kst"])):
@@ -80,8 +81,11 @@ def print_table(folder):
         raise SystemExit(f"no .npz in {folder}")
     column = {c: i for i, c in enumerate(files[0]["columns"])}
     stats = np.concatenate([f["stats"] for f in files], axis=1)         # [case, measurement, pose, column]
-    level = stats[0, :, :, column["level"]]
+    heard = stats[0, :, :, column["level"]] < 0         # 0: no path from the camera to this spot, so no packet to judge
     print(f"### {folder}: {len(files)} files, {stats.shape[1]} measurements of {stats.shape[2]} poses   [simulation]")
+    print(f"  no signal at all in {np.sum(~heard)} of {heard.size} poses ({100 * np.mean(~heard):.2f} %): not counted")
+    stats = stats[:, heard]                                             # [case, pose, column]
+    level = stats[0, :, column["level"]]
     print("  reference antenna at the card (dBm), 5 / 25 / 50 / 75 / 95 % of the poses: "
           + " / ".join(f"{v:.0f}" for v in np.percentile(level, (5, 25, 50, 75, 95))))
     print(f"  {'in %':52s} | right sign: antennas  packets | wrong row  not used | antennas without a packet")

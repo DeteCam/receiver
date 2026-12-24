@@ -274,9 +274,13 @@ def overlay(img, step, t, head_pos=None, st=None):
                                 outline=(60, 60, 60, 255))
             d.text((W - 30 - wd + 34, yy + hr / 2 - 12.5), s, font=fn, fill=(20, 90, 40, 255))
         y_right, right = y0 + pitch * len(rows) + 8, W - 30 - wd
+    cards = part_rows(d, step, t)                             # the card first finds its place: the wire labels keep off it
+    if cards:
+        card_place(step, cards, y_right, y_top - (44 if wire_events(step) else 8), boxes + later)
     if st is not None and wire_events(step):
-        wire_overlay(d, step, t, head_pos, st, boxes, right)
-    part_cards(d, step, t, y_right, y_top - (44 if wire_events(step) else 8), boxes + later)
+        wire_overlay(d, step, t, head_pos, st, boxes + ([step["_pcard"]] if cards else []), right)
+    if cards:
+        part_card(d, step["_pcard"], cards)
     return img
 
 
@@ -399,13 +403,12 @@ def wire_overlay(d, step, t, head_pos, st, avoid=(), right=W):
     fe = font(17, True)
     for i, (s, (x, y)) in enumerate(pts):
         lw = d.textlength(s, font=fe)
-        lx = x - 34 - lw if i == left else x + 34
-        ly = y - 62 if i == left else y - 34
-        lx, ly = min(max(8, lx), right - lw - 16), max(126, ly)
-        for dy in (0, -32, 32, -64, 64, -96, 96):
-            if ly + dy >= 126 and not any(lx - 7 < b[2] and lx + lw + 8 > b[0] and ly + dy < b[3] and ly + dy + 27 > b[1]
+        sides = [min(max(8, q), right - lw - 16) for q in (x - 34 - lw, x + 34)]
+        lx, ly = sides[0 if i == left else 1], max(126, y - 62 if i == left else y - 34)
+        for qx, dy in ((q, dy) for q in (lx, sum(sides) - lx) for dy in (0, -32, 32, -64, 64, -96, 96)):
+            if ly + dy >= 126 and not any(qx - 7 < b[2] and qx + lw + 8 > b[0] and ly + dy < b[3] and ly + dy + 27 > b[1]
                                           for b in avoid):
-                ly += dy
+                lx, ly = qx, ly + dy
                 break
         avoid.append((lx - 7, ly, lx + lw + 8, ly + 27))
         d.line((x, y, lx + (lw if lx + lw < x else 0), ly + 13), fill=(205, 120, 20, 255), width=2)
@@ -445,40 +448,56 @@ def step_parts():
     return out
 
 
-def part_cards(d, step, t, y0, y_max, avoid=()):
-    """A small card with the photo and the name of each bought part that is put in for the first time in this step.
-    It comes once the camera has arrived (1.3 s) and then stays where it is: on the right under the check list, or, when it
-    does not fit there or would cover a label (avoid: their boxes), on the left under the title, else in a bottom corner."""
-    # two cards at most in a step that labels the ends of its wires (C9 would have three, and the third one
-    # covered the labels of the ends in WAGO A)
-    parts = STEP_PARTS.get(step["code"], [])[:2 if step["code"] in WIRE_ENDS else 3]
+CARD_W, CARD_PHOTO = 300, 66                                  # the card of the parts: its width, the side of a photo
+
+
+def part_rows(d, step, t):
+    """What the card of the parts shows at t, [(lines of the name, photo)], or [] while there is no card.  It comes once
+    the camera has arrived (1.3 s).  Two parts at most in a step that labels the ends of its wires (C9 would have three,
+    and the third one covered the labels of the ends in WAGO A); there it is gone when the wires begin, unless they
+    begin with the step."""
+    ends = step["code"] in WIRE_ENDS
     first = min((e[0] for e in wire_events(step)), default=0.0)
-    if not parts or t < 1.3 or (step["code"] in WIRE_ENDS and first > 3.0 and t >= first):   # C9: gone when the wires begin
+    if t < 1.3 or (ends and first > 3.0 and t >= first):
+        return []
+    return [(wrap(nm, font(16, True), CARD_W - CARD_PHOTO - 34, d)[:3], pth)
+            for nm, pth, _ in STEP_PARTS.get(step["code"], [])[:2 if ends else 3]]
+
+
+def card_place(step, rows, y0, y_max, avoid=()):
+    """Where the card stands, once for the whole step (step["_pcard"], its box): on the right under the check list, or, when
+    it does not fit there or would cover a label (avoid: their boxes), on the left under the title, else in a bottom corner."""
+    if "_pcard" in step:
         return
+    hgt = 34 + (CARD_PHOTO + 10) * len(rows) + 16
+
+    def covered(c):
+        if c[1] + hgt > y_max or (c[0] > W / 2 and c[1] < y0):         # over the instruction, or on the list on the right
+            return 1e9
+        return sum(max(0.0, min(c[0] + CARD_W, b[2]) - max(c[0], b[0])) * max(0.0, min(c[1] + hgt, b[3]) - max(c[1], b[1]))
+                   for b in avoid)
+    right = W - 30 - CARD_W
+    cands = [(right, y0), (24, 130 if wire_events(step) else 86), (right, y_max - hgt), (24, y_max - hgt)]
+    best = min(cands, key=covered)
+    x, y = best if covered(best) < 1e9 else cands[1]
+    step["_pcard"] = (x, y, x + CARD_W, y + hgt)
+
+
+def part_card(d, box, rows):
+    """A small card with the photo and the name of each bought part that is put in for the first time in this step."""
     fn, fh, fs = font(16, True), font(15, True), font(12)
-    wd, ph = 300, 66
-    rows = [(nm, wrap(nm, fn, wd - ph - 34, d)[:3], pth, kind) for nm, pth, kind in parts]
-    hgt = 34 + sum(ph + 10 for _ in rows) + 16
-    if "_pcard" not in step:
-        def covered(c):
-            if c[1] + hgt > y_max or (c[0] > W / 2 and c[1] < y0):     # over the instruction, or on the list on the right
-                return 1e9
-            return sum(max(0.0, min(c[0] + wd, b[2]) - max(c[0], b[0])) * max(0.0, min(c[1] + hgt, b[3]) - max(c[1], b[1]))
-                       for b in avoid)
-        cands = [(W - 30 - wd, y0), (24, 130 if wire_events(step) else 86), (W - 30 - wd, y_max - hgt), (24, y_max - hgt)]
-        best = min(cands, key=covered)
-        step["_pcard"] = best if covered(best) < 1e9 else cands[1]
-    x0, y0 = step["_pcard"]
-    d.rounded_rectangle((x0, y0, x0 + wd, y0 + hgt), 10, fill=(255, 255, 255, 240), outline=(30, 135, 75, 255), width=2)
+    x0, y0 = box[:2]
+    d.rounded_rectangle(box, 10, fill=(255, 255, 255, 240), outline=(30, 135, 75, 255), width=2)
     d.text((x0 + 12, y0 + 6), "이번 단계 부품", font=fh, fill=(30, 135, 75, 255))
     y = y0 + 32
-    for nm, lines, pth, kind in rows:
-        im = photo(pth, ph)
+    for lines, pth in rows:
+        im = photo(pth, CARD_PHOTO)
         d.paste(im, x0 + 12, y)
         d.rectangle((x0 + 11, y - 1, x0 + 12 + im.width / SCALE, y + im.height / SCALE), outline=(200, 205, 215, 255))
         for j, ln in enumerate(lines):
-            d.text((x0 + 12 + ph + 10, y + 1 + 21 * j + (10 if len(lines) == 1 else 0)), ln, font=fn, fill=(20, 30, 50, 255))
-        y += ph + 10
+            d.text((x0 + 12 + CARD_PHOTO + 10, y + 1 + 21 * j + (10 if len(lines) == 1 else 0)), ln, font=fn,
+                   fill=(20, 30, 50, 255))
+        y += CARD_PHOTO + 10
     d.text((x0 + 12, y - 4), "사진: 판매 페이지 사진 (우리 부품 사진이 아님)", font=fs, fill=(120, 125, 140, 255))
 
 

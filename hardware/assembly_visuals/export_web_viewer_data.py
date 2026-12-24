@@ -309,6 +309,8 @@ def actions(step, info, of):
             acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how="flush"))
         elif k == "fly_out":                               # ... a part taken away again (the power bank in F3, T1 in F8)
             acts.append(dict(k="move", items=[op[1]], t0=op[3], t1=op[4], text=f"{names_text([op[1]], info, of)} 빼내기"))
+        elif k == "unhook":                                # ... the window cover pulled open and taken away (LAN cable)
+            acts.append(dict(k="move", items=[op[1]], t0=op[5], t1=op[7], text=f"{names_text([op[1]], info, of)} 빼내기"))
         elif k == "nod_path":                              # ... the head turned through some angles (G1a, G1b)
             degs = []
             for _, d_ in op[1]:
@@ -323,7 +325,7 @@ def actions(step, info, of):
         elif k == "fly":
             acts.append(dict(k=kind_of_fly(op[1]), items=[op[1]], t0=op[3], t1=op[4]))
         elif k == "hook":                                  # ... the window cover hooked in and swung home (D12)
-            acts.append(dict(k="part", items=[op[1]], t0=op[4], t1=op[6]))
+            acts.append(dict(k="part", items=[op[1]], t0=op[5], t1=op[7]))
         elif k == "path":                                  # ... parts taken round something to their place (C3, C7)
             acts.append(dict(k="part" if len(op) < 4 else "move", items=list(op[1]), t0=op[2][0][0], t1=op[2][-1][0],
                              **(dict(text=op[3]) if len(op) > 3 else {})))

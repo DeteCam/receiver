@@ -155,15 +155,25 @@ def apply(st, t, step, frames_t):
                 for n in ns:
                     st.visible.add(n)
                     extras[n] = st.persist[n] = off
-        elif k == "hook":                     # ... a cover hooked in on one side (t0..t1), then swung home (t1..t2)
-            _, n, off, deg, t0, t1, t2 = op
-            if t >= t0:
+        elif k == "hook":                     # ... a cover brought tilted to its left edge (t0..t1), `side` beside its place,
+            _, n, off, side, deg, t0, t1, t2 = op                 # then swung home about that edge (t1..t2): its lip goes
+            if t >= t0:                                           # behind the wall by itself
                 st.visible.add(n)
-                extras[n] = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float)
-                spins[n] = deg * (1 - ease((t - t1) / max(1e-6, t2 - t1)))
+                left = 1 - ease((t - t1) / max(1e-6, t2 - t1))
+                extras[n] = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float) + left * np.array(side, float)
+                spins[n] = deg * left
         elif k == "pull":                     # ... the loose end of a jumper taken through its shapes: (t, shape) points
             if t >= op[2][0][0]:
                 st.pull[op[1]] = along(op[2], t)
+        elif k == "unhook":                   # ... the same cover pulled open about its left edge (t0..t1) and taken away (t1..t2)
+            _, n, off, side, deg, t0, t1, t2 = op
+            if t >= t0:
+                st.visible.add(n)
+                wide = ease((t - t0) / max(1e-6, t1 - t0))
+                extras[n] = wide * np.array(side, float) + ease((t - t1) / max(1e-6, t2 - t1)) * np.array(off, float)
+                spins[n] = deg * wide
+                if t >= t2:
+                    st.visible.discard(n)
         elif k == "fly_out":                  # ... a part taken away (the gap gauge T1 after F8)
             _, n, off, t0, t1 = op[:5]
             if t >= t0:

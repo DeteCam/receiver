@@ -41,8 +41,8 @@ def printed():
         it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.zeros(3), 0.0
     for n in DECK_SET[:1]:                                                 # F2 stands the deck up about its drop hole
         SCENE[n].axis, SCENE[n].head, SCENE[n].length = np.array([1.0, 0.0, 0.0]), np.array(DECK_HINGE), 0.0
-    it = SCENE["H24_window_cover"]                                         # it swings in about its left lip (D12)
-    it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.array([P.BX - 1.2, P.WIN_Y[0], 0.0]), 0.0
+    it = SCENE["H24_window_cover"]                                         # it swings in about its left edge (D12)
+    it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.array([P.BX, P.WIN_Y[0] - 2.5, 0.0]), 0.0
 
 
 def bought():
@@ -225,10 +225,11 @@ def bias_items():
                            box(-P.PL_X - 3.5, -P.PL_X + P.PL_WALL + 2.0, P.PUL_Y - 4.5, P.PUL_Y + 4.5, P.DECK_Z0 + 5.0,
                                P.DECK_Z0 + 7.5)), PEG)
     zt_ = P.TOWER_R_TOP
-    add_wire("cord_up", below + [(xr, P.PUL_Y, zt_ + 8.0)], CORD, CORD_W)
-    add("clip_top", merge(box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.PUL_Y - 0.6, zt_ - 4.0, zt_ + 11.0),
-                          box(xr - 5.0, xr + 5.0, P.TOWER_R_Y0 + 2.6, P.TOWER_R_Y0 + 4.5, zt_ - 4.0, zt_ + 11.0),
-                          box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.TOWER_R_Y0 + 4.5, zt_ + 8.5, zt_ + 11.0)), PEG)
+    add_wire("cord_up", below + [(xr - 4.0, P.PUL_Y, zt_ + 8.0)], CORD, CORD_W)
+    xa, xb = xr - 11.0, xr - 1.4                             # beside the drum, which comes down here (F4), and the gap gauge (F8)
+    add("clip_top", merge(box(xa, xb, P.PUL_Y - 2.5, P.PUL_Y - 0.6, zt_ - 4.0, zt_ + 11.0),
+                          box(xa, xb, P.TOWER_R_Y0 + 2.6, P.TOWER_R_Y0 + 4.5, zt_ - 4.0, zt_ + 11.0),
+                          box(xa, xb, P.PUL_Y - 2.5, P.TOWER_R_Y0 + 4.5, zt_ + 8.5, zt_ + 11.0)), PEG)
     tied = below + [(xr, P.CORD_Y, ZP)]
     it = add_wire("cord_tied", tied, CORD, CORD_W)
     it.sw, it.sdir = np.array([1.0] + [0.0] * (len(tied) - 1)), np.array([0.0, 1.0, 0.0])   # only the spring end moves

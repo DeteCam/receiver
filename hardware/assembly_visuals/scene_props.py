@@ -20,12 +20,14 @@ CELL_AT = [(sx * 63.0, sy * 74.5) for sx in (1, -1) for sy in (1, -1)]          
 THREAD_Y = (P.BY - 2.5 - 26.25, -(P.BY - 2.5 - 16.25))                           # 26 mm from the right wall, 16 mm from the left one
 
 # the tools: name -> (radius and length of the shaft that has to reach the screw, the way it points)
-TILT = math.radians(6.0)                                                         # N3: the handle leans away from the lid
+TILT = math.radians(6.0)                                                         # N3, N2: the handle leans away from the lid, from the rails
 _A2 = math.radians(P.HUB_S2B_DEG)
 TOOLS = {"prop_driver_down": (2.5, 100.0, (0, 0, -1)), "prop_driver_up": (2.5, 100.0, (0, 0, 1)),
          "prop_driver_left": (2.5, 100.0, (0, -1, 0)), "prop_driver_right": (2.5, 100.0, (0, 1, 0)),
          "prop_driver_front": (2.5, 100.0, (1, 0, 0)), "prop_driver_n3": (2.5, 100.0, (math.cos(TILT), 0, math.sin(TILT))),
          "prop_driver_s2b": (2.5, 100.0, (-math.cos(_A2), 0, -math.sin(_A2))), "prop_thin_down": (1.75, 100.0, (0, 0, -1)),
+         "prop_driver_n2_3": (2.5, 100.0, (0, math.sin(TILT), -math.cos(TILT))),
+         "prop_driver_n2_4": (2.5, 100.0, (0, -math.sin(TILT), -math.cos(TILT))),
          "prop_key_right": (1.25, 60.0, (0, 1, 0)), "prop_key_down": (1.25, 60.0, (0, 0, -1))}
 THIN = ("S4_0", "S5_0", "S5_1", "S5_2", "S5_3")                                  # a shaft thinner than 4 mm
 
@@ -35,7 +37,7 @@ def tool_for(name):
     it = SCENE[name]
     if name.startswith("S10"):
         return None
-    if name in ("N3", "S2b"):
+    if name in ("N3", "S2b", "N2_3", "N2_4"):
         return "prop_driver_" + name.lower()
     kind = "prop_key_" if name.startswith("BP") else "prop_thin_" if name in THIN else "prop_driver_"
     way = [w for w, a in (("down", (0, 0, -1)), ("up", (0, 0, 1)), ("left", (0, -1, 0)), ("right", (0, 1, 0)), ("front", (1, 0, 0)))

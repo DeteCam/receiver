@@ -182,10 +182,13 @@ def snap_plug(nm):
 
 
 def pigtails():
-    """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210."""
+    """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210 and the soft shrink tube at the other end."""
     b = pig_plugs()
+    _, _, (_, c1, _), (_, d1, rd) = P.PIG_BACK
     for nm in "AB":
-        b.add("plastic", BLACK, tube(np.asarray(P.rf_cable(nm), float), P.PIG_CABLE_R + 0.05, 10))
+        way = np.asarray(P.rf_cable(nm), float)
+        s = np.concatenate([[0.0], np.linalg.norm(np.diff(way, axis=0), axis=1).cumsum()])
+        b.add("plastic", BLACK, tube(way, P.PIG_CABLE_R + 0.05, 10), tube(way[s <= d1 - c1], rd, 14))
     return b
 
 
@@ -212,10 +215,10 @@ def microsd():
 def pigtail_jack():
     """The bulkhead SMA jack at the end of a pigtail: x out of the jack (origin at its end face), z any way round."""
     b, t = Body(), P.PIG_THREAD
-    (_, a1, ra), (_, b1, rb), (_, c1, rc), (_, d1, rd) = P.PIG_BACK
+    (_, a1, ra), (_, b1, rb), (_, c1, rc), (_, _, rd) = P.PIG_BACK
     b.add("metal", GOLD, lathe(O, X, thread(-t, -0.75, 3.17) + [(-0.35, 2.9)], n=28, ends=False), hex_body(-t - a1, -t, ra),
           hex_body(-t - b1, -t - a1 + 0.05, rb, 0.3), lathe(O, X, [(-t - b1 - 1.6, 1.75), (-t - b1 + 0.05, 1.75)], n=16))
-    b.add("plastic", BLACK, lathe(O, X, [(-t - d1, rd - 0.35), (-t - d1 + 0.5, rd), (-t - c1, rd), (-t - c1 + 0.8, rc), (-t - b1 - 0.8, rc)], n=16, angle=60.0))
+    b.add("plastic", BLACK, lathe(O, X, [(-t - c1 - 0.4, rd - 0.35), (-t - c1, rd), (-t - c1 + 0.8, rc), (-t - b1 - 0.8, rc)], n=16, angle=60.0))
     w = -t + P.PIG_WALL                                   # the wall of the holder, then the star washer and the nut
     g, m, rn = P.PIG_NUT
     b.add("metal", GOLD, lathe(O, X, [(w, 3.3), (w, 4.75), (w + g, 4.75), (w + g, 3.3)], n=24, ends=False), hex_body(w + g, w + g + m, rn, 0.35))

@@ -135,37 +135,43 @@ PRINT_BOUNDS = []                                       # corners of the parts o
 
 
 def print_bed(on):
-    """A1: the STL files laid out on two print beds."""
+    """A1: the STL files laid out in three rows, each with its number."""
     if not PRINT_ACTORS and on:
-        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge", "H9_plate_upper", "H16_plate_lower",
-                 "H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
-                 "W1_wall_bracket", "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve",
-                 "H12_rail_buttress", "B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left",
-                 "B5_tower_cap", "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger",
-                 "H23_drum", "T1_gap_gauge", "H24_window_cover"]
-        x, y, rowh, col = 0.0, 0.0, 0.0, 0
-        for f in files:
+        rows = [["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge",
+                 "H9_plate_upper", "H16_plate_lower"],
+                ["H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
+                 "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve", "H12_rail_buttress",
+                 "W1_wall_bracket"],                      # W1 is high, so at the end: there is nothing behind it
+                ["B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left", "B5_tower_cap",
+                 "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger", "H23_drum", "T1_gap_gauge",
+                 "H24_window_cover"]]
+        x, y, rowh, last = 0.0, 0.0, 0.0, 0
+        for row, f in ((k, f) for k, row in enumerate(rows) for f in row):
             r = vtk.vtkSTLReader()
             r.SetFileName(os.path.join(HERE, "..", "cad", "stl", f + ".stl"))
             r.Update()
             pd = r.GetOutput()
             b = pd.GetBounds()
             w_, h_ = b[1] - b[0], b[3] - b[2]
-            if x + w_ > 1330:                           # three wide rows (five rows of 720 mm did not fit above the caption)
-                x, y, rowh = 0.0, y + rowh + 60, 0.0
+            small = w_ < 45 or h_ < 62                  # its label stands in front of it, not on it
+            cell = max(w_, 66.0) if small else w_       # ... and needs this much room beside the next one
+            if row != last:
+                x, y, rowh, last = 0.0, y + rowh + 60, 0.0, row
             m = vtk.vtkPolyDataMapper()
             m.SetInputData(pd)
             a = vtk.vtkActor()
             a.SetMapper(m)
             a.GetProperty().SetColor(*pla(f))
             material(a, "matte")
+            x += (cell - w_) / 2
             a.SetPosition(x - b[0], y - b[2], -b[4])
             REN.AddActor(a)
-            PRINT_ACTORS.append((a, f.split("_")[0], (x + w_ / 2, y + h_ / 2, min(40.0, b[5] - b[4]))))
+            PRINT_ACTORS.append((a, f.split("_")[0], (x + w_ / 2, y, 0.0) if small else
+                                 (x + w_ / 2, y + h_ / 2, min(40.0, b[5] - b[4])), small))
             PRINT_BOUNDS.extend(corners((x, y, 0.0), (x + w_, y + h_, b[5] - b[4])))
-            x += w_ + 30
+            x += (cell + w_) / 2 + 30
             rowh = max(rowh, h_)
-    for a, _, _ in PRINT_ACTORS:
+    for a, *_ in PRINT_ACTORS:
         a.SetVisibility(1 if on else 0)
 
 
@@ -215,8 +221,9 @@ def pose_step(step, t, st, last_view, last_wc):
     def words(img):
         if any(op[0] == "print_bed" for op in step["ops"]):
             d, f = Pen(img), font(20, True)
-            for _, lab, c in PRINT_ACTORS:
+            for _, lab, c, under in PRINT_ACTORS:
                 x, y = project(c)
+                y += 34 * under
                 tw = d.textlength(lab, font=f)
                 d.rounded_rectangle((x - tw / 2 - 6, y - 30, x + tw / 2 + 6, y - 4), 6, fill=(255, 255, 255, 230))
                 d.text((x - tw / 2, y - 29), lab, font=f, fill=(20, 30, 50, 255))

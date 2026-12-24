@@ -12,11 +12,9 @@
 * --- source: power bank (USB PD 15 V) + P1 cable + PD trigger, seen as 15 V behind a resistance
 Vsrc  src 0   DC 15
 Rsrc  src pd  0.15                 ; power bank + P1 + trigger output resistance (assumed)
-* --- power switch S1 (KCD-101A, closed) and its leads SW2 + SW1 (taken as 22 AWG, about 25 cm, 0.053 ohm/m)
-Rs1   pd  sw  0.02                 ; contact 20 mohm (assumed)
-Rsw   sw  e   0.013
-* --- P2 red 22 AWG 65 cm (Wago E -> Wago A), P3 black 22 AWG 50 cm (PD trigger OUT- -> Wago B)
-Rp2   e   a1  0.0344
+* --- P2 red 22 AWG 50 cm (PD trigger OUT+ -> Wago A), P3 black 22 AWG 50 cm (PD trigger OUT- -> Wago B), 0.053 ohm/m.
+* The power switch is not in this path: it opens the CC wire of the cable P1
+Rp2   pd  a1  0.0265
 Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed, about 1 uH per metre of pair)
 Rp3   b   0   0.0265
 * --- C1 100 uF 35 V electrolytic between Wago A and B

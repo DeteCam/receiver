@@ -22,6 +22,7 @@ BUCK_IN_MIN, BUCK_IN_MAX = 8.0, 36.0
 EFF_TYPICAL, EFF_WORST = 0.90, 0.85  # buck efficiency (가정: the seller's text gives none)
 TMC_VM_MIN, TMC_VM_MAX = 4.75, 29.0  # TMC2209 datasheet
 PICO_3V3_LIMIT = 0.300      # Pico datasheet 2.1: keep the load on 3V3(OUT) below 300 mA
+I_CC = 0.00033              # most current on the CC wire: 330 uA from a source that offers 3 A (ST AN5225, table 5)
 
 # resistance and rule-of-thumb ampacity of copper wire: PowerStream wire table (after the Handbook of Electronic Tables and
 # Formulas). "Chassis wiring" = a single wire in free air, not in a bundle. A guideline, not a rating of the bought wire.
@@ -81,14 +82,14 @@ def budget(case, v_ab=V_PD):
 TYPICAL, WORST = budget(1), budget(2)
 
 # ---------------------------------------------------------------- wires
-# name, description, volts, typical A (capture only), maximum A (worst case), AWG or None, length in m (one conductor),
-# conductors in the loop, what limits the wire, source of the limit
+# name, description, volts (None: a signal wire), typical A (capture only), maximum A (worst case), AWG or None,
+# length in m (one conductor), conductors in the loop, what limits the wire, source of the limit
 WIRES = [
     ("P1", "USB-C ↔ USB-C 케이블 0.3 m", 15, TYPICAL["i15"], WORST["i15"], None, 0.30, 2,
      "미확인", "판매 글의 전류 표기를 확인하지 못함"),
-    ("SW2 · SW1", "전원 스위치에 달린 선 (약 20 cm · 5 cm)", 15, TYPICAL["i15"], WORST["i15"], None, 0.25, 1,
-     "미확인", "판매 글에 선 굵기 · 정격이 없다"),
-    ("P2", "빨강 실리콘선 22 AWG 65 cm (속 빈 축)", 15, TYPICAL["i15"], WORST["i15"], 22, 0.65, 1,
+    ("SW1 · SW2", "전원 스위치에 달린 선 (약 20 cm씩)", None, I_CC, I_CC, None, None, 2,
+     "해당 없음", "CC 신호선이라 전류가 1 mA 아래다"),
+    ("P2", "빨강 실리콘선 22 AWG 50 cm (속 빈 축)", 15, TYPICAL["i15"], WORST["i15"], 22, 0.50, 1,
      "%g A" % CHASSIS_A[22], "22 AWG 구리선 참고표(공기 중 한 가닥)"),
     ("P3", "검정 실리콘선 22 AWG 50 cm (속 빈 축)", 0, TYPICAL["i15"], WORST["i15"], 22, 0.50, 1,
      "%g A" % CHASSIS_A[22], "22 AWG 구리선 참고표(공기 중 한 가닥)"),
@@ -110,14 +111,28 @@ WIRES = [
 
 
 def amps(a):
+    if a < 0.001:
+        return "1 mA 아래"
     return "%.0f mA" % (1000 * a) if a < 0.0095 else "%.2f A" % a
+
+
+def volts_text(volts):
+    """What a wire carries, for the wire tables: None is a signal wire, 0 is the return wire."""
+    return "CC 신호" if volts is None else "GND" if volts == 0 else "%g V" % volts
+
+
+def drop_text(name, digits=2):
+    """Voltage drop at the maximum current, for the wire tables."""
+    if next(w for w in WIRES if w[0] == name)[2] is None:
+        return "해당 없음"
+    drop = wire_drop(name)
+    return "미확인" if drop is None else "%.*f V" % (digits, drop)
 
 
 def wire_va(name):
     """Text beside a wire: voltage, typical current / maximum current."""
     _, _, volts, typical, top = next(w for w in WIRES if w[0] == name)[:5]
-    return "%s · %s / %s" % ("GND" if volts == 0 else "%g V" % volts, "%.2f" % typical if typical >= 0.0095 else amps(typical),
-                             amps(top))
+    return "%s · %s / %s" % (volts_text(volts), "%.2f" % typical if typical >= 0.0095 else amps(typical), amps(top))
 
 
 def wire_drop(name, current=None, awg=None):
@@ -154,13 +169,12 @@ def main():
     print("  모터가 돌 때 실제로 흐를 것으로 보는 VM 전류 약 %.2f A (추정)" % I_VM_MOVING_TYPICAL)
     print("선마다")
     for name, text, volts, typ, top, awg, length, loop, limit, source in WIRES:
-        drop = wire_drop(name)
-        print("  %-9s %4s V  보통 %s  최대 %s  %-8s 한도 %-18s 강하 %s" % (
-            name, volts, amps(typ), amps(top), ("%d AWG" % awg) if awg else "굵기 미확인", limit,
-            "미확인" if drop is None else "%.3f V" % drop))
+        print("  %-9s %-6s  보통 %s  최대 %s  %-8s 한도 %-18s 강하 %s" % (
+            name, volts_text(volts), amps(typ), amps(top), ("%d AWG" % awg) if awg else "굵기 미확인", limit,
+            drop_text(name, 3)))
     print("P2 %.3f V + P3 %.3f V = %.3f V, 열 P2 %.3f W · P3 %.3f W" % (
         wire_drop("P2"), wire_drop("P3"), wire_drop("P2") + wire_drop("P3"),
-        WORST["i15"] ** 2 * OHM_PER_M[22] * 0.65, WORST["i15"] ** 2 * OHM_PER_M[22] * 0.50))
+        WORST["i15"] ** 2 * OHM_PER_M[22] * 0.50, WORST["i15"] ** 2 * OHM_PER_M[22] * 0.50))
     print("CM4 보드 쪽 5 V (U2에서만 떨어지는 전압, 접점 저항 뺌)")
     for v in (5.0, 5.1, 5.2):
         print("  벅 %.1f V: " % v + "  ".join("%d AWG %.1f A → %.2f V (4.75 V까지 %+.2f V)" % (

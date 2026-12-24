@@ -2,6 +2,7 @@
 """Run the ngspice netlists of the receiver's power side and draw the result figures (hardware/회로_설계.md).
 
 Calculated values from a rough model (wires, capacitors, a constant-power buck, a current-limited source), not measurements.
+switch_on_inrush.cir is a way the receiver does NOT use (a switch in the 15 V line), switch_on_by_cc.cir is its own way.
 The motor current and the 5 V load of load_steps.cir are set from ../power_budget.py.
 
     python3 run_power_simulation.py     # needs ngspice, numpy, matplotlib and a Korean font (Noto Sans CJK)
@@ -69,8 +70,18 @@ def span(t, mask):
     return float(np.sum(np.diff(t)[mask[:-1]])) if mask.any() else 0.0
 
 
+def switch_on_by_cc():
+    """How the receiver switches on: the switch joins the CC wire and the power bank raises the voltage by itself."""
+    print("switch-on through the CC wire, the same three sets of assumptions (calculated):")
+    for label, _, params in INRUSH_CASES:
+        _, d = run("switch_on_by_cc", {k: v for k, v in params.items() if k != "rsw"})
+        t, i_bank, slope = d[:, 0] * 1e3, d[:, 2], d[:, 3]
+        print("  %s: VM slope at most %.4f V/us | bank current at most %.1f A, at its limit for %.2f ms"
+              % (label, slope.max(), i_bank.max(), span(t, i_bank > 0.98 * params["ilim"])))
+
+
 def switch_on():
-    """Mild, middle and harsh assumptions for the first milliseconds after the switch closes."""
+    """If the switch closed the 15 V line: mild, middle and harsh assumptions for the first milliseconds."""
     rows, curves = [], []
     for label, color, params in INRUSH_CASES:
         _, d = run("switch_on_inrush", params)
@@ -100,11 +111,12 @@ def switch_on():
         a1.plot(t[k], v_trig[k], color=color, lw=2, label=label)
         a2.plot(t[k], i_sw[k], color=color, lw=2, label=label)
     a1.axhline(14.25, color=SUB, lw=1.2, ls="--")
-    a1.text(6.0, 14.25, "15 V의 −5% (14.25 V) ", ha="right", va="top", color=SUB, fontsize=9)
+    a1.text(5.95, 13.95, "15 V의 −5% (14.25 V)", ha="right", va="top", color=SUB, fontsize=9,
+            bbox=dict(fc="white", ec="none", pad=1))
     a1.legend(loc="lower right", frameon=False, labelcolor=INK, title="가정한 값의 묶음")
     style(a1, "PD 트리거 입력 전압 (V)")
-    a1.set_title("전원 스위치를 켤 때: 가정에 따라 달라지는 범위 (보조배터리 전류 한도를 넣은 모델)", loc="left", color=INK,
-                 fontsize=13, fontweight="bold")
+    a1.set_title("스위치로 15 V를 바로 이었다면: 가정에 따라 달라지는 범위 (수신기는 이렇게 켜지 않는다)", loc="left",
+                 color=INK, fontsize=13, fontweight="bold")
     a2.axhline(3.0, color=SUB, lw=1.2, ls="--")
     a2.text(6.0, 3.07, "보조배터리 정격 3 A (판매 표기) ", ha="right", va="bottom", color=SUB, fontsize=9)
     style(a2, "스위치를 지나는 전류 (A)")
@@ -162,6 +174,7 @@ def load_steps():
 def main():
     use_korean_font()
     switch_on()
+    switch_on_by_cc()
     load_steps()
     text, _ = subprocess.run(["ngspice", "-b", os.path.join(HERE, "en_pin_levels.cir")], capture_output=True, text=True,
                              cwd=tempfile.gettempdir()).stdout, None

@@ -7,7 +7,7 @@ from .symbol_library import LIB
 
 OUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))       # hardware/schematic
 ONE_SHEET, BY_FUNCTION = "detecam_receiver", "detecam_receiver_by_function"  # the two KiCad projects
-DATE, REV = "2026-12-23", "5"
+DATE, REV = "2026-12-24", "6"
 ROOT_UUID = {BY_FUNCTION: str(uuid.uuid5(NAMESPACE, "root")), ONE_SHEET: str(uuid.uuid5(NAMESPACE, "root-one-sheet"))}
 
 

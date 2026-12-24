@@ -56,8 +56,10 @@ V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX
                   (40, 92, 935, 490))                                       # C14: power bank, PD trigger and the open box in one picture
 V_RING = cam((0, 0, 0), 28, 26, 440)
 V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 553))   # B1: all 17 fins over the caption of three lines
+V_TAGS = fit_view(ring((0.0, 0.0), 180.0, -46.0, 46.0), 0, 62)                    # B6: a plate with its loose cables, the bundle hole at the far side
 V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
+V_HOLD = cam((0.0, 0.0, -140.0), 212, 9, 560)                  # C1b: the back wall with its slots and the arrows under the floor
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_CARDLOW = cam((-30.0, -46.0, P.FLOOR + 56.0), 215, -42, 285)                 # C2a: the CM4 board from below, with the AX210 on it
 V_BOARDFRONT = cam((24.0, -46.0, P.FLOOR + 63.0), -32, 34, 250)                # C2b, C2c: from the room side, microSD and LAN jack in front
@@ -94,6 +96,7 @@ V_BASER = cam((0, 110, -150), 50, 26, 460)
 V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P.CORD_R, P.PUL_Y, -172.0)], 50, 26, (240, 92, 1240, 488))
 #          F7: the gearbox and the motor from where they start (140 mm out) to their place, over the legend of the wire colours
 #          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
+V_WEIGHT = cam((36.0, 104.0, P.ZP - 34.0), 28, 16, 460)          # C0: the gearbox with the weight on its shaft
 V_STRIP = fit_view(corners((40.0, -116.0, P.PL_Z0), (84.0, 46.0, P.PL_Z0 + 38.0)), 194, 56, (40, 100, 930, 520))
 #          E2: the front strip from behind, over the wall of the bay: the PD trigger, P1 and its two WAGOs
 V_SWITCH = fit_view(corners((44.0, -72.0, P.PL_Z0), (112.0, 122.0, P.PL_Z0 + 40.0)), 186, 58, (40, 100, 1240, 500))

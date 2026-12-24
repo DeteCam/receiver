@@ -141,7 +141,8 @@ def print_bed(on):
                  "H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
                  "W1_wall_bracket", "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve",
                  "H12_rail_buttress", "B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left",
-                 "B5_tower_cap", "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger"]
+                 "B5_tower_cap", "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger",
+                 "H23_drum", "T1_gap_gauge", "H24_window_cover"]
         x, y, rowh, col = 0.0, 0.0, 0.0, 0
         for f in files:
             r = vtk.vtkSTLReader()
@@ -150,7 +151,7 @@ def print_bed(on):
             pd = r.GetOutput()
             b = pd.GetBounds()
             w_, h_ = b[1] - b[0], b[3] - b[2]
-            if x + w_ > 1250:                           # three wide rows (five rows of 720 mm did not fit above the caption)
+            if x + w_ > 1330:                           # three wide rows (five rows of 720 mm did not fit above the caption)
                 x, y, rowh = 0.0, y + rowh + 60, 0.0
             m = vtk.vtkPolyDataMapper()
             m.SetInputData(pd)

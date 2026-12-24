@@ -1,7 +1,7 @@
 """Things that are not part of the receiver but help to put it together: the screwdriver or hex key at every screw, the four
 batteries that hold the lid up (D7a-D12), the two threads that pull the shelf up to it (C10b-D12), the plug of a LAN cable in the
-window of the box, the arrows that say how to hold the box and the two pens of the multimeter (F3a).  Their names start with prop_
-and show_final leaves them out."""
+window of the box, the arrows that say how to hold the box, the loose antenna cables with their number tags (B6), the weight on the
+shaft of the gearbox (C0) and the two pens of the multimeter (F3a).  Their names start with prop_ and show_final leaves them out."""
 import math
 
 import numpy as np
@@ -9,11 +9,13 @@ import numpy as np
 from parts_common import CX0, CY1, P, Z_CTOP, ZP, Body, frame
 from parts_power import PD_SCREWS
 from scene_items import SCENE, add, add_body, add_wire
-from scene_places import WRAP, Z_RIM, Z_TOP
-from shapes import box, cyl, lathe, merge, soft_box, tube, unit
+from scene_places import WRAP, Z_RIM, Z_TOP, ring_pt
+from shapes import box, cyl, lathe, merge, smooth_pts, soft_box, tube, unit
 
 STEEL_BLUE, THREAD, COPPER_TOP, CELL = (0.36, 0.55, 0.78), (0.0, 0.6, 0.65), (0.80, 0.50, 0.22), (0.16, 0.17, 0.19)
 RED, GREEN, WOOD = (0.85, 0.12, 0.10), (0.10, 0.60, 0.25), (0.86, 0.70, 0.45)
+COAX, GOLD, TAPE = (0.10, 0.10, 0.11), (0.86, 0.66, 0.26), (0.97, 0.90, 0.66)
+CABLE_L = 300.0                                                                  # the cable of a film antenna
 CELL_AT = [(sx * 63.0, sy * 74.5) for sx in (1, -1) for sy in (1, -1)]           # on the corner posts of the box
 THREAD_Y = (P.BY - 2.5 - 26.25, -(P.BY - 2.5 - 16.25))                           # 26 mm from the right wall, 16 mm from the left one
 
@@ -125,6 +127,55 @@ def probes():
         add_body(name, b, group="")
 
 
+def loose_cable(k):
+    """The points of the cable of element k while the plate lies on the table: from the film over the plate, between two fins and out,
+    in waves that make it CABLE_L long."""
+    x, y = ring_pt(k, 1.0)
+    a0, z = math.degrees(math.atan2(y, x)), P.tier_z(k)
+
+    def path(wave):
+        pts = [(53.0, 0.0, 0.0), (43.0, 7.0, 0.2), (45.0, 17.0, 0.4), (58.0, 22.5, 0.6), (74.0, 22.0, 0.8), (88.0, 9.0, 0.8)]
+        pts += [(96.0 + 80.0 * u, math.degrees(wave * math.sin(4.0 * math.pi * u) / (96.0 + 80.0 * u)), 0.8 - 8.0 * u)
+                for u in np.linspace(0.0, 1.0, 17)]
+        polar = [(r * math.cos(math.radians(a0 + a)), r * math.sin(math.radians(a0 + a)), z + dz) for r, a, dz in pts]
+        return smooth_pts(polar)[0]
+    wave = 2.0
+    while np.linalg.norm(np.diff(path(wave), axis=0), axis=1).sum() < CABLE_L and wave < 60.0:
+        wave += 1.0
+    return path(wave)
+
+
+def tag_at(k, back=20.0):
+    """Where the number tag of element k goes, 2 cm from the connector: (the point, the way the cable runs there)."""
+    pts = loose_cable(k)[::-1]
+    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+    i = int(np.searchsorted(s, back))
+    return pts[i], unit(pts[i - 1] - pts[i])
+
+
+def cables_and_tags():
+    """The cables of a plate before they are gathered (prop_cables_up, prop_cables_lo) and a flag of masking tape on each."""
+    for name, k0 in (("prop_cables_up", 0), ("prop_cables_lo", 1)):
+        b = Body()
+        for k in range(k0, 16, 2):
+            pts = loose_cable(k)
+            b.add("matte", COAX, tube(pts, 0.8))
+            b.add("metal", GOLD, cyl(pts[-1] - [0.0, 0.0, 1.0], pts[-1] + [0.0, 0.0, 1.4], 2.0, 20))
+            at, way = tag_at(k)
+            flag = Body().add("matte", TAPE, soft_box(-6.0, 6.0, -1.4, 13.0, -1.1, 1.1, 0.3))
+            add_body(f"prop_tag_{k:02d}", Body().put(flag, frame(tuple(at), tuple(way), (0, 0, 1))))
+        add_body(name, b)
+
+
+def weight():
+    """C0: 370 g on an arm of 10 cm on the shaft of the gearbox, which must not turn."""
+    y, z = 84.0, P.ZP
+    b = Body().add("metal", (0.62, 0.64, 0.68), cyl((0, y - 4.0, z), (0, y + 4.0, z), 8.0, 32), box(0.0, 104.0, y - 2.0, y + 2.0, z - 4.0, z + 4.0))
+    b.add("matte", THREAD, tube(np.array([(100.0, y, z - 3.0), (100.0, y, z - 48.0)]), 0.6))
+    b.add("metal", (0.35, 0.37, 0.41), cyl((100.0, y, z - 78.0), (100.0, y, z - 48.0), 15.0, 40))
+    add_body("prop_weight", b)
+
+
 def props():
     tools()
     pick()
@@ -133,3 +184,5 @@ def props():
     arrows()
     lan_plug()
     probes()
+    cables_and_tags()
+    weight()

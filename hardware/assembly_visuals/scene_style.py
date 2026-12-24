@@ -27,6 +27,7 @@ STEEL = (0.72, 0.73, 0.74)
 NYLON = (0.95, 0.95, 0.92)
 TIE = (0.94, 0.94, 0.92)                   # nylon cable ties
 CORD = (0.45, 0.85, 0.15)                  # PE braided line #4 of the bias (drawn bright green, real colour varies)
+MARK = (0.08, 0.10, 0.45)                  # pen marks on the cord (G1b)
 PEG = (0.86, 0.22, 0.20)                   # a clothes peg that holds the cord end until it is tied (E8-G1)
 WALL = (0.90, 0.91, 0.93)                  # white glazed tiles ...
 GROUT = (0.62, 0.63, 0.65)                 # ... and the joints between them

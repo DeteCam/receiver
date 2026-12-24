@@ -445,6 +445,8 @@ def action_text(a, info, of):
             return I.PLUG_TEXT[base_name(n)].format(**d)
         return f"{d['label']} · 빼 둔 끝을 {d['b']}에 꽂기"
     if k == "turn":
+        if n.startswith("cup_"):
+            return "흡착판을 거치대 뒤에서 돌려 S10에 끝까지 끼우기(레버는 세운 채)"
         if n.startswith("H17"):
             return "위 잠금 고리를 위에서 볼 때 시계 방향으로 끝까지 돌려 잠그기(핀 8개가 날개 꼬리 구멍에)"
         return "아래 잠금 고리를 위에서 볼 때 반시계 방향으로 돌려 잠그기"

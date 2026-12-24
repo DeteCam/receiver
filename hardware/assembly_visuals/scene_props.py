@@ -5,13 +5,13 @@ import math
 
 import numpy as np
 
-from parts_common import CX0, CY1, P, Z_CTOP, Body, frame
+from parts_common import CX0, CY1, P, Z_CTOP, ZP, Body, frame
 from scene_items import SCENE, add, add_body, add_wire
-from scene_places import Z_RIM, Z_TOP
+from scene_places import WRAP, Z_RIM, Z_TOP
 from shapes import box, cyl, lathe, merge, soft_box, tube, unit
 
 STEEL_BLUE, THREAD, COPPER_TOP, CELL = (0.36, 0.55, 0.78), (0.0, 0.6, 0.65), (0.80, 0.50, 0.22), (0.16, 0.17, 0.19)
-RED, GREEN = (0.85, 0.12, 0.10), (0.10, 0.60, 0.25)
+RED, GREEN, WOOD = (0.85, 0.12, 0.10), (0.10, 0.60, 0.25), (0.86, 0.70, 0.45)
 CELL_AT = [(sx * 63.0, sy * 74.5) for sx in (1, -1) for sy in (1, -1)]           # on the corner posts of the box
 THREAD_Y = (P.BY - 2.5 - 26.25, -(P.BY - 2.5 - 16.25))                           # 26 mm from the right wall, 16 mm from the left one
 
@@ -104,8 +104,17 @@ def lan_plug():
     add_body("prop_lan_plug", Body().put(b, frame((CX0 + 87.0, CY1 - 10.3, Z_CTOP + 8.4), (1, 0, 0))), group="head")
 
 
+def pick():
+    """The toothpick that pushes the knot of the cord into the gap of the end block (G1b), from behind and above."""
+    a = math.radians(WRAP[0] + P.NOD_MAX)                                         # where the knot is with the head at -40 deg
+    tip = np.array([P.CORD_R * math.cos(a), P.CORD_Y, ZP + P.CORD_R * math.sin(a)])
+    d = unit((-0.55, 0.0, 0.83))
+    add("prop_pick", merge(lathe(tip + 0.8 * d, d, [(0.0, 0.0), (6.0, 1.0), (64.0, 1.0), (64.0, 0.0)], 12)), WOOD, look="matte")
+
+
 def props():
     tools()
+    pick()
     cells()
     threads()
     arrows()

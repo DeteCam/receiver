@@ -76,6 +76,11 @@ WRAP = (P.DRUM_ARC[0] - 3.0, 180.0 + P.NOD_MAX)   # cord on the drum (drum angle
                                                    # the end block, to the tangent point, which is at 180 + nod (deg)
 
 
+# ... laid back to be tied (G1b): from the gap between the box and the tower over the rear edge, 20 deg up; the lower mark on it
+CORD_BACK_FOOT = np.array([-P.CORD_R - 1.0, P.PUL_Y, P.DECK_Z1 + 3.0])
+CORD_BACK = CORD_BACK_FOOT + (P.TOWER_R_TOP - 13.0 - CORD_BACK_FOOT[2]) * np.array([-math.cos(math.radians(20.0)), 0.0, math.sin(math.radians(20.0))])
+
+
 def cord_below(deg=-P.NOD_MAX):
     """The bias cord from the near hook of the spring round pulley 2 and pulley 1 to the right side of pulley 1 (world, the
     hook at nod deg), from printed_parts.cord_path() read backwards."""

@@ -74,6 +74,8 @@ V_LID = cam((0, -10, -15), 30, 24, 560)
 V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + LIFT), (P.LID_SX, P.LID_SY, Z_TOP + LIFT)) + ring((0.0, 0.0), 70.0, 15.0 + LIFT, 62.0 + LIFT),
                     30, 24)
 #          D9: the lifted lid up to the fins of the upper plate and the screws above it
+V_NODC = fit_view(corners((-135.0, RX_LO[1], RX_LO[2]), (135.0, RX_HI[1], RX_HI[2])), 26, 14, (40, 92, 1240, 552))   # G6, G7: with the cover on
+V_HOT = cam((0.0, -2.0, -122.0), -16, 16, 400)                              # G8: into the box, its walls half gone
 V_COVER = fit_view(corners((-74.5, -79.2, Z_TOP - 26.0), (74.5, 79.2, 61.2)), 30, 24, (40, 92, 1240, 560))
 #          G5: the head cover (bounds read from the scene) and the top of the box, so that the lid corners with N1 are over the caption
 V_TOPC = cam((-20, -10, 15), 25, 52, 390)

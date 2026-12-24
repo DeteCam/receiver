@@ -15,10 +15,11 @@ from matplotlib.patches import FancyBboxPatch
 
 import power_budget as pb
 from figure_style import AQUA, BLUE, INK, RAIL, SUB, use_korean_font
-from power_budget import amps
+from power_budget import amps, drop_text, volts_text
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "images", "전원_한눈에_보기.png")
+SIGNAL = "#7b4fd0"          # the CC wire, the colour of signal wires in make_wiring_overview.py
 
 
 def draw():
@@ -47,11 +48,13 @@ def draw():
     top_y, mid_y, low_y = 50, 27, 5
     # 15 V row
     box(2, top_y, 19, 14, "보조배터리 BT1", "USB PD 15 V\n한도 3 A · 45 W\n(판매 표기)")
-    box(33, top_y, 19, 14, "PD 트리거 A1\n전원 스위치 S1", "\n정격 전류 미확인")
+    box(33, top_y, 19, 14, "PD 트리거 A1", "딥 스위치 15 V\n정격 전류 미확인")
     box(64, top_y, 19, 14, "와고 A · B\n콘덴서 C1", "\n머리 상자 안\n15 V 나눔")
     box(95, top_y, 19, 14, "모터 드라이버 A4", "TMC2209 VM\n%g~%g V (데이터시트)\nVref %.2f V (상한 %.2f V)" % (pb.TMC_VM_MIN, pb.TMC_VM_MAX, pb.VREF_START, pb.VREF_LIMIT))
     box(118, top_y, 15, 14, "스텝 모터 M1", "코일 전류 최대\n%.2f A (RMS) × 2" % pb.I_MOTOR_RMS)
     flow((21, top_y + 7), (33, top_y + 7), 15, t["i15"], w["i15"])
+    ax.plot([27, 27], [top_y + 6.4, 47], color=SIGNAL, lw=1.8, ls=(0, (4, 2)))
+    box(13, 34.5, 28, 12.5, "전원 스위치 S1", "케이블(P1) 안의 CC 신호선만 끊는다.\n끊으면 보조배터리가 15 V를 끈다")
     flow((52, top_y + 7), (64, top_y + 7), 15, t["i15"], w["i15"])
     flow((83, top_y + 7), (95, top_y + 7), 15, pb.I_VM[1], pb.I_VM_MAX)
     ax.annotate("", xy=(118, top_y + 7), xytext=(114, top_y + 7), arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.5))
@@ -102,10 +105,9 @@ def tables():
     print("| 선 | 무엇 | 전압 | 보통 전류 | 최대 전류 | 굵기 | 허용 전류 | 허용 전류의 근거 | 최대 전류에서 강하 |")
     print("|---|---|---|---|---|---|---|---|---|")
     for name, what, volts, typ, top, awg, length, loop, limit, source in pb.WIRES:
-        drop = pb.wire_drop(name)
         print("| %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
-            name, what, "GND" if volts == 0 else "%g V" % volts, amps(typ), amps(top), "%d AWG" % awg if awg else "미확인", limit, source,
-            "미확인" if drop is None else "%.3f V" % drop))
+            name, what, volts_text(volts), amps(typ), amps(top), "%d AWG" % awg if awg else "미확인", limit, source,
+            drop_text(name, 3)))
     print()
     print("| 벅 출력 (와고 C–D) | U2 굵기 | 1.49 A일 때 보드 쪽 전압 | 2.5 A일 때 보드 쪽 전압 | 4.75 V까지 여유 (2.5 A) |")
     print("|---|---|---|---|---|")

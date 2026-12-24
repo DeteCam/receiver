@@ -20,7 +20,7 @@ WIDTH, HEIGHT, INCH = 214, 157, 0.07                # drawing units, and the siz
 
 # colour of a line by what it carries (not the colour of the real wire)
 KIND = {"15V": ORANGE, "5V": BLUE, "3V3": AQUA, "GND": INK, "SIG": "#7b4fd0", "MOT": "#8c564b", "USB": "#8a8a8a", "RF": "#d6337c"}
-LEGEND = [("15V", "15 V"), ("5V", "5 V"), ("3V3", "3.3 V"), ("GND", "GND"), ("SIG", "신호 (3.3 V)"), ("MOT", "모터 선"),
+LEGEND = [("15V", "15 V"), ("5V", "5 V"), ("3V3", "3.3 V"), ("GND", "GND"), ("SIG", "신호"), ("MOT", "모터 선"),
           ("USB", "USB · M.2"), ("RF", "무선 (동축 케이블)")]
 # fill and edge of a block by its role
 POWER, CONTROL, HOST, RADIO, JOIN = ("#fff3ea", "#b3541e"), ("#f3effb", "#6a4bb0"), ("#eaf3fd", "#2c5f9e"), \
@@ -89,22 +89,24 @@ def base(d):
     """Modules that stay still, and the six wires that go up through the hollow shaft."""
     d.zone(1, 32, 42, 110, "받침 (움직이지 않음)", "#f8f8f6")
     d.block(3, 118, 28, 14, "보조배터리", POWER, "USB PD 15 V · 3 A까지\n20,000 mAh")
-    d.block(3, 88, 28, 18, "PD 트리거", POWER, "딥 스위치 15 V\n(1번만 ON)\n출력 나사 단자 + · −")
-    d.block(3, 64, 13, 12, "전원 스위치", POWER, "15 V(+)만\n끊는다")
-    d.block(19.5, 64, 11.5, 12, "와고 E", JOIN, "221-412")
+    d.block(3, 62, 28, 18, "PD 트리거", POWER, "딥 스위치 15 V\n(1번만 ON)\n출력 나사 단자 + · −")
+    d.block(14.5, 107.6, 17, 7.2, "와고 E", JOIN, "221-412")
+    d.block(14.5, 93.6, 17, 11, "전원 스위치", POWER, "CC 신호선만\n끊는다")
+    d.block(14.5, 83.4, 17, 7.2, "와고 F", JOIN, "221-412")
     d.block(3, 36, 28, 17, "모터 M1", CONTROL, "NEMA17 + 웜 감속기 51 : 1\n라벨 %g A · %g N·m" % (pb.MOTOR_LABEL_A, pb.MOTOR_LABEL_NM))
-    d.wire([(17, 118), (17, 106)], "USB")
-    d.name(18.2, 112, "P1 USB-C 케이블", "USB", ha="left")
-    d.wire([(9.5, 88), (9.5, 76)], "15V")
-    d.name(10.7, 82, "SW2 (출력 +)", "15V", ha="left")
-    d.wire([(16, 69), (19.5, 69)], "15V")
-    d.name(17.75, 62, "SW1", "15V")
-    d.text(17, 57.4, "스위치에 달린 빨강 · 검정 선은\n둘 다 15 V (검정도 GND가 아님)", 9.4, RED, bold=True)
-    d.wire([(31, 90), (46, 90)], "GND")
-    d.name(42.3, 92, "P3 검정 GND", "GND", ha="right")
-    d.wire([(31, 69), (37.5, 69), (37.5, 84), (46, 84)], "15V")
-    d.name(42.3, 86, "P2 빨강 15 V", "15V", ha="right")
-    d.wire([(31, 44.5), (41, 44.5), (41, 77), (46, 77)], "MOT")
+    # the cable P1: its CC wire is cut in the middle and goes through Wago E, the switch and Wago F
+    d.wire([(5.5, 118), (5.5, 80)], "USB", lw=4)
+    d.name(7.2, 99, "P1\nUSB-C\n케이블\n(15 V,\nGND)", "USB", ha="left")
+    for top, bottom, label in ((118, 114.8, "P1의 CC"), (107.6, 104.6, "SW1"), (93.6, 90.6, "SW2"),
+                               (83.4, 80, "P1의 CC")):
+        d.wire([(20, top), (20, bottom)], "SIG")
+        d.name(21.2, (top + bottom) / 2, label, "SIG", ha="left")
+    d.text(17, 57.4, "스위치에 달린 두 선은 CC 신호선이다\n(15 V나 GND에 꽂지 않는다)", 9.4, RED, bold=True)
+    d.wire([(31, 76), (35, 76), (35, 90), (46, 90)], "GND")
+    d.name(42.3, 92, "P3 검정", "GND", ha="right")
+    d.wire([(31, 71), (38.3, 71), (38.3, 84), (46, 84)], "15V")
+    d.name(42.3, 86, "P2 빨강", "15V", ha="right")
+    d.wire([(31, 44.5), (41.5, 44.5), (41.5, 77), (46, 77)], "MOT")
     d.name(36.2, 46.6, "P4 4가닥", "MOT")
     d.ax.add_patch(FancyBboxPatch((46, 72), 6, 36, boxstyle="round,pad=0,rounding_size=1", fc="#e4e4df", ec="#77776f", lw=1.2, zorder=4))
     d.text(49, 90, "속 빈 축 · 선 6가닥", 10, INK, bold=True, rotation=90)
@@ -213,7 +215,7 @@ def radio(d):
 
 
 def notes(d):
-    """Insulation colours, motor current and the order of switching on, under the drawing."""
+    """Insulation colours, motor current and how to switch off, under the drawing."""
     def panel(x, w, title):
         d.ax.add_patch(FancyBboxPatch((x, 5), w, 23.5, boxstyle="round,pad=0,rounding_size=1.2", fc="#fbfbf9", ec="#c4c4be", lw=1, zorder=0))
         d.text(x + 2, 25.6, title, 11, INK, ha="left", bold=True)
@@ -226,11 +228,12 @@ def notes(d):
     d.swatches(72, 21, [(RED, "빨강 = 입력 + (와고 A)"), (BLACK, "검정 = 입력 − (와고 B)"), (YELLOW, "노랑 = 출력 + (와고 C)"),
                         (BLACK, "검정 = 출력 − (와고 D)")], column=32)
     d.text(72, 11, "검정이 두 가닥이다.\n벅에 인쇄된 IN(입력) · OUT(출력)으로 구분한다.", ha="left")
-    panel(139, 74, "모터 전류 (Vref)와 켜는 순서")
+    panel(139, 74, "모터 전류 (Vref)와 끄는 순서")
     other = next(a for a in pb.VREF_BY_LABEL if a != pb.MOTOR_LABEL_A)
     line = "모터 라벨 %g A: %.2f V에서 시작, 상한 %.2f V"
     d.text(141, 15.2, "\n".join([line % (pb.MOTOR_LABEL_A, pb.VREF_START, pb.VREF_LIMIT), line % ((other,) + pb.VREF_BY_LABEL[other][1:]),
-                                 "켤 때: 보조배터리(모터 전원)를 먼저, Pico USB를 나중에", "끌 때: Pico USB를 먼저"]), 9.8, INK, ha="left")
+                                 "끌 때: CM4를 먼저 끄고 30초 뒤에 전원 스위치를 O로 한다",
+                                 "책상에서 따로 켤 때: 보조배터리를 먼저, Pico USB를 나중에 (끌 때는 반대로)"]), 9.8, INK, ha="left")
     d.text(1, 2.2, "설계값이다. 실물로 잇고 확인한 그림이 아니다. 핀과 선의 전체 목록은 hardware/배선표.md, 회로가 이렇게 생긴 이유는 "
            "hardware/회로_설계.md에 있다.", 9.4, ha="left")
 

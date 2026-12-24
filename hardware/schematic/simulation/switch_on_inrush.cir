@@ -1,4 +1,7 @@
-* DeteCam receiver: what happens in the first milliseconds after the power switch closes.
+* DeteCam receiver: the first milliseconds if the power switch closed the 15 V line itself.
+* The receiver does not do this. Its switch joins the CC wire of the cable P1, and the bank then raises the voltage
+* slowly by itself (hardware/회로_설계.md 3.5). This run shows why: the 15 V line behind the trigger (SW2, switch, SW1 and a
+* 65 cm P2) is closed on empty capacitors.
 * The power bank is a 15 V source that cannot give more than ilim, with an output capacitor csrc. The 15 V then goes through
 * the P1 cable and the PD trigger (rcable), the switch (rsw) and the wires into the empty capacitors of the head box.
 * Calculated model, not a measurement. None of the .param values below is known for the bought parts: they are assumptions,
@@ -28,7 +31,7 @@ Vctl  ctl 0   PWL(0 0 1m 0 1.001m 1)
 S1    pd  sw  ctl 0 SWMOD
 .model SWMOD SW(Ron={rsw} Roff=10Meg Vt=0.5 Vh=0.1)
 Rsw   sw  e   0.013
-* --- P2 red 22 AWG 65 cm, P3 black 22 AWG 50 cm (hardware/배선표.md)
+* --- P2 red 22 AWG 65 cm, P3 black 22 AWG 50 cm
 Rp2   e   a1  0.0344
 Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed)
 Rp3   b   0   0.0265

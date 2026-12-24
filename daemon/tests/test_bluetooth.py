@@ -337,7 +337,7 @@ class Inspection(OverTheAir):
 
     async def test_the_end(self):
         phone = await self.connect()
-        self.assertEqual(await phone.ask("POST", "/api/v1/power", {"action": "shutdown"}), {"off_after_s": 20})
+        self.assertEqual(await phone.ask("POST", "/api/v1/power", {"action": "shutdown"}), {"off_after_s": 30})
         await phone.gone()
         self.assertEqual(await self.program.ended(), 0)
 

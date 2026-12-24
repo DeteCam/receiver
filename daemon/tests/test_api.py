@@ -98,7 +98,7 @@ class TheReceiver(ApiTest):
     async def test_power(self):
         await self.begin()
         answer = await self.phone.ask("POST", "/api/v1/power", {"action": "shutdown"}, confirm=True)
-        self.assertEqual(answer, {"off_after_s": 20})
+        self.assertEqual(answer, {"off_after_s": 30})
         await asyncio.wait_for(self.fake.is_off.wait(), 1)
         await self.refused("bad_request", "POST", "/api/v1/power", {"action": "restart"})
 

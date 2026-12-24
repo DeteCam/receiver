@@ -13,7 +13,7 @@ LARGEST_REQUEST = LARGEST_MODEL * 4 // 3 + 1_000            # the model travels 
 
 ACK_WAIT_S = 3.0                    # the measurement begins this long after the answer if the phone does not confirm it
 SHORTEST_LIMIT_S = 40               # max_s is twice expected_s, but never shorter than this
-OFF_AFTER_S = 20                    # how long the computer needs to shut down
+OFF_AFTER_S = 30                    # how long the computer needs to shut down
 
 SPACES = ("exam", "lodging", "toilet", "changing", "bath")
 PLANES = ("wall", "ceiling", "floor")

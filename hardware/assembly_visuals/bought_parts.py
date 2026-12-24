@@ -13,7 +13,7 @@ from parts_common import (ADXL_PINS, BLACK, CAST, CM4, CREAM, CX0, CX1, CY0, CY1
                           pins, relief_rings, screw_slot, sp_pin, sp_ports, surface_polydata, thread, tmc_pin, ufl_adapter,
                           usb_a_shell, usb_c_shell)  # noqa: F401
 from parts_boards import (HDR40, TMC_BOARD, adxl, adxl_pins, ax210, carrier, cm4, fpc, hdmi, hdr40_pins, heatsink, pico, pico_pins,
-                          pig_sma, pigtail_jack, pigtails, rj45, tmc, tmc_pins, usb_a_pair)  # noqa: F401
+                          adapter_tail, microsd, pig_plugs, pig_sma, pigtail_jack, pigtails, rj45, tmc, tmc_pins, usb_a_pair)  # noqa: F401
 from parts_power import (BANK_PORTS, BUCK_LEADS, CAP_GAP, CAP_L, CAP_PITCH, CAP_PORTS, CAP_R, MOTOR_NUTS, ORANGE, PD_GREEN, PD_PORT,
                          PD_SCREWS, PD_WIRES, PD_X0, PD_Y0, PD_Z1, SLEEVE, U2_AXIS, Z_BASE, _pd_faces, bank, bank_port, buck, cap,
                          cap_axis, cap_stripe, dip, lever_nut, motor_nut, p1_elbow, p1_straight, pdtrig, pswitch, pswitch_tabs,
@@ -35,7 +35,8 @@ def parts():
     """name of the scene -> Body, for every bought part (the suction cups are placed on the wall by build_scene)."""
     out = {f"film_{k:02d}": film(k) for k in range(17)}
     out.update(carrier=carrier(), hdr40_pins=hdr40_pins(), cm4=cm4(), heatsink=heatsink(), ax210=ax210(), pigtails=pigtails(),
-               pig_sma=pig_sma(), pico=pico(), pico_pins=pico_pins(), tmc=tmc(), tmc_pins=tmc_pins(), adxl=adxl(), adxl_pins=adxl_pins())
+               pigtails_park=pig_plugs(), pig_sma=pig_sma("A"), pig_sma_b=pig_sma("B"), prop_adapter_tail=adapter_tail(),
+               microsd=microsd(), pico=pico(), pico_pins=pico_pins(), tmc=tmc(), tmc_pins=tmc_pins(), adxl=adxl(), adxl_pins=adxl_pins())
     out.update({f"wago_{w}": wago(w) for w in P.WAGO_POS})
     out.update({f"mwago_{phase}": motor_nut(phase)[0] for phase in MOTOR_NUTS})
     out.update(buck=buck(), cap=cap(), cap_stripe=cap_stripe(), usb_plug_a=usb_plug_a(), usb_plug_micro=usb_plug_micro(), usbc_plug=usbc_plug())

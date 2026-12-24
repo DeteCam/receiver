@@ -348,6 +348,8 @@ def actions(step, info, of):
         elif k == "ring_turn":
             acts.append(dict(k="turn", items=[op[1]], t0=op[4], t1=op[5]))
         elif k == "swap" and not PLAY.is_pulled(step, op[1]):
+            if info[of[op[2]]]["kind"] != "선" and base_name(op[2]) not in I.PLUG_TEXT:
+                continue                                   # only another shape of a bent cable (the pigtail B in C3b), nothing is plugged
             acts.append(dict(k="plug", items=[op[2]], t0=op[3], t1=op[3] + 0.35))
         elif k == "head_down":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="머리를 받침 위로 내려놓기: 속 빈 축은 왼쪽 탑 축받이에, 허브는 오른쪽 탑 벽 앞에"))

@@ -6,7 +6,7 @@ hardware/배선표.md (design values, not checked on the real parts).  The step 
 ITEMS = {
     # ---- head box: boards
     "carrier": ("CM4 보드(CM4-IO-BASE-A)", "전자",
-                "CM4를 꽂는 받침 보드. 상자 바닥 왼쪽 뒤 기둥 4개(9 mm)에 놓고 S4 3개로 고정한다. USB-C 전원 단자가 벽 쪽, "
+                "CM4를 꽂는 받침 보드. 상자 바닥 왼쪽 뒤 기둥 4개(9 mm)에 놓고 S4 4개로 고정한다. 왼쪽 뒤 나사는 벽에 가까워 축이 4 mm보다 가는 드라이버를 쓴다. USB-C 전원 단자가 벽 쪽, "
                 "USB-A · RJ45가 방 쪽을 본다. 5 V는 USB-C(U2)로만 받는다."),
     "hdr40_pins": ("CM4 보드 40핀 헤더", "전자",
                    "아무것도 꽂지 않는다. 듀폰 커넥터를 꽂으면 16.5 mm인데 선반 밑까지 13.0 mm라 들어가지 않는다. 전원도 넣지 않는다."),
@@ -18,15 +18,20 @@ ITEMS = {
               "어댑터를 첫 번째 점선('2242' 고리, 51 mm)에서 꺾어 끊고 보드 뒷면 M.2에 꽂는다. AX210을 어댑터 기둥에 M2 나사로 "
               "고정한다. 어댑터 꼬리는 상자 바닥 받침에 얹힌다."),
     "pigtails": ("MHF4–SMA 피그테일 2가닥", "안테나",
-                 "AX210의 두 단자에 딸깍 꽂는다(1 = 체인 A, 2 = 체인 B 이름표). 보드 밑에서 USB-C 쪽으로 빼 둔다."),
-    "pig_sma": ("피그테일 SMA 끝 2개", "안테나",
-                "상자 뒤쪽 받침 벽의 홈에 위에서 내려 끼우고 와셔 · 너트를 손으로 조인다. A에는 J1, B에는 감쇠기 2와 J4를 책상 위에서 먼저 끼워 둔다."),
+                 "AX210의 두 단자에 딸깍 꽂는다. 카드의 1번 단자에 B, 2번 단자에 A 이름표를 붙인다(블루투스가 1번을 써서 고리 쪽인 B가 1번). 보드 밑에서 USB-C 쪽으로 빼 둔다."),
+    "pig_sma": ("피그테일 A의 SMA 끝", "안테나",
+                "J1을 책상 위에서 먼저 끼우고, 보드를 내리기 전에 상자 뒤쪽 받침 벽의 앞쪽 홈에 위에서 넣는다. 와셔 · 너트는 손끝으로 조인다."),
+    "pig_sma_b": ("피그테일 B의 SMA 끝", "안테나",
+                  "감쇠기 2와 J4를 책상 위에서 먼저 끼운다. A보다 먼저 뒤쪽 홈에 넣는다. 앞으로 3 mm, 오른쪽으로 8 mm 비켜 내리다가 홈 위 1 cm에서 구석으로 민다."),
+    "prop_adapter_tail": ("M.2 어댑터에서 끊어 내는 끝", "안내", "'2242' 점선(금 단자에서 51 mm)에서 펜치로 꺾어 떼어 낸다. 다시 붙일 수 없다."),
+    "microsd": ("microSD 카드(32 GB)", "전자",
+                "운영체제가 든 카드. 보드 앞쪽 밑의 소켓에 끼운다. 상자에 넣으면 뺄 수 없으니, 켜 보는 시험을 마친 뒤 통째로 복사해 둔다."),
     "pico": ("Raspberry Pi Pico H", "전자",
              "SP16T · 모터 드라이버 · 기울기 센서를 움직이는 작은 보드. 핀이 위로 오게 거꾸로 6 mm 기둥 4개에 올려 S5 4개로 고정한다."),
     "pico_pins": ("Pico 핀 1~40", "전자",
                   "번호는 기판에 적힌 1~40이다. 거꾸로 놓아 좌우가 바뀌어 보이므로 기판 뒷면의 GP 이름으로 확인한다."),
     "tmc": ("TMC2209 모터 드라이버", "전자",
-            "모터를 돌리는 판(MKS TMC2209 V2.0). 딸린 방열판은 붙이지 않는다. 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 받침 틀의 살 두 줄에 얹고 "
+            "모터를 돌리는 판(MKS TMC2209 V2.0). 딸린 방열판은 붙이지 않는다. 선 D11 ~ D15와 L1 · L2를 책상에서 먼저 꽂고, 뒤집어(가변저항 면이 아래, 핀이 위) EN · VM 끝을 벽 쪽으로 해 받침 틀의 살 두 줄에 곧장 내려놓고 "
             "누름쇠(H20)와 N8로 누른다. Vref는 모터 라벨로 정한다(1.3 A면 0.40 V에서 시작하고 상한은 0.51 V. 라벨이 1.5 A면 0.57 V와 0.73 V). 상자에 넣기 전에 책상 위에서 15 V를 넣고 먼저 맞추고, 넣은 뒤에는 바닥 밑 구멍으로 확인하고 조금만 고친다."),
     "tmc_pins": ("TMC2209 핀", "전자", "EN · STEP · DIR · VDD · GND(논리), VM · GND(모터 전원), 2B · 2A · 1A · 1B(모터). MS1 · MS2 · PDN · CLK는 비워 둔다."),
     "adxl": ("ADXL345 기울기 센서(GY-291)", "전자",
@@ -49,12 +54,12 @@ ITEMS = {
             "곧게 꽂는다. + 다리는 와고 A, − 다리(띠 무늬 쪽)는 와고 B. 다리에는 피복 관을 씌운다(15 V 다리와 GND 다리가 닿지 않게)."),
     "cap_stripe": ("콘덴서 띠 무늬", "전자", "콘덴서 몸통의 − 표시 띠. 이쪽 다리가 와고 B(GND)로 간다."),
     "usb_plug_a": ("ㄱ자 USB-A 플러그(U1)", "전자",
-                   "CM4 보드의 아래 USB-A 단자에 꽂고, 선이 RJ45 · Pico 쪽(+y)으로 나가게 한다. 단자에서 상자 벽까지 14 mm뿐이라 보드를 상자에 "
-                   "넣기 전에 꽂는다(조립 순서 C3). HDMI 쪽으로 나가면 반대로 꺾인 케이블을 쓴다. 벽에 눌리면 그쪽 고무를 칼로 조금 깎는다."),
+                   "CM4 보드의 아래 USB-A 단자에 꽂는다. 산 케이블(RI-LE)은 선이 RJ45 쪽으로, LE-LE는 HDMI 쪽으로 나가고 둘 다 상자에 들어간다. RI-LE를 "
+                   "꽂으면 랜선은 함께 꽂을 수 없다. 단자에서 상자 벽까지 14 mm뿐이라 보드를 상자에 넣기 전에 꽂는다(C3). 벽에 눌리면 그쪽 고무를 칼로 조금 깎는다."),
     "usb_plug_micro": ("마이크로 USB 플러그(U1)", "전자",
                        "Pico 기판 아래의 단자에 꽂고, Pico를 뒤집어 기둥에 놓는다(조립 순서 C4). Pico가 뜨면 플러그의 바닥 쪽 고무를 조금 깎는다. "
                        "선이 꺾이지 않으면 플러그 뒤의 주름진 고무만 잘라 낸다. 그림은 잘라 낸 모습이다."),
-    "usbc_plug": ("ㄱ자 USB-C 플러그(U2)", "전자", "CM4 보드 USB-C 전원 단자에 꽂는다. 단자에서 벽까지 24 mm라 곧은 플러그는 굽힐 자리가 없다."),
+    "usbc_plug": ("ㄱ자 USB-C 플러그(U2)", "전자", "CM4 보드 USB-C 전원 단자에 책상 위에서 먼저 꽂는다(C3). 선이 와고 쪽으로 나가야 하고, 반대면 플러그를 뒤집는다. 단자에서 벽까지 24 mm라 곧은 플러그는 굽힐 자리가 없다."),
     "motor_plug_tmc": ("모터 선 듀폰 4개(D19~D22)", "전자", "C14 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 TMC2209의 2B · 2A · 1A · 1B에 하나씩 꽂는다. 전원이 있을 때는 꽂거나 빼지 않는다."),
     "motor_plug_tmc_loose": ("모터 선 듀폰 4개(아직 안 꽂음)", "전자",
                              "D19~D22의 드라이버 쪽 끝은 핀에 꽂지 않고 옆 바닥에 내려 둔다. C14 첫 전원 시험을 끝내고 보조배터리를 뺀 뒤에 꽂는다."),
@@ -187,7 +192,7 @@ WIRES = {
     "dup_scl": ("D17", "Pico 핀 20 (GP15, SCL)", "ADXL345 SCL", "듀폰 암–암 10 cm"),
     "dup_agnd": ("D18", "Pico 핀 38 (GND)", "ADXL345 GND", "듀폰 암–암 10 cm, 검정"),
     "usb_pico": ("U1", "CM4 보드 USB-A (아래 단자)", "Pico 마이크로 USB (기판 아래)",
-                 "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm. USB-A 쪽 선이 RJ45 · Pico 쪽(+y)으로 나가는 것"),
+                 "USB-A ↔ 마이크로 USB, 양쪽 ㄱ자 25 cm. 산 것(RI-LE)은 USB-A 쪽 선이 RJ45 쪽으로 나간다. 랜선과 함께 꽂으려면 HDMI 쪽으로 나가는 LE-LE"),
     "buck_in": ("P5(+)", "벅 입력+ (빨강)", "와고 A", "벅에 달린 선"),
     "buck_in_g": ("P5(−)", "벅 입력− (검정)", "와고 B", "벅에 달린 선"),
     "buck_out": ("P6(+)", "벅 출력+ (노랑)", "와고 C", "벅에 달린 선"),
@@ -297,7 +302,9 @@ LIFT_ON_CELLS = "들고 있던 뚜껑을 건전지 4개 위에 얹기"
 LIFT_NAME = {"H3_sp16t_bridge": "SP16T 선반 (H3)과 그 위의 스위치 · 어댑터 · 감쇠기",   # lift_to of a group: named by its first part
              "B2_deck_towers": "덮개판(B2)", "carrier": "CM4 보드와 거기에 끼운 선들",
              "usb_plug_micro": "U1의 마이크로 USB 끝", "pico": "Pico와 거기에 꽂은 U1"}
-LIFT_DOWN = {n: "내려 기둥 4개에 놓기" for n in ("carrier", "pico")}      # ... set down at the end, where it does not close a box
+LIFT_NAME.update(pigtails_out="피그테일 B의 끝", pigtails_lo="피그테일 A의 끝")
+LIFT_DOWN = {"pigtails_out": "내려 뒤쪽 홈에 넣기", "pigtails_lo": "내려 앞쪽 홈에 넣기", "carrier": "내려 기둥 4개에 놓기",
+             "pico": "내려 기둥 4개에 놓기"}      # ... set down at the end, where it does not close a box
 # the 6 wires from the head are laid part by part (scene_wires.base_wires): what laying each part means.
 # {label} {a} {b}: the wire's own words (assembly_tables.build_info)
 # ... and the ends of each part, named in the viewer while the part is laid (None: the wire's own end, WIRES above)
@@ -312,7 +319,7 @@ PART_ENDS = {                    # where a step's own label already names an end
 }
 # the cable U1 is laid in two parts (C3): what laying each part means, and its two ends in the words of the step's own labels
 WIRE_PARTS = {
-    "usb_pico": ("{label} · USB-A 쪽 선을 RJ45 쪽으로 내어 상자 앞쪽 바닥으로 보내기", "U1의 USB-A: 선은 RJ45 쪽으로", "상자 앞쪽 바닥으로"),
+    "usb_pico": ("{label} · USB-A 쪽 선을 랜 단자 쪽으로 내어 상자 앞쪽 바닥으로 보내기", "U1의 USB-A: 선은 랜 단자 쪽으로", "상자 앞쪽 바닥으로"),
     "usb_pico_end": ("{label} · 남는 선을 앞쪽 바닥에 납작하게 감고, 마이크로 USB 끝을 오른쪽 앞으로 빼 두기",
                      "남는 선은 앞쪽 바닥에 감아 둠", "마이크로 USB 끝은 오른쪽 앞으로"),
 }
@@ -340,6 +347,10 @@ PLUG_TEXT = {n: "{label} · 벽 구멍 밖으로 빼 둔 끝을 속 빈 축 구�
 PARK_TEXT.update(jumper1="{label} · {b}에 끼운 채, 남은 끝은 왼쪽 뒤 구석에서 상자 밖으로 걸쳐 두기 (D7a에서 꽂음)",
                  jumper3="{label} · {a}에 끼운 채, 남은 끝은 왼쪽 벽 밖으로 걸쳐 두기 (D7a에서 꽂음)",
                  jumper4="{label} · {b}에 끼운 채, 남은 끝은 왼쪽 뒤 구석에서 상자 밖으로 걸쳐 두기 (D7a에서 꽂음)")
+# ... D11 to D15, L1 and L2 on the TMC2209 before it goes into the box (C5), U2 in the CM4 board (C3)
+PARK_TEXT.update({n: "{label} · {b}에 책상에서 먼저 꽂아 두기 (남은 끝은 C8에서 꽂음)" for n in ("dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3")},
+                 pw_vm="{label} · {b}에 책상에서 먼저 꽂아 두기 (남은 끝은 C9에서 꽂음)", pw_vmg="{label} · {b}에 책상에서 먼저 꽂아 두기 (남은 끝은 C9에서 꽂음)",
+                 pw_usbc="{label} · {a}에 책상에서 먼저 꽂아 두기 (남은 끝은 C9에서 꽂음)", pw_usbcg="{label} · {a}에 책상에서 먼저 꽂아 두기 (남은 끝은 C9에서 꽂음)")
 PLUG_TEXT.update(jumper1="{label} · 걸쳐 둔 끝을 분배기 1의 상자 가운데 쪽 단자에 돌려 끼우기",
                  jumper3="{label} · 걸쳐 둔 끝을 분배기 2의 왼쪽 벽 쪽 단자에 돌려 끼우기",
                  jumper4="{label} · 걸쳐 둔 끝을 분배기 2의 합친 단자(앞쪽 끝)에 돌려 끼우기")

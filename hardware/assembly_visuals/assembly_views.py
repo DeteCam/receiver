@@ -59,10 +59,12 @@ V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 55
 V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
-V_BOARDUP = fit_view(corners((-40.0, -75.0, -76.0), (52.0, -17.0, -54.0)), 125, 62, (40, 92, 930, 520))     # C2: the CM4 board held over the box
-V_BOARDIN = fit_view(corners((-56.0, -76.0, -76.0), (66.0, -17.0, -54.0)) + corners((32.0, -62.0, P.FLOOR), (66.0, 12.0, P.FLOOR + 6.0)), 40, 60, (40, 100, 930, 515))
-#          C3: from the front, the board in hand and the floor under it, where U1 is laid before the board comes down
+V_CARDLOW = cam((-30.0, -46.0, P.FLOOR + 56.0), 215, -42, 285)                 # C2a: the CM4 board from below, with the AX210 on it
+V_BOARDFRONT = cam((24.0, -46.0, P.FLOOR + 63.0), -32, 34, 250)                # C2b, C2c: from the room side, microSD and LAN jack in front
+V_BOARDBACK = cam((-8.0, -52.0, P.FLOOR + 62.0), 222, 38, 360)                 # C3a: from the back, both pigtails in front
+V_BOARDIN = cam((-46.0, -48.0, P.FLOOR + 24.0), 205, 58, 380)                  # C3b: into the box from the back, over the slots of the pigtails
 V_PICO = cam((42, 40, -132), 205, 64, 250)
+V_TMC = cam((56, 44, -126), 205, 60, 290)                                     # C5, C6: a little further back, the wires stand up from the driver
 V_WAGO = fit_view(corners((-66.0, -14.0, P.FLOOR), (36.0, 76.0, P.FLOOR + 26.0)), 25, 62, (335, 92, 1240, 585))       # from the room side
 # C8b and C9 between the card with the parts of the step and the list of wires (WIRE_WIN moves them 192 to the left in the film):
 V_DUPONT = fit_view(corners((4.0, -22.0, P.FLOOR), (62.0, 76.0, P.FLOOR + 27.0)), 205, 62, (565, 140, 1036, 585))  # Pico, driver, sensor

@@ -222,6 +222,10 @@ def signal_wires():
     for nm, pn, tp, c in tmc_w:
         a, b = pico_pin(pn), tmc_pin(tp)
         add_wire(nm, [a, a + up, [(a[0] + b[0]) / 2 - 3, (a[1] + b[1]) / 2, b[2] + 12.5], b + up, b], WIRE[c], 0.65, "head", ends=dd)
+    # D11..D15 are on the TMC2209 before it goes into the box (C5); their other ends stand up until C8
+    for i, (nm, tp, c) in enumerate([(w[0], w[2], w[3]) for w in tmc_w] + [("dup_3v3", "VDD", "orange")]):
+        b = tmc_pin(tp)
+        add_wire(nm + "_park", [b + [-4.0 - 1.5 * i, -8.0 + 1.2 * i, 44.0 + i], b + [-1.5, -2.5, 26.0], b + up, b], WIRE[c], 0.65, "head", ends=dd)
     a, b1, b2 = pico_pin(36), tmc_pin("VDD"), adxl_pin("VCC")
     y = a + [-4, 0, 15]
     low = np.array([0.0, 0.0, 9.3])                          # the plugs on the tilt sensor stand 4 mm under the shelf
@@ -255,6 +259,23 @@ def follow(it, reach, at_end=True):
     it.sw = u * u * (3.0 - 2.0 * u)
 
 
+def pigtail_ways():
+    """The thin coax of the two pigtails while their SMA ends go into the slots of the holder and the CM4 board is still in
+    the hand (C3b): pigtails_lo is A, pigtails_out B, pigtails_on B with its end held PIG_ASIDE beside the slot.  Their last point is
+    on the AX210 and rides with the board (assembly_steps.STRETCH)."""
+    for name, nm, aside in (("pigtails_lo", "A", (0.0, 0.0)), ("pigtails_out", "B", (0.0, 0.0)), ("pigtails_on", "B", PIG_ASIDE)):
+        pts = np.asarray(P.rf_cable(nm), float)[::3].copy()
+        s = polyline_len(pts)
+        u = np.clip(1.0 - s / 35.0, 0.0, 1.0)
+        pts[:, :2] += np.outer(u * u * (3.0 - 2.0 * u), aside)
+        it = add_wire(name, pts, (0.05, 0.05, 0.06), P.PIG_CABLE_R + 0.05, "head")
+        s = polyline_len(it.curve)
+        it.sw = s / s[-1]                                                       # evenly: the coax gets as little longer as it can
+
+
+PIG_ASIDE = (3.0, 8.0)              # B is let down this far to the front and to the right of its slot, round the corner post
+
+
 def power_wires():
     """USB and power in the box.  Laid so that they do not tangle (hardware/배선표.md 2.4 says which port, not which way;
     these ways are a suggestion): the four leads of the buck lie on the floor of the alley between the WAGO row and the buck, the
@@ -285,10 +306,15 @@ def power_wires():
     add_wire("pw_vmg", [e, e + [0, 3, 0.5], fz(-13.0, 9.8, 8.5), fz(-7.0, 11.0, 12.5), fz(22.0, 11.0, 12.5), fz(33.8, 11.8, 12.5),
                         fz(36.9, 16.0, 12.0), fz(36.9, 42.0, 12.0), fz(37.3, 51.0, 14.5), fz(40.0, 56.0, 23.0), bg + up, bg],
              blk, 0.7, "head", ends=("strip", "dupont"))
+    for nm, b, c, d in (("pw_vm_park", bv, red, 0.0), ("pw_vmg_park", bg, blk, 2.5)):       # L1, L2: on the TMC2209 from C5 on
+        add_wire(nm, [b + [-10.0 - d, -14.0 - d, 47.0], b + [-3.0, -5.0, 30.0], b + up, b], c, 0.7, "head", ends=("strip", "dupont"))
     # U2: the bought right-angle USB-C plug lets its cable go toward +y over WAGO A; its two wires go on over WAGO A and B
     u = U2_AXIS
     add_wire("pw_usbc", [u + [0.8, 0, 0.2], fz(u[0] + 1.0, -3.6, 12.3), fz(-48.0, -1.6, 11.6), fz(-30.0, -3.0, 11.0), fz(-4.0, -3.0, 11.0),
                          fz(1.4, 2.6, 10.8), fz(5.0, 9.6, 9.6), fz(10.9, 10.4, 7.0)] + into("C", 1), red, 0.8, "head", ends=bare)
+    for nm, dx, c in (("pw_usbc_park", 0.8, red), ("pw_usbcg_park", -0.8, blk)):           # ... from C3 to C9 they stand up out of the way
+        add_wire(nm, [u + [dx, 0, 0.2], u + [1.2 * dx, 8.0, 1.5], u + [3.0 + 2.0 * dx, 15.0, 9.0], u + [6.0 + 3.0 * dx, 19.0, 21.0],
+                      u + [8.0 + 4.0 * dx, 20.0, 34.0]], c, 0.8, "head", ends=bare)
     add_wire("pw_usbcg", [u + [-0.8, 0, -0.2], fz(u[0] - 0.6, -2.4, 12.1), fz(-49.0, 0.4, 11.4), fz(-30.0, -1.1, 10.9), fz(-4.0, -1.1, 10.9),
                           fz(0.2, 4.4, 10.6), fz(4.2, 12.6, 9.6), fz(9.0, 17.6, 8.4), fz(12.4, 21.8, 5.2)] + into("D", 1), blk, 0.8, "head",
              ends=bare)

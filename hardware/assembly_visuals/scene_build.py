@@ -14,8 +14,8 @@ from scene_items import SCENE, add, add_body, add_wire, cad_poly
 from scene_props import props
 from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_BACK, CORD_BACK_FOOT, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
                           FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
-from scene_style import CORD, MARK, GROUT, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
-from scene_wires import antenna_cables, base_wires, jumpers, motor_wires, power_wires, signal_wires, test_wires
+from scene_style import CORD, GROUT, GUIDE, MARK, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
+from scene_wires import antenna_cables, base_wires, jumpers, motor_wires, pigtail_ways, power_wires, signal_wires, test_wires
 from shapes import box, cyl, hex_bolt, hexnut, lathe, merge, screw_mark, screw_pd, soft_box, sphere, unit
 
 
@@ -321,6 +321,7 @@ def build():
     jumpers()
     signal_wires()
     power_wires()
+    pigtail_ways()
     motor_wires()
     base_wires()
     test_wires()

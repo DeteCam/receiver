@@ -1,5 +1,5 @@
 """What every item of the assembly scene is: names and counts from hardware/조립_준비물.md (printed parts, screws), the port pairs
-from hardware/조립_순서.md, the print plates from hardware/cad/print/README.md and the electronics and wires from
+from hardware/배선표.md, the print plates from hardware/cad/print/README.md and the electronics and wires from
 web_viewer_notes.py (taken from hardware/배선표.md).
 Shared by export_web_viewer_data.py (the web viewer) and make_assembly_video.py (the parts introduction cards).  Design values."""
 import os
@@ -52,7 +52,7 @@ def docs():
     ready = os.path.join(HW, "조립_준비물.md")
     parts = {r["번호"]: r for r in md_table(ready, "번호")}
     screws = {r["기호"]: r for r in md_table(ready, "기호")}
-    ports = {int(r["소자"]): r for r in md_table(os.path.join(HW, "조립_순서.md"), "소자")}
+    ports = {int(r["소자"]): r for r in md_table(os.path.join(HW, "배선표.md"), "소자")}
     plates, keys = [], set()
     for r in md_table(os.path.join(HW, "cad", "print", "README.md"), "판", "올리는 부품"):
         key = r["판"].split("_")[0]

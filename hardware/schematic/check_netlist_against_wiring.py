@@ -2,7 +2,7 @@
 """Compare a netlist exported from a KiCad schematic of the receiver with the wiring table.
 
 The expected connections below were typed from hardware/배선표.md (pin tables 2.1-2.5, wire list 3, SP16T header 4.1),
-hardware/회로_설계.md 5.1 (radio chain) and hardware/조립_순서.md (element-to-port pairs), not from the schematic generator.
+hardware/회로_설계.md 5.1 (radio chain) and hardware/배선표.md section 6 (element-to-port pairs), not from the schematic generator.
 The script also reads the tables of hardware/배선표.md and checks that they still say the same as this typed list, and that
 the firmware values of the SP16T table (4.2) follow from its H and L columns and its element numbers from the same pairs.
 
@@ -21,8 +21,9 @@ Without an argument the script reads detecam_receiver.net. The exit status is 0 
 export_schematic.sh exports both netlists and runs both comparisons.
 
 Reference designators: BT1 power bank, A1 PD trigger, S1 power switch, TB1 Wago E, TB2 Wago A, TB3 Wago B, TB4 Wago C,
-TB5 Wago D, C1 capacitor, A2 buck, A3 Pico H, A4 TMC2209, A5 ADXL345, A6 CM4 board, A7 SP16T, A8 AX210, A9 M.2 adapter,
-M1 motor, AE1-AE16 ring elements 0-15, AE17 reference antenna, CP adapters, AT attenuators, PS dividers, W pigtails.
+TB5 Wago D, TB6 Wago F, C1 capacitor, A2 buck, A3 Pico H, A4 TMC2209, A5 ADXL345, A6 CM4 board, A7 SP16T, A8 AX210,
+A9 M.2 adapter, M1 motor, AE1-AE16 ring elements 0-15, AE17 reference antenna, CP adapters, AT attenuators, PS dividers,
+W pigtails.
 """
 import os
 import re
@@ -30,9 +31,10 @@ import sys
 
 # wire name, one end, other end.  ("TB2", "*") means any hole of that Wago (all holes are one conductor).
 WIRES = [
-    ("P1 VBUS", ("BT1", "VBUS"), ("A1", "VBUS")), ("P1 CC", ("BT1", "CC"), ("A1", "CC")), ("P1 GND", ("BT1", "GND"), ("A1", "GND")),
-    ("SW2", ("A1", "OUT+"), ("S1", "1")), ("SW1", ("S1", "2"), ("TB1", "*")),
-    ("P2", ("TB1", "*"), ("TB2", "*")), ("P3", ("A1", "OUT-"), ("TB3", "*")),
+    ("P1 VBUS", ("BT1", "VBUS"), ("A1", "VBUS")), ("P1 GND", ("BT1", "GND"), ("A1", "GND")),
+    ("P1 CC battery side", ("BT1", "CC"), ("TB1", "*")), ("SW1", ("S1", "1"), ("TB1", "*")),
+    ("SW2", ("S1", "2"), ("TB6", "*")), ("P1 CC trigger side", ("A1", "CC"), ("TB6", "*")),
+    ("P2", ("A1", "OUT+"), ("TB2", "*")), ("P3", ("A1", "OUT-"), ("TB3", "*")),
     ("P5 +", ("A2", "IN+"), ("TB2", "*")), ("P5 -", ("A2", "IN-"), ("TB3", "*")),
     ("P6 +", ("A2", "OUT+"), ("TB4", "*")), ("P6 -", ("A2", "OUT-"), ("TB5", "*")),
     ("L1", ("A4", "VM"), ("TB2", "*")), ("L2", ("A4", "GND_M"), ("TB3", "*")),
@@ -59,7 +61,7 @@ WIRES = [
     ("J2", ("PS1", "2"), ("PS2", "2")),
     ("M.2 card - adapter", ("A8", "M2"), ("A9", "AE")), ("M.2 adapter - CM4 board", ("A9", "M"), ("A6", "M2")),
 ]
-# ring element -> SP16T port (조립_순서.md)
+# ring element -> SP16T port (배선표.md section 6)
 PORT_OF_ELEMENT = {0: "B3", 2: "B4", 14: "B2", 4: "B5", 12: "B1", 6: "B6", 1: "B7", 10: "B8", 15: "R1", 8: "R2", 3: "R3", 13: "R4",
                    5: "L1", 11: "L2", 7: "L3", 9: "L4"}
 for element, port in sorted(PORT_OF_ELEMENT.items()):
@@ -81,16 +83,18 @@ OPEN = [("A7", "1L"), ("A7", "1R"), ("A7", "6L"), ("A7", "7L"), ("A7", "7R"), ("
 # grounds that are joined inside a module, not by a wire (the buck one is an assumption: a non-isolated step-down module)
 INTERNAL_GROUND = [[("A2", "IN-"), ("A2", "OUT-")], [("A3", "3"), ("A3", "18"), ("A3", "38"), ("A3", "B5")],
                    [("A4", "GND_M"), ("A4", "GND_L")], [("A6", "A_GND"), ("A6", "C_GND")], [("A7", "8L"), ("A7", "XH-")]]
-# one pin of every rail: these must be six different nets
-RAILS = {"15 V before the switch": ("A1", "OUT+"), "+15V": ("A4", "VM"), "+5V": ("A6", "C_VBUS"), "+3V3": ("A3", "36"),
-         "USB 5 V (U1)": ("A3", "B1"), "GND": ("A1", "OUT-"), "power bank VBUS (P1)": ("BT1", "VBUS")}
-WAGO_HOLES = {"TB1": 2, "TB2": 5, "TB3": 5, "TB4": 5, "TB5": 5}
+# one pin of every rail: these must all be different nets
+RAILS = {"+15V": ("A4", "VM"), "+5V": ("A6", "C_VBUS"), "+3V3": ("A3", "36"), "USB 5 V (U1)": ("A3", "B1"),
+         "GND": ("A1", "OUT-"), "power bank VBUS (P1)": ("BT1", "VBUS"), "CC, battery side": ("BT1", "CC"),
+         "CC, trigger side": ("A1", "CC")}
+WAGO_HOLES = {"TB1": 2, "TB2": 5, "TB3": 5, "TB4": 5, "TB5": 5, "TB6": 2}
 
 
 # how hardware/배선표.md names things -> names used in this file
-WAGO_NAMES = {"A": "TB2", "B": "TB3", "C": "TB4", "D": "TB5", "E": "TB1"}
+WAGO_NAMES = {"A": "TB2", "B": "TB3", "C": "TB4", "D": "TB5", "E": "TB1", "F": "TB6"}
 TMC2209_PINS = {"VDD": "VIO", "GND(VDD 옆)": "GND_L"}
-WAGO_WIRES = {"U2 빨강": "U2 red", "U2 검정": "U2 black", "X1 +": "X1 red", "X1 -": "X1 black"}
+WAGO_WIRES = {"U2 빨강": "U2 red", "U2 검정": "U2 black", "X1 +": "X1 red", "X1 -": "X1 black",
+              "P1의 CC(보조배터리 쪽)": "P1 CC battery side", "P1의 CC(트리거 쪽)": "P1 CC trigger side"}
 MOTOR_JUMPERS = {"D19", "D20", "D21", "D22"}                                  # drawn as one wire with P4 in the schematic
 
 
@@ -167,7 +171,8 @@ def compare_with_document(path):
     for names, _, one_end, other_end, _ in rows("선", "종류", "한쪽 끝", "다른 쪽 끝", "길이"):
         names = expand(names)
         seen += names
-        wagos = {WAGO_NAMES[c] for group in re.findall(r"와고 ([A-E](?: · [A-E])*)", one_end + " | " + other_end) for c in group.split(" · ")}
+        groups = re.findall(r"와고 ([A-F](?: · [A-F])*)", one_end + " | " + other_end)
+        wagos = {WAGO_NAMES[c] for group in groups for c in group.split(" · ")}
         want = {ref for name, base in base_name.items() if base in names for ref, _ in typed[name] if ref in WAGO_NAMES.values()}
         check(wagos == want, "wire list %s ends at %s, expected %s" % (", ".join(names), sorted(wagos), sorted(want)))
     want = set(base_name.values()) | MOTOR_JUMPERS

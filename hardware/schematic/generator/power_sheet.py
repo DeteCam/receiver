@@ -1,6 +1,6 @@
 """Power sheet: power bank, PD trigger, switch, Wago connectors, buck, and the tables of currents and ratings."""
 import power_budget as pb
-from power_budget import amps, wire_va
+from power_budget import amps, drop_text, volts_text, wire_va
 
 from .sheet_tools import Sheet
 from .symbol_library import BANK, BUCK, CAP, CM4, FLAG, GND, SP16T, SWITCH, TMC, TRIG, V5, V15, WAGO2, WAGO5, WAGO5T
@@ -10,7 +10,7 @@ def build_power():
     """Power runs left to right along the top rail (15 V, after the buck 5 V) and comes back along the bottom rail (GND).
     A Wago is drawn with its rail running on to the right: every wire that leaves the Wago is one branch of that rail, and
     the text beside each hole names the wire that goes into it."""
-    s = Sheet("power", "전원", "2/4 전원: 보조배터리 PD 15 V → 전원 스위치 → 와고 A–B → 벅 5 V → 와고 C–D", 2)
+    s = Sheet("power", "전원", "2/4 전원: 보조배터리 PD 15 V → PD 트리거 → 와고 A–B → 벅 5 V → 와고 C–D", 2)
     s.text("전원  ·  보조배터리 하나로 모터(15 V)와 컴퓨터(5 V)를 함께 돌린다", 8, 9, 3, True)
     s.text("선 옆 숫자 = 전압 · 보통 전류 / 최대 전류 (보통 = 캡처만, 최대 = 모터가 돌며 캡처).  "
            "모두 계산값 · 판매 표기 · 데이터시트 값이고 실물로 잰 값이 아니다.", 8, 11.6, 1.8)
@@ -36,32 +36,40 @@ def build_power():
         for k, name in enumerate(names):
             s.text(name, x0 + 2 * k, y, 1.3, just="")           # no left or right: centred on the hole
 
-    # ---- base: power bank, PD trigger, switch, Wago E
+    # ---- base: power bank, PD trigger, and the power switch in the CC wire of the cable between them (Wago E and F)
     s.text("받침 (끄덕이지 않음)", 8, top - 7.5, 2.2, True)
     s.sym(BANK, "BT1", "보조배터리", pin=("VBUS", (18, top)), note="USB-C PD")
     s.text("15 V × 3 A = 45 W까지\n(판매 표기)", 8, top + 7.6, 1.4)
-    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (27, top)), note="딥 스위치 15 V")
-    s.text("정격 전류 미확인\n단자 번호: 받은 뒤 확인", 29, top + 7.6, 1.4)
-    for y in (top, top + 2, top + 4):
-        s.wire((18, y), (27, y))
-    s.text("P1 · " + wire_va("P1"), 18.3, top - 0.5, 1.4)
-    s.text("USB-C 케이블 0.3 m\n굵기 · 정격 미확인", 18.3, top + 7.6, 1.4)
-    s.wire((39, top), (43, top))
-    s.sym(SWITCH, "S1", "KCD-101A", at=(45, top), text="xy", tx=((42.6, top - 2.6), (45, top - 2.6)))
-    s.text("SW2", 40.2, top - 0.5, 1.4)
-    s.text("SW1", 47.7, top - 0.5, 1.4)
-    s.text("SW2 · SW1\n(스위치에 달린 선)\n빨강 · 검정 둘 다 15 V\n" + wire_va("SW2 · SW1") + "\n스위치 · 선 정격 미확인", 40.6, top + 5.9, 1.4)
-    s.sym(WAGO2, "TB1", "와고 E (221-412)", pin=("2", (51, top)), text="xy", tx=((49.5, top + 7.3), (52.4, top + 7.3)))
-    plugged(51, top + 5.4, ("SW1", "P2"))
-    s.text("P2 빨강 22 AWG 65 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P2"), pb.wire_drop("P2")), 53.6, top - 0.5, 1.4)
-    s.wire((39, top + 4), (40, top + 4), (40, gnd))
-    s.text("P3 검정 22 AWG 50 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P3"), pb.wire_drop("P3")), 40.6, gnd - 0.5, 1.4)
+    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (41, top)), note="딥 스위치 15 V")
+    s.text("정격 전류 미확인\n단자 번호: 받은 뒤 확인", 43, top + 7.6, 1.4)
+    cc = top + 4                        # the CC wire is the lowest of the three, so that the switch can hang under it
+    for y in (top, top + 2):
+        s.wire((18, y), (41, y))
+    s.text("P1 USB-C 케이블 0.3 m (굵기 · 정격 미확인)\n" + wire_va("P1"), 18.3, top - 0.5, 1.4)
+    rail(cc, 18, 21, 23, 27)
+    rail(cc, 31, 35, 37, 41)
+    s.sym(SWITCH, "S1", "KCD-101A", at=(29, cc), text="xy", tx=((25.4, cc + 2.6), (27.6, cc + 2.6)))
+    s.text("CC 신호선만 끊는다\n(1 mA 아래)\n15 V도 GND도 아님", 25.4, cc + 5.6, 1.4)
+    s.text("SW1", 24, cc - 0.5, 1.4)
+    s.text("SW2", 32.4, cc - 0.5, 1.4)
+    for ref, name, x0, wires in (("TB1", "와고 E (221-412)", 21, ("CC", "SW1")),
+                                 ("TB6", "와고 F (221-412)", 35, ("SW2", "CC"))):
+        s.sym(WAGO2, ref, name, pin=("2", (x0, cc)), text="xy", tx=((x0 - 1.5, cc + 7.6), (x0 + 1.4, cc + 7.6)))
+        plugged(x0, cc + 5.4, wires)
+    s.text("전원을 켜고 끄는 법", 8, top + 16.6, 1.8, True)
+    s.text("· 케이블(P1) 안의 CC 선 한 가닥만 잘라 와고 E와 F에 꽂고, 그 사이에 스위치를 넣는다. 15 V는 스위치를 지나지 않는다\n"
+           "· 끄면 보조배터리는 케이블이 빠졌다고 보고 15 V를 끈다. 케이블을 뽑는 것과 같다\n"
+           "· 켜면 보조배터리가 5 V부터 시작해 15 V로 천천히 올린다 (USB PD 규격: 0.03 V/µs 아래)\n"
+           "· 산 보조배터리가 정말 이렇게 꺼지고 켜지는지는 조립하기 전에 책상에서 본다", 8, top + 21.6, 1.6)
+    s.text("P2 빨강 22 AWG 50 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P2"), pb.wire_drop("P2")), 53.6, top - 0.5, 1.4)
+    s.wire((53, top + 4), (53, gnd))
+    s.text("P3 검정 22 AWG 50 cm\n%s\n허용 7 A · 강하 %.2f V" % (wire_va("P3"), pb.wire_drop("P3")), 53.6, gnd - 0.5, 1.4)
     s.dash((62, top - 5.5), (62, gnd + 3.5))
     s.text("속 빈 축", 62.4, top - 4.4, 1.5)
     # ---- 15 V: Wago A (top) and B (bottom), capacitor, motor driver, buck input
     s.text("머리 상자 (±40° 끄덕임)", 63, top - 7.5, 2.2, True)
-    rail(top, 47, 51, 53, 64, *holes(66), 78, xa, xb)
-    rail(gnd, 40, 64, *holes(66), 78, xa, xb)
+    rail(top, 53, 64, *holes(66), 78, xa, xb)
+    rail(gnd, 53, 64, *holes(66), 78, xa, xb)
     s.power(FLAG, 64, top)
     s.power(FLAG, 64, gnd)
     s.sym(WAGO5, "TB2", "와고 A (+15 V)", pin=("1", (66, top)), text="xy", tx=((64.5, top + 7.3), (67.4, top + 7.3)))
@@ -140,12 +148,12 @@ def build_power():
            "· 와고 A · B · C · D의 오른쪽 가로선은 그 와고의 도체를 길게 그린 것이고, 거기서 갈라진 세로선이 구멍에 꽂는 선이다\n"
            "· C1 다리만 자리가 정해져 있다: 피복 관을 씌워 와고 A · B가 마주 보는 끝 구멍(5번)에 꽂는다 (띠 무늬 = −)\n"
            "· 빈 구멍: 와고 A · B의 4번, 와고 C · D의 4 · 5번\n"
-           "· 전원 스위치 S1은 15 V(+)만 끊는다. 꺼도 A1과 SW2에는 15 V가 남는다\n"
-           "· S1에 달려 오는 빨강 선과 검정 선은 둘 다 15 V다. 검정도 GND(와고 B · D)에 꽂지 않는다. 꽂으면 켜는 순간 15 V가 단락된다\n"
+           "· 전원 스위치 S1에 달려 오는 빨강 선과 검정 선은 CC 신호선이다. 와고 E와 F에만 꽂고 15 V나 GND에 꽂지 않는다\n"
+           "· 벗긴 CC 선이 케이블 안의 VBUS(빨강)에 닿으면 보조배터리나 A1이 상할 수 있다. 겉 피복을 연 자리는 테이프로 감는다\n"
            "· 와고 B와 D는 선으로 잇지 않는다. 벅(입력− = 출력−, 추정) · TMC2209 판 · USB로 같은 GND가 된다\n"
-           "· P1은 USB-C 케이블의 VBUS · CC · GND만 그렸다 (PD 협상은 CC 선)\n"
-           "· 켤 때 C1과 벅 · 드라이버의 입력 콘덴서(합 150~570 µF, 가정)가 한꺼번에 충전된다. 보조배터리 보호가 걸리는지,\n"
-           "  드라이버 전원이 권고(1 V/µs)보다 빨리 오르는지(계산 1.3~4.3 V/µs)는 벤치에서 잰다 (회로_설계.md)\n"
+           "· P1은 USB-C 케이블의 VBUS · GND · CC만 그렸다. 15 V를 달라는 약속(PD 협상)은 CC 선으로 한다\n"
+           "· 켤 때 C1과 벅 · 드라이버의 입력 콘덴서(합 150~570 µF, 가정)가 충전된다. 규격이 받는 쪽에 정한 값(100 µF)보다 커서\n"
+           "  보조배터리의 보호가 걸릴 수 있다. 책상에서 10번 켜 본다 (회로_설계.md 3.5절)\n"
            "· Pico의 5 V는 CM4 보드 USB-A에서(제어 장), AX210의 3.3 V는 CM4 보드가 M.2 자리에 만든다(무선 장)", xl, bottom + 20.9, 1.6)
     s.text("정격 확인 (정격 대 실제 값. 근거를 찾지 못한 정격은 미확인으로 두었다. 자세한 표와 출처: 회로_설계.md)", xl, bottom + 23.9, 1.8, True)
     s.table(xl, bottom + 24.7, [14, 25, 16.5, 18.5], [
@@ -153,9 +161,10 @@ def build_power():
         ["보조배터리 BT1", "15 V × 3 A = 45 W (판매 표기)", "%.2f A · %.1f W" % (worst["i15"], worst["p15"]),
          "%.2f A · %.1f W 남음" % (worst["margin_a"], worst["margin_w"])],
         ["P1 케이블 · PD 트리거 A1", "전류 정격 미확인", "15 V · %.2f A" % worst["i15"], "판정 못 함 → 받은 뒤 확인"],
-        ["전원 스위치 S1 · 달린 선", "미확인 (같은 꼴 KCD1 일반 자료: AC 250 V 6 A, DC 정격 없음)", "DC 15 V · %.2f A" % worst["i15"],
-         "판정 못 함 → 받은 뒤 확인"],
-        ["와고 221-415 · 221-412", "IEC 450 V · 32 A, UL 600 V · 20 A (데이터시트)", "%.2f A (A · B · E) · %.2f A (C · D)" % (worst["i15"], worst["i5"]),
+        ["전원 스위치 S1 · 달린 선", "따지지 않음 (CC 신호선. 0.33 mA쯤 흐름: ST AN5225)", "CC 신호 · 1 mA 아래",
+         "접점이 늘 닿는지 책상에서 10번 본다"],
+        ["와고 221-415 · 221-412", "IEC 450 V · 32 A, UL 600 V · 20 A (데이터시트)",
+         "%.2f A (A · B) · %.2f A (C · D)" % (worst["i15"], worst["i5"]),
          "IEC의 %d %% 아래 · UL 20 A의 %d %%" % (100 * worst["i5"] / 32 + 1, round(100 * worst["i5"] / 20))],
         ["22 AWG 실리콘선 P2 · P3", "%g A (구리선 참고표, 공기 중 한 가닥. 산 선의 정격은 미확인)" % pb.CHASSIS_A[22], "%.2f A" % worst["i15"],
          "참고표의 %d %%" % round(100 * worst["i15"] / pb.CHASSIS_A[22])],
@@ -173,9 +182,8 @@ def build_power():
     s.text("선마다 (보통 = 캡처만, 최대 = 모터가 돌며 캡처. 강하 = 최대 전류에서 선 저항만, 왕복)", xr, y0, 1.8, True)
     rows = [["선", "무엇", "전압", "보통", "최대", "굵기", "허용 전류", "강하"]]
     for name, what, volts, t, mx, awg, length, loop, limit, source in pb.WIRES:
-        drop = pb.wire_drop(name)
-        rows.append([name, what, "GND" if volts == 0 else "%g V" % volts, amps(t), amps(mx), "%d AWG" % awg if awg else "미확인",
-                     limit, "미확인" if drop is None else "%.2f V" % drop])
+        rows.append([name, what, volts_text(volts), amps(t), amps(mx), "%d AWG" % awg if awg else "미확인", limit,
+                     drop_text(name)])
     bottom = s.table(xr, y0 + 0.8, [7, 25, 5, 6, 6, 7, 12, 6], rows)
     s.text("허용 전류의 7 A · 1.4 A는 구리선 참고표(공기 중 한 가닥)이고 산 선의 정격이 아니다. P3 · P6 · U2 · X1의 GND 가닥에도 거의 같은 전류가 돌아온다.",
            xr, bottom + 1.3, 1.4)

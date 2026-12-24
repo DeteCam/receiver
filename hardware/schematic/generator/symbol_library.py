@@ -114,9 +114,10 @@ def standard(lib, name):
 
 P, PI, PO, IN, OUT, BI = "passive", "power_in", "power_out", "input", "output", "bidirectional"
 
-BANK = module("Power_Bank_USB_C_PD", [dict(w=8, right=[("VBUS", "VBUS", PO), ("CC", "CC", BI), ("GND", "GND", P)])],
+# CC is the lowest pin of the two: the power switch and its two Wagos hang under the CC wire and cross nothing
+BANK = module("Power_Bank_USB_C_PD", [dict(w=8, right=[("VBUS", "VBUS", PO), ("GND", "GND", P), ("CC", "CC", BI)])],
               numbers=False, ref="BT")
-TRIG = module("USB_PD_Trigger", [dict(w=8, left=[("VBUS", "VBUS", PI), ("CC", "CC", BI), ("GND", "GND", P)],
+TRIG = module("USB_PD_Trigger", [dict(w=8, left=[("VBUS", "VBUS", PI), ("GND", "GND", P), ("CC", "CC", BI)],
                                       right=[("OUT+", "OUT+", PO), None, ("OUT-", "OUT−", P)])], numbers=False)
 
 def wago(name, holes, up):

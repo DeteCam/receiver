@@ -1,0 +1,54 @@
+* DeteCam receiver: switch-on as the receiver does it. The power switch joins the CC wire of the cable P1. The power bank
+* then sees a cable again and raises the voltage by itself: 0 -> 5 V, and 5 -> 15 V after the PD trigger has asked for it.
+* Both rises are taken at the fastest slope that USB PD allows, 0.03 V/us (TI TPS25740B datasheet, 9.1.6), and the bank
+* cannot give more than ilim. The time between the two rises (10 ms) is shortened, it does not change the slopes.
+* Calculated model, not a measurement. The assumptions are those of switch_on_inrush.cir. run_power_simulation.py runs
+* this file with the same three sets. The values here are the middle set.
+* Run:  ngspice -b switch_on_by_cc.cir     (writes switch_on_by_cc.txt in the current folder)
+
+.param ilim=4          ; most current the power bank's converter gives (assumed; the seller's text says 15 V x 3 A)
+.param rreg=0.05       ; output resistance of the converter while it is not limiting (assumed)
+.param csrc=100u       ; output capacitor of the power bank (assumed)
+.param esrsrc=0.03     ; its ESR (assumed)
+.param rcable=0.2      ; P1 cable both ways + 4 plug contacts + PD trigger switch (assumed)
+.param esrc1=0.5       ; ESR of C1, 100 uF 35 V general-purpose electrolytic (assumed)
+.param cbuck=220u      ; input capacitor of the buck module (assumed, not in the seller's text)
+.param esrbuck=0.15    ; its ESR (assumed)
+.param ctmc=1.2u       ; capacitors on VM of the MKS TMC2209 board (V2.0_001 schematic, C3 C5 C7: 100n + 100n + 1u)
+
+* --- power bank: the voltage it aims at, never more than ilim, output capacitor csrc
+Vset  set 0   PWL(0 0 1m 0 1.1667m 5 11m 5 11.3333m 15 20m 15)
+Bsrc  0   vb0 I = min({ilim}, max(0, (V(set) - V(vb)) / {rreg}))
+Vib   vb0 vb  0                    ; 0 V source that measures the power bank's current
+Csrc  vb  cs  {csrc} IC=0
+Rcs   cs  0   {esrsrc}
+* --- P1 cable and PD trigger (the 15 V does not go through the power switch)
+Rcab  vb  pd  {rcable}
+* --- P2 red 22 AWG 50 cm, P3 black 22 AWG 50 cm (hardware/배선표.md)
+Rp2   pd  a1  0.0265
+Lp23  a1  a   0.6u                 ; loop inductance of P2 + P3 (assumed)
+Rp3   b   0   0.0265
+* --- C1 100 uF between Wago A and B
+Rc1   a   c1  {esrc1}
+Cc1   c1  b   100u IC=0
+* --- buck input: leads P5 and the input capacitor (the converter itself is not started in this model)
+Rp5   a   bk  0.02
+Rcb   bk  cb  {esrbuck}
+Ccb   cb  b   {cbuck} IC=0
+* --- TMC2209 VM: L1 + L2 and the board capacitor
+Rl1   a   vm1 0.0426
+Ll12  vm1 vm  0.2u
+Rl2   gm  b   0.0426
+Rcv   vm  cv  0.02
+Ccv   cv  gm  {ctmc} IC=0
+
+.tran 1u 20m 0 2u uic
+.control
+run
+let v_tmc_vm = v(vm) - v(gm)
+let i_bank = i(vib)
+let slope_vm = deriv(v_tmc_vm) * 1e-6
+set wr_singlescale
+wrdata switch_on_by_cc.txt v_tmc_vm i_bank slope_vm
+.endc
+.end

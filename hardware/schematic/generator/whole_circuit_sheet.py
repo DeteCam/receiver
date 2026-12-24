@@ -17,29 +17,35 @@ def build_whole_circuit():
     typ, worst = pb.TYPICAL, pb.WORST
     small = 1.3
 
-    # ---- power: power bank, PD trigger, switch, Wago E | hollow shaft | Wago A-B, capacitor, buck, Wago C-D
+    # ---- power: power bank, PD trigger, the switch in the CC wire (Wago E, F) | hollow shaft | Wago A-B, capacitor,
+    #             buck, Wago C-D
     top, gnd = 17, 29
     s.text("전원", 6, 12.4, 2, True)
     s.text("보조배터리 하나로 모터(15 V)와 컴퓨터(5 V)를 함께 돌린다", 10.5, 12.4, 1.5, True)
     s.sym(BANK, "BT1", "보조배터리", pin=("VBUS", (19, top)), note="USB-C PD 15 V · 3 A", fs=1.6)
-    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (27, top)), note="딥 스위치 15 V", fs=1.6)
-    for y in (top, top + 2, top + 4):
-        s.wire((19, y), (27, y))
-    s.text("P1 · " + wire_va("P1"), 19.2, top - 0.4, small)
-    s.wire((39, top), (43, top))
-    s.sym(SWITCH, "S1", "KCD-101A", at=(45, top), text="xy", tx=((42.8, top - 2.6), (44.8, top - 2.6)), fs=1.6)
-    s.text("SW2", 39.6, top - 0.4, small)
-    s.text("SW1", 47.6, top - 0.4, small)
-    s.sym(WAGO2, "TB1", "와고 E", pin=("2", (51, top)), text="xy", tx=((49.5, top + 5.6), (52.2, top + 5.6)), fs=1.6)
-    s.wire((47, top), (51, top), (53, top), (65, top), (68, top))
-    for x in (51, 53, 65):
-        s.junction(x, top)
+    s.sym(TRIG, "A1", "USB PD 트리거", pin=("VBUS", (42, top)), note="딥 스위치 15 V", fs=1.6)
+    cc = top + 4                                # the CC wire of the cable: cut in the middle, the switch closes it
+    for y in (top, top + 2):
+        s.wire((19, y), (42, y))
+    s.text("P1 USB-C 케이블 · " + wire_va("P1"), 19.2, top - 0.4, small)
+    for ref, name, x0 in (("TB1", "와고 E", 22), ("TB6", "와고 F", 36)):
+        s.sym(WAGO2, ref, name, pin=("2", (x0, cc)), text="xy", tx=((x0 - 1.5, cc + 5.6), (x0 + 1.2, cc + 5.6)), fs=1.6)
+        s.junction(x0, cc)
+        s.junction(x0 + 2, cc)
+    s.wire((19, cc), (22, cc), (24, cc), (28, cc))
+    s.wire((32, cc), (36, cc), (38, cc), (42, cc))
+    s.sym(SWITCH, "S1", "KCD-101A", at=(30, cc), text="xy", tx=((26.6, cc + 2.6), (28.6, cc + 2.6)), fs=1.6)
+    s.text("CC 신호선만 끊는다\n(1 mA 아래)", 26.6, cc + 4.6, small)
+    s.text("SW1", 25, cc - 0.4, small)
+    s.text("SW2", 33.2, cc - 0.4, small)
+    s.wire((54, top), (65, top), (68, top))
+    s.junction(65, top)
     s.power(FLAG, 65, top)
-    s.text("P2 · " + wire_va("P2"), 53.6, top - 0.4, small)
-    s.wire((39, top + 4), (41, top + 4), (41, gnd), (65, gnd), (68, gnd))
+    s.text("P2 · " + wire_va("P2"), 54.6, top - 0.4, small)
+    s.wire((54, top + 4), (54, gnd), (65, gnd), (68, gnd))
     s.junction(65, gnd)
     s.power(FLAG, 65, gnd)
-    s.text("P3 · " + wire_va("P3"), 42, gnd + 1.4, small)
+    s.text("P3 · " + wire_va("P3"), 54.6, gnd - 0.4, small)
     s.dash((63, 12.6), (63, gnd + 3))
     s.text("속 빈 축", 63.4, 13.4, small)
     s.text("받침 (끄덕이지 않음)", 62.5, gnd + 3, 1.5, True, just="right")
@@ -80,13 +86,14 @@ def build_whole_circuit():
            "· 벅 5 V 출력: 최대 %.2f A (한도 %g A) = CM4 보드 %.2f A + SP16T %.2f A (가정)\n"
            "· 모터 드라이버 VM: 최대 %.2f A (Vref 상한 %.2f V) · 3.3 V (Pico 3V3 OUT): 약 5 mA (추정)\n"
            "· 선 옆 숫자 = 전압 · 보통 / 최대 전류 (보통 = 캡처만, 최대 = 모터가 돌며 캡처)\n"
-           "· 와고에 꽂는 선  A: P2 · P5 · L1 · C1    B: P3 · P5 · L2 · C1    E: SW1 · P2\n"
-           "　　　　　　　　C: P6 · U2 · X1    D: P6 · U2 · X1  (빈 구멍은 2쪽)\n"
-           "· S1은 15 V(+)만 끊는다. S1에 달린 빨강 · 검정 선은 둘 다 15 V다\n"
+           "· 와고에 꽂는 선  A: P2 · P5 · L1 · C1    B: P3 · P5 · L2 · C1\n"
+           "　　　　　　　 C: P6 · U2 · X1    D: P6 · U2 · X1  (빈 구멍은 2쪽)\n"
+           "　　　　　　　 E: P1의 CC · SW1    F: P1의 CC · SW2\n"
+           "· S1은 케이블(P1) 안의 CC 선만 끊는다. 끊으면 보조배터리가 15 V를 스스로 끈다\n"
            "· 와고 B와 D는 선으로 잇지 않는다:\n"
            "　벅(입력− = 출력−, 추정) · TMC2209 판 · USB로 같은 GND가 된다"
            % (typ["i15"], worst["i15"], worst["p15"], pb.BANK_A, pb.BANK_W, round(100 * worst["used"]),
-              worst["i5"], pb.BUCK_A, worst["i_board"], worst["i_sp16t"], pb.I_VM_MAX, pb.VREF_LIMIT), 123, 24.3, 1.4)
+              worst["i5"], pb.BUCK_A, worst["i_board"], worst["i_sp16t"], pb.I_VM_MAX, pb.VREF_LIMIT), 123, 25.2, 1.4)
 
     # ---- radio: ring elements, SP16T, attenuator 1, Wilkinson 2, attenuator 2, pigtail, AX210 | reference antenna above
     sx, sy = 44, 41

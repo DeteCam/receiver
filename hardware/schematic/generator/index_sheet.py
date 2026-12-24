@@ -14,7 +14,7 @@ def build_index(subs):
     for i, sub in enumerate(subs):
         s.subsheet(sub, 10 + 34 * i, top, 28, h)
         s.text("회로도.pdf %d쪽" % (i + 2), 11 + 34 * i, top + 3.1, 2, True)
-    for i, t in enumerate(("보조배터리 PD 15 V\n→ 전원 스위치 → 속 빈 축\n→ 와고 A · B (15 V)\n→ 벅 → 와고 C · D (5 V)",
+    for i, t in enumerate(("보조배터리 PD 15 V\n→ PD 트리거 → 속 빈 축\n→ 와고 A · B (15 V)\n→ 벅 → 와고 C · D (5 V)",
                            "CM4 보드 USB-A → Pico H\n→ SP16T CTRL1~9\n→ TMC2209 EN · STEP · DIR → 모터\n→ ADXL345 (I2C 0x53)",
                            "고리 소자 16 → SP16T\n→ 감쇠기 1 → 윌킨슨 2\n→ 감쇠기 2 → AX210 체인 B\n기준 안테나 → 윌킨슨 1 → 체인 A")):
         s.text(t, 11 + 34 * i, top + h - 2.3, 1.6)
@@ -45,7 +45,7 @@ def build_index(subs):
            "· 설계값이며 실물로 잇고 확인한 것이 아니다", 10, 71.9, 1.8)
     w, t = pb.WORST, pb.TYPICAL
     s.text("전원 흐름 (전압 · 최대 전류, 계산값)\n"
-           "보조배터리 15 V · %.2f A (한도 3 A) → S1 → 와고 A–B\n"
+           "보조배터리 15 V · %.2f A (한도 3 A) → PD 트리거 → 와고 A–B\n"
            "　→ TMC2209 VM 15 V · %.2f A → 모터 코일 %.2f A (RMS)\n"
            "　→ 벅 15 V · %.2f A → 5 V · %.2f A (한도 5 A) → 와고 C–D\n"
            "　　→ CM4 보드 5 V · %.2f A → Pico 5 V · 0.10 A → 3.3 V · 5 mA\n"

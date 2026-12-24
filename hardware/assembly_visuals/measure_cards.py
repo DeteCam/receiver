@@ -214,7 +214,7 @@ def sections():
         ctx=["H4_hub_right"], frame=["BP1"], az=15.0, el=12.0))
     out.append(("M4", "안 맞으면 잴 곳 ④ 02판(덮개판과 탑)", TEXT, cards))
 
-    # ---- M5: plate 01 (plinth tray: switch hole, WAGO E pocket, AR marker holders)
+    # ---- M5: plate 01 (plinth tray: switch hole, AR marker holders)
     xs, ys_, zs = P.PL_X, P.SW_Y, P.SW_Z
     xw = xs - P.PL_WALL
     cards = [C("switch", "전원 스위치 (KCD1 로커)", ["pswitch", "pswitch_tabs"], [
@@ -225,15 +225,6 @@ def sections():
          "단자 · 꽂개까지 뒤로 24 mm 안"],
         "01판 받침 통 앞면 구멍", "구멍을 고쳐 01판을 다시 만든다(살짝 작으면 줄로 다듬는다)",
         frame=["pswitch", "pswitch_tabs"], az=150.0, el=22.0)]
-    ex0, ex1, ey0_, ey1_ = P.WAGO_E
-    zf = P.PL_Z0 + P.PL_FLOOR
-    cards.append(C("wagoE", "와고 221-412 (2구, 받침)", ["wago_E"], [
-        D((ex0, ey0_, zf + 8.4), (ex1, ey0_, zf + 8.4), "① 13.2", off=(0, -7.0, 0)),
-        D((ex1, ey0_, zf), (ex1, ey1_, zf), "② 18.6", off=(7.0, 0, 0)),
-        D((ex1, ey1_, zf), (ex1, ey1_, zf + 8.4), "③ 8.4", off=(0, 7.0, 0))],
-        ["① 너비 13.2 mm(홈 13.3 mm, 0.1 mm 여유)", "② 길이 18.6 mm", "③ 높이 8.4 mm"],
-        "01판 받침 통 앞 칸 홈", "빡빡하면 홈을 줄로 다듬는다",
-        frame=["wago_E"], az=-50.0, el=32.0))
     xm = P.PL_X + 0.6
     ya, yb = P.MARK_Y
     zm = P.MARK_Z
@@ -267,8 +258,8 @@ def sections():
     out.append(("M5", "안 맞으면 잴 곳 ⑤ 01판(받침 통)", TEXT, cards))
 
     # ---- M6: plate 11 (bank sleeve, tower cover, groove cover)
-    bx, by0, bz0 = P.BANK[0] / 2.0, P.BANK_Y0, zf
-    by1, bz1 = by0 + P.BANK[1], zf + P.BANK[2]
+    bx, by0, bz0 = P.BANK[0] / 2.0, P.BANK_Y0, P.PL_Z0 + P.PL_FLOOR
+    by1, bz1 = by0 + P.BANK[1], bz0 + P.BANK[2]
     out.append(("M6", "안 맞으면 잴 곳 ⑥ 11판(배터리 틀)", TEXT, [
         C("bank", "보조배터리 (45 W)", ["bank"], [
             D((-bx, by1, bz1), (bx, by1, bz1), "① 70", off=(0, 9.0, 0)),

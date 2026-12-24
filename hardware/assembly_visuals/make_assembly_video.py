@@ -28,8 +28,9 @@ import vtk
 from PIL import Image
 
 from assembly_cards import LIGHT, WIN_C, card_side, draw_dims, intro_card, intro_card_at, intro_pose, intro_scene, measure_card
-from assembly_overlay import INTRO, Pen, STEP_PARTS, WIRE_ENDS, change_times, font, overlay, progress, project, step_parts
-from assembly_play import apply, ease, State
+from assembly_overlay import (INTRO, Pen, STEP_PARTS, WIRE_ENDS, below, change_times, font, overlay, progress, project,
+                              step_parts)
+from assembly_play import apply, camera_turn, ease, State
 from assembly_steps import STEPS, measure_intro
 from assembly_views import corners, fit_view
 from parts_common import ZP
@@ -43,9 +44,23 @@ WIRE_WIN = (0.30, -0.05)      # in the steps of WIRE_ENDS the picture stands thi
                               # wires on the right
 
 
+ROOM = (92.0, 570.0)          # the views of assembly_steps fill the picture between the title and the caption, here
+
+
+def framed(step):
+    """(view, window centre) of a step in the film.  Where the amber box of care_notes stands on the caption, the
+    picture is made smaller and moves up, so that it ends above the box.  The viewer shows the view as it is."""
+    (pos, foc), wc = step["view"], np.array(WIRE_WIN if step["code"] in WIRE_ENDS else (0.0, 0.0))
+    if step.get("care") and not any(op[0] == "print_bed" for op in step["ops"]):     # (A1 is fitted over the boxes)
+        s = min(1.0, (below(step)[3] - 8.0 - ROOM[0]) / (ROOM[1] - ROOM[0]))
+        pos = np.asarray(foc) + (np.asarray(pos) - np.asarray(foc)) / s
+        wc = wc * s - (0.0, (H / 2.0 - ROOM[0]) * (1.0 - s) / (H / 2.0))
+    return (pos, foc), wc
+
+
 def win_centre(step, prev, t):
     """Window centre of a step at time t: it glides from the centre of the step before (prev, None = a cut), like the camera."""
-    wc = np.array(WIRE_WIN if step["code"] in WIRE_ENDS else (0.0, 0.0))
+    wc = framed(step)[1]
     f = ease(t / 1.2) if prev is not None else 1.0
     return (1 - f) * np.asarray(prev if prev is not None else wc, float) + f * wc
 
@@ -120,36 +135,43 @@ PRINT_BOUNDS = []                                       # corners of the parts o
 
 
 def print_bed(on):
-    """A1: the STL files laid out on two print beds."""
+    """A1: the STL files laid out in three rows, each with its number."""
     if not PRINT_ACTORS and on:
-        files = ["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge", "H9_plate_upper", "H16_plate_lower",
-                 "H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
-                 "W1_wall_bracket", "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve",
-                 "H12_rail_buttress", "B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left",
-                 "B5_tower_cap", "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger"]
-        x, y, rowh, col = 0.0, 0.0, 0.0, 0
-        for f in files:
+        rows = [["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge",
+                 "H9_plate_upper", "H16_plate_lower"],
+                ["H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
+                 "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve", "H12_rail_buttress",
+                 "W1_wall_bracket"],                      # W1 is high, so at the end: there is nothing behind it
+                ["B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left", "B5_tower_cap",
+                 "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger", "H23_drum", "T1_gap_gauge",
+                 "H24_window_cover"]]
+        x, y, rowh, last = 0.0, 0.0, 0.0, 0
+        for row, f in ((k, f) for k, row in enumerate(rows) for f in row):
             r = vtk.vtkSTLReader()
             r.SetFileName(os.path.join(HERE, "..", "cad", "stl", f + ".stl"))
             r.Update()
             pd = r.GetOutput()
             b = pd.GetBounds()
             w_, h_ = b[1] - b[0], b[3] - b[2]
-            if x + w_ > 1250:                           # three wide rows (five rows of 720 mm did not fit above the caption)
-                x, y, rowh = 0.0, y + rowh + 60, 0.0
+            small = w_ < 45 or h_ < 62                  # its label stands in front of it, not on it
+            cell = max(w_, 66.0) if small else w_       # ... and needs this much room beside the next one
+            if row != last:
+                x, y, rowh, last = 0.0, y + rowh + 60, 0.0, row
             m = vtk.vtkPolyDataMapper()
             m.SetInputData(pd)
             a = vtk.vtkActor()
             a.SetMapper(m)
             a.GetProperty().SetColor(*pla(f))
             material(a, "matte")
+            x += (cell - w_) / 2
             a.SetPosition(x - b[0], y - b[2], -b[4])
             REN.AddActor(a)
-            PRINT_ACTORS.append((a, f.split("_")[0], (x + w_ / 2, y + h_ / 2, min(40.0, b[5] - b[4]))))
+            PRINT_ACTORS.append((a, f.split("_")[0], (x + w_ / 2, y, 0.0) if small else
+                                 (x + w_ / 2, y + h_ / 2, min(40.0, b[5] - b[4])), small))
             PRINT_BOUNDS.extend(corners((x, y, 0.0), (x + w_, y + h_, b[5] - b[4])))
-            x += w_ + 30
+            x += (cell + w_) / 2 + 30
             rowh = max(rowh, h_)
-    for a, _, _ in PRINT_ACTORS:
+    for a, *_ in PRINT_ACTORS:
         a.SetVisibility(1 if on else 0)
 
 
@@ -186,11 +208,7 @@ def pose_card(step, t):
 def pose_step(step, t, st, last_view, last_wc):
     """A step at time t: moves the parts and the camera.  Gives back what writes the words on the picture."""
     apply(st, t, step, None)
-    orbit = next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0) * ease(t / step["dur"])
-    rv = next((op for op in step["ops"] if op[0] == "review"), None)
-    if rv is not None and t > rv[1]:                           # once round the box at the end of a wiring step
-        orbit += 360.0 * ease((t - rv[1]) / (rv[2] - rv[1]))
-    set_cam(step["view"], last_view, t, step, extra_az=orbit)
+    set_cam(framed(step)[0], last_view, t, step, extra_az=camera_turn(step, t))
     REN.GetActiveCamera().SetWindowCenter(*win_centre(step, last_wc if last_view is not None else None, t))
     head = None
     if st.nod or st.head_dz or st.head_dx:
@@ -203,8 +221,9 @@ def pose_step(step, t, st, last_view, last_wc):
     def words(img):
         if any(op[0] == "print_bed" for op in step["ops"]):
             d, f = Pen(img), font(20, True)
-            for _, lab, c in PRINT_ACTORS:
+            for _, lab, c, under in PRINT_ACTORS:
                 x, y = project(c)
+                y += 34 * under
                 tw = d.textlength(lab, font=f)
                 d.rounded_rectangle((x - tw / 2 - 6, y - 30, x + tw / 2 + 6, y - 4), 6, fill=(255, 255, 255, 230))
                 d.text((x - tw / 2, y - 29), lab, font=f, fill=(20, 30, 50, 255))
@@ -277,8 +296,8 @@ def render(which):
         bed = any(op[0] == "print_bed" for op in step["ops"])
         if bed:
             print_bed(True)
-            step["view"] = fit_view(PRINT_BOUNDS, -90, 62, (40, 100, 1240, 588))
-        view, wc = (None, None) if cards else (step["view"], win_centre(step, None, 9.0))       # after the cards: a cut
+            step["view"] = fit_view(PRINT_BOUNDS, -90, 62, (40, 100, 1240, below(step)[3] - 10))
+        view, wc = (None, None) if cards else framed(step)                                      # after the cards: a cut
         film = (which == "all" and code not in done) or code in which.split(",")
         nf = int(round(step["dur"] * DRAW_FPS))
         if which == "cards" and cards:
@@ -326,7 +345,7 @@ def render(which):
         join()
 
 
-GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 0.3, 3.3), ("D12", 0.4, 3.4), ("F4b", 0.5, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
+GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 1.2, 4.8), ("D12a", 2.8, 5.8), ("F4b", 0.5, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
 
 
 def join():

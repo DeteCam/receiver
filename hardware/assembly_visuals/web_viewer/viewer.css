@@ -18,6 +18,7 @@
   --port-ink: #780f3c;
   --dim: #c81e6e;
   --dim-ink: #820a3c;
+  --care: #fff3d0; --care-line: #cd7d0f; --care-ink: #5a2d00; --care-tag: #a85a00;
   --radius: 12px;
   color-scheme: light;
 }
@@ -25,13 +26,13 @@
   :root:not([data-theme="light"]) {
     --bg: #12151b; --card: #1b1f27; --ink: #e8ebf0; --muted: #a3abb8; --line: #2d333e; --soft: #222833;
     --accent: #5aa2ff; --accent-ink: #0b1220; --accent-soft: #1d2b40; --hl: #36b3ff; --tag: #2a2a1f; --tag-line: #9db8ec;
-    --stage-a: #252c39; --stage-b: #12161d; --ok: #5fcf87; --port: #f06a9c; --port-ink: #ffc2d8; --dim: #f06a9c; --dim-ink: #ffc2d8; color-scheme: dark;
+    --stage-a: #252c39; --stage-b: #12161d; --ok: #5fcf87; --port: #f06a9c; --port-ink: #ffc2d8; --dim: #f06a9c; --dim-ink: #ffc2d8; --care: #33280f; --care-line: #c98a2b; --care-ink: #ffe2ab; --care-tag: #a85a00; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #12151b; --card: #1b1f27; --ink: #e8ebf0; --muted: #a3abb8; --line: #2d333e; --soft: #222833;
   --accent: #5aa2ff; --accent-ink: #0b1220; --accent-soft: #1d2b40; --hl: #36b3ff; --tag: #2a2a1f; --tag-line: #9db8ec;
-  --stage-a: #252c39; --stage-b: #12161d; --ok: #5fcf87; --port: #f06a9c; --port-ink: #ffc2d8; --dim: #f06a9c; --dim-ink: #ffc2d8; color-scheme: dark;
+  --stage-a: #252c39; --stage-b: #12161d; --ok: #5fcf87; --port: #f06a9c; --port-ink: #ffc2d8; --dim: #f06a9c; --dim-ink: #ffc2d8; --care: #33280f; --care-line: #c98a2b; --care-ink: #ffe2ab; --care-tag: #a85a00; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -65,9 +66,19 @@ code { font-size: 0.92em; }
 }
 .stephead h2 { margin: 0; font-size: 18px; line-height: 1.35; }
 .stext { margin: 6px 0 0; color: var(--ink); font-size: 14.5px; }
+/* what to mind in this step (care_notes.py): the amber box of the video */
+.care {
+  display: flex; align-items: flex-start; gap: 4px 12px; margin-top: 8px; padding: 6px 12px 7px;
+  background: var(--care); border: 1.5px solid var(--care-line); border-radius: 10px; color: var(--care-ink);
+}
+.care b { flex: none; margin-top: 1px; padding: 0 9px; border-radius: 6px; background: var(--care-tag); color: #fff; font-size: 13px; line-height: 1.7; }
+.care ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 1px 22px; min-width: 0; }
+.care li { position: relative; padding-left: 13px; font-size: 14px; font-weight: 600; line-height: 1.6; }
+.care li::before { content: ""; position: absolute; left: 0; top: 0.65em; width: 6px; height: 6px; border-radius: 50%; background: var(--care-line); }
 
 .stage {
-  position: relative; height: clamp(360px, calc(100vh - 262px), 780px); overflow: hidden;
+  /* what the page has over and under the picture, with the text of this step (--head, viewer.js): the play bar stays in sight */
+  position: relative; height: clamp(360px, calc(100vh - 152px - var(--head, 110px)), 780px); overflow: hidden;
   background: linear-gradient(180deg, var(--stage-a), var(--stage-b));
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);
   touch-action: none;
@@ -312,10 +323,14 @@ code { font-size: 0.92em; }
   .wrap { grid-template-columns: 1fr; }
   .side { position: static; max-height: none; }
   .panel { max-height: none; }
-  .stage { height: 58vh; min-height: 320px; }
+  .stage { height: clamp(320px, calc(100vh - 190px - var(--head, 110px)), 58vh); min-height: 320px; }
 }
 @media (max-width: 560px) {
   .top h1 { font-size: 19px; }
+  .top .sub { font-size: 12.5px; line-height: 1.45; }
+  .care { flex-direction: column; padding: 6px 10px 7px; }
+  .care ul { flex-direction: column; }
+  .care li { font-size: 13.5px; line-height: 1.42; }
   .btn .lbl { display: none; }
   .btn.main .lbl { display: inline; }
   .time { display: none; }

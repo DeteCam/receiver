@@ -156,7 +156,7 @@ def first_row(t):
 
 
 # ---------------------------------------------------------------- the second part: the Pico
-PICO_BY_LAPTOP = place((262.0, 330.0, Z + 8.5), (1.0, 0.25, 0.0))
+PICO_BY_LAPTOP = place((262.0, 330.0, Z + 8.5), (0.45, 1.0, 0.0))
 
 
 def flash(t):
@@ -403,7 +403,7 @@ def lay_parts(t):
     left, right, up = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)
     out = {"switch": lie(-120.0, 235.0, up, 0.0), "split": lie(-175.0, 156.0), "att_1": lie(-160.0, 32.0), "att_2": lie(-186.0, 32.0), "uadp": lie(-150.0, -28.0, up),
            "aerial": lie(-75.0, -95.0, up, 0.0), "bread": lie(-285.0, 175.0, right, 0.0), "pico": lie(-285.0, 42.0, right, 8.5), "meter": lie(-222.0, -282.0, up, 0.0),
-           "supply": lie(-75.0, -265.0, up, 0.0), "usb_micro": lie(-245.0, -40.0, right, 5.0), "usb_a": lie(-245.0, 6.0, right, 5.0),
+           "supply": lie(-75.0, -265.0, up, 0.0), "usb_micro": lie(-229.0, 0.0, right, 5.0), "usb_a": lie(-249.0, 0.0, right, 5.0),
            "harness": shift(35.0, 70.0, -13.0), "harness_ends": shift(35.0, 70.0, 0.0)}
     for k, (x, y, wide) in enumerate(((-250.0, -80.0, 62.0), (-200.0, -80.0, 86.0))):              # cables 1 and 2, lying on their sides
         out[f"c{k + 1}a"], out[f"c{k + 1}b"] = lie(x, y, up, 6.0, right), lie(x, y - wide, up, 6.0, left)
@@ -421,7 +421,7 @@ PARTS = ["switch"] + CAPS + HARNESS_ON + AERIAL + ["att_1", "att_2", "bread", "p
                                                    "plug_c1a", "plug_c1b", "cable_1"] + MEASURED + COMMON + PIGTAILS + [f"res_{k}" for k in range(9)] + [f"laid_{k}" for k in range(10)]
 PART_TAGS = [tag("2 SP16T", -80.0, 235.0, Z + 14.0), tag("28 전원선 (XH2.54)", -90.0, 80.0), tag("3 분배기", -160.0, 116.0), tag("5 감쇠기 2개", -150.0, 44.0), tag("1 어댑터", -142.0, -28.0),
              tag("16 필름 안테나 (빈 상자에 붙임)", -75.0, -95.0, Z + 88.0), tag("전류 제한이 되는 전원 장치", -75.0, -265.0, Z + 84.0), tag("브레드보드", -262.0, 175.0), tag("10 Pico H", -272.0, 42.0),
-             tag("32 USB 케이블", -234.0, -14.0), tag("7 케이블 2: ㄱ자 20 cm", -190.0, -122.0), tag("7 케이블 1: ㄱ자 15 cm", -240.0, -110.0), tag("7 케이블 3: 곧은 10 cm", -292.0, -110.0),
+             tag("10 곧은 USB 케이블", -222.0, 10.0), tag("7 케이블 2: ㄱ자 20 cm", -190.0, -122.0), tag("7 케이블 1: ㄱ자 15 cm", -240.0, -110.0), tag("7 케이블 3: 곧은 10 cm", -292.0, -110.0),
              tag("6 피그테일 2개", -328.0, -135.0), tag("1 kΩ 저항 9개", -328.0, 234.0), tag("점퍼선 (암-수 10개, 수-수 9개)", -340.0, 135.0), tag("절연 테이프", -318.0, -230.0), tag("멀티미터", -150.0, -282.0, Z + 36.0)]
 
 
@@ -456,7 +456,7 @@ STEPS = [
          9.5, V_ALL, ALL, labels=[("SP16T 스위치", tuple(of(W.SWITCH, 0.0, 0.0, 4.0))), ("분배기와 감쇠기", (-120.0, -270.0, Z + 8.0)), ("안테나", tuple(W.AERIAL_AT)),
                                   ("첫 시험을 마친 CM4 보드", (0.0, -45.0, -120.0), dict(side="left")), ("전원 장치 (5 V)", (-60.0, 330.0, Z + 120.0), dict(side="left"))], orbit=-10.0),
     step("원리", "무엇을 보나: 스위치를 지나며 잃는 양",
-         "안테나 하나가 받은 신호를 분배기로 똑같이 나눕니다. 반은 단자 1로 바로 가고, 반은 스위치를 지나 단자 2로 갑니다. 같은 안테나라서, 재는 동안 움직여도 됩니다.",
+         "안테나 하나가 받은 신호를 분배기로 똑같이 나눕니다. 반은 단자 2로 바로 가고, 반은 스위치를 지나 단자 1로 갑니다. 같은 안테나라서, 재는 동안 움직여도 됩니다.",
          12.0, V_WAY, but(ALL, "laptop"), lambda t: {"waves": arriving(t)}, draw=lambda d, t: V.signal_way(d, (702, 140, 1240, 460), t), changes=ticks((0.0, 12.0)), cut=True),
     step("준비물", "준비물",
          "첫 시험을 마친 CM4 보드에 이것들을 더합니다. 번호는 구매 부품 목록의 번호입니다. 전원 장치는 전류 제한이 되는 것이어야 합니다.",
@@ -510,9 +510,9 @@ STEPS = [
          "CM4를 끄고(sudo poweroff, 10초 뒤 전원 빼기) 스위치의 5 V도 끕니다. 보드의 선을 모두 뽑아 뒤집고, 시험용 케이블 두 개를 핀셋으로 똑바로 들어 올려 뺍니다.",
          9.0, V_FLIP, TABLE + BOARD + ["plug_A", "plug_B", "old_A", "old_B"], take_off, labels=[("위로 똑바로", (-20.0, -41.0, Z + 58.0), dict(t0=3.6, t1=8.2, side="left"))], cut=True),
     step("피그테일", "12. 피그테일 끼우기",
-         "1이라고 적힌 단자에 A, 2에 B를 수직으로 눌러 '딸깍' 끼우고 이름표를 붙입니다. 이대로 조립까지 쓰므로 다시 뽑지 않습니다.",
+         "1이라고 적힌 단자에 B, 2에 A를 수직으로 눌러 '딸깍' 끼우고 이름표를 붙입니다. 이대로 조립까지 쓰므로 다시 뽑지 않습니다.",
          9.0, V_SOCKETS, TABLE + BOARD + ["mhf_A", "pig_A", "pigtail_A", ("mhf_B", 3.9), ("pig_B", 3.9), ("pigtail_B", 3.9)], put_on,
-         labels=[("단자 1", socket_at("A"), dict(t0=0.3, t1=2.6, side="left")), ("단자 2", socket_at("B"), dict(t0=3.4, t1=5.8)),
+         labels=[("단자 2", socket_at("A"), dict(t0=0.3, t1=2.6, side="left")), ("단자 1", socket_at("B"), dict(t0=3.4, t1=5.8)),
                  ("이름표 A", tuple(of(ON_BOOKS["pig_A"], -4.0, 0.0, 4.0)), dict(t0=2.8, side="left")), ("이름표 B", tuple(of(ON_BOOKS["pig_B"], -4.0, 0.0, 4.0)), dict(t0=6.0))]),
     step("안테나", "13. 안테나와 분배기 잇기",
          "필름 안테나를 1번 어댑터에 끼우고, 분배기의 혼자 있는 단자에 돌려 끼웁니다. 안테나는 빈 상자 옆면에 테이프로 붙이고, 공유기에서 2 ~ 3 m 떼어 둡니다.",
@@ -572,7 +572,7 @@ def along(cable, f):
 def pictures():
     """Name -> step; after build()."""
     left = dict(side="left")
-    names = [("CM4 보드", (14.0, -50.0, -120.0), {}), ("Pico와 저항 9개", (-212.0, 16.0, Z + 8.5), left), ("SP16T: RF1 ~ RF4가 위", of(W.SWITCH, -46.0, -26.0, 4.0), {}),
+    names = [("CM4 보드", (14.0, -50.0, -120.0), {}), ("Pico와 저항 9개", W.BREAD[:3, 3] + [-39.5, 18.5, 8.5], left), ("SP16T: RF1 ~ RF4가 위", of(W.SWITCH, -46.0, -26.0, 4.0), {}),
              ("감쇠기 2개", of(REST["att_2"], 2.0, 0.0, 4.0), {}), ("분배기", of(W.SPLIT, -44.0, 0.0, 4.0), {}), ("필름 안테나를 붙인 상자", (-30.0, -392.0, Z + 86.0), left),
              ("피그테일 A", of(PIG["A"], -8.0, 0.0, 4.0), {}), ("피그테일 B", of(PIG["B_RFC"], -8.0, 0.0, 4.0), left)]
     names += [(f"케이블 {k}", along(f"cable_{k}", f), dict(tag=True)) for k, f in ((1, 0.62), (2, 0.36), (3, 0.5))]

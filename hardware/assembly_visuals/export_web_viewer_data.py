@@ -95,6 +95,8 @@ def wire_item(n, it):
         d["en"] = [e or "" for e in it.ends]
         if it.plug is not None:                             # the way a U.FL plug goes on (the cable leaves it sideways)
             d["pg"] = [num(x, 3) for x in it.plug]
+    if it.keys is not None:                                 # a loose jumper: the other shapes it goes through (its own is the first)
+        d["ks"] = [[[num(x) for x in p] for p in key] for key in it.keys[1:]]
     if n in STRETCH:
         w = it.sw if it.sw is not None else stretch_w(it.curve, STRETCH[n][1])   # own weights (spring, cord)
         d["sw"] = [num(x, 4) for x in w]
@@ -270,6 +272,8 @@ def notes(step):
 def lift_text(op, info, of):
     """lift_to: the parts that were held up (all of them: None) go from one height to another."""
     _, ns, h0, h1, t0, t1 = op
+    if ns is None and h1 > 0:                              # the lid comes down on the batteries (D7a)
+        return I.LIFT_ON_CELLS
     what = I.LIFT_ALL if ns is None else I.LIFT_NAME.get(ns[0]) or info[of[ns[0]]]["name"]
     down = I.LIFT_DOWN.get(ns[0], "내려 닫기") if ns else "내려 닫기"
     how = "들어 올리기" if h1 > h0 else (down if h1 == 0 else "함께 내리기")
@@ -305,6 +309,8 @@ def actions(step, info, of):
             acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how="flush"))
         elif k == "fly_out":                               # ... a part taken away again (the power bank in F3, T1 in F8)
             acts.append(dict(k="move", items=[op[1]], t0=op[3], t1=op[4], text=f"{names_text([op[1]], info, of)} 빼내기"))
+        elif k == "unhook":                                # ... the window cover pulled open and taken away (LAN cable)
+            acts.append(dict(k="move", items=[op[1]], t0=op[5], t1=op[7], text=f"{names_text([op[1]], info, of)} 빼내기"))
         elif k == "nod_path":                              # ... the head turned through some angles (G1a, G1b)
             degs = []
             for _, d_ in op[1]:
@@ -318,12 +324,24 @@ def actions(step, info, of):
             acts.append(dict(k="wire", items=list(op[2]), t0=op[3], t1=op[3] + 0.4, text=I.RESHAPE_TEXT[op[2][0]]))
         elif k == "fly":
             acts.append(dict(k=kind_of_fly(op[1]), items=[op[1]], t0=op[3], t1=op[4]))
+        elif k == "hook":                                  # ... the window cover hooked in and swung home (D12)
+            acts.append(dict(k="part", items=[op[1]], t0=op[5], t1=op[7]))
+        elif k == "path":                                  # ... parts taken round something to their place (C3, C7)
+            acts.append(dict(k="part" if len(op) < 4 else "move", items=list(op[1]), t0=op[2][0][0], t1=op[2][-1][0],
+                             **(dict(text=op[3]) if len(op) > 3 else {})))
+        elif k == "pull":                                  # ... the loose end of a jumper plugged (D7a)
+            acts.append(dict(k="plug", items=[base_name(op[1])], t0=op[2][0][0], t1=op[2][-1][0]))
+        elif k == "draw_out":
+            acts.append(dict(k="move", items=[op[1]], t0=op[2], t1=op[3], text=f"{names_text([op[1]], info, of)} 뽑아내기"))
         elif k == "fly2":
             acts.append(dict(k="part", items=list(op[1]), t0=op[4], t1=op[6]))
         elif k == "show_fly":
             acts.append(dict(k="part", items=list(op[1]), t0=op[3], t1=op[4]))
         elif k == "grow":
             acts.append(dict(k="wire" if info[of[op[1]]]["kind"] == "선" else "part", items=[op[1]], t0=op[2], t1=op[3]))
+        elif k == "grow_back":                             # ... a wire whose last end was plugged before (C8b, C9)
+            lab, a, b = I.WIRES[op[1]][:3]
+            acts.append(dict(k="wire", items=[op[1]], t0=op[2], t1=op[3], text=I.BACK_TEXT.format(label=lab, a=a, b=b)))
         elif k == "grow_seg":                              # one part of a cable: from its point v0 to v1 (-1: its end)
             _, n, v0, v1, t0, t1 = op
             if (v0, v1) not in I.SEG_TEXT:
@@ -331,7 +349,9 @@ def actions(step, info, of):
             acts.append(dict(k="wire", items=[n], t0=t0, t1=t1, seg=[v0, v1]))
         elif k == "ring_turn":
             acts.append(dict(k="turn", items=[op[1]], t0=op[4], t1=op[5]))
-        elif k == "swap":
+        elif k == "swap" and not PLAY.is_pulled(step, op[1]):
+            if info[of[op[2]]]["kind"] != "선" and base_name(op[2]) not in I.PLUG_TEXT:
+                continue                                   # only another shape of a bent cable (the pigtail B in C3b), nothing is plugged
             acts.append(dict(k="plug", items=[op[2]], t0=op[3], t1=op[3] + 0.35))
         elif k == "head_down":
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="머리를 받침 위로 내려놓기: 속 빈 축은 왼쪽 탑 축받이에, 허브는 오른쪽 탑 벽 앞에"))
@@ -356,7 +376,7 @@ def actions(step, info, of):
             acts.append(dict(k="move", items=[], t0=op[2], t1=op[3], text="수신기를 거치대 선반에 얹기(받침 바닥 구멍 2개가 선반 돌기에 끼워짐)"))
         elif k == "nod":
             acts.append(dict(k="move", items=[], t0=0.0, t1=float(step["dur"]), text="−40° · 0° · +40°로 끄덕이며 닿는 곳 · 당기는 선이 없는지 보기"))
-        elif k not in STATE_OPS:
+        elif k not in STATE_OPS and k != "swap":
             raise SystemExit(f"op '{k}' in step {step['code']} is new to export_web_viewer_data.py: say what the viewer shows for it")
     acts.sort(key=lambda a: (a["t0"], a["t1"]))
     merged = []
@@ -432,6 +452,8 @@ def action_text(a, info, of):
             return I.PLUG_TEXT[base_name(n)].format(**d)
         return f"{d['label']} · 빼 둔 끝을 {d['b']}에 꽂기"
     if k == "turn":
+        if n.startswith("cup_"):
+            return "흡착판을 거치대 뒤에서 돌려 S10에 끝까지 끼우기(레버는 세운 채)"
         if n.startswith("H17"):
             return "위 잠금 고리를 위에서 볼 때 시계 방향으로 끝까지 돌려 잠그기(핀 8개가 날개 꼬리 구멍에)"
         return "아래 잠금 고리를 위에서 볼 때 반시계 방향으로 돌려 잠그기"
@@ -548,14 +570,20 @@ def intro(info, names):
 
 
 # ---------------------------------------------------------------- write
+def orbit(ways):
+    """How the camera goes round in a step: one angle over the whole step, or [[t, deg], ...]."""
+    way = ways[0] if ways else 0.0
+    return [[num(t, 3), num(a)] for t, a in way] if isinstance(way, tuple) else num(way)
+
+
 def step_row(step, mo, info, of, names, cards):
     """One step as the viewer reads it."""
     acts = actions(step, info, of)
     pos, foc = step["view"]
     e = dict(code=step["code"], title=step["title"], text=step["text"], dur=num(step["dur"], 3),
              view=[[num(x) for x in pos], [num(x) for x in foc]],
-             orbit=num(next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0)),
-             labels=labels(step, mo["points"]), note=notes(step), acts=acts, uses=uses(acts, info, of), tracks=mo["tracks"], rig=mo["rig"])
+             orbit=orbit([op[1] for op in step["ops"] if op[0] == "orbit"]),
+             labels=labels(step, mo["points"]), care=list(step.get("care", ())), note=notes(step), acts=acts, uses=uses(acts, info, of), tracks=mo["tracks"], rig=mo["rig"])
     if has_op(step, "print_bed"):                         # the list of the print plates
         e["plates"] = 1
     if has_op(step, "show_final"):                        # the finished receiver: the first picture and the last but the wall

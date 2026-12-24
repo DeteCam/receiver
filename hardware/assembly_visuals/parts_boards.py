@@ -3,7 +3,7 @@ its two pigtails, Pico H, TMC2209 and ADXL345 (GY-291).  See parts_common.py for
 import numpy as np
 
 from parts_common import (ADXL_PINS, BLACK, CARD, CARD_SCREW, CM4, CREAM, CX0, CX1, CY0, CY1, DARK, EDGE_BLUE, EDGE_GREEN, FLOOR, GOLD, HOLE, NYLON, O, P, PIN,
-                          SILVER, SINK_AT, SINK_TOP, SOCKETS, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO,
+                          SILVER, SINK_AT, SINK_TOP, SOCKETS, TMC_X, TMC_ROW1, TMC_ROW2, X, Z, Z_ADXL, Z_CARRIER, Z_CM4, Z_CTOP, Z_PICO,
                           Z_TMC, adxl_pin, along_x, block, board, Body, Face, frame, hdr40_pin, header, hex_body, jack_mouth,
                           pico_pin, pin, pins, thread, tmc_pin, usb_c_shell)
 from shapes import box, cross_recess, cyl, lathe, quad_face, soft_box, tube, with_photo
@@ -175,27 +175,50 @@ def ax210():
 
 
 def snap_plug(nm):
-    """The gold MHF4 plug of pigtail A (on the socket with a 1 on the card) or B (with a 2); its cable leaves toward -x."""
+    """The gold MHF4 plug of pigtail A (on the socket with a 2 on the card) or B (with a 1); its cable leaves toward -x."""
     x, y, z = SOCKETS[nm]
     return Body().add("metal", GOLD, lathe((x, y, z - 1.15), (0, 0, 1), [(0.0, 0.9), (0.12, 1.05), (0.9, 1.05), (1.1, 0.95)], n=20),
                       cyl((x - 0.7, y, z - 0.6), (x - 2.4, y, z - 0.6), 0.55, 10))
 
 
 def pigtails():
-    """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210."""
-    b = Body()
+    """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210 and the soft shrink tube at the other end."""
+    b = pig_plugs()
+    _, _, (_, c1, _), (_, d1, rd) = P.PIG_BACK
     for nm in "AB":
-        b.add("plastic", BLACK, tube(np.asarray(P.rf_cable(nm), float), P.PIG_CABLE_R + 0.05, 10)).put(snap_plug(nm))
+        way = np.asarray(P.rf_cable(nm), float)
+        s = np.concatenate([[0.0], np.linalg.norm(np.diff(way, axis=0), axis=1).cumsum()])
+        b.add("plastic", BLACK, tube(way, P.PIG_CABLE_R + 0.05, 10), tube(way[s <= d1 - c1], rd, 14))
     return b
+
+
+def pig_plugs():
+    """Only their plugs on the AX210, for the time their coax bends (C3b: scene_wires.pigtail_ways)."""
+    return Body().put(snap_plug("A")).put(snap_plug("B"))
+
+
+def adapter_tail():
+    """The end of the M.2 adapter that is snapped off at its second row of holes (51 mm from the gold fingers)."""
+    b, zt, x1 = Body(), FLOOR + P.M2_POST[4], CX0 + P.M2_U0 - P.M2_LEN - 0.4
+    ym, half = CY1 - P.M2_V, P.M2_W / 2.0
+    dark = (0.055, 0.055, 0.065)
+    board(b, (x1 - 29.0, x1, ym - half, ym + half), zt, zt + 0.8, [(x1 - 9.0, ym, 1.7), (x1 - 26.0, ym, 1.7)], 0.0, (0.06, 0.06, 0.07), dark, dark)
+    return b
+
+
+def microsd():
+    """The microSD card in its socket under the front edge of the CM4 board."""
+    x1, z = CX0 + 88.5, Z_CARRIER - 1.4
+    return Body().add("plastic", BLACK, soft_box(x1 - 15.0, x1, CY1 - 36.0, CY1 - 25.0, z, z + 0.8, 0.2))
 
 
 def pigtail_jack():
     """The bulkhead SMA jack at the end of a pigtail: x out of the jack (origin at its end face), z any way round."""
     b, t = Body(), P.PIG_THREAD
-    (_, a1, ra), (_, b1, rb), (_, c1, rc), (_, d1, rd) = P.PIG_BACK
+    (_, a1, ra), (_, b1, rb), (_, c1, rc), (_, _, rd) = P.PIG_BACK
     b.add("metal", GOLD, lathe(O, X, thread(-t, -0.75, 3.17) + [(-0.35, 2.9)], n=28, ends=False), hex_body(-t - a1, -t, ra),
           hex_body(-t - b1, -t - a1 + 0.05, rb, 0.3), lathe(O, X, [(-t - b1 - 1.6, 1.75), (-t - b1 + 0.05, 1.75)], n=16))
-    b.add("plastic", BLACK, lathe(O, X, [(-t - d1, rd - 0.35), (-t - d1 + 0.5, rd), (-t - c1, rd), (-t - c1 + 0.8, rc), (-t - b1 - 0.8, rc)], n=16, angle=60.0))
+    b.add("plastic", BLACK, lathe(O, X, [(-t - c1 - 0.4, rd - 0.35), (-t - c1, rd), (-t - c1 + 0.8, rc), (-t - b1 - 0.8, rc)], n=16, angle=60.0))
     w = -t + P.PIG_WALL                                   # the wall of the holder, then the star washer and the nut
     g, m, rn = P.PIG_NUT
     b.add("metal", GOLD, lathe(O, X, [(w, 3.3), (w, 4.75), (w + g, 4.75), (w + g, 3.3)], n=24, ends=False), hex_body(w + g, w + g + m, rn, 0.35))
@@ -203,11 +226,10 @@ def pigtail_jack():
     return b
 
 
-def pig_sma():
-    b = Body()
-    for px, hz, yj in (P.PIG_A, P.PIG_B):
-        b.put(pigtail_jack(), frame((px, yj, FLOOR + hz), (0.0, -1.0, 0.0)))
-    return b
+def pig_sma(nm):
+    """The SMA end of pigtail A or B in its slot of the holder."""
+    px, hz, yj = P.PIG_A if nm == "A" else P.PIG_B
+    return Body().put(pigtail_jack(), frame((px, yj, FLOOR + hz), (0.0, -1.0, 0.0)))
 
 
 def pico():
@@ -231,7 +253,7 @@ def pico_pins():
     return pins([pico_pin(n) for n in range(1, 41)], 7.0)
 
 
-TMC_BOARD = (40.11, 59.82, 58.58, 73.42)
+TMC_BOARD = (TMC_X - 9.89, TMC_X + 9.82, 58.58, 73.42)
 
 
 def tmc():

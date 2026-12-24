@@ -37,7 +37,7 @@ function interp(tr, t, out, disc) {
     for (const tr of s.trk) cur[tr.i] = trackEnd(tr);
     if (s.rig) rig = trackEnd(s.rig);
     s.short = s.title.replace(/^[A-Z]\d+[a-z]?( · [A-Z]\d+)?( \(\d\/\d\))?\.\s*|^완성:\s*/, '');    // the code stands beside it
-    s.sec = /^[0-9A-Z]/.test(s.code) ? s.code[0] : 'G';                                       // '완성' ends part G
+    s.sec = /^[0-9A-Z]/.test(s.code) ? s.code[0] : s.code === '시작' ? 'S' : 'G';              // '완성' ends part G
     if (s.intro) for (const c of s.cards) { c.showSet = new Set(c.show); c.ctxSet = new Set(c.ctx); }
     if (s.wev) { s.w0 = Math.min(...s.wev.map((e) => e[0])); s.w1 = Math.max(...s.wev.map((e) => e[1])) + WIRES.hold; }
   }
@@ -172,11 +172,19 @@ function actAt(tl, x, t) {
 const WIDE_K = 0.8;                       // the video keeps room for its title and caption round the whole receiver; the stage need not
 function aspectK() { const a = camera.aspect; return a >= 16 / 9 ? 1 : Math.pow((16 / 9) / a, 0.8); }
 function V(a) { return new THREE.Vector3(a[0], a[1], a[2]); }
+// a value that goes through [t, value] points, slowly at each of them (assembly_play.along)
+function along(pts, t) {
+  for (let j = 1; j < pts.length; j++) {
+    const [ta, a] = pts[j - 1], [tb, b] = pts[j];
+    if (t <= tb) return a + (b - a) * ease(Math.min(1, Math.max(0, (t - ta) / Math.max(1e-6, tb - ta))));
+  }
+  return pts[pts.length - 1][1];
+}
 function viewPose(si, t) {
   const s = steps[si];
   const v = s.plates ? VIEW_ALL : s.view;
   const foc = V(v[1]), off = V(v[0]).sub(foc);
-  let orbit = s.orbit ? s.orbit * ease(t / s.dur) : 0;
+  let orbit = Array.isArray(s.orbit) ? along(s.orbit, t) : s.orbit ? s.orbit * ease(t / s.dur) : 0;
   if (s.plates) orbit = 60 * t / s.dur;
   if (s.rv && t > s.rv[0]) orbit += 360 * ease((t - s.rv[0]) / (s.rv[1] - s.rv[0]));   // once round the wires of the step
   if (orbit) off.applyAxisAngle(new THREE.Vector3(0, 0, 1), orbit * DEG);

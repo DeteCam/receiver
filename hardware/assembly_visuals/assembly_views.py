@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from parts_common import P
-from scene_places import BX, Z_TOP
+from scene_places import BX, LIFT, Z_TOP
 from scene_style import H, W
 
 
@@ -56,23 +56,32 @@ V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX
                   (40, 92, 935, 490))                                       # C14: power bank, PD trigger and the open box in one picture
 V_RING = cam((0, 0, 0), 28, 26, 440)
 V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 553))   # B1: all 17 fins over the caption of three lines
+V_TAGS = fit_view(ring((0.0, 0.0), 180.0, -46.0, 46.0), 0, 62)                    # B6: a plate with its loose cables, the bundle hole at the far side
 V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
+V_HOLD = cam((0.0, 0.0, -140.0), 212, 9, 560)                  # C1b: the back wall with its slots and the arrows under the floor
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
-V_BOARDUP = fit_view(corners((-40.0, -75.0, -76.0), (52.0, -17.0, -54.0)), 125, 62, (40, 92, 930, 520))     # C2: the CM4 board held over the box
-V_BOARDIN = fit_view(corners((-56.0, -76.0, -76.0), (66.0, -17.0, -54.0)) + corners((32.0, -62.0, P.FLOOR), (66.0, 12.0, P.FLOOR + 6.0)), 40, 60, (40, 100, 930, 515))
-#          C3: from the front, the board in hand and the floor under it, where U1 is laid before the board comes down
+V_CARDLOW = cam((-30.0, -46.0, P.FLOOR + 56.0), 215, -42, 285)                 # C2a: the CM4 board from below, with the AX210 on it
+V_BOARDFRONT = cam((24.0, -46.0, P.FLOOR + 63.0), -32, 34, 250)                # C2b, C2c: from the room side, microSD and LAN jack in front
+V_BOARDBACK = cam((-8.0, -52.0, P.FLOOR + 62.0), 222, 38, 360)                 # C3a: from the back, both pigtails in front
+V_BOARDIN = cam((-46.0, -48.0, P.FLOOR + 24.0), 205, 58, 380)                  # C3b: into the box from the back, over the slots of the pigtails
 V_PICO = cam((42, 40, -132), 205, 64, 250)
-V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # from the room side (USB-C plug at the back)
-V_POWER = cam((-2, 17, -136), -90, 60, 312)                    # C9: from the left wall side, the WAGO row across the picture
+V_TMC = cam((56, 44, -126), 205, 60, 290)                                     # C5, C6: a little further back, the wires stand up from the driver
+V_WAGO = fit_view(corners((-66.0, -14.0, P.FLOOR), (36.0, 76.0, P.FLOOR + 26.0)), 25, 62, (335, 92, 1240, 585))       # from the room side
+# C8b and C9 between the card with the parts of the step and the list of wires (WIRE_WIN moves them 192 to the left in the film):
+V_DUPONT = fit_view(corners((4.0, -22.0, P.FLOOR), (62.0, 76.0, P.FLOOR + 27.0)), 205, 62, (565, 140, 1036, 585))  # Pico, driver, sensor
+V_POWER = fit_view(corners((-66.0, -34.0, P.FLOOR), (62.0, 78.0, P.FLOOR + 24.0)), -90, 60, (445, 126, 1034, 585))
+#         from the left wall side, the WAGO row across the picture
 V_SPUP = cam((-6, 0, -44), 205, 50, 330)                       # C10a: the shelf held 70 mm above the box
 V_SP10 = cam((-13, 0, -114), 205, 58, 340)                   # C10b: 40 px higher, so that the catch lip by the wall is over the caption
-V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)
-V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + 70.0), (P.LID_SX, P.LID_SY, Z_TOP + 70.0)) + ring((0.0, 0.0), 70.0, 85.0, 132.0), 30, 24)
+V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + LIFT), (P.LID_SX, P.LID_SY, Z_TOP + LIFT)) + ring((0.0, 0.0), 70.0, 15.0 + LIFT, 62.0 + LIFT),
+                    30, 24)
 #          D9: the lifted lid up to the fins of the upper plate and the screws above it
+V_NODC = fit_view(corners((-135.0, RX_LO[1], RX_LO[2]), (135.0, RX_HI[1], RX_HI[2])), 26, 14, (40, 92, 1240, 552))   # G6, G7: with the cover on
+V_HOT = cam((0.0, -2.0, -122.0), -16, 16, 400)                              # G8: into the box, its walls half gone
 V_COVER = fit_view(corners((-74.5, -79.2, Z_TOP - 26.0), (74.5, 79.2, 61.2)), 30, 24, (40, 92, 1240, 560))
 #          G5: the head cover (bounds read from the scene) and the top of the box, so that the lid corners with N1 are over the caption
 V_TOPC = cam((-20, -10, 15), 25, 52, 390)
@@ -87,7 +96,18 @@ V_BASER = cam((0, 110, -150), 50, 26, 460)
 V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P.CORD_R, P.PUL_Y, -172.0)], 50, 26, (240, 92, 1240, 488))
 #          F7: the gearbox and the motor from where they start (140 mm out) to their place, over the legend of the wire colours
 #          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
-V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # front strip (PD trigger, switch, WAGO E)
+V_WEIGHT = cam((36.0, 104.0, P.ZP - 34.0), 28, 16, 460)          # C0: the gearbox with the weight on its shaft
+V_STRIP = fit_view(corners((40.0, -116.0, P.PL_Z0), (84.0, 46.0, P.PL_Z0 + 38.0)), 194, 56, (40, 100, 930, 520))
+#          E2: the front strip from behind, over the wall of the bay: the PD trigger, P1 and its two WAGOs
+V_SWITCH = fit_view(corners((44.0, -72.0, P.PL_Z0), (112.0, 122.0, P.PL_Z0 + 40.0)), 186, 58, (40, 100, 1240, 500))
+#          E3: ... with the switch before the front wall and in it
+V_STRIPTOP = fit_view(corners((4.0, -100.0, P.PL_Z0), (84.0, 138.0, P.PL_Z0 + 38.0)), 172, 72, (40, 100, 930, 500))
+#          F2: the front strip almost from above (the head stands before it), so that the PD trigger is not hidden by the wall of the bay
+V_METER = fit_view(corners((-36.0, -224.0, P.PL_Z0), (70.0, -113.0, P.PL_Z0 + 28.0)) + corners((30.0, -94.0, P.PL_Z0), (84.0, 122.0, P.PL_Z0 + 38.0)),
+                   178, 72, (40, 130, 930, 520))
+#          F3a: ... with the power bank before the door
+V_CLOSE = fit_view(corners((-80.0, -94.0, P.PL_Z0), (82.0, 143.5, P.DECK_Z1)) + [(-P.CORD_R, P.PUL_Y, P.TOWER_R_TOP + 12.0)], 160, 60, (40, 92, 1240, 540))
+#          F3b: the whole deck with its six S6 and the clip on the tower
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
 _WALL, _YC = P.WALL_X - P.CUP_POST_H, (P.PL_Y0 + P.PL_Y1) / 2.0        # H1 to H4: the face of the wall, the middle of the bracket
 CUP_Z = (-140.0 - P.BASE_DROP - P.BASE_DEEPER, -250.0 - P.BASE_DROP - P.BASE_DEEPER)     # the bolts of its two suction cups

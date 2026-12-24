@@ -5,11 +5,16 @@ import numpy as np
 import vtk
 
 from assembly_steps import STRETCH
+from loose_jumpers import LOOSE, PER_SHAPE, plug_at
 from parts_common import P, ZP
 from parts_drive import PIN_LOCKED, PIN_UP
 from scene_items import SCENE, stretch_pts, wire_pd
 from scene_places import WRAP
+from scene_props import TOOLS, tool_for
 from shapes import partial, polyline_len
+
+
+RIDER = {f"{n}_park": f"jplug_{LOOSE[n][0].lower()}" for n in LOOSE}      # a loose jumper -> the plug that hangs on it
 
 
 def ease(t):
@@ -40,7 +45,8 @@ class State:
         self.drive_dy = 0.0
         self.persist = {}         # name -> offset kept after a step (screws left half way)
         self.spin = {}            # name -> turn kept after a step (twist rings)
-        self.grow = {}            # wire name -> grown part (0..1), kept between steps (a cable grows over D7a-c)
+        self.grow = {}            # wire name -> grown part (0..1), kept between steps (a cable grows over D7b-d)
+        self.pull = {}            # loose jumper -> how far it is through its shapes (loose_jumpers.py), kept between steps
 
 
 def head_names():
@@ -73,6 +79,7 @@ def apply(st, t, step, frames_t):
     """Draw the state of `step` at time t (s).  Ops that started before t are applied."""
     extras = {}
     spins = {}
+    st.visible.difference_update(TOOLS)
     for op in step["ops"]:
         k = op[0]
         if k == "fly":
@@ -141,6 +148,32 @@ def apply(st, t, step, frames_t):
             g = ease((t - tm0) / max(1e-6, tm1 - tm0))
             extras[n] = -it.axis * (it.length + 18.0) * (1.0 - f) + (1 - g) * np.array(off, float)
             spins[n] = -720.0 * f if f > 0.4 else 0.0
+        elif k == "path":                     # ... parts taken through (t, offset) points; they stay where the last one is
+            _, ns, way = op[:3]
+            if t >= way[0][0]:
+                off = along([(ta, np.array(o, float)) for ta, o in way], t)
+                for n in ns:
+                    st.visible.add(n)
+                    extras[n] = st.persist[n] = off
+        elif k == "hook":                     # ... a cover brought tilted to its left edge (t0..t1), `side` beside its place,
+            _, n, off, side, deg, t0, t1, t2 = op                 # then swung home about that edge (t1..t2): its lip goes
+            if t >= t0:                                           # behind the wall by itself
+                st.visible.add(n)
+                left = 1 - ease((t - t1) / max(1e-6, t2 - t1))
+                extras[n] = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float) + left * np.array(side, float)
+                spins[n] = deg * left
+        elif k == "pull":                     # ... the loose end of a jumper taken through its shapes: (t, shape) points
+            if t >= op[2][0][0]:
+                st.pull[op[1]] = along(op[2], t)
+        elif k == "unhook":                   # ... the same cover pulled open about its left edge (t0..t1) and taken away (t1..t2)
+            _, n, off, side, deg, t0, t1, t2 = op
+            if t >= t0:
+                st.visible.add(n)
+                wide = ease((t - t0) / max(1e-6, t1 - t0))
+                extras[n] = wide * np.array(side, float) + ease((t - t1) / max(1e-6, t2 - t1)) * np.array(off, float)
+                spins[n] = deg * wide
+                if t >= t2:
+                    st.visible.discard(n)
         elif k == "fly_out":                  # ... a part taken away (the gap gauge T1 after F8)
             _, n, off, t0, t1 = op[:5]
             if t >= t0:
@@ -164,6 +197,12 @@ def apply(st, t, step, frames_t):
                     st.visible.discard(n)
                 for n in news:
                     st.visible.add(n)
+        elif k == "draw_out":                 # ... a thread pulled out by its end: it gets shorter until it is gone (D12)
+            _, n, t0, t1 = op
+            if t >= t1:
+                st.visible.discard(n)
+            elif t >= t0:
+                st.grow[n] = 1.0 - (t - t0) / (t1 - t0)
         elif k == "show_at":
             if t >= op[2]:
                 for n in op[1]:
@@ -174,6 +213,11 @@ def apply(st, t, step, frames_t):
                 st.visible.add(n)
                 if SCENE[n].wire is not None:
                     st.grow[n] = min(1.0, (t - t0) / max(1e-6, t1 - t0))
+        elif k == "grow_back":                # a wire plugged at its last end before grows back to its first one (-1: all of it)
+            _, n, t0, t1 = op
+            if t >= t0:
+                st.visible.add(n)
+                st.grow[n] = -min(1.0, max(1e-3, (t - t0) / max(1e-6, t1 - t0)))
         elif k == "grow_seg":                 # grow a wire from one of its points to another (v1 = -1: to its end)
             _, n, v0, v1, t0, t1 = op
             if t >= t0:
@@ -268,21 +312,35 @@ def apply(st, t, step, frames_t):
             T = step["dur"]
             u = t / T
             st.nod = P.NOD_MAX * math.sin(2 * math.pi * u) if u < 1.0 else 0.0
-        elif k == "orbit" or k == "review":   # the camera goes once round between t0 and t1 (render())
+        elif k == "orbit" or k == "review":   # the camera only (camera_turn())
             pass
         elif k == "whole_fly":
             _, off, t0, t1 = op
             st.whole = (1 - ease((t - t0) / max(1e-6, t1 - t0))) * np.array(off, float)
         elif k == "show_final":
             for n, it in SCENE.items():
-                if not n.endswith(("_park", "_loose", "_lo")) and not n.startswith("test_") and it.group not in ("wall", "wallplane") \
-                        and not n.startswith(("tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "clip_", "T1_")):
+                if not n.endswith(("_park", "_loose", "_lo", "_out", "_on")) and it.group not in ("wall", "wallplane") \
+                        and not n.startswith(("test_", "prop_", "tie_bundle", "N1_", "guide_", "cord_wall", "cord_up", "cord_marks", "cord_back", "clip_", "T1_")):
                     # N1_*: the lid screws before the cover goes on; the cord before it is tied, its pegs and the gap gauge
                     st.visible.add(n)
         elif k == "print_bed":
             pass
     if "cord_wrap" in st.visible:                 # the cord on the drum, from the knot to the tangent point at 180 + nod
         st.grow["cord_wrap"] = min(1.0, max(0.0, (180.0 + st.nod - WRAP[0]) / (WRAP[1] - WRAP[0])))
+    for n, plug in RIDER.items():                  # the loose plug of a jumper stays on the end of its wire
+        if n in st.visible:
+            off, turn = plug_at(n[:-len("_park")], SCENE[n].keys, st.pull.get(n, 0.0))
+            wire_at = np.array(extras.get(n, st.persist.get(n, (0, 0, 0))), float) + [0.0, 0.0, st.lift.get(n, 0.0)]
+            st.visible.add(plug)
+            extras[plug], spins[plug] = off + wire_at - [0.0, 0.0, st.lift.get(plug, 0.0)], turn
+    for op in step["ops"]:                         # the screwdriver or the key stands on the head of the screw being turned
+        if op[0] in ("screw", "screw_part", "screw_carry"):
+            n = op[1]
+            t0, t1 = (op[3], op[4]) if op[0] == "screw_carry" else (op[2], op[3])
+            tool = tool_for(n)
+            if tool and t0 <= t <= t1:
+                st.visible.add(tool)
+                extras[tool] = SCENE[n].head + extras[n] + [0.0, 0.0, st.lift.get(n, 0.0)]
     now = wires_now(step, t)                       # the wires being plugged at t (None: no wire is being plugged)
     for n, it in SCENE.items():
         if n in st.visible:
@@ -292,31 +350,47 @@ def apply(st, t, step, frames_t):
                 look = 0 if now is None or it.wcol is None else (1 if n in now else 2)
                 shape = (round(st.grow.get(n, 1.0), 4), round(stretch_of(st, n), 3), look)
                 if shape != it.shown:
-                    pts = stretch_pts(it.curve, shape[1], STRETCH[n][1], it.sw, it.sdir) if shape[1] else it.curve
-                    it.mapper.SetInputData(it.pd if shape == (1.0, 0.0, 0) else wire_pd(it, partial(pts, shape[0]), look))
+                    pts = partial(bent(it, shape[1]), shape[0])
+                    it.mapper.SetInputData(it.pd if shape == (1.0, 0.0, 0) else wire_pd(it, pts, look))
                     it.shown = shape
         else:
             it.actor.VisibilityOff()
+
+
+def camera_turn(step, t):
+    """How far the camera has gone round the picture at time t (deg): op orbit (one angle over the whole step, or (t, deg) points)
+    and op review (once round the box at the end of a wiring step)."""
+    way = next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0)
+    deg = along(way, t) if isinstance(way, tuple) else way * ease(t / step["dur"])
+    rv = next((op for op in step["ops"] if op[0] == "review"), None)
+    return deg + (360.0 * ease((t - rv[1]) / (rv[2] - rv[1])) if rv is not None and t > rv[1] else 0.0)
 
 
 WIRE_HOLD = 0.6                                    # a wire stays "the wire being plugged" this long after it is in (s)
 
 
 def wire_events(step):
-    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_seg / swap / press_in ops."""
+    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_back / grow_seg / swap / press_in ops."""
     if "_wev" not in step:
         ev = []
         for op in step["ops"]:
-            if op[0] == "grow":
+            if op[0] in ("grow", "grow_back"):
                 ev.append((op[2], op[3], op[1]))
             elif op[0] == "grow_seg":
                 ev.append((op[4], op[5], op[1]))
-            elif op[0] == "swap":
+            elif op[0] == "pull":
+                ev.append((op[2][0][0], op[2][-1][0], op[1]))
+            elif op[0] == "swap" and not is_pulled(step, op[1]):
                 ev.append((op[3], op[3] + 0.3, op[2]))
             elif op[0] == "press_in":
                 ev += [(op[3], op[4], n) for n in op[1]]
         step["_wev"] = [e for e in ev if SCENE[e[2]].wcol is not None]
     return step["_wev"]
+
+
+def is_pulled(step, n):
+    """Is the loose end of this jumper plugged in this step (D7a)?"""
+    return any(op[0] == "pull" and op[1] == n for op in step["ops"])
 
 
 def wires_now(step, t):
@@ -330,12 +404,24 @@ def wires_now(step, t):
 
 def stretch_of(st, n):
     """How far the moving end of a wire is lifted now (the lift of the part it is plugged into).  The spring and the
-    tied cord: how far the spring is stretched at this nod (0 at -40 deg, where the cord is tied, 30.4 mm at +40 deg)."""
+    tied cord: how far the spring is stretched at this nod (0 at -40 deg, where the cord is tied, 30.4 mm at +40 deg).
+    A loose jumper: how far it is through its shapes, PER_SHAPE from one to the next."""
+    if n in RIDER:
+        return PER_SHAPE * st.pull.get(n, 0.0)
     if n not in STRETCH:
         return 0.0
     if STRETCH[n][0] == "@nod":
         return P.spring_stretch(st.nod) if "cord_tied" in st.visible else 0.0
-    return st.lift.get(STRETCH[n][0], 0.0)
+    return st.lift.get(STRETCH[n][0], 0.0) - st.lift.get(n, 0.0)
+
+
+def bent(it, h):
+    """The curve of a wire whose moving end is h away from where it was drawn; of a loose jumper: between two of its shapes."""
+    if it.keys is not None:
+        i = min(int(h / PER_SHAPE), len(it.keys) - 2)
+        f = h / PER_SHAPE - i
+        return it.keys[i] * (1.0 - f) + it.keys[i + 1] * f
+    return stretch_pts(it.curve, h, STRETCH[it.name][1], it.sw, it.sdir) if h else it.curve
 
 
 # ---------------------------------------------------------------- rendering

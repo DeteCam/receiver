@@ -1,18 +1,21 @@
 """Builds the assembly scene: printed parts from the CAD, bought parts, screws, the bias spring with its cord, the wall and the
-marks of the wiring steps.  The wires are in scene_wires.py.  build() fills scene_items.SCENE; everything is hidden at first."""
+marks of the wiring steps.  The wires are in scene_wires.py, the tools and other helpers in scene_props.py.  build() fills
+scene_items.SCENE; everything is hidden at first."""
 import math
 
 import numpy as np
 
 from bought_parts import parts
+from loose_jumpers import LOOSE
 from parts_common import FLOOR, P, Z_ADXL, Z_CTOP, Z_PICO, ZP, Body, frame
-from parts_drive import PIN_LOCKED, cup_lever, suction_cup
+from parts_drive import PIN_LOCKED, PIN_UP, cup_lever, suction_cup
 from parts_power import Z_BASE
 from scene_items import SCENE, add, add_body, add_wire, cad_poly
-from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
+from scene_props import props
+from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_BACK, CORD_BACK_FOOT, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
                           FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
-from scene_style import CORD, GROUT, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
-from scene_wires import antenna_cables, base_wires, cable_p1, jumpers, motor_wires, power_wires, signal_wires, test_wires
+from scene_style import CORD, GROUT, GUIDE, MARK, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
+from scene_wires import antenna_cables, base_wires, jumpers, motor_wires, pigtail_ways, power_wires, signal_wires, test_wires
 from shapes import box, cyl, hex_bolt, hexnut, lathe, merge, screw_mark, screw_pd, soft_box, sphere, unit
 
 
@@ -38,14 +41,21 @@ def printed():
         it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.zeros(3), 0.0
     for n in DECK_SET[:1]:                                                 # F2 stands the deck up about its drop hole
         SCENE[n].axis, SCENE[n].head, SCENE[n].length = np.array([1.0, 0.0, 0.0]), np.array(DECK_HINGE), 0.0
+    it = SCENE["H24_window_cover"]                                         # it swings in about its left edge (D12)
+    it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.array([P.BX, P.WIN_Y[0] - 2.5, 0.0]), 0.0
 
 
 def bought():
     """The bought parts, in the look of their seller photos (bought_parts.py)."""
-    drive, base = ("gearbox", "dshaft", "motor", "motor_caps"), ("bank", "pdtrig", "dip", "wago_E", "pswitch", "pswitch_tabs", "feet", "test_bank", "test_pd")
+    drive = ("gearbox", "dshaft", "motor", "motor_caps")
+    base = ("bank", "pdtrig", "dip", "pswitch", "pswitch_on", "pswitch_tabs", "feet", "usbc_cable", "usbc_cable_out", "p1_tape", "test_bank_door",
+            "test_bank", "test_p1", "test_pd")
     for n, body in parts().items():
         add_body(n, body, group="drive" if n in drive else "" if n in base else "head")
-    add_body("usbc_cable", cable_p1())
+    for code, _, _ in LOOSE.values():                                      # the loose plugs turn about the axis of their jack
+        m, u, _ = P.rf_plugs()[code]
+        it = SCENE[f"jplug_{code.lower()}"]
+        it.axis, it.head, it.length = unit(u), np.array(m, float), 0.0
     px0, px1 = P.PD_ROOM[:2]
     zf = Z_BASE
     add_wire("tie_pd", [(px0 - 2.3, P.PD_TIE_Y, zf - 0.8), (px0 - 2.3, P.PD_TIE_Y, zf + 7.2), (px1 + 2.3, P.PD_TIE_Y, zf + 7.2),
@@ -123,7 +133,7 @@ def fasteners():
         scr(f"N9_{i}", (x, y, Z_ADXL + 1.6), (0, 0, -1), 6.0, "pan", NYLON)
         nut(f"N9n_{i}", (x, y, P.Z_BOT + 1.25), (0, 0, 1), NYLON)
     for i, (x, z) in enumerate(HUB_PTS):
-        scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 12.0, "pan", STEEL)
+        scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 10.0 if i < 2 else 12.0, "pan", STEEL)      # the upper two are shorter
         nut(f"S1n_{i}", (x, 74.5, z), (0, 1, 0), STEEL)
     scr("S2", (0.0, 85.6, ZP + 15.0), (0, 0, -1), 12.0, "pan", STEEL)              # M3 x 12, tip on the shaft flat (3.0 mm)
     a2 = math.radians(P.HUB_S2B_DEG)                                          # S2b, M3 x 10 from the front, tip on the round (4.0 mm)
@@ -215,10 +225,11 @@ def bias_items():
                            box(-P.PL_X - 3.5, -P.PL_X + P.PL_WALL + 2.0, P.PUL_Y - 4.5, P.PUL_Y + 4.5, P.DECK_Z0 + 5.0,
                                P.DECK_Z0 + 7.5)), PEG)
     zt_ = P.TOWER_R_TOP
-    add_wire("cord_up", below + [(xr, P.PUL_Y, zt_ + 8.0)], CORD, CORD_W)
-    add("clip_top", merge(box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.PUL_Y - 0.6, zt_ - 4.0, zt_ + 11.0),
-                          box(xr - 5.0, xr + 5.0, P.TOWER_R_Y0 + 2.6, P.TOWER_R_Y0 + 4.5, zt_ - 4.0, zt_ + 11.0),
-                          box(xr - 5.0, xr + 5.0, P.PUL_Y - 2.5, P.TOWER_R_Y0 + 4.5, zt_ + 8.5, zt_ + 11.0)), PEG)
+    add_wire("cord_up", below + [(xr - 4.0, P.PUL_Y, zt_ + 8.0)], CORD, CORD_W)
+    xa, xb = xr - 11.0, xr - 1.4                             # beside the drum, which comes down here (F4), and the gap gauge (F8)
+    add("clip_top", merge(box(xa, xb, P.PUL_Y - 2.5, P.PUL_Y - 0.6, zt_ - 4.0, zt_ + 11.0),
+                          box(xa, xb, P.TOWER_R_Y0 + 2.6, P.TOWER_R_Y0 + 4.5, zt_ - 4.0, zt_ + 11.0),
+                          box(xa, xb, P.PUL_Y - 2.5, P.TOWER_R_Y0 + 4.5, zt_ + 8.5, zt_ + 11.0)), PEG)
     tied = below + [(xr, P.CORD_Y, ZP)]
     it = add_wire("cord_tied", tied, CORD, CORD_W)
     it.sw, it.sdir = np.array([1.0] + [0.0] * (len(tied) - 1)), np.array([0.0, 1.0, 0.0])   # only the spring end moves
@@ -227,6 +238,15 @@ def bias_items():
     add_wire("cord_wrap", wrap, CORD, CORD_W, group="head")
     a0 = math.radians(WRAP[0])
     add("cord_knot", sphere((P.CORD_R * math.cos(a0), P.CORD_Y, ZP + P.CORD_R * math.sin(a0)), 1.2, 10), CORD, group="head")
+    # tying it (G1b): two marks on the cord held straight up, at the top of the tower and 13 mm under it; then the cord laid back
+    # over the rear edge of the base, where the lower mark comes out behind the box and the knot is made
+    add("cord_marks", merge(*[cyl((xr, P.PUL_Y, z - 1.0), (xr, P.PUL_Y, z + 1.0), 1.0, 12) for z in (zt_, zt_ - 13.0)]), MARK, look="matte")
+    foot, knot = CORD_BACK_FOOT, CORD_BACK
+    lean = unit(knot - foot)
+    end = knot + 21.0 * lean
+    add_wire("cord_back", below + [tuple(foot - [0.0, 0.0, 6.0]), tuple(foot), tuple(knot), tuple(end)], CORD, CORD_W)
+    add("cord_back_marks", merge(*[cyl(knot + (d - 1.0) * lean, knot + (d + 1.0) * lean, 1.0, 12) for d in (0.0, 13.0)]), MARK, look="matte")
+    add("cord_back_knot", merge(sphere(knot, 1.8, 12), sphere(knot + 1.4 * lean, 1.4, 12)), CORD)
 
 
 WALL_X = P.WALL_X - P.CUP_POST_H               # face of the wall: the posts of the suction cups hold the bracket in front of it
@@ -256,6 +276,11 @@ def wall():
         it = add_body(f"cup_lever_{i}", Body().put(cup_lever(), at), group="wall")
         it.axis, it.length = np.array([0.0, -way, 0.0]), 0.0                     # turned about its pin by +90 deg it stands up
         it.head = np.array([WALL_X + PIN_LOCKED, yc, z - way * P.CUP_PIN])
+        turn = np.array([[0.0, 0.0, -way], [0.0, 1.0, 0.0], [way, 0.0, 0.0]])     # cup and lever as one, its lever up: turned onto S10 (H1)
+        up = (turn, it.head + [PIN_UP - PIN_LOCKED, 0.0, 0.0] - turn @ it.head)
+        whole = Body().put(suction_cup(), at).put(Body().put(cup_lever(), at), up)
+        it = add_body(f"cup_{i}_loose", whole, group="wall")
+        it.axis, it.length, it.head = np.array([1.0, 0.0, 0.0]), 0.0, np.array([P.WALL_X, yc, z])
         head = (P.WALL_X + 2.0, yc, z)                                           # in the hexagon seat of the bracket
         it = add(f"S10_{i}", hex_bolt(head, (-1, 0, 0), 10.0), STEEL, group="wall", look="metal")
         it.axis, it.length, it.head = np.array([-1.0, 0.0, 0.0]), 10.0, np.array(head)
@@ -297,6 +322,7 @@ def build():
     jumpers()
     signal_wires()
     power_wires()
+    pigtail_ways()
     motor_wires()
     base_wires()
     test_wires()
@@ -305,3 +331,4 @@ def build():
     bias_items()
     wall()
     guide_marks()
+    props()

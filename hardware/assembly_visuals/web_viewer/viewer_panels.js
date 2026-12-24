@@ -6,6 +6,8 @@ function renderHead() {
   $('#scode').textContent = s.code;
   $('#stitle').textContent = s.short;
   $('#stext').textContent = s.plates ? A1_TEXT : s.text;
+  $('#carelist').replaceChildren(...s.care.map((c) => el('li', '', c)));      // what to mind in this step (care_notes.py)
+  $('#care').hidden = !s.care.length;
   $('#prev').disabled = ui.si === 0;
   $('#next').disabled = ui.si === steps.length - 1;
   renderExtras();

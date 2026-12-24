@@ -217,7 +217,7 @@ CM4 = (-30.9, 24.1, -65.4, -25.4)     # the 55 x 40 mm module: over the two sock
 Z_CM4 = Z_CTOP + 1.5                  # its underside: the sockets of the bought carrier are 1.5 mm high (photo of the board)
 SINK_TOP = Z_CTOP + 11.0              # top of the heat sink on the processor (photos of the board, +-0.3 mm) ...
 SINK_AT = (0.2, -47.9)                # ... and its middle
-CARD = (P.PIG_MHF["A"][0], P.PIG_MHF["B"][1] + 15.2, FLOOR + P.PIG_MHF["A"][2] + 0.6)      # a corner of the AX210 (30 mm toward +x,
+CARD = (P.PIG_MHF["A"][0], P.PIG_MHF["A"][1] + 15.2, FLOOR + P.PIG_MHF["A"][2] + 0.6)      # a corner of the AX210 (30 mm toward +x,
 CARD_SCREW = (CARD[0], CARD[1] - 11.0)            # 22 toward -y, its label looks down), its screw in the middle of that end ...
 SOCKETS = {nm: (CARD[0] + 1.8, P.PIG_MHF[nm][1], CARD[2]) for nm in "AB"}      # ... and its antenna sockets: PIG_MHF is where the cables leave the plugs
 
@@ -235,11 +235,12 @@ TMC_ROW1 = ["EN", "MS1", "MS2", "PDN", "PDN2", "CLK", "STEP", "DIR"]
 TMC_ROW2 = ["VM", "GND_M", "2B", "2A", "1A", "1B", "VDD", "GND_L"]
 
 
+TMC_X = sum(P.TMC_SEAT[:2]) / 2.0                          # x of the middle of the TMC2209 in its seat
+
+
 def tmc_pin(name):
-    z = FLOOR + 11.6 + 8.0
-    if name in TMC_ROW1:
-        return np.array([41.1 + 2.54 * TMC_ROW1.index(name), 72.35, z])
-    return np.array([41.1 + 2.54 * TMC_ROW2.index(name), 59.65, z])
+    row = TMC_ROW1 if name in TMC_ROW1 else TMC_ROW2
+    return np.array([TMC_X - 8.9 + 2.54 * row.index(name), 72.35 if row is TMC_ROW1 else 59.65, FLOOR + 11.6 + 8.0])
 
 
 ADXL_PINS = ["GND", "VCC", "CS", "INT1", "INT2", "SDO", "SDA", "SCL"]

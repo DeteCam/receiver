@@ -84,7 +84,7 @@ AERIAL = place((-46.0, -392.0, D.Z_DESK), X)
 AERIAL_AT = AERIAL[:3, 3] + [0.0, 0.0, 54.0]                           # the film antenna
 LEAN = [20, 20, 0, 0, 60, 60, 60, 60, 0, 0, 0, 0, 40, 40, 60, 60]      # of the free plug of cable 2 on RF1 .. RF16
 CABLE_2 = {n: lean(JACK[n], OUTPUT[2][:3, 3], LEAN[n - 1]) for n in range(1, 17)} | {"B": lean(PIG["B"], OUTPUT[2][:3, 3], 30)}
-BREAD = place((-172.5, -2.5, D.Z_DESK), X)
+BREAD = place((-197.5, -2.5, D.Z_DESK), X)                              # room for the straight plug beside the books
 PICO = BREAD @ shift(S.MICRO_USB[0] - 26.8, 0.0, S.PICO_Z)             # the mouth of its USB socket is 26.8 from its middle
 USB_A = on(np.eye(4), W.USB_A_AT)
 SUPPLY = place((-60.0, 300.0, D.Z_DESK), X)
@@ -168,9 +168,10 @@ def control():
         item(rig, S.usb_plug(big), rig)
     z = D.Z_DESK
     ends = [(m @ np.array([*S.USB_TAIL[big], 1.0]))[:3] for m, big in ((USB_A, True), (plugged(PICO), False))]
-    add_cable("usb_cable", [ends[0], ends[0] + [0.0, 12.0, -0.5], (44.0, 34.0, z + 31.0), (10.0, 52.0, z + 30.0), (-34.0, 54.0, z + 30.0), (-64.0, 48.0, z + 29.0),
-                            (-82.0, 32.0, z + 18.0), ends[1] + [0.0, 9.0, 0.0], ends[1]], 1.8, WIRE["black"], "usb_a_in", held=12.0, loose=0.35)
-    add_hose("usb_hose", (("usb_a", S.USB_TAIL[True], (0.0, -1.0, 0.0)), ("usb_micro", S.USB_TAIL[False], (0.0, -1.0, 0.0))), 214.0, 1.8, WIRE["black"], D.Z_DESK)
+    way = [ends[0], ends[0] + [12.0, 0.0, 0.0], (113.0, -34.0, z + 37.0), (115.0, -8.0, z + 37.0), (100.0, 22.0, z + 34.0), (68.0, 44.0, z + 30.5), (24.0, 53.0, z + 30.0),
+           (-20.0, 54.0, z + 30.0), (-52.0, 48.0, z + 30.5), (-70.0, 30.0, z + 24.0), (-77.0, 10.0, z + 15.0), ends[1] + [7.0, 0.0, 0.0], ends[1]]     # over the plug of the LAN cable
+    add_cable("usb_cable", way, 1.8, WIRE["black"], "usb_a_in", held=12.0, loose=0.35)
+    add_hose("usb_hose", (("usb_a", S.USB_TAIL[True], (-1.0, 0.0, 0.0)), ("usb_micro", S.USB_TAIL[False], (-1.0, 0.0, 0.0))), 214.0, 1.8, WIRE["black"], D.Z_DESK)
 
 
 def instruments():

@@ -12,8 +12,9 @@ from care_notes import CARE
 from parts_common import (CM4, CX0, CX1, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, Z_ADXL, Z_CM4, Z_CTOP, Z_SHELF,
                           ZP, hdr40_pin, pico_pin, sp_pin, sp_ports)
 from parts_power import CAP_L, CAP_R, cap_axis, wago_port
-from scene_places import (ADXL_X_ARROW, DECK_SET, G, HEAD_FRONT, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
+from scene_places import (ADXL_X_ARROW, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
                           fin_axis, port_tip, ring_pt, spine_x)
+from scene_props import CELL_AT, THREAD_Y
 from scene_wires import SINK_LANE
 
 
@@ -78,7 +79,8 @@ SPW = [f"dup_sp{c}" for c in range(1, 10)] + ["dup_spgnd"]
 BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
           "adxl_pins", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
 BOARD_SET = ["carrier", "hdr40_pins", "ax210", "pigtails", "cm4", "heatsink"]              # C2: the CM4 board with what sits on it ...
-BOARD_ENDS = ["usb_plug_a", "pig_sma", "att2", "jplugs_pig"]                               # ... and what is plugged into it at C3
+BOARD_JUMPERS = ["jplug_j1b", "jplug_j4b", "jumper1_park", "jumper4_park"]                # C3: J1 and J4 on the pigtails, the other ends loose
+BOARD_ENDS = ["usb_plug_a", "pig_sma", "att2"] + BOARD_JUMPERS                             # ... and all that is plugged into the board by then
 BOARD_UP = 62.0                                                         # C2, C3: the board in hand above the box
 XMOT = [f"xmot{i}" for i in range(4)]                                   # D19..D22 from the TMC2209 to the WAGO 221-412 (from C14 on)
 XMOT_LOOSE = [n + "_loose" for n in XMOT]                               # ... while their free ends lie beside the TMC2209 (C7 to C14)
@@ -97,10 +99,15 @@ DRIVE = ["gearbox", "dshaft", "motor", "motor_caps"]
 LID_SET = ["H2_box_lid", "H7_column", "N3", "N3n", "H11_column_sleeve", "H8_rail_1", "H8_rail_2", "H12_rail_buttress"] + POSTS \
     + [f"N2_{i}" for i in range(5)] + [f"N2n_{i}" for i in range(5)] + [f"N4f_{i}" for i in range(3)] + [f"N4fn_{i}" for i in range(3)] \
     + ["wilk1", "wilk2", "wilk1_adp", "jplugs"]
-SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1", "jplug_att1"]     # the SP16T shelf with what sits on it
+SPG = ["H3_sp16t_bridge", "sp16t", "sp16t_sma", "sp_pins", "adapters", "att1", "jplug_j3a"]      # the SP16T shelf with what sits on it
+SHELF_UP = 70.0                                                         # C10: the shelf in hand above the box
+THREADS = ["prop_thread_0", "prop_thread_1"]                            # they pull the shelf up to the lid (D7c)
+CELLS = [f"prop_cell_{i}" for i in range(4)]                            # the batteries the lid stands on (D7a to D12)
+LID_PLUGS = ["jplug_j1a", "jplug_j3b", "jplug_j4a"]                     # the ends of J1, J3 and J4 on the splitters (from D7a on)
 SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                                  # wires from the box up to the shelf
 # wires whose one end rides on a lifted part: name -> (the part, True if the moving end is the wire's last point)
 STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
+           "jumper3": ("H2_box_lid", True), **{n: ("H3_sp16t_bridge", True) for n in THREADS},
            **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP},
            "usb_pico": ("carrier", False), "usb_pico_end": ("usb_plug_micro", True),
            "spring": ("@nod", True), "cord_tied": ("@nod", True)}     # they follow the nod once the cord is tied
@@ -143,10 +150,10 @@ def wire_steps(k0):
         ops_a.append(("grow_seg", f"ufl_{k:02d}", 0, 2, 1.0 + 0.8 * i, 1.0 + 0.8 * i + 1.5))
         x, y = ring_pt(k, 53.0)
         labs_a.append((f"{k}", (x, y, zt + 1.0), dict(t0=1.0 + 0.8 * i, tag=True)))
-    ca, cb, cc = "bcd" if lower else "abc"                                # D7a, the jumpers before the cables, is not shown yet
+    ca, cb, cc = "bcd" if lower else "abc"                                # D7a: the jumpers, before the cables
     a = S(code + ca, f"{code}{ca}. {tier} 단 케이블 8가닥을 뒤쪽으로 모으기",
-          ("상자 네 모서리에 7 cm 높이의 물건을 세우고 그 위에 뚜껑을 얹습니다. 판 위에서 케이블을 비스듬히 뒤로 끌어 기둥 옆의 한 줄에 모으고, "
-           "그 줄을 따라 판 뒤쪽의 묶음 구멍까지 보냅니다. 분홍 띠는 화면에만 있는 표시입니다." if lower else
+          ("판 위에서 케이블을 비스듬히(약 45°) 뒤로 끌어 기둥 옆의 한 줄에 모으고, 그 줄을 따라 판 뒤쪽의 묶음 구멍까지 보냅니다. "
+           "필름 바로 안쪽에서 곧장 내리면 방향 오차가 커집니다. 분홍 띠는 화면에만 있는 표시입니다." if lower else
            "D7b와 같은 방법으로 위 고리 판의 케이블 8가닥을 기둥 옆의 한 줄에 모아 판 뒤쪽의 묶음 구멍까지 보냅니다. "
            "분홍 띠는 화면에만 있는 표시입니다."), 8.5,
           cam((8.0, -8.0, zt), -10, 64, 390),
@@ -159,13 +166,14 @@ def wire_steps(k0):
     text_b = ("묶음을 판의 구멍, 두 레일 사이, 뚜껑 구멍의 차례로 내립니다. " if lower else
               "묶음을 위 판, 가운데 띠, 아래 판, 두 레일 사이, 뚜껑 구멍의 차례로 내립니다. ")
     if lower:
-        ops_b += [("lift_to", SPG, 0.0, LIFT, 4.2, 6.6)]
-        labs_b.append(("선반을 뚜껑 바로 밑까지 올림", lifted((-37.0, -30.0, Z_SHELF + 8.0)), dict(t0=4.4)))
-        text_b += "그다음 C10에서 깔아 둔 실을 당겨 선반을 뚜껑 기둥 4개에 붙이고, 실을 뚜껑 위에서 묶습니다. 제어선과 X1은 꽂힌 채 둡니다."
+        ops_b += [("lift", THREADS, LIFT), ("reshape", [n + "_lo" for n in THREADS], THREADS, 4.4), ("lift_to", SPG + ["jumper3"], 0.0, LIFT, 5.0, 7.6)]
+        labs_b += [("실을 뚜껑 위로 넘겨 당김", lifted((-P.BX, THREAD_Y[1], Z_TOP)), dict(t0=4.6)),
+                   ("선반이 뚜껑 기둥 4개에 닿을 때까지", ("on", "H3_sp16t_bridge", (-37.0, -30.0, Z_SHELF + 8.0)), dict(t0=5.2, side="left"))]
+        text_b += "그다음 C10에서 깔아 둔 실의 끝을 뚜껑 위로 넘겨 당깁니다. 선반이 뚜껑 기둥 4개에 닿으면 실을 뚜껑 위에서 묶습니다. 제어선과 X1은 꽂힌 채 둡니다."
     else:
         text_b += "선반은 D7c에서 올린 자리에 그대로 둡니다."
-    b = S(code + cb, f"{code}{cb}. {tier} 단 묶음을 아래로 내리기", text_b, 7.2 if lower else 5.0,
-          cam((-40.0, -10.0, -12.0), 204, 10, 430) if lower else cam((-40.0, -10.0, 30.0), 204, 10, 520), ops=ops_b, labels=labs_b)
+    b = S(code + cb, f"{code}{cb}. {tier} 단 묶음을 아래로 내리기", text_b, 8.6 if lower else 5.0,
+          cam((-30.0, -10.0, -44.0), 204, 7, 390) if lower else cam((-40.0, -10.0, 30.0), 204, 10, 520), ops=ops_b, labels=labs_b)
     # (c) each cable to its own port, going round the shelf
     ks = tier_cables(k0)
     dt = 1.05
@@ -255,7 +263,7 @@ STEPS = [
     S("C3", "C3. 점퍼와 U1을 끼우고 보드 넣기 · S4 3개",
       "책상 위에서 먼저 U1의 USB-A를 보드의 아래 단자에 꽂습니다. 선은 RJ45 쪽으로 나갑니다. 피그테일 A에 J1을, B에 감쇠기 2와 J4를 끼웁니다. U1의 남는 선을 앞쪽 바닥에 감아 두고, 보드를 기둥 4개에 놓아 S4(M2.5 × 6) 3개로 조입니다. 피그테일 끝 2개는 보드 뒤 받침 벽의 홈에 위에서 넣고 너트를 손끝으로 조입니다.", 14.0, V_BOARDIN,
       ops=[("opacity_at", "H1_box_tray", 0.5, 0.0), ("lift", BOARD_ENDS, BOARD_UP), ("fly", "usb_plug_a", (30, 0, 0), 0.3, 1.3),
-           ("fly", "pig_sma", (0, 0, 25), 1.5, 2.3), ("fly", "att2", (0, -30, 0), 2.4, 3.2), ("fly", "jplugs_pig", (0, -45, 0), 3.0, 4.0),
+           ("fly", "pig_sma", (0, 0, 25), 1.5, 2.3), ("fly", "att2", (0, -30, 0), 2.4, 3.2)] + [("fly", n, (0, -45, 0), 3.0, 4.0) for n in BOARD_JUMPERS] + [
            ("grow", "usb_pico", 4.2, 5.2), ("grow", "usb_pico_end", 5.2, 7.2), ("show_at", ["usb_plug_micro"], 7.1),
            ("lift_to", BOARD_SET + BOARD_ENDS, BOARD_UP, 0.0, 7.6, 9.4), ("opacity_at", "H1_box_tray", 1.0, 9.6)] + screws("S4", 3, 9.8, 13.6),
       labels=[("U1의 USB-A: 선은 RJ45 쪽으로", lifted((CX1 + 13.0, CY1 - 28.3, Z_CTOP + 4.0), BOARD_UP), dict(t0=1.0, t1=5.2)),
@@ -320,16 +328,26 @@ STEPS = [
     S("C10a", "C10 (1/2). 안테나 스위치에 어댑터와 감쇠기 끼우기",
       "SP16T의 포트 16개에 SMA–U.FL 어댑터를 끼운 뒤, SP16T를 선반(H3)에 딸깍 끼웁니다. 포트 8개가 있는 긴 변이 뒤입니다. "
       "앞쪽 가운데의 공통 포트에 감쇠기 1을, 그 끝에 J3을 왼쪽으로 나가게 끼웁니다.", 8.2, V_SPUP,
-      ops=[("lift", SPG, 70.0), ("fly", "H3_sp16t_bridge", (0, 0, 50), 0.0, 1.0)]
-      + [("fly", n, (0, 0, 45), 1.2, 2.4) for n in ("sp16t", "sp_pins", "sp16t_sma")]
-      + [("fly", "adapters", (0, 0, 40), 2.8, 4.6), ("fly", "att1", (30, 0, 0), 4.9, 5.9), ("fly", "jplug_att1", (30, 0, 0), 6.1, 7.1)]),
+      ops=[("lift", SPG + ["jumper3_park"], SHELF_UP)]
+      + [("fly", n, (0, 0, 45), 0.0, 0.8) for n in ("sp16t", "sp_pins", "sp16t_sma")]
+      + [("fly", "adapters", (0, 0, 35), 1.0, 2.6), ("fly", "H3_sp16t_bridge", (0, 0, -50), 3.0, 4.4), ("fly", "att1", (30, 0, 0), 4.9, 5.9)]
+      + [("fly", n, (30, 0, 0), 6.2, 7.4) for n in ("jplug_j3a", "jumper3_park")],
+      labels=[("어댑터 16개: 선반에 끼우기 전에", lifted((-28.0, -20.0, Z_SHELF + 9.0), SHELF_UP), dict(t0=1.0, t1=3.0)),
+              ("선반(H3)에 딸깍", lifted((-40.0, 34.0, Z_SHELF), SHELF_UP), dict(t0=4.0, t1=5.0)),
+              ("감쇠기 1", ("on", "att1", (45.0, 0.0, -112.0)), dict(t0=5.0, t1=6.2)),
+              ("J3: 선은 왼쪽으로", lifted((60.8, -13.0, -112.3), SHELF_UP), dict(t0=6.6))]),
     S("C10b", "C10 (2/2). 선반을 얹고 제어선 꽂기",
-      "선반을 상자 네 귀퉁이의 턱에 곧장 내려놓습니다. 나사는 없고, 뚜껑을 닫으면 뚜껑 기둥 4개가 누릅니다. 제어 헤더는 축 쪽 끝이 1줄, 방 쪽 열이 왼쪽 열입니다. 1줄의 +5V와 +3.3V 핀을 테이프로 막은 다음 D1 ~ D10과 X1을 꽂습니다. 선반 밑에 낀 선이 없는지 봅니다.", 13.4, V_SP10,
-      ops=[("lift_to", SPG, 70.0, 0.0, 0.4, 2.8)]
-      + [("swap", n + "_park", n, 4.6 + 0.35 * i) for i, n in enumerate(SPW)]
-      + [("swap", "pw_xh_park", "pw_xh", 8.3), ("swap", "pw_xhg_park", "pw_xhg", 8.5)] + review(9.1, 4.1),
-      labels=[("제어 헤더 1줄: 막아 둠", sp_pin(1, "L") + [0, 0, 4], dict(t0=2.9)),
-              ("전원 소켓(X1)", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H), dict(t0=2.9))]),
+      "60 cm쯤 되는 실 두 가닥을 상자에 앞뒤로 걸쳐 둡니다. 단계 D7에서 선반을 드는 실입니다. 그 위로 선반을 상자 네 귀퉁이의 턱에 곧장 내려놓습니다. "
+      "나사는 없습니다. 제어 헤더는 축 쪽 끝이 1줄, 방 쪽 열이 왼쪽 열입니다. 1줄의 +5V와 +3.3V 핀을 테이프로 막은 다음 D1 ~ D10과 X1을 꽂습니다. "
+      "선반 밑에 낀 선이 없는지 봅니다.", 15.4, V_SP10,
+      ops=[("fly", "prop_thread_0_lo", (0, 0, 30), 0.3, 1.2), ("fly", "prop_thread_1_lo", (0, 0, 30), 1.0, 1.9),
+           ("lift_to", SPG + ["jumper3_park"], SHELF_UP, 0.0, 2.4, 4.8)]
+      + [("swap", n + "_park", n, 6.6 + 0.35 * i) for i, n in enumerate(SPW)]
+      + [("swap", "pw_xh_park", "pw_xh", 10.3), ("swap", "pw_xhg_park", "pw_xhg", 10.5)] + review(11.1, 4.1),
+      labels=[("실 두 가닥: 선반을 들 때 씀", (0.0, THREAD_Y[0], -120.6), dict(t0=0.6, t1=3.6)),
+              ("제어 헤더 1줄: 막아 둠", sp_pin(1, "L") + [0, 0, 4], dict(t0=4.9)),
+              ("전원 소켓(X1)", (P.SP_X[1] - XH_IN - XH_D / 2.0, XH_Y, Z_SHELF + 1.6 + XH_H), dict(t0=4.9)),
+              ("J3은 왼쪽 벽 밖으로", (-24.0, -88.0, FLOOR + 59.0), dict(t0=4.9, t1=10.8, side="left"))]),
     S("C13", "C13. 선 정리",
       "축 밖으로 나온 6가닥(P2 · P3 · 모터 선 4가닥)을 꼬이지 않게 고릅니다. 모터 점퍼 D19 ~ D22는 드라이버 옆에 그대로 둡니다.", 9.6, V_BOX,
       ops=review(1.5, 7.5),
@@ -342,14 +360,15 @@ STEPS = [
             (4.8, "✓ Vref 0.40 V (상한 0.51 V)"), (5.6, "✓ get_throttled 0x0"), (6.9, "→ 보조배터리 빼고 D19 ~ D22 꽂기")]),
     S("D1", "D1. 다리 3개 · N4 3개",
       "다리(H13) 3개의 발 홈에 나일론 너트를 넣고, 뚜껑(H2) 밑에서 N4(M3 × 10 플라스틱 접시머리) 3개로 조입니다.", 7.0, V_LEGS,
-      ops=[("hide", ["test_bank", "test_p1", "test_pd", "test_9v", "test_gnd"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], 70.0),
+      ops=[("hide", ["test_bank", "test_p1", "test_pd", "test_9v", "test_gnd"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], LID_HELD),
            ("fly", "H2_box_lid", (0, 0, 120), 0.2, 1.2)] + [("fly", n, (0, 0, 120), 1.3 + 0.4 * i, 2.1 + 0.4 * i) for i, n in enumerate(POSTS)]
       + nuts("N4fn", 3, 2.9, 3.6, (12, 0, 0)) + screws("N4f", 3, 3.8, 6.6)),
     S("D2", "D2. 기둥 · N3",
       "먼저 N3(M3 × 20 나일론)의 머리와 너트의 한쪽을 칼로 0.5 mm쯤 깎습니다. 구멍이 뚜껑에 가깝기 때문입니다. "
       "기둥(H7)의 돌기를 뚜껑 가운데 구멍에 끼우고, 뚜껑 밑의 가로 구멍에 N3과 너트를 조입니다.", 5.5, V_LIDUNDER,
       ops=[("fly", "H7_column", (0, 0, 120), 0.2, 1.4), ("screw", "N3", 1.8, 3.4), ("fly", "N3n", (12, 0, 0), 3.5, 4.4)],
-      labels=[("N3: 깎은 면이 뚜껑을 봄", lifted((-9.5, 0.0, Z_TOP - 5.5), LIFT), dict(t0=1.8, side="left"))]),
+      labels=[("N3: 깎은 면이 뚜껑을 봄", lifted((-9.5, 0.0, Z_TOP - 5.5), LID_HELD), dict(t0=1.8, side="left")),
+              ("드라이버를 6°쯤 기울임", lifted((-60.0, 0.0, Z_TOP - 11.0), LID_HELD), dict(t0=1.9, t1=3.5))]),
     S("D3", "D3. 기둥 덧대 · N2 3개",
       "덧대(H11)를 기둥 아래쪽에 씌우고 N2(M3 × 10 나일론) 3개로 조입니다.", 6.0, V_LID,
       ops=[("fly", "H11_column_sleeve", (0, 0, 90), 0.2, 1.4)] + nuts("N2n", 3, 1.5, 2.4, (0, 0, -20)) + screws("N2", 3, 2.5, 5.6)),
@@ -361,45 +380,61 @@ STEPS = [
     S("D5", "D5. 분배기 2개와 점퍼 J2",
       "뚜껑을 뒤집어 밑면의 홈에 분배기 2개를 앞에서 끝까지 밉니다. 분배기 1(기준 신호용)은 오른쪽 벽 쪽, 분배기 2(신호 합치기용)는 왼쪽입니다. 분배기 1의 입력에 어댑터 1개를 끼우고, J2로 두 분배기를 잇습니다.", 9.0, V_LIDLOW,
       ops=[("fly", "wilk1", (90, 0, 0), 0.4, 2.4), ("fly", "wilk2", (90, 0, 0), 2.2, 4.2), ("fly", "wilk1_adp", (40, 0, 0), 4.4, 5.2),
-           ("fly", "jplugs", (0, 0, -25), 6.2, 7.2), ("lift", ["jumper2"], LIFT),
+           ("fly", "jplugs", (0, 0, -25), 6.2, 7.2), ("lift", ["jumper2"], LID_HELD),
            ("grow", "jumper2", 7.3, 8.6)],
-      labels=[("분배기 1", (0, 32.5, P.SPLIT_Z + 70.0)), ("분배기 2", (0, -34.5, P.SPLIT_Z + 70.0))]),
+      labels=[("분배기 1", (0, 32.5, P.SPLIT_Z + LID_HELD)), ("분배기 2", (0, -34.5, P.SPLIT_Z + LID_HELD))]),
     S("D6", "D6. 아래 고리 판 얹기 · N4 3개",
-      "다리 3개의 턱 홈에 너트를 넣습니다. B5에서 만든 아래 고리 판을 기둥과 다리에 맞춰 내리고, 위에서 N4 3개로 조입니다.", 7.0, V_LID,
-      ops=[("lift", LO_SET + [f"N4s_{i}" for i in range(3)] + [f"N4sn_{i}" for i in range(3)], 70.0),
-           ("show_fly", LO_SET, (0, 0, 120), 0.3, 2.8)] + nuts("N4sn", 3, 3.0, 3.8, (12, 0, 0)) + screws("N4s", 3, 4.0, 6.8)),
+      "다리 3개의 턱 홈에 너트를 넣습니다. 뒤 다리의 너트는 다리 사이로 핀셋을 넣어 밉니다. B5에서 만든 아래 고리 판을 기둥, 다리, 레일에 맞춰 내리고, 위에서 N4 3개로 조입니다.", 7.6, V_LID,
+      ops=[("lift", LO_SET + [f"N4s_{i}" for i in range(3)] + [f"N4sn_{i}" for i in range(3)], LID_HELD)]
+      + nuts("N4sn", 3, 0.2, 1.6, (12, 0, 0)) + [("show_fly", LO_SET, (0, 0, 120), 1.8, 4.2)] + screws("N4s", 3, 4.6, 7.4)),
+    S("D7a", "D7a. 뚜껑을 띄우고 점퍼 3개 꽂기",
+      "AA 건전지 4개를 상자 네 모서리의 기둥 위에 세워 테이프로 붙이고, 그 위에 뚜껑을 얹습니다. 상자 밖에 걸쳐 둔 점퍼를 J3, J1, J4의 차례로 분배기에 꽂습니다. "
+      "J3은 분배기 2의 왼쪽 벽 쪽, J1은 분배기 1의 가운데 쪽, J4는 분배기 2의 합친 단자입니다. 선반을 올린 뒤에는 너트를 돌릴 수 없습니다.", 14.4,
+      cam((-8.0, -14.0, Z_TOP + LIFT - 26.0), 214, -4, 300),
+      ops=[("lift", LID_PLUGS, LIFT)] + [("fly", n, (0, 0, 24), 0.3 + 0.25 * i, 0.9 + 0.25 * i) for i, n in enumerate(CELLS)]
+      + [("lift_to_at", None, LID_HELD, LIFT, 2.0, 3.2),
+         ("pull", "jumper3_park", ((3.6, 0.0), (4.4, 1.0), (5.2, 2.0), (6.0, 3.0), (6.8, 4.0))), ("swap", "jumper3_park", "jumper3", 6.8),
+         ("pull", "jumper1_park", ((7.2, 0.0), (8.0, 1.0), (8.8, 2.0), (9.5, 3.0))), ("swap", "jumper1_park", "jumper1", 9.5),
+         ("pull", "jumper4_park", ((10.2, 0.0), (11.0, 1.0), (11.8, 2.0), (12.4, 3.0), (13.0, 4.0))), ("swap", "jumper4_park", "jumper4", 13.0),
+         ("orbit", ((0.0, 0.0), (6.8, 0.0), (7.6, -6.0), (9.8, -6.0), (11.2, 112.0)))],
+      labels=[("AA 건전지 4개: 뚜껑이 5 cm 뜸", (*CELL_AT[3], Z_RIM + 25.0), dict(t0=0.6, t1=3.6)),
+              ("J3 → 분배기 2의 왼쪽 벽 쪽 단자", lifted(P.rf_plugs()["J3b"][0]), dict(t0=4.6, t1=7.2, side="left")),
+              ("J1 → 분배기 1의 가운데 쪽 단자", lifted(P.rf_plugs()["J1a"][0]), dict(t0=8.0, t1=10.2)),
+              ("J4 → 분배기 2의 합친 단자(앞쪽 끝)", lifted(P.rf_plugs()["J4a"][0]), dict(t0=11.2))]),
     *wire_steps(1),
     S("D8", "D8. 가운데 띠와 기준 안테나 · N6",
       "기둥 끝에 띠(H15)를 끼웁니다. 가운데 날개(H10c)를 기둥 홈에 꽂고 N6(M3 × 20 나일론) 1개로 잠급니다. 기준 안테나의 케이블은 묶음 구멍으로 내려 분배기 1의 어댑터에 꽂습니다.", 7.5, V_LID,
-      ops=[("lift", ["H15_centre_strip", "H10_fin_16", "film_16", "ufl_16", "N6", "N6n"], 70.0),
+      ops=[("lift", ["H15_centre_strip", "H10_fin_16", "film_16", "ufl_16", "N6", "N6n"], LIFT),
            ("show_fly", ["H15_centre_strip"], (0, 0, 120), 0.3, 1.6), ("show_fly", ["H10_fin_16", "film_16"], (0, 0, 60), 1.8, 3.0),
            ("screw", "N6", 3.3, 4.8), ("fly", "N6n", (14, 0, 0), 4.9, 5.6)] + grow(["ufl_16"], 5.8, 7.3)),
     S("D9", "D9. 위 고리 판 얹기 · N4 3개",
       "다리 3개의 머리 홈에 너트를 넣습니다. B4에서 만든 위 고리 판을 얹고 N4 3개로 조입니다.", 7.0, V_LIDTOP,
-      ops=[("lift", UP_SET + [f"N4h_{i}" for i in range(3)] + [f"N4hn_{i}" for i in range(3)], 70.0),
-           ("show_fly", UP_SET, (0, 0, 120), 0.3, 2.8)] + nuts("N4hn", 3, 3.0, 3.8, (12, 0, 0)) + screws("N4h", 3, 4.0, 6.8)),
+      ops=[("lift", UP_SET + [f"N4h_{i}" for i in range(3)] + [f"N4hn_{i}" for i in range(3)], LIFT)]
+      + nuts("N4hn", 3, 0.2, 1.4, (12, 0, 0)) + [("show_fly", UP_SET, (0, 0, 120), 1.6, 3.8)] + screws("N4h", 3, 4.0, 6.8)),
     *wire_steps(0),
-    S("D11", "D11. 남은 점퍼 3개",
-      "J3을 분배기 2에 먼저 꽂습니다. 받친 물건을 3 cm짜리로 바꿔 뚜껑과 선반을 함께 내립니다. 이어서 J1을 분배기 1에, J4를 분배기 2의 합친 단자에 꽂습니다. 안테나 케이블은 케이블 타이 1개로 느슨히 묶습니다.", 11.0,
-      cam((-28.0, -30.0, -88.0), 222, 26, 470),
-      ops=[("lift", ["jumper3", "jplugs_lid", "tie_bundle"], LIFT), ("opacity", "H1_box_tray", 0.3), ("fly", "jplugs_lid", (0, 0, -25), 0.3, 1.2),
-           ("grow", "jumper3", 1.2, 3.0),
-           ("lift_to", None, LIFT, 30.0, 3.6, 6.0), ("grow", "jumper1", 7.0, 8.4),
-           ("grow", "jumper4", 8.5, 9.9), ("grow", "tie_bundle", 10.0, 10.7)],
-      labels=[("J3: 감쇠기 1 → 분배기 2", ("pt", "jumper3", 4, LIFT), dict(t0=1.2, t1=3.6)),
-              ("뚜껑 + 선반을 함께 내림 (7 cm → 3 cm)", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=3.8, t1=6.4)),
-              ("J1: 피그테일 A → 분배기 1", ("pt", "jumper1", -1, 0.0), dict(t0=7.0, side="left")),
-              ("J4: 감쇠기 2 → 분배기 2", ("pt", "jumper4", -1, 0.0), dict(t0=8.5)),
-              ("케이블 타이(느슨히)", ("pt", "tie_bundle", 1, 30.0), dict(t0=10.0))]),
-    S("D12", "D12. 뚜껑 닫기 · N1 4개",
-      "받친 물건을 치우고 뚜껑과 선반을 함께 곧장 내립니다. N1(M3 × 15 나일론) 4개로 조이면 뚜껑 밑 기둥 4개가 선반을 누릅니다.", 10.5,
-      cam((-28.0, -30.0, -96.0), 222, 30, 430),
-      ops=[("opacity", "H1_box_tray", 0.3),
-           ("lift_to", None, 30.0, 0.0, 0.3, 5.2),             # lid + shelf together, straight down
-           ("opacity_at", "H1_box_tray", 1.0, 5.6)] + screws("N1", 4, 5.8, 10.2),
-      labels=[("뚜껑 + 선반을 함께 곧장 내림", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=0.3, t1=4.1)),
-              ("선이 끼지 않았는지 보며 뚜껑 닫기", ("on", "H2_box_lid", (P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=4.2, t1=5.7)),
-              ("N1 4개 (M3 × 15 나일론)", (-P.LID_SX, -P.LID_SY, Z_TOP + 2.0), dict(t0=5.8))]),
+    S("D11", "D11. 케이블 묶고 확인하기",
+      "묶음 구멍 밑에서 안테나 케이블을 케이블 타이 1개로 느슨히 묶습니다. 뚜껑을 닫기 전에 한 바퀴 돌며, U.FL 17개가 모두 끼워졌는지와 J1 · J3 · J4가 빠지지 않았는지 봅니다.", 10.0,
+      cam((-6.0, -6.0, Z_TOP + LIFT - 26.0), 214, 3, 360),
+      ops=[("lift", ["tie_bundle"], LIFT), ("grow", "tie_bundle", 0.6, 1.8), ("orbit", ((0.0, 0.0), (2.4, 0.0), (9.4, 360.0)))],
+      labels=[("케이블 타이(느슨히)", ("pt", "tie_bundle", 1, LIFT), dict(t0=0.6, t1=2.4))],
+      note=[(4.4, "✓ U.FL 17개"), (6.4, "✓ J1 · J3 · J4"), (8.4, "✓ 선반 밑에 낀 선 없음")]),
+    S("D12a", "D12 (1/2). 뚜껑 닫기 · N1 4개",
+      "건전지를 치우고 뚜껑과 선반을 함께 곧장 내립니다. 뒤쪽과 왼쪽에서 점퍼가 끼지 않았는지 봅니다. 실을 잘라 뽑고 N1(M3 × 15 나일론) 4개로 조입니다.", 12.4,
+      cam((-20.0, -20.0, -80.0), 214, 20, 470),
+      ops=[("fly_out", n, (math.copysign(45.0, x), math.copysign(45.0, y), 0), 0.3 + 0.35 * i, 1.2 + 0.35 * i) for i, (n, (x, y)) in enumerate(zip(CELLS, CELL_AT))]
+      + [("lift_to", None, LIFT, 0.0, 2.8, 6.0),               # lid + shelf together, straight down
+         ("draw_out", "prop_thread_0", 6.6, 7.6), ("draw_out", "prop_thread_1", 7.2, 8.2)] + screws("N1", 4, 8.6, 12.0),
+      labels=[("뚜껑 + 선반을 함께 곧장 내림", ("on", "H2_box_lid", (-P.LID_SX, -P.LID_SY, Z_TOP)), dict(t0=2.6, t1=5.0)),
+              ("점퍼가 끼지 않았는지 보기", (-P.BX, -30.0, Z_RIM), dict(t0=5.0, t1=6.6, side="left")),
+              ("실을 잘라 뽑기", (-P.BX, THREAD_Y[1], Z_TOP), dict(t0=6.6, t1=8.4)),
+              ("N1 4개 (M3 × 15 나일론)", (-P.LID_SX, -P.LID_SY, Z_TOP + 2.0), dict(t0=8.6))]),
+    S("D12b", "D12 (2/2). 앞벽 창에 덮개(H24) 끼우기",
+      "앞벽 창에 덮개를 왼쪽 턱부터 걸고 오른쪽을 눌러 끼웁니다. 나중에 오른쪽 줄을 당기면 빠지고, 랜선을 꽂아 개발을 이어 갈 수 있습니다.", 8.4,
+      cam((58.0, -34.0, -122.0), -34, 14, 270),
+      ops=[("hook", "H24_window_cover", (40.0, 0.0, 0.0), -28.0, 2.6, 4.4, 5.8)],
+      labels=[("왼쪽 턱을 먼저 걸기", (P.BX, P.WIN_Y[0], P.WIN_Z[1] - 6.0), dict(t0=2.8, side="left")),
+              ("오른쪽을 눌러 끼우기", (P.BX, P.WIN_Y[1], P.WIN_Z[1] - 14.0), dict(t0=4.6)),
+              ("창 안쪽: 랜 단자와 USB-A", (P.BX - 2.0, -29.0, P.WIN_Z[1] - 16.0), dict(t0=1.1, t1=2.7))]),
     S("E1", "E1. 고무발과 너트 · S9 4개",
       "받침 통(B1) 안쪽의 육각 홈 4곳에 너트를 넣고, 밖에서 고무발 4개를 S9(M3 × 12) 4개로 조입니다. 기둥 6개의 옆 홈에는 S6용 너트 6개를 넣습니다.", 8.0, V_TRAY,
       ops=[("away_head", 260.0), ("fly", "B1_plinth_tray", (0, 0, -60), 0.2, 1.2)] + nuts("S9n", 4, 1.3, 2.3, (0, 0, 25))

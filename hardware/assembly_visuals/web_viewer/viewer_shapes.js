@@ -200,6 +200,7 @@ const items = D.items.map((d, i) => {
     it.cum = cumLen(it.pts);
     it.sw = d.sw || null;                 // how much each point follows a lifted plugged end (scene_items.stretch_w)
     it.sd = d.sd ? new THREE.Vector3(d.sd[0], d.sd[1], d.sd[2]) : new THREE.Vector3(0, 0, 1);   // the way it moves (spring: +y)
+    it.keys = d.ks ? [it.pts, ...d.ks.map((k) => k.map((q) => new THREE.Vector3(q[0], q[1], q[2])))] : null;   // a loose jumper: its shapes
     it.elec = !!d.en;                     // an electric wire (its ends carry plugs, its look follows the step)
     geom = shapeOf(it, it.pts, 0);
     it.mats = [surface(d.lk, null), surface('metal', null)];
@@ -229,8 +230,13 @@ items.forEach((it) => { (byKey[it.k] = byKey[it.k] || []).push(it.i); });
 const nameIndex = {};
 items.forEach((it) => { nameIndex[it.d.n] = it.i; });
 
-// the wire's points with its plugged end lifted by h (the far end stays), as scene_items.stretch_pts()
+// the wire's points with its plugged end lifted by h (the far end stays), as scene_items.stretch_pts();
+// a loose jumper (keys): between two of its shapes, 100 from one to the next (loose_jumpers.PER_SHAPE)
 function bentPts(it, h) {
+  if (h && it.keys) {
+    const v = h / 100, i = Math.min(Math.floor(v), it.keys.length - 2);
+    return it.keys[i].map((p, j) => p.clone().lerp(it.keys[i + 1][j], v - i));
+  }
   if (!h || !it.sw) return it.pts;
   return it.pts.map((p, j) => p.clone().addScaledVector(it.sd, it.sw[j] * h));
 }
@@ -248,7 +254,7 @@ function setShape(it, g, h, look) {
   if (!it.pts) return;
   look = it.elec ? look || 0 : 0;
   g = Math.round(g * 400) / 400;
-  h = it.sw ? Math.round(h * 4) / 4 : 0;
+  h = it.sw || it.keys ? Math.round(h * 4) / 4 : 0;
   if (g === it.grown && h === it.bent && look === it.look) return;
   if (!it.fulls.includes(it.mesh.geometry)) it.mesh.geometry.dispose();
   if (g >= 1 && !h) it.mesh.geometry = it.fulls[look] || (it.fulls[look] = shapeOf(it, it.pts, look));

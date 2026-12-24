@@ -130,7 +130,7 @@ SECTIONS = [
           count="2개", photo=["p05"], el=40, size="att1"),
         E("pigtails", ["pigtails", "pig_sma"], "AX210의 두 안테나 단자를 SMA로 꺼낸다(상자 구석 받침에 고정)",
           name="MHF4–SMA 피그테일 (10 cm)", count="2가닥", photo=["p06"], ctx=["ax210"], el=40, size=False),
-        E("jumper1", ["jumper1", "jumper2", "jumper3", "jumper4", "jplugs", "jplug_att1", "jplugs_pig"],
+        E("jumper1", ["jumper1", "jumper2", "jumper3", "jumper4", "jplugs", "jplug_j3a", "jplug_j1b", "jplug_j4b"],
           "분배기 · 감쇠기 · 피그테일 사이를 잇는 굵은 선(J1 ~ J4)", name="RG316 SMA 점퍼 (ㄱ자–ㄱ자)",
           count="4개 (15 cm 2 · 20 cm 2)", photo=["p07"], el=35, size=False),
     ]),

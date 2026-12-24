@@ -54,6 +54,7 @@ class Item:
         self.shown = (1.0, 0.0, 0)             # (grown part, end lift, look) of the wire the mapper shows now
         self.sw = None                         # own weights of the moving end (else stretch_w) ...
         self.sdir = None                       # ... and the direction it moves in (else +z)
+        self.keys = None                       # a loose jumper: the shapes it goes through (loose_jumpers.key_shapes)
         self.curve, self.knot = None, None     # the wire as a smooth curve (dense points), index of each given point
         self.wcol = None                       # ... colour of an electric wire (its plugs are drawn with it, FITTINGS)
         self.ends = (None, None)               # ... what its two ends carry: "dupont", "strip", "xh", "ph", "ufl"

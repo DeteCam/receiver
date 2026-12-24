@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from bought_parts import TEST_PD_AT
+from loose_jumpers import LOOSE, key_shapes
 from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, pico_pin, sp_pin, sp_ports, tmc_pin
 from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_WIRES, U2_AXIS, cap_axis, motor_nut, usb_pico_ways,
                          wago_entry)
@@ -179,9 +180,14 @@ def antenna_cables():
 
 def jumpers():
     """The SMA jumpers J1..J4 where the CAD has them: J1 splitter 1 - pigtail A, J2 splitter 1 - splitter 2, J3 attenuator 1 -
-    splitter 2, J4 splitter 2 - attenuator 2 on pigtail B.  Their plugs are bought parts (bought_parts.JUMPER_GROUPS)."""
+    splitter 2, J4 splitter 2 - attenuator 2 on pigtail B.  Their plugs are bought parts (bought_parts.JUMPER_PLUGS).
+    jumperN_park: J1, J3 and J4 with one end loose, until the lid comes (loose_jumpers.py)."""
+    look = dict(r=P.RG316_R, group="head", ends=(None, None))
     for i in range(1, 5):
-        add_wire(f"jumper{i}", P.rf_cable(f"J{i}", 3.0), WIRE["rg316"], r=P.RG316_R, group="head", ends=(None, None))
+        add_wire(f"jumper{i}", P.rf_cable(f"J{i}", 3.0), WIRE["rg316"], **look)
+    for n in LOOSE:
+        keys = key_shapes(n)
+        add_wire(f"{n}_park", keys[0], WIRE["rg316"], k=0.0, **look).keys = keys
 
 
 SP_LANE = -109.4                   # height of the control wires over the board of the SP16T (its parts end at -110, the lid rails at -106)

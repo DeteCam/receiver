@@ -1,0 +1,112 @@
+"""Things that are not part of the receiver but help to put it together: the screwdriver or hex key at every screw, the four
+batteries that hold the lid up (D7a-D12), the two threads that pull the shelf up to it (C10b-D12), the plug of a LAN cable in the
+window of the box and the arrows that say how to hold the box.  Their names start with prop_ and show_final leaves them out."""
+import math
+
+import numpy as np
+
+from parts_common import CX0, CY1, P, Z_CTOP, Body, frame
+from scene_items import SCENE, add, add_body, add_wire
+from scene_places import Z_RIM, Z_TOP
+from shapes import box, cyl, lathe, merge, soft_box, tube, unit
+
+STEEL_BLUE, THREAD, COPPER_TOP, CELL = (0.36, 0.55, 0.78), (0.0, 0.6, 0.65), (0.80, 0.50, 0.22), (0.16, 0.17, 0.19)
+RED, GREEN = (0.85, 0.12, 0.10), (0.10, 0.60, 0.25)
+CELL_AT = [(sx * 63.0, sy * 74.5) for sx in (1, -1) for sy in (1, -1)]           # on the corner posts of the box
+THREAD_Y = (P.BY - 2.5 - 26.25, -(P.BY - 2.5 - 16.25))                           # 26 mm from the right wall, 16 mm from the left one
+
+# the tools: name -> (radius and length of the shaft that has to reach the screw, the way it points)
+TILT = math.radians(6.0)                                                         # N3: the handle leans away from the lid
+_A2 = math.radians(P.HUB_S2B_DEG)
+TOOLS = {"prop_driver_down": (2.5, 100.0, (0, 0, -1)), "prop_driver_up": (2.5, 100.0, (0, 0, 1)),
+         "prop_driver_left": (2.5, 100.0, (0, -1, 0)), "prop_driver_right": (2.5, 100.0, (0, 1, 0)),
+         "prop_driver_front": (2.5, 100.0, (1, 0, 0)), "prop_driver_n3": (2.5, 100.0, (math.cos(TILT), 0, math.sin(TILT))),
+         "prop_driver_s2b": (2.5, 100.0, (-math.cos(_A2), 0, -math.sin(_A2))), "prop_thin_down": (1.75, 100.0, (0, 0, -1)),
+         "prop_key_right": (1.25, 60.0, (0, 1, 0)), "prop_key_down": (1.25, 60.0, (0, 0, -1))}
+THIN = ("S4_0", "S5_0", "S5_1", "S5_2", "S5_3")                                  # a shaft thinner than 4 mm
+
+
+def tool_for(name):
+    """The tool that turns a screw (None: it is turned by hand or its cup is)."""
+    it = SCENE[name]
+    if name.startswith("S10"):
+        return None
+    if name in ("N3", "S2b"):
+        return "prop_driver_" + name.lower()
+    kind = "prop_key_" if name.startswith("BP") else "prop_thin_" if name in THIN else "prop_driver_"
+    way = [w for w, a in (("down", (0, 0, -1)), ("up", (0, 0, 1)), ("left", (0, -1, 0)), ("right", (0, 1, 0)), ("front", (1, 0, 0)))
+           if np.dot(a, it.axis) > 0.99]
+    return kind + way[0] if way and kind + way[0] in TOOLS else None
+
+
+def tools():
+    """Every tool with its tip at (0, 0, 0): assembly_play.apply() puts it on the head of the screw."""
+    for n, (r, length, way) in TOOLS.items():
+        a = -unit(way)
+        if "key" in n:                                                           # the long arm of the key and the bend of the short one
+            side = np.array([1.0, 0.0, 0.0])
+            pd = merge(cyl((0, 0, 0), a * length, r, 6), cyl(a * length, a * length + side * 20.0, r, 6))
+        else:
+            pd = merge(cyl((0, 0, 0), a * length, r, 20), cyl(a * length, a * (length + 6.0), 7.0, 20),
+                       cyl(a * (length + 6.0), a * (length + 40.0), 11.0, 6))
+        add(n, pd, STEEL_BLUE, opacity=0.62, look="plastic")
+
+
+def cells():
+    """Four AA batteries (50.5 mm high) on the corner posts of the box, taped on: they hold the lid LIFT over its place."""
+    for i, (x, y) in enumerate(CELL_AT):
+        c = Body().add("plastic", CELL, cyl((x, y, Z_RIM), (x, y, Z_RIM + 36.0), 7.2, 32))
+        c.add("metal", COPPER_TOP, cyl((x, y, Z_RIM + 36.0), (x, y, Z_RIM + 49.0), 7.2, 32), cyl((x, y, Z_RIM + 49.0), (x, y, Z_RIM + 50.0), 2.7, 20))
+        add_body(f"prop_cell_{i}", c)
+
+
+def threads():
+    """The two threads, laid across the box under the shelf (_lo) and later tied over the lid."""
+    lay = [(78.0, -122.0), (70.5, -93.0), (69.4, -90.4), (66.0, -90.8), (62.0, -106.0), (50.0, -120.6), (-50.0, -120.6), (-62.0, -106.0),
+           (-66.0, -90.8), (-69.4, -90.4), (-70.5, -93.0), (-78.0, -122.0)]
+    xo, zu = P.BX + 0.8, Z_TOP + 0.8
+    tie = [(0.0, zu), (xo, zu), (xo + 0.3, Z_TOP - 1.5), (60.0, -117.0), (48.0, -120.6), (-48.0, -120.6), (-60.0, -117.0), (-xo - 0.3, Z_TOP - 1.5),
+           (-xo, zu), (0.0, zu)]
+    low = np.array([1.0 if z < Z_TOP - 5.0 else 0.0 for _, z in tie])
+    for i, y in enumerate(THREAD_Y):
+        add_wire(f"prop_thread_{i}_lo", [(x, y, z) for x, z in lay], THREAD, r=0.5)
+        it = add_wire(f"prop_thread_{i}", [(x, y, z) for x, z in tie], THREAD, r=0.5)
+        it.sw, it.sdir = low, np.array([0.0, 0.0, 1.0])                          # its lower part comes up with the shelf
+
+
+def arrow(tail, tip, r=2.6):
+    """A thick arrow from tail to tip."""
+    tail, tip = np.asarray(tail, float), np.asarray(tip, float)
+    d = unit(tip - tail)
+    neck = tip - 11.0 * d
+    return merge(cyl(tail, neck, r, 16), lathe(neck, d, [(0.0, 0.0), (0.0, 2.4 * r), (11.0, 0.0)], 20))
+
+
+def arrows():
+    """How to hold the box: not by its walls (a crossed red arrow on the back and on the front wall), but under its floor (green)."""
+    parts = []
+    for s in (-1.0, 1.0):
+        x0, x1, z = s * 108.0, s * (P.BX + 2.0), -112.0
+        parts.append(arrow((x0, 0.0, z), (x1, 0.0, z)))
+        c = s * 96.0
+        parts += [tube(np.array([(c - 8.0, -8.0 * k, z - 8.0), (c + 8.0, 8.0 * k, z + 8.0)]), 1.6) for k in (-1.0, 1.0)]
+    add("prop_no_push", merge(*parts), RED, look="matte")
+    add("prop_hold_floor", merge(*[arrow((x, y, P.Z_BOT - 42.0), (x, y, P.Z_BOT - 2.0)) for x in (-42.0, 42.0) for y in (-50.0, 50.0)]), GREEN, look="matte")
+
+
+def lan_plug():
+    """An RJ45 plug with its cable in the jack of the CM4 board, reached through the window of the box."""
+    b = Body()
+    b.add("plastic", (0.86, 0.90, 0.94), soft_box(-10.0, 11.5, -5.8, 5.8, -3.3, 3.3, 0.6))
+    b.add("plastic", (0.86, 0.90, 0.94), box(-8.0, 5.0, -1.6, 1.6, -5.8, -3.3))                 # the latch, under the plug
+    b.add("matte", (0.10, 0.35, 0.70), soft_box(11.5, 24.0, -4.6, 4.6, -3.6, 3.6, 1.2))
+    b.add("matte", (0.10, 0.35, 0.70), tube(np.array([(23.0, 0.0, 0.0), (40.0, 0.0, 0.0), (62.0, 0.0, -4.0), (84.0, 0.0, -16.0), (104.0, 0.0, -36.0)]), 2.9))
+    add_body("prop_lan_plug", Body().put(b, frame((CX0 + 87.0, CY1 - 10.3, Z_CTOP + 8.4), (1, 0, 0))), group="head")
+
+
+def props():
+    tools()
+    cells()
+    threads()
+    arrows()
+    lan_plug()

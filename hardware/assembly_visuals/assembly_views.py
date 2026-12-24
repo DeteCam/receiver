@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from parts_common import P
-from scene_places import BX, Z_TOP
+from scene_places import BX, LIFT, Z_TOP
 from scene_style import H, W
 
 
@@ -71,7 +71,8 @@ V_HUB = cam((0, 84, -117), 75, 18, 230)
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # hub from the front, right and above (S2 from above, S2b from the front)
 V_TRUN = cam((0, -86, -117), -75, 15, 230)
 V_LID = cam((0, -10, -15), 30, 24, 560)
-V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + 70.0), (P.LID_SX, P.LID_SY, Z_TOP + 70.0)) + ring((0.0, 0.0), 70.0, 85.0, 132.0), 30, 24)
+V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + LIFT), (P.LID_SX, P.LID_SY, Z_TOP + LIFT)) + ring((0.0, 0.0), 70.0, 15.0 + LIFT, 62.0 + LIFT),
+                    30, 24)
 #          D9: the lifted lid up to the fins of the upper plate and the screws above it
 V_COVER = fit_view(corners((-74.5, -79.2, Z_TOP - 26.0), (74.5, 79.2, 61.2)), 30, 24, (40, 92, 1240, 560))
 #          G5: the head cover (bounds read from the scene) and the top of the box, so that the lid corners with N1 are over the caption

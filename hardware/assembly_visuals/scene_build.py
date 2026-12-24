@@ -1,14 +1,17 @@
 """Builds the assembly scene: printed parts from the CAD, bought parts, screws, the bias spring with its cord, the wall and the
-marks of the wiring steps.  The wires are in scene_wires.py.  build() fills scene_items.SCENE; everything is hidden at first."""
+marks of the wiring steps.  The wires are in scene_wires.py, the tools and other helpers in scene_props.py.  build() fills
+scene_items.SCENE; everything is hidden at first."""
 import math
 
 import numpy as np
 
 from bought_parts import parts
+from loose_jumpers import LOOSE
 from parts_common import FLOOR, P, Z_ADXL, Z_CTOP, Z_PICO, ZP, Body, frame
 from parts_drive import PIN_LOCKED, cup_lever, suction_cup
 from parts_power import Z_BASE
 from scene_items import SCENE, add, add_body, add_wire, cad_poly
+from scene_props import props
 from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
                           FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
 from scene_style import CORD, GROUT, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
@@ -38,6 +41,8 @@ def printed():
         it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.zeros(3), 0.0
     for n in DECK_SET[:1]:                                                 # F2 stands the deck up about its drop hole
         SCENE[n].axis, SCENE[n].head, SCENE[n].length = np.array([1.0, 0.0, 0.0]), np.array(DECK_HINGE), 0.0
+    it = SCENE["H24_window_cover"]                                         # it swings in about its left lip (D12)
+    it.axis, it.head, it.length = np.array([0.0, 0.0, 1.0]), np.array([P.BX - 1.2, P.WIN_Y[0], 0.0]), 0.0
 
 
 def bought():
@@ -47,6 +52,10 @@ def bought():
             "test_bank", "test_p1", "test_pd")
     for n, body in parts().items():
         add_body(n, body, group="drive" if n in drive else "" if n in base else "head")
+    for code, _, _ in LOOSE.values():                                      # the loose plugs turn about the axis of their jack
+        m, u, _ = P.rf_plugs()[code]
+        it = SCENE[f"jplug_{code.lower()}"]
+        it.axis, it.head, it.length = unit(u), np.array(m, float), 0.0
     px0, px1 = P.PD_ROOM[:2]
     zf = Z_BASE
     add_wire("tie_pd", [(px0 - 2.3, P.PD_TIE_Y, zf - 0.8), (px0 - 2.3, P.PD_TIE_Y, zf + 7.2), (px1 + 2.3, P.PD_TIE_Y, zf + 7.2),
@@ -306,3 +315,4 @@ def build():
     bias_items()
     wall()
     guide_marks()
+    props()

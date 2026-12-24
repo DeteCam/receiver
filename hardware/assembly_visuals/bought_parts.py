@@ -24,9 +24,9 @@ from parts_radio import (SP_SCREWS, adapters, att1, att2, film, jumper_plugs, sp
 from parts_drive import (GB_M6, UP, dshaft, feet, gearbox, motor, motor_caps, octagon, suction_cup)  # noqa: F401
 
 
-# the plugs of the SMA jumpers in the groups that go on together: J2 between the splitters (D5), the lid ends of the other three
-# (D11), J3 on attenuator 1 (C10a, rides on the shelf of the SP16T), the ends on the pigtails (C3, stay in the box)
-JUMPER_GROUPS = {"jplugs": ("J2a", "J2b"), "jplugs_lid": ("J1a", "J3b", "J4a"), "jplug_att1": ("J3a",), "jplugs_pig": ("J1b", "J4b")}
+# the plugs of the SMA jumpers: J2 between the splitters (D5) and the two ends of the other three.  J1b and J4b go on the
+# pigtails (C3), J3a on attenuator 1 (C10a, rides on the shelf of the SP16T), J1a, J3b and J4a on the splitters (D7a)
+JUMPER_PLUGS = {"jplugs": ("J2a", "J2b"), **{f"jplug_{c.lower()}": (c,) for c in ("J1a", "J1b", "J3a", "J3b", "J4a", "J4b")}}
 # the first power test (C14) stands on the table: the PD trigger beside the left axle, P1 with its switch and the power bank
 TEST_PD_AT = (-(PD_X0 + 5.5), -114.0 - PD_WIRES[0][1], P.Z_BOT - Z_BASE)
 
@@ -41,7 +41,7 @@ def parts():
     out.update(buck=buck(), cap=cap(), cap_stripe=cap_stripe(), usb_plug_a=usb_plug_a(), usb_plug_micro=usb_plug_micro(), usbc_plug=usbc_plug())
     out.update(wilk1=splitter(0), wilk2=splitter(1), wilk1_adp=wilk1_adp(), att1=att1(), att2=att2(), sp16t=sp16t(), sp16t_sma=sp16t_sma(),
                sp_pins=sp_pins(), adapters=adapters())
-    out.update({name: jumper_plugs(plugs) for name, plugs in JUMPER_GROUPS.items()})
+    out.update({name: jumper_plugs(plugs) for name, plugs in JUMPER_PLUGS.items()})
     out.update(bank=bank(), pdtrig=pdtrig(), dip=dip(), pswitch=pswitch(), pswitch_on=pswitch(True), pswitch_tabs=pswitch_tabs(),
                gearbox=gearbox(), dshaft=dshaft(), motor=motor(), motor_caps=motor_caps(), feet=feet())
     out.update(usbc_cable=cable_p1(), usbc_cable_out=cable_p1_out(), p1_tape=tape_strips(), test_bank_door=bank_at_door())

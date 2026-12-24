@@ -7,7 +7,7 @@ import numpy as np
 import vtk
 from PIL import Image, ImageDraw, ImageFont
 
-from assembly_play import WIRE_HOLD, apply, State, stretch_of, wire_events
+from assembly_play import WIRE_HOLD, apply, is_pulled, State, stretch_of, wire_events
 from assembly_steps import STEPS, STRETCH
 from scene_items import REN, SCENE
 from scene_style import FONT_B, FONT_R, H, HERE, SCALE, W, WIRE
@@ -364,7 +364,7 @@ def wire_overlay(d, step, t, head_pos, st, avoid=(), right=W):
     it = SCENE[n]
     lab, a, b = wire_name(n)
     fb, fc = font(20, True), font(15, True)
-    txt = f"{lab} · {a} → {b}" if not n.endswith("_park") else f"{lab} · {a}  (다른 끝 {b}: 나중에)"
+    txt = f"{lab} · {a} → {b}" if not n.endswith("_park") or is_pulled(step, n) else f"{lab} · {a}  (다른 끝 {b}: 나중에)"
     if n.endswith("_loose"):
         txt = loose_text("chip", n)
     cw = d.textlength("지금 꽂는 선", font=fc)

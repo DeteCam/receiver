@@ -40,7 +40,8 @@ def fin_axis(k):
 
 
 # ---------------------------------------------------------------- where things stand while the receiver is being put together
-LIFT = 70.0                                # the lid (and from D7 the SP16T shelf) held above the box in D1-D11
+LID_HELD = 70.0                            # the lid in the hand over the box while it is put together (D1-D6)
+LIFT = 50.0                                # ... and on the four batteries (D7a-D11), with the SP16T shelf under it from D7c on
 HEAD_FRONT = (150.0, P.PL_Z0 - 10.0 - P.Z_BOT)  # F1-F3: head offset (x, z) when it stands on the table in front of the base
                                            # (box bottom on the table, its wall-side face 0.7 mm from the front face of the base)
 OUT_END = np.array([0.0, -86.5, ZP - 11.0])     # the 6 wires leave the hollow trunnion downward through the slot in its underside,

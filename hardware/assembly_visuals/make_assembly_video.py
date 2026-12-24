@@ -30,7 +30,7 @@ from PIL import Image
 from assembly_cards import LIGHT, WIN_C, card_side, draw_dims, intro_card, intro_card_at, intro_pose, intro_scene, measure_card
 from assembly_overlay import (INTRO, Pen, STEP_PARTS, WIRE_ENDS, below, change_times, font, overlay, progress, project,
                               step_parts)
-from assembly_play import apply, ease, State
+from assembly_play import apply, camera_turn, ease, State
 from assembly_steps import STEPS, measure_intro
 from assembly_views import corners, fit_view
 from parts_common import ZP
@@ -201,11 +201,7 @@ def pose_card(step, t):
 def pose_step(step, t, st, last_view, last_wc):
     """A step at time t: moves the parts and the camera.  Gives back what writes the words on the picture."""
     apply(st, t, step, None)
-    orbit = next((op[1] for op in step["ops"] if op[0] == "orbit"), 0.0) * ease(t / step["dur"])
-    rv = next((op for op in step["ops"] if op[0] == "review"), None)
-    if rv is not None and t > rv[1]:                           # once round the box at the end of a wiring step
-        orbit += 360.0 * ease((t - rv[1]) / (rv[2] - rv[1]))
-    set_cam(framed(step)[0], last_view, t, step, extra_az=orbit)
+    set_cam(framed(step)[0], last_view, t, step, extra_az=camera_turn(step, t))
     REN.GetActiveCamera().SetWindowCenter(*win_centre(step, last_wc if last_view is not None else None, t))
     head = None
     if st.nod or st.head_dz or st.head_dx:
@@ -341,7 +337,7 @@ def render(which):
         join()
 
 
-GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 0.3, 3.3), ("D12", 0.4, 3.4), ("F4b", 0.5, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
+GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 0.3, 3.3), ("D12a", 2.8, 5.8), ("F4b", 0.5, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
 
 
 def join():

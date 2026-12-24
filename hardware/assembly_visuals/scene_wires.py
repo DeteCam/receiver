@@ -10,7 +10,7 @@ from loose_jumpers import LOOSE, key_shapes
 from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, pico_pin, sp_pin, sp_ports, tmc_pin
 from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_WIRES, U2_AXIS, cap_axis, motor_nut, usb_pico_ways,
                          wago_entry)
-from power_cable import R_P1, p1_points, switch_lead
+from power_cable import R_P1, p1_points, switch_lead, switch_lead_desk, switch_lead_free
 from scene_items import add, add_wire
 from scene_places import DECK_HINGE, G, HEAD_FRONT, OUT_END, PMAP, SP_CTRL, XH_PIN, YS, ring_pt, spine_x
 from scene_style import HOUSING, TIE, WIRE
@@ -442,7 +442,9 @@ def base_wires():
               WIRE["red"], 0.9, "strip")
     # the two leads of the switch are signal wires: SW1 (black) to WAGO E and SW2 (red) to WAGO F, on the CC wire of P1
     for k, (name, colour) in enumerate((("bsw_a", "black"), ("bsw_b", "red"))):
-        add_wire(name, switch_lead(k), WIRE[colour], 0.8, k=0.9, ends=("strip", None))
+        add_wire(name, switch_lead(k), WIRE[colour], 0.8, k=0.9, ends=(None, "strip"))
+        add_wire(name + "_out", switch_lead_desk(k), WIRE[colour], 0.8, k=0.9, ends=(None, "strip"))     # as joined on the desk (E2, E3)
+        add_wire(name + "_park", switch_lead_free(k), WIRE[colour], 0.8, k=0.9, ends=(None, "strip"))    # ... and pulled out of its WAGO
     base_wire("bgnd", [(45.6, -70, zf0 + 18.2), (45.6, -52, zf0 + 17.4), (45.4, -30, zf0 + 17.0), (46.0, -14, zf0 + 14.5), pd_minus + [0, 4, 1.2], pd_minus],
               WIRE["black"], 0.9, "strip")
     # the motor cable on the floor, its slack coiled round TIE_COIL, tied there and at TIE_P4 (motor_tails)

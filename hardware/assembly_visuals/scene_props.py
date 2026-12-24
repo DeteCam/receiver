@@ -1,11 +1,13 @@
 """Things that are not part of the receiver but help to put it together: the screwdriver or hex key at every screw, the four
 batteries that hold the lid up (D7a-D12), the two threads that pull the shelf up to it (C10b-D12), the plug of a LAN cable in the
-window of the box and the arrows that say how to hold the box.  Their names start with prop_ and show_final leaves them out."""
+window of the box, the arrows that say how to hold the box and the two pens of the multimeter (F3a).  Their names start with prop_
+and show_final leaves them out."""
 import math
 
 import numpy as np
 
 from parts_common import CX0, CY1, P, Z_CTOP, Body, frame
+from parts_power import PD_SCREWS
 from scene_items import SCENE, add, add_body, add_wire
 from scene_places import Z_RIM, Z_TOP
 from shapes import box, cyl, lathe, merge, soft_box, tube, unit
@@ -104,9 +106,21 @@ def lan_plug():
     add_body("prop_lan_plug", Body().put(b, frame((CX0 + 87.0, CY1 - 10.3, Z_CTOP + 8.4), (1, 0, 0))), group="head")
 
 
+def probes():
+    """The two pens of the multimeter on the output screws of the PD trigger (F3a)."""
+    minus, plus = (np.asarray(q, float) for q in PD_SCREWS[:2])
+    for name, tip, colour, side in (("prop_probe_plus", plus, RED, 0.34), ("prop_probe_minus", minus, (0.12, 0.12, 0.14), -0.10)):
+        u = unit((0.22, side, 1.0))
+        q = tip + [0.0, 0.0, 0.4]
+        b = Body().add("metal", (0.80, 0.80, 0.82), cyl(q, q + 14.0 * u, 0.9, 16))
+        b.add("plastic", colour, cyl(q + 12.0 * u, q + 26.0 * u, 2.4, 24), cyl(q + 26.0 * u, q + 29.0 * u, 4.6, 24), cyl(q + 29.0 * u, q + 84.0 * u, 3.2, 24))
+        add_body(name, b, group="")
+
+
 def props():
     tools()
     cells()
     threads()
     arrows()
     lan_plug()
+    probes()

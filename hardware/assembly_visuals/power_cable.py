@@ -106,7 +106,7 @@ SWITCH_TAB = [np.array([P.PL_X - P.PL_WALL - 22.0, P.SW_Y + s * 2.6, P.SW_Z + s 
 
 
 def switch_lead(k):
-    """Lead k of the switch in the base (0 = SW1 to WAGO E, 1 = SW2 to WAGO F), from the join to the switch."""
+    """Lead k of the switch in the base (0 = SW1 to WAGO E, 1 = SW2 to WAGO F), from the switch to the join."""
     m = np.array([*JOIN, 0.0]) + nut_mouth("EF"[k], 1)
     if k == 0:
         way = [m, m + [0.6, 2.2, 0.0], (71.2, -9.6, 2.9), (73.3, -6.0, 2.6), (73.7, 2.0, 2.6), (73.7, 40.0, 2.6), (73.6, 72.0, 2.6), (72.4, 93.0, 2.6),
@@ -114,7 +114,26 @@ def switch_lead(k):
     else:
         way = [m, m + [0.6, -2.4, 0.0], (71.0, -57.2, 4.4), (74.0, -55.0, 6.2), (75.2, -49.0, 7.0), (75.2, -14.0, 7.0), (75.3, -5.0, 5.4), (75.3, 3.0, 4.4),
                (75.3, 40.0, 4.4), (75.2, 66.0, 4.4), (73.0, 84.0, 4.6), (66.4, 95.0, 5.0), (57.4, 99.6, 6.0), (51.0, 101.0, 9.2), (50.6, 102.8, 13.8)]
-    return over_floor(way) + [SWITCH_TAB[k]]
+    return [SWITCH_TAB[k]] + over_floor(way)[::-1]
+
+
+SWITCH_OUT = np.array([45.0, 0.0, 0.0])        # E2, E3: the switch before the front wall, as far from its place
+
+
+def switch_lead_desk(k):
+    """Lead k from the switch before the front wall over that wall into its WAGO, as it was joined on the desk (E3 pulls it out)."""
+    s = 1.0 if k == 0 else -1.0
+    m = np.array([*JOIN, 0.0]) + nut_mouth("EF"[k], 1)
+    y0, tab = m[1], SWITCH_TAB[k] + SWITCH_OUT
+    way = [(96.0, tab[1] - 10.0, 12.0), (93.0, 60.0, 16.0 - 3.0 * s), (90.0, y0 + 46.0, 27.0 - 2.0 * s), (85.0, y0 + 20.0 + 6.0 * s, 37.4),
+           (78.6, y0 + 9.0 + 6.0 * s, 38.0), (73.4, y0 + 7.4 * s, 26.0), (69.6, y0 + 6.8 * s, 9.0), m + [0.4, 2.6 * s, 0.4], m]
+    return [tab, tab - [7.0, 0.0, 0.0]] + over_floor(way)
+
+
+def switch_lead_free(k):
+    """Lead k straight behind the switch: so the two go through the hole in the front wall before the switch does (E3)."""
+    t = SWITCH_TAB[k]
+    return [t, t - [5.0, 0.0, 0.0], t - [24.0, 0.6, 0.8], t - [46.0, -1.0, 3.6]]
 
 
 def tape_strips():

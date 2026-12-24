@@ -94,7 +94,7 @@ sudo detecam-install-receiver main
 2. `lspci`에 AX210이 보이는지 봅니다. `pcie_aspm=off`는 스크립트가 이미 넣었습니다.
 3. CSI 드라이버가 들어갔는지 봅니다. `/opt/detecam/receiver/csi_capture/install_csi.sh`를 `sudo` 없이 다시 돌립니다. `already installed`가 나오면 된 것입니다. 처음 켤 때 실패했으면 이 명령이 다시 설치하고 이유를 보여 줍니다. 그때 `the AX210 is ready`가 나오면 바로 쓸 수 있습니다.
 4. 상자에 넣기 전에 6절의 블루투스 네트워크를 켭니다. 상자에 넣으면 랜선을 꽂을 수 없습니다.
-5. 여기까지 되면 카드 이미지를 한 벌 백업합니다. 루트를 읽기 전용으로 바꾸는 일은 그다음입니다([할 일](../../specs/002-switch-ring-receiver/tasks.md)).
+5. 여기까지 되면 카드를 통째로 복사해 둡니다. 방법은 [처음 켜기와 점검](../../hardware/처음_켜기와_점검.md) 3.8절에 있습니다. 루트를 읽기 전용으로 바꾸는 일은 그다음입니다([할 일](../../specs/002-switch-ring-receiver/tasks.md)).
 
 - 데몬은 처음 켤 때부터 돕니다. 드라이버가 들어가기 전에는 재지 못하고, 앱의 상태 화면에 AX210이 고장으로 나옵니다.
 - 무선 카드는 한 번에 한 프로그램만 쓸 수 있습니다. CSI 프로그램이나 `list_devices.py`를 손으로 돌릴 때는 `sudo systemctl stop detecam-receiver`로 데몬부터 멈춥니다. `record_two_ports.py`는 스스로 멈춥니다.

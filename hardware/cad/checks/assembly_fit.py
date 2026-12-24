@@ -60,7 +60,7 @@ def head_screws(pan=PAN_HEAD):
             x, y = P.BOSS_RAD * math.cos(math.radians(a)), P.BOSS_RAD * math.sin(math.radians(a))
             out.append((f"ring {'upper' if tier > 0 else 'lower'} {a:.1f}", screw((x, y, zr - P.RING_T), (0, 0, 1), 10.0, "pan", P.RING_T + 3.8, a)))
     out.append(("centre-fin pin", screw((-8.5, 0, P.CPIN_Z), (1, 0, 0), 20.0, "pan", 17.0 + 1.2)))
-    for a in (90, 210, 330):                    # trunnion flange (steel M3 x 12 flat head from outside, nuts inside)
+    for a in (90, 210, 330):                    # trunnion flange (steel M3 x 10 flat head from outside, nuts inside)
         x, z = 15.0 * math.cos(math.radians(a)), P.ZP + 15.0 * math.sin(math.radians(a))
         sh, _, nut = screw((x, -P.BY + P.WALL_T + 0.05, z), (0, 1, 0), 6.0, "pan", 1.25, 0.0)
         out.append((f"trunnion flange nut {a}", (sh, None, nut)))

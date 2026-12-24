@@ -6,6 +6,7 @@ import vtk
 
 from assembly_steps import STRETCH
 from parts_common import P, ZP
+from parts_drive import PIN_LOCKED, PIN_UP
 from scene_items import SCENE, stretch_pts, wire_pd
 from scene_places import WRAP
 from shapes import partial, polyline_len
@@ -14,6 +15,16 @@ from shapes import partial, polyline_len
 def ease(t):
     t = min(1.0, max(0.0, t))
     return t * t * (3 - 2 * t)
+
+
+def along(points, t):
+    """The value at time t of something that goes through (time, value) points, slowly at each of them."""
+    if t <= points[0][0]:
+        return points[0][1]
+    for (ta, a), (tb, b) in zip(points[:-1], points[1:]):
+        if t <= tb:
+            return a + (b - a) * ease((t - ta) / max(1e-6, tb - ta))
+    return points[-1][1]
 
 
 class State:
@@ -140,16 +151,12 @@ def apply(st, t, step, frames_t):
                 else:
                     st.visible.discard(n)
         elif k == "nod_path":                 # ... the head nodded through (t, deg) points (G1a, G1b)
-            pts_ = op[1]
-            if t <= pts_[0][0]:
-                st.nod = pts_[0][1]
-            elif t >= pts_[-1][0]:
-                st.nod = pts_[-1][1]
-            else:
-                for (ta, da), (tb, db) in zip(pts_[:-1], pts_[1:]):
-                    if ta <= t <= tb:
-                        st.nod = da + (db - da) * ease((t - ta) / max(1e-6, tb - ta))
-                        break
+            st.nod = along(op[1], t)
+        elif k == "lever":                    # ... the levers of the suction cups through (t, 0 = up .. 1 = pressed down) points
+            up = 1.0 - along(op[2], t)        # (after the op that moves the cups: its shift stays)
+            for n in op[1]:
+                spins[n] = 90.0 * up
+                extras[n] = extras.get(n, np.zeros(3)) + np.array([(PIN_UP - PIN_LOCKED) * up, 0.0, 0.0])
         elif k == "reshape":                  # ... one shape of an item for another at t0 (the cord: clipped, threaded up, tied)
             _, olds, news, t0 = op[:4]
             if t >= t0:

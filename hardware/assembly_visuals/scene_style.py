@@ -28,7 +28,8 @@ NYLON = (0.95, 0.95, 0.92)
 TIE = (0.94, 0.94, 0.92)                   # nylon cable ties
 CORD = (0.45, 0.85, 0.15)                  # PE braided line #4 of the bias (drawn bright green, real colour varies)
 PEG = (0.86, 0.22, 0.20)                   # a clothes peg that holds the cord end until it is tied (E8-G1)
-WALL = (0.90, 0.91, 0.93)
+WALL = (0.90, 0.91, 0.93)                  # white glazed tiles ...
+GROUT = (0.62, 0.63, 0.65)                 # ... and the joints between them
 GUIDE = (0.93, 0.22, 0.52)                 # marks that show where the cables run (not real parts)
 WIRE = {"red": (0.80, 0.09, 0.08), "black": (0.06, 0.06, 0.065), "orange": (0.98, 0.50, 0.05), "yellow": (0.93, 0.76, 0.08),
         "green": (0.08, 0.56, 0.22), "blue": (0.12, 0.32, 0.80), "white": (0.93, 0.93, 0.92), "purple": (0.50, 0.22, 0.68),

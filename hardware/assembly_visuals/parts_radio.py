@@ -10,22 +10,21 @@ from shapes import box, rounded, wall_face
 
 
 def splitter(i):
-    """Wilkinson splitter 1 or 2 (i = 0, 1) in its rails under the lid: the side with the traces looks down into the box."""
+    """Wilkinson splitter 1 or 2 (i = 0, 1) in its rails under the lid: the side with the traces looks up at the lid."""
     b, t, zm = Body(), P.SPLIT_T, P.SPLIT_MID
     (y0, y1), (x0, x1) = P.SPLIT_Y[i], P.SPLIT_XS[i]
     z0, z1 = zm - t / 2.0, zm + t / 2.0
-    low = Face("03_윌킨슨_2분배기_선로면.jpg", (x0, y0, z0), (x1, y0, z0), (x0, y1, z0))
-    top = Face("03_윌킨슨_2분배기_구리면.jpg", (x1, y0, z1), (x0, y0, z1), (x1, y1, z1))
-    board(b, (x0, x1, y0, y1), z0, z1, [(x0 + 61.7, y0 + v, 1.55) for v in (3.4, 32.4)], 0.0, (0.93, 0.90, 0.74), top, low)
-    down = (0.0, 0.0, -1.0)
+    top = Face("03_윌킨슨_2분배기_선로면.jpg", (x0, y1, z1), (x1, y1, z1), (x0, y0, z1))
+    low = Face("03_윌킨슨_2분배기_구리면.jpg", (x1, y1, z0), (x0, y1, z0), (x1, y0, z0))
+    board(b, (x0, x1, y0, y1), z0, z1, [(x0 + 61.7, y1 - v, 1.55) for v in (3.4, 32.4)], 0.0, (0.93, 0.90, 0.74), top, low)
     for x, y, d in ((x1, (y0 + y1) / 2.0, 1.0), (x0, y0 + P.SPLIT_PORT, -1.0), (x0, y1 - P.SPLIT_PORT, -1.0)):
-        b.put(edge_jack(SILVER, t), frame((x, y, zm), (d, 0.0, 0.0), down))
+        b.put(edge_jack(SILVER, t), frame((x, y, P.SPLIT_JACK), (d, 0.0, 0.0)))
     return b
 
 
 def wilk1_adp():
     (y0, y1), (_, x1) = P.SPLIT_Y[0], P.SPLIT_XS[0]
-    return Body().put(ufl_adapter(), frame((x1, (y0 + y1) / 2.0, P.SPLIT_MID), (1.0, 0.0, 0.0)))
+    return Body().put(ufl_adapter(), frame((x1, (y0 + y1) / 2.0, P.SPLIT_JACK), (1.0, 0.0, 0.0)))
 
 
 SP_SCREWS = ((3.0, 2.9), (57.0, 2.9), (3.0, 97.1), (57.0, 97.1), (2.4, 27.5), (2.3, 72.6), (47.3, 27.7), (47.5, 72.4))

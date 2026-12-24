@@ -5,15 +5,15 @@ import math
 import numpy as np
 
 from bought_parts import parts
-from parts_common import CM4, FLOOR, P, SINK_TOP, Z_ADXL, Z_CM4, Z_CTOP, Z_PICO, ZP, Body, frame
-from parts_drive import suction_cup
+from parts_common import FLOOR, P, Z_ADXL, Z_CTOP, Z_PICO, ZP, Body, frame
+from parts_drive import PIN_LOCKED, cup_lever, suction_cup
 from parts_power import Z_BASE
 from scene_items import SCENE, add, add_body, add_wire, cad_poly
 from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
                           FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
-from scene_style import CORD, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
+from scene_style import CORD, GROUT, GUIDE, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
 from scene_wires import antenna_cables, base_wires, cable_p1, jumpers, motor_wires, power_wires, signal_wires, test_wires
-from shapes import box, cyl, hexnut, lathe, merge, screw_mark, screw_pd, sphere, unit
+from shapes import box, cyl, hex_bolt, hexnut, lathe, merge, screw_mark, screw_pd, soft_box, sphere, unit
 
 
 def marker_cells(mid):
@@ -154,16 +154,16 @@ def bias_items():
     """The ball plungers BP1 BP2 (hub) and BP3 (cap B5), the gap gauge T1, the two 623VV pulleys with S11 S12 S13 and
     their washers, the extension spring and the cord in its four shapes: clipped on the back wall of the tray (E8 to F3),
     clipped on the tower top (F3 to G1), tied (G1 on), and its part on the drum (head group, grown with the nod)."""
-    def plunger(name, back, axis, out, group):              # M5 x 8 body, 3 mm ball `out` mm past its end
-        a = unit(axis)
+    def plunger(name, back, axis, out, group):              # M5 body, 3 mm ball `out` mm past its end
+        a, n = unit(axis), P.PLUNGER_L
         b = np.asarray(back, float)
-        it = add(name, merge(cyl(b, b + a * 8.0, 2.5, 16), sphere(b + a * (8.0 + out - 1.5), 1.5)), STEEL, group=group, look="metal")
-        it.axis, it.length, it.head = a, 8.0, b
+        it = add(name, merge(cyl(b, b + a * n, 2.5, 16), sphere(b + a * (n + out - 1.5), 1.5)), STEEL, group=group, look="metal")
+        it.axis, it.length, it.head = a, n, b
         return it
-    for i, a_ in enumerate(P.PLUNGER_DEG):                   # bodies flush with the hub face, balls 1.0 mm proud
+    for i, a_ in enumerate(P.PLUNGER_DEG):                   # bodies flush with the face of the hub, balls 1.0 mm proud
         x, z = P.PLUNGER_R * math.cos(math.radians(a_)), ZP + P.PLUNGER_R * math.sin(math.radians(a_))
-        plunger(f"BP{i + 1}", (x, P.HUB_FACE - 8.0, z), (0, 1, 0), 1.0, "head")
-    plunger("BP3", (0.0, YC_L, ZP + 9.8 + 8.0), (0, 0, -1), 0.8, "")    # set back one turn from the bottom: ball 0.2 mm in
+        plunger(f"BP{i + 1}", (x, P.HUB_FACE - P.PLUNGER_L, z), (0, 1, 0), 1.0, "head")
+    plunger("BP3", (0.0, YC_L, ZP + 9.8 + P.PLUNGER_L), (0, 0, -1), 0.8, "")    # set back one turn: ball 0.2 mm in
     add("T1_gap_gauge", cad_poly(P.gap_gauge(), tol=0.15), pla("T1"), look="matte")
     v_ = [(-2.0, 6.0), (-1.5, 6.0), (0.0, 4.5), (1.5, 6.0), (2.0, 6.0), (2.0, 2.6), (2.05, 2.6), (2.05, 1.6)]
     x1, _, z1 = P.PUL1
@@ -229,30 +229,45 @@ def bias_items():
     add("cord_knot", sphere((P.CORD_R * math.cos(a0), P.CORD_Y, ZP + P.CORD_R * math.sin(a0)), 1.2, 10), CORD, group="head")
 
 
-def heatsink_tie():
-    """The PE cord that holds the heat sink on the CM4 (C2): under the module between two opposite corner holes, both ends up
-    through the same holes of the heat sink, tied across its fins."""
-    x0, x1, y0, y1 = CM4
-    a, b = np.array([x0 + 3.5, y1 - 3.5]), np.array([x1 - 3.5, y0 + 3.5])
-    top, mid, step = SINK_TOP + CORD_W, (a + b) / 2.0, unit(np.append(b - a, 0.0))[:2] * 4.5
-    pts = [(*a, Z_CM4 - 0.4), (*a, SINK_TOP - 1.2), (*(a + step), top), (*mid, top), (*(b - step), top), (*b, SINK_TOP - 1.2),
-           (*b, Z_CM4 - 0.4)]
-    add_wire("sink_tie", pts, CORD, CORD_W, group="head")
-    add("sink_tie_knot", sphere((*mid, top + 0.2), 0.9, 10), CORD, group="head")
-
-
-WALL_X = P.WALL_X - 28.0                       # face of the wall: the suction cups hold the bracket 28 mm in front of it
+WALL_X = P.WALL_X - P.CUP_POST_H               # face of the wall: the posts of the suction cups hold the bracket in front of it
+RAIL_X, RAIL_Z, RAIL_R = WALL_X + 45.0, 110.0, 8.0                    # a towel rail, for the safety cord
 
 
 def wall():
-    """The wall with the two suction cups of the bracket W1 and its safety cord."""
-    add("wall", box(WALL_X - 12.0, WALL_X, -160, 210, -420, 60), WALL, group="wallplane", look="matte")
+    """What H1 to H4 need: a tiled wall with a towel rail, two suction cups with their levers, the bolts S10 that hold them on
+    the bracket W1, and the safety cord."""
     yc = (P.PL_Y0 + P.PL_Y1) / 2.0
     dz = -P.BASE_DROP - P.BASE_DEEPER
-    for i, z in enumerate((-140.0 + dz, -250.0 + dz)):
-        add_body(f"cup_{i}", Body().put(suction_cup(), frame((WALL_X, yc, z), (1, 0, 0))), group="wall")
-    add_wire("lanyard", [(P.WALL_X + 7, yc, -118 + dz), (P.WALL_X + 5, yc, -95), (WALL_X + 8, yc, -40), (WALL_X + 1, yc + 10, 0)],
-             WIRE["blue"], 1.2, "wall", k=0.9, look="matte")
+    tiles, joints = Body(), ((-190.0, yc - 150.0, yc + 150.0, 240.0), (-420.0, -352.0, 170.0))      # tiles 300 mm wide, 600 mm high
+    for y0, y1 in zip(joints[0], joints[0][1:]):
+        for z0, z1 in zip(joints[1], joints[1][1:]):
+            tiles.add("plastic", WALL, soft_box(WALL_X - 8.0, WALL_X, y0 + 1.0, y1 - 1.0, z0 + 1.0, z1 - 1.0, 0.5))
+    tiles.add("matte", GROUT, box(WALL_X - 12.0, WALL_X - 0.8, joints[0][0], joints[0][-1], joints[1][0], joints[1][-1]))
+    add_body("wall", tiles, group="wallplane")
+    ya, yb = yc - 125.0, yc + 125.0
+    rail = Body().add("metal", STEEL, cyl((RAIL_X, ya, RAIL_Z), (RAIL_X, yb, RAIL_Z), RAIL_R, 28),
+                      *[cyl((WALL_X, y, RAIL_Z), (RAIL_X, y, RAIL_Z), 6.0, 24) for y in (ya + 12.0, yb - 12.0)],
+                      *[cyl((WALL_X, y, RAIL_Z), (WALL_X + 4.0, y, RAIL_Z), 14.0, 32) for y in (ya + 12.0, yb - 12.0)])
+    add_body("towel_rail", rail, group="wallplane")
+
+    for i, (z, way) in enumerate(((-140.0 + dz, -1.0), (-250.0 + dz, 1.0))):     # the upper cup upside down: its lever points up
+        at = frame((WALL_X, yc, z), (1, 0, 0), (0, 0, way))
+        add_body(f"cup_{i}", Body().put(suction_cup(), at), group="wall")
+        it = add_body(f"cup_lever_{i}", Body().put(cup_lever(), at), group="wall")
+        it.axis, it.length = np.array([0.0, -way, 0.0]), 0.0                     # turned about its pin by +90 deg it stands up
+        it.head = np.array([WALL_X + PIN_LOCKED, yc, z - way * P.CUP_PIN])
+        head = (P.WALL_X + 2.0, yc, z)                                           # in the hexagon seat of the bracket
+        it = add(f"S10_{i}", hex_bolt(head, (-1, 0, 0), 10.0), STEEL, group="wall", look="metal")
+        it.axis, it.length, it.head = np.array([-1.0, 0.0, 0.0]), 10.0, np.array(head)
+
+    zh, r = -121.0 + dz, RAIL_R + 1.2                                            # the holes in the upper corners of the bracket
+    wrap = [(RAIL_X + r * math.cos(a), yc + 8.0 * s, RAIL_Z + r * math.sin(a))   # one and a half turns round the rail
+            for s, a in zip(np.linspace(-1.0, 1.0, 19), np.linspace(math.pi, -2.0 * math.pi, 19))]
+    ends = [[(P.WALL_X + 8.0, y, zh), (P.WALL_X + 2.0, y, zh), (P.WALL_X - 5.0, y, zh + 5.0), (P.WALL_X - 7.0, y, zh + 16.0)]
+            for y in (yc - 44.0, yc + 44.0)]
+    add_wire("lanyard", ends[0] + wrap + ends[1][::-1], WIRE["blue"], 1.2, "wall", k=0.9, look="matte")
+    add("lanyard_knots", merge(*[sphere((P.WALL_X + 8.6, y, zh), 3.2) for y in (yc - 44.0, yc + 44.0)]), WIRE["blue"],
+        group="wall", look="matte")
 
 
 def guide_marks():
@@ -288,6 +303,5 @@ def build():
     markers()
     fasteners()
     bias_items()
-    heatsink_tie()
     wall()
     guide_marks()

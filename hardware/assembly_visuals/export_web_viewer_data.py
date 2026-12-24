@@ -16,7 +16,7 @@ that rides on a lifted part becomes a track).  Notes: the check list of a step w
 Parts introduction (P1..P6): for every card the items assembly_cards.intro_scene() shows (and at which opacity, screws
 pulled out), the camera of intro_pose() at the start and end of the card, and the card's words and photo paths from
 assembly_tables.intro_cards() (parts_intro_cards.py).
-Measuring the bought parts (M1..M6): the same for every card of assembly_steps.measure_intro() (measure_cards.py), with its
+Where to measure a bought part that does not fit (M1..M6): the same for every card of assembly_steps.measure_intro() (measure_cards.py), with its
 dimension lines in 3-D (the two points measured between, the two ends of the line drawn, the words and the time the line
 appears), the box the camera frames (assembly_cards.card_box()) and the middle of the part (the words of a line go on the side
 away from it), and the card's lines: what to measure, the plate drawn around the part, what to do.
@@ -87,6 +87,8 @@ def wire_item(n, it):
         d["ea"] = ea
         if eb:
             d["eb"] = eb
+    elif n in I.WIRE_PARTS:                                 # one part of the cable U1
+        d["ea"], d["eb"] = I.WIRE_PARTS[n][1:]
     if n.endswith("_loose"):                                # its first end waits for a later step: the viewer says so
         d["ea"] = loose_text("end", n)
     if it.wcol is not None:                                 # an electric wire: what sits on its two ends (FITTINGS)
@@ -269,7 +271,8 @@ def lift_text(op, info, of):
     """lift_to: the parts that were held up (all of them: None) go from one height to another."""
     _, ns, h0, h1, t0, t1 = op
     what = I.LIFT_ALL if ns is None else I.LIFT_NAME.get(ns[0]) or info[of[ns[0]]]["name"]
-    how = "들어 올리기" if h1 > h0 else ("내려 닫기" if h1 == 0 else "함께 내리기")
+    down = I.LIFT_DOWN.get(ns[0], "내려 닫기") if ns else "내려 닫기"
+    how = "들어 올리기" if h1 > h0 else (down if h1 == 0 else "함께 내리기")
     return f"{what}: {num(h0 / 10.0, 1)} cm → {num(h1 / 10.0, 1)} cm 높이로 {how}"
 
 
@@ -291,9 +294,13 @@ def actions(step, info, of):
             else:
                 how = "out" if fe < fs else ("part" if fe < 1.0 else ("finish" if fs > 0 else "full"))
             acts.append(dict(k="screw", items=[op[1]], t0=op[2], t1=op[3], how=how))
-        elif k == "carry":                                 # a part held aside, then put in place (C11a)
-            acts.append(dict(k="move", items=list(op[1]), t0=op[4], t1=op[5],
-                             text=f"제자리에 대기: {names_text(list(op[1]), info, of)}"))
+        elif k == "carry":                                 # parts held aside, then put in place (C11a, H1, H2)
+            text = op[6] if len(op) > 6 else f"제자리에 대기: {names_text(list(op[1]), info, of)}"
+            acts.append(dict(k="move", items=list(op[1]), t0=op[4], t1=op[5], text=text))
+        elif k == "lever":                                 # levers of the suction cups: 0 stands up, 1 lies flat (H1, H2)
+            who = info[of[op[1][0]]]["name"] if len(op[1]) == 1 else "흡착판 2개의 레버"
+            acts += [dict(k="move", items=list(op[1]), t0=t0, t1=t1, text=f"{who} {'눕히기' if v1 > v0 else '세우기'}")
+                     for (t0, v0), (t1, v1) in zip(op[2], op[2][1:]) if v0 != v1]
         elif k == "screw_carry":                           # ... a ball plunger turned into it while it is held
             acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how="flush"))
         elif k == "fly_out":                               # ... a part taken away again (the power bank in F3, T1 in F8)
@@ -413,6 +420,8 @@ def action_text(a, info, of):
             return f"{d['label']} · {d['a']} 쪽만 꽂고 다른 끝은 위로 빼 두기"
         if n.endswith("_loose"):                            # laid now, the plug on its first end in a later step
             return loose_text("act", n)
+        if n in I.WIRE_PARTS:                               # one part of the cable U1 (C3)
+            return I.WIRE_PARTS[n][0].format(**d)
         m = VARIANT_RE.search(n)
         if m and m.group(1) in I.VARIANT_TEXT:              # one part of a base wire (F1-F7)
             key = m.group(1) + ("_motor" if n.startswith("bmot") and m.group(1) + "_motor" in I.VARIANT_TEXT else "")

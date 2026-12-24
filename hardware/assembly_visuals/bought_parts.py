@@ -17,7 +17,7 @@ from parts_boards import (HDR40, TMC_BOARD, adxl, adxl_pins, ax210, carrier, cm4
 from parts_power import (BANK_PORTS, BUCK_LEADS, CAP_GAP, CAP_L, CAP_PITCH, CAP_PORTS, CAP_R, MOTOR_NUTS, ORANGE, PD_GREEN, PD_PORT,
                          PD_SCREWS, PD_WIRES, PD_X0, PD_Y0, PD_Z1, SLEEVE, U2_AXIS, Z_BASE, _pd_faces, bank, bank_port, buck, cap,
                          cap_axis, cap_stripe, dip, lever_nut, motor_nut, p1_elbow, p1_straight, pdtrig, pswitch, pswitch_tabs,
-                         usb_pico_way, usb_plug_a, usb_plug_micro, usbc_plug, wago, wago_e, wago_entry, wago_port)  # noqa: F401
+                         usb_pico_ways, usb_plug_a, usb_plug_micro, usbc_plug, wago, wago_e, wago_entry, wago_port)  # noqa: F401
 from parts_radio import (SP_SCREWS, adapters, att1, att2, film, jumper_plugs, sp16t, sp16t_sma, sp_jack_frames, sp_pins, splitter,
                          wilk1_adp)  # noqa: F401
 from parts_drive import (GB_M6, UP, dshaft, feet, gearbox, motor, motor_caps, octagon, suction_cup)  # noqa: F401

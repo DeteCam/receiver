@@ -8,14 +8,14 @@ import parts_radio as R
 from desk_parts import BOARD_BROWN, TAPE, ribbon
 from parts_common import (BLACK, CREAM, EDGE_GREEN, GOLD, HOLE, NYLON, O, P, PTFE, SILVER, STEEL, X, Z, Z_SHELF, Body, Face, angle_plug, attenuator,
                           board, frame, header, hex_body, pillow, ufl_adapter)
-from parts_power import usb_a_angled, usb_micro_angled
+from parts_power import USB_A_TAIL, USB_MICRO_TAIL, usb_a_angled, usb_micro_angled
 from shapes import box, cyl, lathe, soft_box
 
 FACE = P.SMA_JACK[1]                               # an SMA jack ends this far from the edge of its board
 WIDE, LONG = P.SP_X[1] - P.SP_X[0], 2.0 * P.SP_Y   # the switch board
 CARTON = (88.0, 48.0, 14.0)                        # the small box under it: the nuts of the plugs turn free of the desk
 AXIS = P.SP_ZM - Z_SHELF                           # of the jacks, over the underside of the switch
-RED, DARK_RED = (0.80, 0.10, 0.09), (0.62, 0.07, 0.07)
+RED, DARK_RED, CAP = (0.80, 0.10, 0.09), (0.62, 0.07, 0.07), (0.90, 0.68, 0.08)
 _quarter = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
 OWN = _quarter, np.array([0.0, -(P.SP_X[0] + P.SP_X[1]) / 2.0, -Z_SHELF])      # from its place in the receiver
 
@@ -45,8 +45,8 @@ def jack(n):
 
 
 def cap():
-    """The red rubber cap that every jack of the switch comes with (origin and x as in jack())."""
-    return Body().add("plastic", RED, lathe(O, X, [(-6.5, 3.3), (-6.5, 4.0), (0.6, 4.0), (1.4, 3.4)], n=24, angle=50.0))
+    """The yellow plastic cap that every jack of the switch comes with (origin and x as in jack())."""
+    return Body().add("plastic", CAP, lathe(O, X, [(-4.3, 3.3), (-4.3, 3.85), (2.4, 3.85), (2.5, 4.1), (3.4, 4.1), (3.5, 3.9)], n=32, angle=40.0))
 
 
 def carton():
@@ -68,8 +68,8 @@ SPLIT_OUT = P.SPLIT_W / 2.0 - P.SPLIT_PORT         # the outputs are this far fr
 def splitter():
     """The Wilkinson splitter, its traces up: origin in the middle between the end faces of the two outputs, x the way they open."""
     (y0, y1), (x0, _) = P.SPLIT_Y[0], P.SPLIT_XS[0]
-    turned = np.diag([-1.0, 1.0, -1.0])
-    return Body().put(R.splitter(0), (turned, -turned @ np.array([x0 - FACE, (y0 + y1) / 2.0, P.SPLIT_MID])))
+    turned = np.diag([-1.0, -1.0, 1.0])
+    return Body().put(R.splitter(0), (turned, -turned @ np.array([x0 - FACE, (y0 + y1) / 2.0, P.SPLIT_JACK])))
 
 
 # ---------------------------------------------------------------- what goes on a jack: origin on the end face of the jack, x out of it
@@ -288,7 +288,7 @@ def usb_plug(big):
     return usb_a_angled() if big else usb_micro_angled()
 
 
-USB_TAIL = {True: np.array([-6.3, -13.5, 0.0]), False: np.array([-7.0, -10.0, 0.0])}
+USB_TAIL = {True: np.array(USB_A_TAIL), False: np.array(USB_MICRO_TAIL)}
 
 
 def coil(turns, r, rise, n=26):

@@ -59,7 +59,9 @@ V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 55
 V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
-V_CARRIER = cam((6, -46, -132), 125, 62, 270)
+V_BOARDUP = fit_view(corners((-40.0, -75.0, -76.0), (52.0, -17.0, -54.0)), 125, 62, (40, 92, 930, 520))     # C2: the CM4 board held over the box
+V_BOARDIN = fit_view(corners((-56.0, -76.0, -76.0), (66.0, -17.0, -54.0)) + corners((32.0, -62.0, P.FLOOR), (66.0, 12.0, P.FLOOR + 6.0)), 40, 60, (40, 100, 930, 515))
+#          C3: from the front, the board in hand and the floor under it, where U1 is laid before the board comes down
 V_PICO = cam((42, 40, -132), 205, 64, 250)
 V_WAGO = cam((-12, 6, -136), 25, 62, 300)                     # from the room side (USB-C plug at the back)
 V_POWER = cam((-2, 17, -136), -90, 60, 312)                    # C9: from the left wall side, the WAGO row across the picture
@@ -87,10 +89,18 @@ V_DRIVEIN = fit_view(corners((-21.2, 79.5, -202.8), (21.2, 277.4, -96.8)) + [(-P
 #          (the rectangle starts at x 240 because the head box and the base, which are not among the points, go on to the left)
 V_STRIP = cam((48, 18, -222), -18, 52, 360)                   # front strip (PD trigger, switch, WAGO E)
 V_FRONT = cam((0, 25, -88), 8, 12, 880)
-V_WALL = cam((-60, 25, -140), 38, 12, 1080)
+_WALL, _YC = P.WALL_X - P.CUP_POST_H, (P.PL_Y0 + P.PL_Y1) / 2.0        # H1 to H4: the face of the wall, the middle of the bracket
+CUP_Z = (-140.0 - P.BASE_DROP - P.BASE_DEEPER, -250.0 - P.BASE_DROP - P.BASE_DEEPER)     # the bolts of its two suction cups
+V_CUPS = fit_view(corners((_WALL - 46.0, _YC - 34.0, CUP_Z[1] - 65.0), (_WALL + 66.0, _YC + 55.0, CUP_Z[0] + 65.0)), 62, -10, (330, 92, 930, 545))
+#          H1: from the front, the right and below, past the edge of the bracket: the cups behind it, the bolts and the levers
+V_STICK = fit_view(corners((_WALL, _YC - 60.0, CUP_Z[1] - 65.0), (_WALL + 100.0, _YC + 60.0, CUP_Z[0] + 65.0)), 58, 3, (40, 92, 930, 560))
+V_CORD = fit_view(corners((_WALL, _YC - 130.0, CUP_Z[1] - 60.0), (69.0, _YC + 130.0, 125.0)), 34, 10, (40, 92, 1240, 560))
+V_WALL = fit_view(corners((_WALL, RX_LO[1], CUP_Z[1] - 60.0), (RX_HI[0], RX_HI[1], 125.0)), 38, 10, (40, 92, 1240, 540))
 V_PRINT = cam((210, 150, 0), 30, 55, 900)
 V_RINGLOW = cam((20, 0, 14), 25, -32, 330)                   # twist ring seen from below
 V_LIDLOW = cam((0, 0, -32), 30, -28, 440)                    # lid underside (lid group lifted 70 mm)
 V_LEGS = fit_view(corners((-67.5, -78.8, Z_TOP + 67.0), (67.5, 78.8, Z_TOP + 70.0)) + ring((0.0, 0.0), 32.0, Z_TOP + 40.0, 108.0), 30, -28)
 #          D1: from below, the three legs up to their heads and the screws that come from below
+V_LIDUNDER = fit_view(corners((-30.0, -50.0, Z_TOP + 58.0), (67.5, 50.0, Z_TOP + 67.0)), 12, -36, (40, 92, 930, 560))
+#          D2: from below, along the gap between the two splitters, where N3 goes through the foot of the column
 V_MARK = cam((65, 12, -218), 0, 8, 340)                       # front face of the base, AR marker cards

@@ -1,4 +1,4 @@
-/* The cards that introduce the parts (P1..P6) and the cards with what to measure when a part arrives (M1..M6): camera, words, dimension lines. */
+/* The cards that introduce the parts (P1..P6) and the cards with where to measure a part that does not fit (M1..M6): camera, words, dimension lines. */
 'use strict';
 // ------------------------------------------------------------------ parts introduction (P1..P6): one card per part
 function cardAt(s, t) {
@@ -91,7 +91,7 @@ function renderCard(s, ci) {
     $('#icmeta').hidden = true;
     $('#icph').hidden = true;
     box.classList.add('nophoto');
-    box.setAttribute('aria-label', `받으면 잴 것 ${ci + 1} / ${s.cards.length}: ${c.name}`);
+    box.setAttribute('aria-label', `안 맞으면 잴 곳 ${ci + 1} / ${s.cards.length}: ${c.name}`);
     fitCard();
     return;
   }

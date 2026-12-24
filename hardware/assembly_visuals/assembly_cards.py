@@ -1,4 +1,4 @@
-"""The cards that introduce the parts one by one (P1..P6) and the cards with what to measure when a part arrives (M1..M6)."""
+"""The cards that introduce the parts one by one (P1..P6) and the cards with where to measure a part that does not fit (M1..M6)."""
 import math
 import re
 
@@ -13,7 +13,7 @@ from scene_style import H, SCALE, W
 
 
 KIND_COL = {"출력 부품": (45, 110, 200), "산 부품 · 전자": (30, 135, 75), "산 부품 · 무선": (205, 110, 15), "산 부품 · 선": (150, 60, 170),
-            "나사 · 너트": (85, 92, 110), "산 부품 · 기타": (20, 125, 135), "받으면 잴 것": (200, 30, 110)}
+            "나사 · 너트": (85, 92, 110), "산 부품 · 기타": (20, 125, 135), "안 맞으면 잴 곳": (200, 30, 110)}
 DIM_COL = (200, 30, 110)    # dimension lines of the measuring cards (M1..M6)
 LIGHT = []                  # the head light (brighter for the cards: one part at a time, seen from the side)
 CARD_X0 = 806

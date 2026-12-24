@@ -183,10 +183,30 @@ def snap_plug(nm):
 
 def pigtails():
     """The two MHF4 - SMA pigtails: thin black coax with their plugs on the AX210."""
-    b = Body()
+    b = pig_plugs()
     for nm in "AB":
-        b.add("plastic", BLACK, tube(np.asarray(P.rf_cable(nm), float), P.PIG_CABLE_R + 0.05, 10)).put(snap_plug(nm))
+        b.add("plastic", BLACK, tube(np.asarray(P.rf_cable(nm), float), P.PIG_CABLE_R + 0.05, 10))
     return b
+
+
+def pig_plugs():
+    """Only their plugs on the AX210, for the time their coax bends (C3b: scene_wires.pigtail_ways)."""
+    return Body().put(snap_plug("A")).put(snap_plug("B"))
+
+
+def adapter_tail():
+    """The end of the M.2 adapter that is snapped off at its second row of holes (51 mm from the gold fingers)."""
+    b, zt, x1 = Body(), FLOOR + P.M2_POST[4], CX0 + P.M2_U0 - P.M2_LEN - 0.4
+    ym, half = CY1 - P.M2_V, P.M2_W / 2.0
+    dark = (0.055, 0.055, 0.065)
+    board(b, (x1 - 29.0, x1, ym - half, ym + half), zt, zt + 0.8, [(x1 - 9.0, ym, 1.7), (x1 - 26.0, ym, 1.7)], 0.0, (0.06, 0.06, 0.07), dark, dark)
+    return b
+
+
+def microsd():
+    """The microSD card in its socket under the front edge of the CM4 board."""
+    x1, z = CX0 + 88.5, Z_CARRIER - 1.4
+    return Body().add("plastic", BLACK, soft_box(x1 - 15.0, x1, CY1 - 36.0, CY1 - 25.0, z, z + 0.8, 0.2))
 
 
 def pigtail_jack():
@@ -203,11 +223,10 @@ def pigtail_jack():
     return b
 
 
-def pig_sma():
-    b = Body()
-    for px, hz, yj in (P.PIG_A, P.PIG_B):
-        b.put(pigtail_jack(), frame((px, yj, FLOOR + hz), (0.0, -1.0, 0.0)))
-    return b
+def pig_sma(nm):
+    """The SMA end of pigtail A or B in its slot of the holder."""
+    px, hz, yj = P.PIG_A if nm == "A" else P.PIG_B
+    return Body().put(pigtail_jack(), frame((px, yj, FLOOR + hz), (0.0, -1.0, 0.0)))
 
 
 def pico():

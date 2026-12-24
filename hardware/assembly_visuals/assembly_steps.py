@@ -3,19 +3,19 @@ import math
 
 import numpy as np
 
-from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDIN, V_BOARDUP, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
+from assembly_views import (CUP_Z, V_BASEL, V_BASER, V_BOX, V_BOARDBACK, V_BOARDFRONT, V_BOARDIN, V_CARDLOW, V_CORD, V_COVER, V_CUPS, V_DECKON, V_DONE,
                             V_DRIVEIN, V_FINS, V_FRONT, V_HUB, V_HUBF, V_LEGS, V_LID, V_LIDLOW, V_LIDTOP,
-                            V_LIDUNDER, V_MARK, V_NOD, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5,
+                            V_LIDUNDER, V_MARK, V_NOD, V_PICO, V_POWER, V_PRINT, V_RING, V_RING5, V_TMC,
                             V_RINGLOW, V_SP10, V_SPUP, V_STICK, V_STRIP, V_TEST, V_TITLE, V_TRAY, V_TRUN, V_WAGO, V_WALL, cam,
                             corners, fit_view)
 from care_notes import CARE
-from parts_common import (CM4, CX0, CX1, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, Z_ADXL, Z_CM4, Z_CTOP, Z_SHELF,
-                          ZP, hdr40_pin, pico_pin, sp_pin, sp_ports)
-from parts_power import CAP_L, CAP_R, cap_axis, wago_port
+from parts_common import (CM4, CX0, CX1, CY0, CY1, FLOOR, P, SINK_AT, SINK_TOP, XH_D, XH_H, XH_IN, XH_Y, Z_ADXL, Z_CARRIER, Z_CM4,
+                          Z_CTOP, Z_SHELF, ZP, hdr40_pin, pico_pin, sp_pin, sp_ports)
+from parts_power import CAP_L, CAP_R, U2_AXIS, cap_axis, wago_port
 from scene_places import (ADXL_X_ARROW, DECK_SET, G, HEAD_FRONT, LID_HELD, LIFT, PMAP, PORT_NAME, SWEEP, TW, WRAP, YC_L, YS, Z_RIM, Z_TOP,
                           fin_axis, port_tip, ring_pt, spine_x)
 from scene_props import CELL_AT, THREAD_Y
-from scene_wires import SINK_LANE
+from scene_wires import PIG_ASIDE, SINK_LANE
 
 
 def S(code, title, text, dur, view, parts=None, ops=(), labels=(), note=None):
@@ -76,12 +76,19 @@ N5L = [f"N5l_{i}" for i in range(3)]
 UP_SET = ["H9_plate_upper", "H17_lock_ring_upper"] + FINS_UP + FILMS_UP + N5U + [f"N5un_{i}" for i in range(3)]
 LO_SET = ["H16_plate_lower", "H18_lock_ring_lower"] + FINS_LO + FILMS_LO + N5L + [f"N5ln_{i}" for i in range(3)]
 SPW = [f"dup_sp{c}" for c in range(1, 10)] + ["dup_spgnd"]
-BOX_IN = ["carrier", "hdr40_pins", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
+BOX_IN = ["carrier", "hdr40_pins", "microsd", "cm4", "heatsink", "ax210", "pigtails", "pico", "pico_pins", "tmc", "tmc_pins", "adxl",
           "adxl_pins", "buck", "wago_A", "wago_B", "wago_C", "wago_D", "cap"]
-BOARD_SET = ["carrier", "hdr40_pins", "ax210", "pigtails", "cm4", "heatsink"]              # C2: the CM4 board with what sits on it ...
-BOARD_JUMPERS = ["jplug_j1b", "jplug_j4b", "jumper1_park", "jumper4_park"]                # C3: J1 and J4 on the pigtails, the other ends loose
-BOARD_ENDS = ["usb_plug_a", "pig_sma", "att2"] + BOARD_JUMPERS                             # ... and all that is plugged into the board by then
-BOARD_UP = 62.0                                                         # C2, C3: the board in hand above the box
+BOARD_SET = ["carrier", "hdr40_pins", "ax210", "pigtails", "microsd", "cm4", "heatsink"]   # C2: the CM4 board with what sits on it ...
+BOARD_RIDERS = ["usb_plug_a", "usbc_plug", "pw_usbc_park", "pw_usbcg_park"]                 # C3a: ... U1 and U2 in it ...
+PIG_B_SET = ["pigtails_out", "pigtails_on", "pig_sma_b", "att2", "jplug_j4b", "jumper4_park"]  # ... and the ends of the pigtails: B first (C3b) ...
+PIG_A_SET = ["pigtails_lo", "pig_sma", "jplug_j1b", "jumper1_park"]                         # ... then A
+BOARD_ENDS = BOARD_RIDERS + PIG_B_SET[2:] + PIG_A_SET[1:]
+PIG_LOOSE = ["pigtails_park", "pigtails_out", "pigtails_lo"]            # the bending coax with its plugs, for the item "pigtails" (C3b)
+BOARD_UP = 62.0                                                         # C2, C3a: the board in hand over the table
+BOARD_HOLD = 42.0                                                       # C3b: ... over its posts; the pigtails do not reach their slots from higher
+BOX_BARE = ["H1_box_tray", "N8n"] + [f"N1n_{i}" for i in range(4)] + [f"S1n_{i}" for i in range(4)] + [f"N9n_{i}" for i in range(2)] \
+    + [f"N10n_{i}" for i in range(2)]                                   # C1: the box, out of the picture while the board is on the table
+TMC_WIRES = [n + "_park" for n in ("dup_en", "dup_step", "dup_dir", "dup_tgnd", "dup_3v3", "pw_vm", "pw_vmg")]    # on the TMC2209 from C5 on
 XMOT = [f"xmot{i}" for i in range(4)]                                   # D19..D22 from the TMC2209 to the WAGO 221-412 (from C14 on)
 XMOT_LOOSE = [n + "_loose" for n in XMOT]                               # ... while their free ends lie beside the TMC2209 (C7 to C14)
 XP4 = [f"xp4_{i}" for i in range(4)]                                    # the motor cable from the WAGO 221-412 through the left axle
@@ -92,7 +99,7 @@ BW_DROP = [n + "_drop" for n in BWIRES]                                 # ... th
 BW_TAIL = [n + "_tail" for n in BWIRES]                                 # ... along the front strip (F2)
 BW_END = [f"bmot{i}_end" for i in range(4)]                             # the motor cable's last part, to the motor (F7)
 SWIRES = ["bsw_a", "bsw_b"]                                             # the switch's own two leads, to WAGO E and WAGO F (E3)
-PICO_UP = 40.0                                                          # C4: the Pico in hand above its posts
+PICO_UP = 55.0                                                          # C4: the Pico in hand above its posts
 DECK_UP = 90.0                                                          # E5-F1: the deck in hand above the tray
 DECK_TURN = 100.0          # F2, F3: the deck stands up on its left end, turned about the line through the hole (x axis) by this much
 DRIVE = ["gearbox", "dshaft", "motor", "motor_caps"]
@@ -109,7 +116,7 @@ SPW_ALL = SPW + ["pw_xh", "pw_xhg"]                                             
 STRETCH = {**{n: ("sp16t", True) for n in SPW_ALL}, "jumper1": ("H2_box_lid", False), "jumper4": ("H2_box_lid", False),
            "jumper3": ("H2_box_lid", True), **{n: ("H3_sp16t_bridge", True) for n in THREADS},
            **{n: ("B2_deck_towers", True) for n in BW_LO}, **{n: ("B2_deck_towers", False) for n in BW_DROP},
-           "usb_pico": ("carrier", False), "usb_pico_end": ("usb_plug_micro", True),
+           "pigtails_lo": ("carrier", True), "pigtails_out": ("carrier", True), "pigtails_on": ("carrier", True), "usb_pico": ("carrier", False), "usb_pico_end": ("usb_plug_micro", True),
            "spring": ("@nod", True), "cord_tied": ("@nod", True)}     # they follow the nod once the cord is tied
 WALL_YC = (P.PL_Y0 + P.PL_Y1) / 2.0                                     # H1 to H4: the middle of the wall bracket ...
 CUP_LEVERS = ["cup_lever_0", "cup_lever_1"]                             # ... the levers of its suction cups (0 = the upper one)
@@ -251,37 +258,79 @@ STEPS = [
       + [("fly", "N8n", (0, -20, 0), 5.0, 5.6)] + nuts("N9n", 2, 5.7, 6.6, (0, 0, -20)) + nuts("N10n", 2, 6.7, 7.6, (0, 0, -20)),
       labels=[("N1 너트(나일론)", (P.LID_SX, P.LID_SY, Z_RIM - 7.8)), ("벅 너트(N10, 바닥 밑)", (P.BUCK_C[0], P.BUCK_C[1], FLOOR + 3.0)),
               ("피그테일 자리", (P.PIG_A[0], P.PIG_A[2] + 8.5, FLOOR + 9.5))]),
-    S("C2", "C2. CM4 보드 완성",
-      "M.2 어댑터를 '2242' 점선에서 꺾어 끊고 보드 뒷면에 꽂습니다. AX210을 어댑터에 꽂아 딸려 온 나사로 고정하고 피그테일 2개를 끼웁니다. "
-      "microSD와 CM4를 꽂습니다. CM4는 은색 무선 모듈이 있는 쪽이 보드의 USB-C 쪽입니다. 방열판은 밑에 붙은 패드로 CPU 위에 바로 붙이고, "
-      "보드의 BOOT 스위치는 OFF로 둡니다.", 9.0, V_BOARDUP,
-      ops=[("lift", BOARD_SET, BOARD_UP), ("fly", "carrier", (0, 0, 60), 0.0, 1.0), ("fly", "hdr40_pins", (0, 0, 60), 0.0, 1.0), ("fly", "ax210", (-60, 0, 0), 1.2, 2.4),
-           ("grow", "pigtails", 2.6, 4.4), ("fly", "cm4", (0, 0, 40), 4.8, 6.0), ("fly", "heatsink", (0, 0, 40), 6.6, 7.8)],
-      labels=[("어댑터 꼬리 (바닥 받침에 얹힘)", lifted((CX0 + P.M2_U0 - P.M2_LEN, CY1 - P.M2_V, FLOOR + 4.0), BOARD_UP), dict(t1=5.0)),
-              ("은색 무선 모듈 → USB-C 쪽", lifted((CM4[0] + 9.0, CM4[3] - 9.0, Z_CM4 + 3.4), BOARD_UP), dict(t0=5.4, side="left")),
-              ("방열판: 패드로 바로 붙임", lifted((*SINK_AT, SINK_TOP), BOARD_UP), dict(t0=7.2))]),
-    S("C3", "C3. 점퍼와 U1을 끼우고 보드 넣기 · S4 3개",
-      "책상 위에서 먼저 U1의 USB-A를 보드의 아래 단자에 꽂습니다. 선은 RJ45 쪽으로 나갑니다. 피그테일 A에 J1을, B에 감쇠기 2와 J4를 끼웁니다. U1의 남는 선을 앞쪽 바닥에 감아 두고, 보드를 기둥 4개에 놓아 S4(M2.5 × 6) 3개로 조입니다. 피그테일 끝 2개는 보드 뒤 받침 벽의 홈에 위에서 넣고 너트를 손끝으로 조입니다.", 14.0, V_BOARDIN,
-      ops=[("opacity_at", "H1_box_tray", 0.5, 0.0), ("lift", BOARD_ENDS, BOARD_UP), ("fly", "usb_plug_a", (30, 0, 0), 0.3, 1.3),
-           ("fly", "pig_sma", (0, 0, 25), 1.5, 2.3), ("fly", "att2", (0, -30, 0), 2.4, 3.2)] + [("fly", n, (0, -45, 0), 3.0, 4.0) for n in BOARD_JUMPERS] + [
-           ("grow", "usb_pico", 4.2, 5.2), ("grow", "usb_pico_end", 5.2, 7.2), ("show_at", ["usb_plug_micro"], 7.1),
-           ("lift_to", BOARD_SET + BOARD_ENDS, BOARD_UP, 0.0, 7.6, 9.4), ("opacity_at", "H1_box_tray", 1.0, 9.6)] + screws("S4", 3, 9.8, 13.6),
-      labels=[("U1의 USB-A: 선은 RJ45 쪽으로", lifted((CX1 + 13.0, CY1 - 28.3, Z_CTOP + 4.0), BOARD_UP), dict(t0=1.0, t1=5.2)),
-              ("남는 선은 앞쪽 바닥에 감아 둠", (46.5, -56.0, FLOOR + 4.0), dict(t0=6.4, t1=8.6)),
-              ("마이크로 USB 끝은 오른쪽 앞으로", (49.0, -4.0, FLOOR + 5.0), dict(t0=7.2)),
-              ("피그테일 A · B", (P.PIG_A[0], P.PIG_A[2] + 4.0, FLOOR + 9.0), dict(t0=9.6, side="left"))]),
+    S("C2a", "C2 (1/3). 어댑터를 끊고 AX210과 피그테일 끼우기",
+      "M.2 어댑터를 '2242' 점선에서 펜치로 꺾어 끊습니다. 금 단자에서 51 mm 되는 곳입니다. AX210을 어댑터에 꽂아 딸려 온 나사로 고정하고, 보드 뒷면의 M.2 단자에 끼웁니다. "
+      "피그테일은 카드의 1번 단자에 B, 2번 단자에 A를 끼웁니다.", 13.0, V_CARDLOW,
+      ops=[("hide", BOX_BARE), ("lift", BOARD_SET + BOARD_ENDS + ["prop_adapter_tail"], BOARD_UP), ("fly", "carrier", (0, 0, 60), 0.0, 1.0), ("fly", "hdr40_pins", (0, 0, 60), 0.0, 1.0),
+           ("path", ["ax210"], ((1.2, (-62.0, 0, -16.0)), (4.4, (-62.0, 0, -16.0)), (5.4, (-62.0, 0, 0)), (6.4, (0, 0, 0)))),
+           ("path", ["prop_adapter_tail"], ((1.2, (-62.0, 0, -16.0)), (3.0, (-62.0, 0, -16.0)), (4.0, (-88.0, 0, -30.0))),
+            "M.2 어댑터를 '2242' 점선에서 펜치로 꺾어 끊기"), ("hide_at", ["prop_adapter_tail"], 4.3),
+           ("grow", "pigtails", 7.2, 9.0), ("fly", "pig_sma_b", (0, -20, -20), 7.2, 8.2), ("fly", "pig_sma", (0, -20, -20), 8.0, 9.0)],
+      labels=[("'2242' 점선: 금 단자에서 51 mm", lifted((CX0 + P.M2_U0 - P.M2_LEN - 62.0, CY1 - P.M2_V, FLOOR - 12.0), BOARD_UP), dict(t0=1.4, t1=4.0)),
+              ("AX210: 딸려 온 나사로 고정", lifted((CX0 + 26.0, CY1 - P.M2_V + 8.0, FLOOR + 2.0), BOARD_UP), dict(t0=6.4, t1=8.4)),
+              ("1번 단자 → B", lifted(P.rf_cable("B")[-1], BOARD_UP), dict(t0=8.6, side="left")), ("2번 단자 → A", lifted(P.rf_cable("A")[-1], BOARD_UP), dict(t0=9.2))]),
+    S("C2b", "C2 (2/3). microSD, CM4, 방열판",
+      "microSD를 보드 앞쪽 밑의 소켓에 끼웁니다. CM4는 은색 무선 모듈이 있는 쪽이 보드의 USB-C 쪽입니다. 방열판은 밑에 붙은 패드로 CPU 위에 바로 붙입니다. "
+      "BOOT 스위치는 OFF로 둡니다.", 9.5, V_BOARDFRONT,
+      ops=[("fly", "microsd", (34, 0, 0), 0.6, 2.0), ("fly", "cm4", (0, 0, 40), 2.6, 4.0), ("fly", "heatsink", (0, 0, 40), 5.2, 6.4)],
+      labels=[("microSD: 보드 밑면 소켓", lifted((CX0 + 88.0, CY1 - 30.5, Z_CARRIER - 1.0), BOARD_UP), dict(t0=0.8, t1=3.4)),
+              ("은색 무선 모듈 → USB-C 쪽", lifted((CM4[0] + 9.0, CM4[3] - 9.0, Z_CM4 + 3.4), BOARD_UP), dict(t0=3.6, side="left")),
+              ("방열판: 패드로 바로 붙임", lifted((*SINK_AT, SINK_TOP), BOARD_UP), dict(t0=6.0)),
+              ("BOOT 스위치: OFF", lifted((30.0, -68.0, Z_CTOP + 2.0), BOARD_UP), dict(t0=7.0, side="left"))]),
+    S("C2c", "C2 (3/3). 상자에 넣기 전에 켜 보기",
+      "책상에서 랜선으로 SSH에 들어가 블루투스 네트워크를 켭니다. 랜선을 빼도 SSH가 되는지 봅니다. 켜 보는 시험을 모두 마치면 microSD를 빼서 노트북으로 통째로 복사하고 다시 끼웁니다.", 12.0, V_BOARDFRONT,
+      ops=[("lift", ["prop_lan_plug"], BOARD_UP),
+           ("path", ["prop_lan_plug"], ((0.4, (45.0, 0, 0)), (1.6, (0, 0, 0)), (4.4, (0, 0, 0)), (5.4, (60.0, 0, 0))),
+            "랜선을 꽂아 SSH로 들어가 블루투스 네트워크를 켜고, 랜선을 빼도 되는지 보기"), ("hide_at", ["prop_lan_plug"], 5.5),
+           ("path", ["microsd"], ((7.4, (0, 0, 0)), (8.4, (40.0, 0, 0)), (10.2, (40.0, 0, 0)), (11.2, (0, 0, 0))),
+            "microSD를 빼서 노트북으로 통째로 복사하고 다시 끼우기")],
+      labels=[("랜선", ("on", "prop_lan_plug", (CX0 + 108.0, CY1 - 10.3, Z_CTOP + 12.0)), dict(t0=1.0, t1=4.6)),
+              ("microSD를 통째로 복사", lifted((CX0 + 128.0, CY1 - 30.5, Z_CARRIER - 1.0), BOARD_UP), dict(t0=8.4, t1=10.4))],
+      note=[(2.4, "✓ 랜선으로 SSH"), (3.6, "✓ 블루투스 네트워크 켜기"), (6.4, "✓ 랜선 없이 SSH"), (9.6, "✓ microSD 통째로 복사")]),
+    S("C3a", "C3 (1/2). 책상에서 케이블과 점퍼 끼우기",
+      "상자 안에는 플러그를 밀 자리가 없어 책상에서 먼저 끼웁니다. U1의 USB-A는 보드의 아래 단자에, U2의 USB-C는 선이 와고 쪽으로 나가게 꽂습니다. "
+      "피그테일 A에 J1을, B에 감쇠기 2와 J4를 끼웁니다.", 12.5, V_BOARDBACK,
+      ops=[("fly", "usb_plug_a", (30, 0, 0), 0.4, 1.4), ("grow", "usb_pico", 1.5, 2.7), ("fly", "usbc_plug", (-22, 0, 0), 3.2, 4.1),
+           ("grow", "pw_usbc_park", 4.1, 4.8), ("grow", "pw_usbcg_park", 4.1, 4.8)]
+      + [("fly", n, (0, -45, 0), 6.0, 7.2) for n in ("jplug_j1b", "jumper1_park")] + [("fly", "att2", (0, -30, 0), 7.8, 8.8)]
+      + [("fly", n, (0, -45, 0), 9.2, 10.4) for n in ("jplug_j4b", "jumper4_park")],
+      labels=[("U1의 USB-A: 선은 랜 단자 쪽으로", lifted((CX1 + 13.0, CY1 - 28.3, Z_CTOP + 4.0), BOARD_UP), dict(t0=0.8, t1=3.4)),
+              ("U2의 USB-C: 선은 와고 쪽으로", lifted(U2_AXIS, BOARD_UP), dict(t0=3.8, t1=6.2, side="left")),
+              ("와셔와 너트는 4 mm쯤 띄워 두기", lifted((P.PIG_A[0], P.PIG_A[2] + 9.0, FLOOR + P.PIG_A[1]), BOARD_UP), dict(t0=5.0, t1=6.9)),
+              ("A에 J1", lifted((P.PIG_A[0], P.PIG_A[2] - 6.0, FLOOR + P.PIG_A[1]), BOARD_UP), dict(t0=7.0)),
+              ("B에 감쇠기 2와 J4", lifted((P.PIG_B[0], P.PIG_B[2] - 12.0, FLOOR + P.PIG_B[1]), BOARD_UP), dict(t0=8.6, side="left"))]),
+    S("C3b", "C3 (2/2). 보드를 상자에 넣기 · S4 4개",
+      "보드를 상자 바로 위에 들고 피그테일 끝을 받침 벽의 홈에 먼저 넣습니다. B를 뒤쪽 홈에, 그다음 A를 앞쪽 홈에 넣습니다. U1의 남는 선은 앞쪽 바닥에 감아 둡니다. "
+      "보드를 곧장 내려 기둥 4개에 얹고 S4(M2.5 × 6) 4개로 조인 뒤, 피그테일 너트를 손끝으로 조입니다.", 17.4, V_BOARDIN,
+      ops=[("show", BOX_BARE), ("opacity_at", "H1_box_tray", 0.45, 0.0), ("lift", ["prop_lan_plug"], 0.0), ("hide", ["pigtails"]), ("show", PIG_LOOSE),
+           ("lift_to", BOARD_SET + BOARD_ENDS + ["pigtails_park"], BOARD_UP, BOARD_HOLD, 0.2, 1.2),
+           ("lift_to", PIG_B_SET, BOARD_UP, BOARD_HOLD, 0.2, 1.2), ("lift_to", PIG_A_SET, BOARD_UP, BOARD_HOLD, 0.2, 1.2),
+           ("path", PIG_B_SET[2:], ((1.3, (0, 0, 0)), (1.8, (*PIG_ASIDE, 0)), (3.4, (*PIG_ASIDE, 0)), (3.9, (0, 0, 0))),
+            "피그테일 B의 끝을 앞으로 3 mm, 오른쪽으로 8 mm 비켜 내리다가 홈 위 1 cm에서 구석으로 옮기기"),
+           ("swap", "pigtails_out", "pigtails_on", 1.6), ("swap", "pigtails_on", "pigtails_out", 3.6),
+           ("lift_to_at", PIG_B_SET, BOARD_HOLD, 10.0, 1.8, 3.3), ("lift_to_at", PIG_B_SET, 10.0, 0.0, 3.9, 4.5),
+           ("lift_to_at", PIG_A_SET, BOARD_HOLD, 0.0, 5.0, 6.6), ("grow", "usb_pico_end", 6.8, 8.4), ("show_at", ["usb_plug_micro"], 8.3),
+           ("lift_to_at", BOARD_SET + ["pigtails_park"] + BOARD_RIDERS, BOARD_HOLD, 0.0, 8.8, 10.6), ("hide_at", PIG_LOOSE, 10.7), ("show_at", ["pigtails"], 10.7),
+           ("opacity_at", "H1_box_tray", 1.0, 10.8)] + screws("S4", 4, 11.0, 16.2),
+      labels=[("B를 뒤쪽 홈에: 앞으로 3 mm, 오른쪽으로 8 mm 비켜 내리기", (P.PIG_B[0], P.PIG_B[2] + 8.0, FLOOR + 14.0), dict(t0=1.6, t1=4.8)),
+              ("A를 앞쪽 홈에", (P.PIG_A[0], P.PIG_A[2] + 6.0, FLOOR + 12.0), dict(t0=5.0, t1=7.0)),
+              ("U1의 남는 선: 앞쪽 바닥에 감아 둠", (48.5, -4.0, FLOOR + 5.0), dict(t0=7.4, t1=9.0)),
+              ("보드를 곧장 내리기", ("on", "carrier", (CX0 + 30.0, CY0 + 6.0, Z_CTOP)), dict(t0=9.0, t1=10.9, side="left")),
+              ("왼쪽 뒤 S4: 4 mm보다 가는 드라이버", (*P.CARRIER_HOLES[0], Z_CTOP + 2.0), dict(t0=11.0, t1=12.6)),
+              ("너트는 손끝으로 굴려 조임", (P.PIG_A[0], P.PIG_A[2] + 4.0, FLOOR + 9.0), dict(t0=15.6))]),
     S("C4", "C4. Pico 넣기 · S5 4개",
-      "U1의 마이크로 USB를 Pico에 꽂습니다. 핀이 위로 오게 뒤집어 오른쪽 앞 기둥 4개에 놓고 S5(M2 × 5) 4개로 조입니다.", 9.0, V_PICO,
+      "U1의 마이크로 USB를 Pico에 꽂습니다. 핀이 위로 오게 뒤집어 오른쪽 앞 기둥 4개에 곧장 내려놓고 S5(M2 × 5) 4개로 조입니다. 드라이버는 핀 반대쪽으로 조금 기울입니다.", 9.4, V_PICO,
       ops=[("lift_to", ["usb_plug_micro"], 0.0, PICO_UP, 0.0, 0.8), ("lift", ["pico", "pico_pins"], PICO_UP), ("fly", "pico", (0, 30, 0), 0.8, 2.0),
-           ("fly", "pico_pins", (0, 30, 0), 0.8, 2.0), ("lift_to_at", ["pico", "pico_pins", "usb_plug_micro"], PICO_UP, 0.0, 2.6, 4.0)] + screws("S5", 4, 4.4, 8.4),
-      labels=[("U1의 마이크로 USB", lifted((48.5, -4.0, FLOOR + 5.0), PICO_UP), dict(t0=0.9, t1=2.6, side="left")), ("Pico 1번 핀", pico_pin(1), dict(t0=4.0))]),
+           ("fly", "pico_pins", (0, 30, 0), 0.8, 2.0), ("lift_to_at", ["pico", "pico_pins", "usb_plug_micro"], PICO_UP, 0.0, 2.6, 4.2)] + screws("S5", 4, 4.6, 8.8),
+      labels=[("U1의 마이크로 USB", lifted((48.5, -4.0, FLOOR + 5.0), PICO_UP), dict(t0=0.9, t1=2.6, side="left")), ("Pico 1번 핀", pico_pin(1), dict(t0=4.2))]),
     S("C5+C6", "C5 · C6. 모터 드라이버와 기울기 센서 넣기",
-      "책상 위에서 Vref를 맞춘 드라이버를 핀이 위로 오게 뒤집어 받침 틀에 놓고, 누름쇠(H20)와 N8로 조입니다. "
-      "모터 케이블과 D19 ~ D22는 와고 221-412 4개로 이어 둡니다. 기울기 센서는 핀이 위로 오게 기둥 2개에 놓고 N9 2개로 조입니다.", 7.5, V_PICO,
-      ops=[("fly", "tmc", (0, 0, 40), 0.3, 1.3), ("fly", "tmc_pins", (0, 0, 40), 0.3, 1.3), ("fly", "H20_tmc_finger", (0, 0, 30), 1.5, 2.3),
-           ("screw", "N8", 2.4, 3.4), ("fly", "adxl", (0, 0, 40), 3.8, 4.8), ("fly", "adxl_pins", (0, 0, 40), 3.8, 4.8)]
-      + screws("N9", 2, 5.0, 7.0),
-      labels=[("모터 드라이버와 누름쇠", (50, 66, FLOOR + 14)), ("기울기 센서", (15, 57, Z_ADXL + 2)), ("x 화살표: 앞(방 쪽)", ADXL_X_ARROW)]),
+      "Vref를 맞춘 드라이버에 선 D11 ~ D15와 L1 · L2를 책상에서 먼저 꽂습니다. 핀이 위로 오게 뒤집어 받침 틀에 곧장 내려놓고, 누름쇠(H20)와 N8로 조입니다. "
+      "기울기 센서는 핀이 위로 오게 기둥 2개에 놓고 N9 2개로 조입니다.", 11.0, V_TMC,
+      ops=[("fly", n, (0, 0, 60), 0.4, 2.4) for n in ["tmc", "tmc_pins"] + TMC_WIRES] + [("fly", "H20_tmc_finger", (0, 0, 40), 3.2, 4.2),
+           ("screw", "N8", 4.4, 5.6), ("fly", "adxl", (0, 0, 40), 6.4, 7.4), ("fly", "adxl_pins", (0, 0, 40), 6.4, 7.4)]
+      + screws("N9", 2, 7.8, 10.2),
+      labels=[("D11 ~ D15 · L1 · L2를 먼저 꽂은 드라이버", ("on", "tmc", (50, 66, FLOOR + 14)), dict(t0=0.6, t1=3.4)), ("누름쇠(H20)", (42, 67, FLOOR + 17), dict(t0=3.6, t1=6.2)),
+              ("기울기 센서", (15, 57, Z_ADXL + 2), dict(t0=7.0)), ("x 화살표: 앞(방 쪽)", ADXL_X_ARROW, dict(t0=7.4))]),
     S("C7", "C7. 와고와 벅 넣기 · N10 2개",
       "와고 A ~ D를 레버가 위로 오게 바닥 홈에 끼웁니다. D만 반대로 놓습니다. 벅은 선이 와고 쪽으로 나가게 놓고 N10(M3 × 10 나일론) 2개로 조입니다. 모터 와고 4개는 벅과 오른쪽 벽 사이에 두 개씩 겹쳐 둡니다.", 9.5, V_WAGO,
       ops=[("fly", f"wago_{w}", (0, 0, 40), 0.3 + 0.6 * i, 1.0 + 0.6 * i) for i, w in enumerate("ABCD")]

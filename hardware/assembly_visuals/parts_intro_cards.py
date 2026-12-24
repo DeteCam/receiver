@@ -86,7 +86,7 @@ SECTIONS = [
           ctx=["cm4"], size="약 14 × 14 × 5 mm", el=40),
         E("ax210", ["ax210"], "AX210은 전파를 받아 두 안테나의 위상(CSI)을 내는 무선랜 카드. M.2 어댑터로 CM4 보드 뒷면에 꽂는다",
           name="AX210 무선랜 카드 + M.2 어댑터", count="1개씩", photo=["p08", "p19"], el=-38),      # from below: the side with the card
-        E("microsd", [], "CM4가 쓰는 OS(운영체제)를 담는 카드. CM4 보드에 꽂는다", name="microSD 32 GB", count="1개",
+        E("microsd", ["microsd"], "CM4가 쓰는 OS(운영체제)를 담는 카드. CM4 보드에 꽂는다", name="microSD 32 GB", count="1개",
           photo=["p20"], ctx=["carrier"], el=40),
         E("pico", ["pico", "pico_pins"], "SP16T 스위치 · 모터 드라이버 · 기울기 센서를 움직이는 작은 보드", name="Raspberry Pi Pico H",
           count="1개", photo=["p10"], el=40),
@@ -128,7 +128,7 @@ SECTIONS = [
           count="2개", photo=["p03"], el=40, size="wilk1"),      # from above: the traces look at the lid
         E("att2", ["att1", "att2"], "신호 세기를 6 dB 낮춘다. 감쇠기 1은 SP16T 공통 포트에, 감쇠기 2는 피그테일 B 끝에 끼운다", name="6 dB 감쇠기",
           count="2개", photo=["p05"], el=40, size="att1"),
-        E("pigtails", ["pigtails", "pig_sma"], "AX210의 두 안테나 단자를 SMA로 꺼낸다(상자 구석 받침에 고정)",
+        E("pigtails", ["pigtails", "pig_sma", "pig_sma_b"], "AX210의 두 안테나 단자를 SMA로 꺼낸다(상자 구석 받침에 고정)",
           name="MHF4–SMA 피그테일 (10 cm)", count="2가닥", photo=["p06"], ctx=["ax210"], el=40, size=False),
         E("jumper1", ["jumper1", "jumper2", "jumper3", "jumper4", "jplugs", "jplug_j3a", "jplug_j1b", "jplug_j4b"],
           "분배기 · 감쇠기 · 피그테일 사이를 잇는 굵은 선(J1 ~ J4)", name="RG316 SMA 점퍼 (ㄱ자–ㄱ자)",

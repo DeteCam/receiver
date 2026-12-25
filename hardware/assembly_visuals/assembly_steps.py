@@ -426,7 +426,7 @@ STEPS = [
       + grow(["dup_3v3b", "dup_sda", "dup_scl", "dup_agnd"], 4.8, 8.4) + review(9.0, 4.4)),
     S("C9", "C9. 머리 쪽 전원선 꽂기",
       "벅, 드라이버에 미리 꽂은 L1 · L2, 콘덴서(띠가 있는 다리가 B), CM4 전원 U2, 스위치 전원 X1의 차례로 와고에 꽂습니다. 선 끝은 핀셋이나 긴 코 플라이어로 잡아 넣습니다. "
-      "왼쪽 벽의 축 구멍으로 모터 플러그를 먼저, 그다음 P2와 P3의 끝을 내보냅니다. 상자 안의 6가닥은 방열판 위에 나란히 눕힙니다. 끝나면 전원 없이 도통을 확인합니다.", 21.4, V_POWER,
+      "왼쪽 벽의 축 구멍으로 모터 플러그를 먼저, 그다음 P2와 P3의 끝을 내보냅니다. 상자 안의 6가닥은 방열판 위에 나란히 눕힙니다. 끝나면 와고마다 꽂힌 선을 점검 문서 4절의 표와 맞춰 봅니다.", 21.4, V_POWER,
       ops=[("fly", "cap", (0, 0, 40), 5.0, 5.8), ("fly", "cap_stripe", (0, 0, 40), 5.0, 5.8)]
       + grow(["buck_in", "buck_in_g", "buck_out", "buck_out_g"], 0.8, 3.6) + from_park(grow_back(["pw_vm", "pw_vmg"], 3.6, 5.0))
       + grow(["pw_cap", "pw_capg"], 5.9, 7.1) + from_park(grow(["pw_usbc", "pw_usbcg"], 7.1, 8.7)) + grow(["pw_xh_park", "pw_xhg_park"], 8.7, 10.3)
@@ -487,11 +487,11 @@ STEPS = [
       ops=review(1.5, 7.5),
       labels=[("속 빈 축", (0, -86, ZP + 12))]),
     S("C14", "C14. 뚜껑을 닫기 전에 처음 켜기",
-      "P2를 PD 트리거의 +, P3을 −에 잠시 잇습니다. 스위치를 O로 두고 P1을 꽂은 뒤 I로 켭니다. 출력 단자가 14.3 ~ 15.7 V인지 재고, 랜선이나 블루투스로 CM4에 들어가 Pico, 드라이버의 EN, 기울기 센서, Vref를 차례로 봅니다. CM4를 끄고 보조배터리를 뺀 다음 모터 점퍼 D19 ~ D22를 드라이버에 꽂습니다.", 9.5, V_TEST,
+      "P2를 PD 트리거의 +, P3을 −에 잠시 잇습니다. 스위치를 O로 두고 P1을 꽂은 뒤 I로 켭니다. CM4 보드와 SP16T의 표시등이 켜지는지 보고, 랜선이나 블루투스로 CM4에 들어가 Pico, 기울기 센서, 제어선을 차례로 봅니다. CM4를 끄고 보조배터리를 뺀 다음 모터 점퍼 D19 ~ D22를 드라이버에 꽂습니다.", 9.5, V_TEST,
       ops=[("show", ["test_bank", "test_p1", "test_pd"]), ("grow", "test_9v", 0.3, 1.5), ("grow", "test_gnd", 0.3, 1.5), ("hide_at", XMOT_LOOSE + ["motor_plug_tmc_loose"], 6.9),
            ("show_at", XMOT, 6.9), ("fly", "motor_plug_tmc", (0, 0, 10), 6.9, 7.7)],     # the plug goes on after the test
-      note=[(1.6, "✓ PD 트리거 단자 14.3 ~ 15.7 V"), (2.4, "✓ CM4 · Pico 켜짐"), (3.2, "✓ 드라이버 EN 전압"), (4.0, "✓ 기울기 센서 0x53"),
-            (4.8, "✓ Vref 0.40 V (상한 0.51 V)"), (5.6, "✓ get_throttled 0x0"), (6.9, "→ 보조배터리 빼고 D19 ~ D22 꽂기")]),
+      note=[(1.6, "✓ CM4 · SP16T의 표시등 켜짐"), (2.6, "✓ lsusb에 Pico가 보임"), (3.6, "✓ 기울기 센서 0x53"), (4.6, "✓ 제어선 9개"),
+            (5.6, "✓ get_throttled 0x0"), (6.9, "→ 보조배터리 빼고 D19 ~ D22 꽂기")]),
     S("D1", "D1. 다리 3개 · N4 3개",
       "다리(H13) 3개의 발 홈에 나일론 너트를 넣고, 뚜껑(H2) 밑에서 N4(M3 × 10 플라스틱 접시머리) 3개로 조입니다.", 7.0, V_LEGS,
       ops=[("hide", ["test_bank", "test_p1", "test_pd", "test_9v", "test_gnd"]), ("lift", LID_SET + [f"N4f_{i}" for i in range(3)], LID_HELD),
@@ -659,21 +659,19 @@ STEPS = [
               ("묶음 자리 1: 모터 칸 앞 바닥", (P.TIE_P4[0], P.TIE_P4[1], P.PL_Z0 + P.PL_FLOOR + 8.0), dict(base=True, t0=11.8)),
               ("묶음 자리 2: 앞 칸 가운데 (남는 길이는 감아 묶기)", (P.TIE_COIL[0], P.TIE_COIL[1], P.PL_Z0 + P.PL_FLOOR + 12.0), dict(base=True, t0=13.2, side="left"))],
       note=[(4.4, "✓ P3 → PD −"), (6.6, "✓ P2 → PD +"), (14.0, "✓ 모터 선 묶음 2곳")]),
-    S("F3a", "F3 (1/2). 전압 재기",
-      "보조배터리를 잇기 전에 PD 트리거의 +와 −가 서로 통하지 않는지 봅니다. 스위치를 O로 두고 P1로 보조배터리를 이으면 0 V, I로 두면 14.3 ~ 15.7 V여야 합니다. "
+    S("F3a", "F3 (1/2). 켜 보기",
+      "PD 트리거의 +에는 P2, −에는 P3만 있는지 봅니다. 앞벽 창에 랜선을 꽂아 둡니다. 스위치를 O로 두고 P1로 보조배터리를 이으면 랜 단자의 불이 꺼져 있고, I로 두면 켜져야 합니다. "
       "수신기를 끄고 30초 뒤에 스위치를 O로 되돌린 다음 보조배터리를 뺍니다.", 15.0, V_METER,
-      ops=[("opacity", "B2_deck_towers", 0.25), ("fly", "prop_probe_minus", (0, 0, 40), 0.7, 1.7),
-           ("fly", "prop_probe_plus", (0, 0, 40), 0.7, 1.7), ("fly", "test_bank_door", (0, -90, 0), 3.2, 4.8),
+      ops=[("opacity", "B2_deck_towers", 0.25), ("fly", "test_bank_door", (0, -90, 0), 3.2, 4.8),
            ("reshape", ["pswitch"], ["pswitch_on"], 7.0), ("reshape", ["pswitch_on"], ["pswitch"], 10.6),
-           ("fly_out", "test_bank_door", (0, -90, 0), 12.0, 13.4),
-           ("fly_out", "prop_probe_minus", (0, 0, 40), 13.4, 14.2), ("fly_out", "prop_probe_plus", (0, 0, 40), 13.4, 14.2)],
-      labels=[("빨강 막대: PD 트리거 +", PD_SCREWS[1], dict(base=True, t0=1.8, t1=13.4, side="left")),
-              ("검정 막대: PD 트리거 −", PD_SCREWS[0], dict(base=True, t0=1.8, t1=13.4)),
+           ("fly_out", "test_bank_door", (0, -90, 0), 12.0, 13.4)],
+      labels=[("PD 트리거 +: P2만", PD_SCREWS[1], dict(base=True, t0=0.8, t1=13.4, side="left")),
+              ("PD 트리거 −: P3만", PD_SCREWS[0], dict(base=True, t0=0.8, t1=13.4)),
               ("P1로 보조배터리 잇기", (DOOR_PORT[0] - 8.0, DOOR_PORT[1], P.PL_Z0 + 16.0), dict(base=True, t0=4.4, t1=12.0)),
               ("스위치 O(끔)", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=1.8, t1=7.0)),
               ("스위치 I(켬)", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=7.0, t1=10.6)),
               ("30초 뒤 스위치 O", (P.PL_X + 2.0, P.SW_Y, P.SW_Z + 8.0), dict(base=True, t0=10.6))],
-      note=[(2.4, "✓ 전원 없이: +와 −가 안 통함"), (5.4, "✓ 스위치 O: 0 V"), (8.2, "✓ 스위치 I: 14.3 ~ 15.7 V"), (13.4, "✓ 끄고 보조배터리 빼기")]),
+      note=[(2.4, "✓ +에 P2, −에 P3만"), (5.4, "✓ 스위치 O: 랜 단자의 불 꺼짐"), (8.2, "✓ 스위치 I: 불 켜짐, SSH 됨"), (13.4, "✓ 끄고 보조배터리 빼기")]),
     S("F3b", "F3 (2/2). 덮개판 닫기 · S6 6개",
       "줄 끝을 모터 칸의 뒤쪽 가장자리로 꿰어 탑 위에 집게로 물립니다. 덮개판을 내려 덮고 S6(M3 × 12 접시머리) 6개를 조입니다.", 11.0, V_CLOSE,
       ops=[("opacity", "B2_deck_towers", 0.55),

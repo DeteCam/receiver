@@ -116,6 +116,42 @@ class Clock(unittest.TestCase):
         self.assertLess(min(head._pings)[0], 0.02, "an answer must arrive within milliseconds, not at the timeout")
 
 
+class Meter(unittest.TestCase):
+    """The menu items that make the Pico a meter."""
+
+    def shown(self, volts, label=""):
+        head = mock.Mock()
+        head.voltage.side_effect = [*volts, KeyboardInterrupt]
+        text = io.StringIO()
+        answers = iter([label, ""])
+        with (mock.patch("builtins.input", lambda question: next(answers)), mock.patch.object(bench_test.time, "sleep"),
+              contextlib.redirect_stdout(text)):
+            bench_test.run(head, bench_test.set_motor_current)
+        return [line.split("V  ")[1] for line in text.getvalue().splitlines() if "V  " in line], text.getvalue()
+
+    def test_says_which_way_to_turn(self):
+        words, text = self.shown([0.012, 0.212, 0.402, 0.412, 0.452, 0.542])      # 0.012 V is what it reads at GND
+        self.assertEqual(words, ["더 올리세요", "맞습니다", "맞습니다", "조금 낮추세요", "너무 높습니다"], text)
+
+    def test_the_other_motor_gets_another_value(self):
+        words, text = self.shown([0.0, 0.40, 0.57, 0.74], label="1.5 A")
+        self.assertEqual(words, ["더 올리세요", "맞습니다", "너무 높습니다"], text)
+
+    def test_a_wire_that_does_not_touch_is_noticed(self):
+        words, text = self.shown([0.8])
+        self.assertEqual(words, [], text)
+        self.assertIn("GND인데 0.80 V", text)
+
+    def test_two_places_are_connected_or_not(self):
+        head = mock.Mock()
+        head.touching.side_effect = [0.004, 0.02, 0.6, 3.28, KeyboardInterrupt]
+        text = io.StringIO()
+        with mock.patch.object(bench_test.time, "sleep"), contextlib.redirect_stdout(text):
+            bench_test.run(head, bench_test.find_connection)
+        self.assertEqual([line.split()[0] for line in text.getvalue().splitlines() if line.startswith("  ")],
+                         ["이어짐", "이어짐", "사이에", "이어지지"])
+
+
 @unittest.skipUnless(emulator_ready(), "needs the built firmware and the emulator, see firmware/README.md")
 class WithFirmware(unittest.TestCase):
     def connect(self, **options):

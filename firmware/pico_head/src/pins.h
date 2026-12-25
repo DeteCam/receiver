@@ -10,3 +10,6 @@
 #define PIN_SENSOR_SCL 15u
 #define PIN_SENSOR_CS 16u                                 // held high; wired only if the sensor board needs it
 #define PIN_LED 25u
+#define PIN_METER 26u                                     // pin 31: a loose wire, the lead of a voltmeter ("volt") ...
+#define PIN_METER_LOW 27u                                 // pin 32: ... and the other lead when it looks for a connection ("touch")
+#define PIN_SUPPLY 29u                                    // a third of VSYS, wired on the Pico board itself

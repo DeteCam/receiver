@@ -12,6 +12,8 @@ import time
 from head_link import STATES, HeadError, HeadLink
 
 CTRL1_GPIO = 2
+# 모터 라벨의 전류(A): 맞출 Vref, 넘으면 안 되는 Vref (처음 켜기와 점검 3.2절)
+VREF = {1.3: (0.40, 0.51), 1.5: (0.57, 0.73)}
 FAULTS = {
     "limit": "각도가 45도를 넘어 모터를 끊었습니다.",
     "track": "돌린 만큼 각도가 변하지 않아 모터를 끊었습니다. 걸렸거나, 반대로 돌거나, 감속비가 다릅니다.",
@@ -62,6 +64,7 @@ def show_status(head):
         print(f"지금 각도: {status['deg']:+.2f}도 (+는 머리 위쪽이 방 쪽으로 숙인 것)")
     print(f"안테나: {status['sw'] or '모두 끔'}, 모터 드라이버: {'켜짐' if status['motor'] != 'off' else '꺼짐'}")
     print(f"Pico 온도: 약 {status['temp']:.0f}도 (정확하지 않은 값)")
+    print(f"Pico가 받는 전압: {head.supply():.2f} V (Pico를 꽂은 USB의 5 V보다 0.3 V쯤 낮으면 맞습니다)")
     if status["fault"] != "none":
         print(FAULTS[status["fault"]])
 
@@ -81,19 +84,60 @@ def check_lines(head):
         print(f"CTRL{line}(GP{line + 1}): {'H' if wanted else 'L'}로 했는데 반대로 읽힙니다. {stuck}에 닿았는지 보세요.")
     if not bad:
         print("제어선 9개가 모두 시킨 대로 읽힙니다. 서로 붙은 선은 없습니다.")
-    print("선이 빠졌는지는 이 시험으로 알 수 없습니다. 3번 항목으로 스위치 쪽 핀의 전압을 재세요.")
+    print("선이 빠졌거나 두 선이 바뀐 것은 이 시험으로 알 수 없습니다. 꽂은 자리를 배선표와 한 번 더 맞춰 보세요.")
 
 
 def step_switch(head):
-    print("상태를 하나씩 켭니다. 멀티미터로 스위치 쪽 핀을 재어 배선표와 견주세요. H는 3.3 V, L은 0 V입니다.")
+    print("상태를 하나씩 켭니다. H는 3.3 V, L은 0 V입니다.")
+    print("Pico의 31번 핀(GP26)에 꽂은 선의 다른 끝을 스위치 쪽 핀에 대면, 그 핀의 전압도 보여 줍니다.")
     print(f"{'':10}CTRL1~3  4~6  7~9")
     for state in range(STATES):
         change = head.switch(state)
-        print(f"{f'CH{state}' if state else '모두 끔':8}{levels_text(change.levels)}   {change.levels:#05x}")
+        lines = f"{f'CH{state}' if state else '모두 끔':8}{levels_text(change.levels)}   {change.levels:#05x}"
+        print(f"{lines}   31번 핀 {head.voltage():.1f} V")
         if ask("  Enter = 다음, q = 그만 ").lower() == "q":
             break
     head.switch(0)
     print("모두 끔으로 돌려 놓았습니다.")
+
+
+def set_motor_current(head):
+    """Pico가 전압계가 된다. 멀티미터 없이 모터 드라이버의 가변저항(Vref)을 맞춘다."""
+    print("점퍼선의 한쪽을 Pico의 31번 핀(GP26)에 꽂고, 다른 끝을 일자 드라이버의 쇠에 테이프로 감으세요.")
+    print("3.3 V까지만 잴 수 있습니다. 15 V나 5 V에는 대지 마세요.")
+    label = ask("모터 라벨의 전류는 몇 A인가요? (1.3이거나 안 보이면 그냥 Enter) ").upper().rstrip("A ")
+    wanted, limit = VREF[1.5] if label == "1.5" else VREF[1.3]
+    ask("드라이버 끝을 Pico의 GND 핀(33번)에 대고 Enter ")
+    zero = head.voltage()
+    if zero > 0.05:
+        print(f"GND인데 {zero:.2f} V로 읽힙니다. 드라이버 끝이 핀에 닿았는지, 선이 31번에 꽂혔는지 보세요.")
+        return
+    print(f"이제 드라이버 끝을 가변저항의 쇠에 대고 {wanted:.2f} V가 되게 천천히 돌리세요. 끝나면 Ctrl+C를 누르세요.")
+    while True:
+        volts = head.voltage() - zero
+        if volts > limit:
+            word = "너무 높습니다"
+        elif abs(volts - wanted) <= 0.02:
+            word = "맞습니다"
+        else:
+            word = "더 올리세요" if volts < wanted else "조금 낮추세요"
+        print(f"  {volts:.2f} V  {word}")
+        time.sleep(0.5)
+
+
+def find_connection(head):
+    """Pico가 통전 시험기가 된다. 점퍼선 두 가닥의 끝이 전기로 이어졌는지 본다."""
+    print("보조배터리와 어댑터를 모두 뺀 뒤에 하세요. Pico는 노트북의 USB로만 켭니다.")
+    print("모터 드라이버에 3.3 V가 먼저 들어가지 않게, Pico의 36번 핀에 꽂은 선(D14)도 뽑으세요.")
+    print("점퍼선 두 개를 Pico의 31번(GP26)과 32번(GP27) 핀에 꽂고, 두 끝을 볼 곳 두 군데에 대세요.")
+    print("끝나면 Ctrl+C를 누르세요.")
+    while True:
+        volts = head.touching()
+        if volts < 0.05:
+            print("  이어짐 (1 kΩ 아래)")
+        else:
+            print("  이어지지 않음" if volts > 2.5 else "  사이에 회로나 콘덴서가 있음")
+        time.sleep(0.5)
 
 
 def watch_angle(head):
@@ -197,13 +241,15 @@ def hold_for_string(head):
 MENU = [
     ("연결과 센서 확인", show_status),
     ("제어선 9개가 서로 붙었는지 보기", check_lines),
-    ("안테나 스위치를 하나씩 켜기(멀티미터로 재기)", step_switch),
+    ("안테나 스위치를 하나씩 켜기", step_switch),
     ("각도 보기", watch_angle),
     ("모터 방향과 감속비 재기", check_direction),
     ("세 자세로 끄덕이기", nod_three),
     ("설정 보기, 바꾸기, 저장", set_values),
     ("수평일 때를 0도로 맞추기", set_level),
     ("줄을 묶는 동안 -40도에서 붙잡아 두기", hold_for_string),
+    ("멀티미터 없이 모터 전류(Vref) 맞추기", set_motor_current),
+    ("멀티미터 없이 두 곳이 이어졌는지 보기", find_connection),
 ]
 
 

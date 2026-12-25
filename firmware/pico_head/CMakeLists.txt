@@ -33,5 +33,5 @@ target_link_libraries(detecam_head
 pico_enable_stdio_usb(detecam_head 1)
 pico_enable_stdio_uart(detecam_head 0)
 pico_set_program_name(detecam_head "DeteCam head controller")
-pico_set_program_version(detecam_head "0.1.0")
+pico_set_program_version(detecam_head "0.2.0")
 pico_add_extra_outputs(detecam_head)

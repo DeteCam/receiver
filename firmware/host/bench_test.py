@@ -84,15 +84,17 @@ def check_lines(head):
         print(f"CTRL{line}(GP{line + 1}): {'H' if wanted else 'L'}로 했는데 반대로 읽힙니다. {stuck}에 닿았는지 보세요.")
     if not bad:
         print("제어선 9개가 모두 시킨 대로 읽힙니다. 서로 붙은 선은 없습니다.")
-    print("선이 빠졌는지는 이 시험으로 알 수 없습니다. 3번 항목으로 스위치 쪽 핀의 전압을 재세요.")
+    print("선이 빠졌거나 두 선이 바뀐 것은 이 시험으로 알 수 없습니다. 꽂은 자리를 배선표와 한 번 더 맞춰 보세요.")
 
 
 def step_switch(head):
-    print("상태를 하나씩 켭니다. 멀티미터로 스위치 쪽 핀을 재어 배선표와 견주세요. H는 3.3 V, L은 0 V입니다.")
+    print("상태를 하나씩 켭니다. H는 3.3 V, L은 0 V입니다.")
+    print("Pico의 31번 핀(GP26)에 꽂은 선의 다른 끝을 스위치 쪽 핀에 대면, 그 핀의 전압도 보여 줍니다.")
     print(f"{'':10}CTRL1~3  4~6  7~9")
     for state in range(STATES):
         change = head.switch(state)
-        print(f"{f'CH{state}' if state else '모두 끔':8}{levels_text(change.levels)}   {change.levels:#05x}")
+        lines = f"{f'CH{state}' if state else '모두 끔':8}{levels_text(change.levels)}   {change.levels:#05x}"
+        print(f"{lines}   31번 핀 {head.voltage():.1f} V")
         if ask("  Enter = 다음, q = 그만 ").lower() == "q":
             break
     head.switch(0)
@@ -239,7 +241,7 @@ def hold_for_string(head):
 MENU = [
     ("연결과 센서 확인", show_status),
     ("제어선 9개가 서로 붙었는지 보기", check_lines),
-    ("안테나 스위치를 하나씩 켜기(멀티미터로 재기)", step_switch),
+    ("안테나 스위치를 하나씩 켜기", step_switch),
     ("각도 보기", watch_angle),
     ("모터 방향과 감속비 재기", check_direction),
     ("세 자세로 끄덕이기", nod_three),

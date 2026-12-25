@@ -50,7 +50,7 @@ OUT_END = np.array([0.0, -86.5, ZP - 11.0])     # the 6 wires leave the hollow t
 
 # ---------------------------------------------------------------- the signal wires and the antenna cables
 SP_CTRL = {1: (2, "L"), 2: (4, "R"), 3: (3, "R"), 4: (3, "L"), 5: (2, "R"), 6: (4, "L"), 7: (5, "R"), 8: (5, "L"), 9: (6, "R")}
-XH_PIN = {"pw_xh": XH_Y + 1.25, "pw_xhg": XH_Y - 1.25}     # the black wire is the outer one of the pair, so it takes the far pin
+XH_PIN = {"pw_xh": XH_Y - 1.25, "pw_xhg": XH_Y + 1.25}     # + is the pin next to the letters "+5V" on the board, on the side of RF1 to RF4
 YS, G = -11.25, (-45.0, -11.25)               # spine line and the bundle (as in hardware/cad/printed_parts.py)
 BUNDLE_HOLE = (-48.5, -41.5, -14.5, -8.0)     # bundle hole in the plates, the centre strip and the lid
 PMAP = [2, 6, 3, 12, 4, 9, 5, 13, 10, 15, 7, 11, 0, 14, 1, 8]     # element -> port index (simulation/results/cable_length_budget_XT40W40.txt)

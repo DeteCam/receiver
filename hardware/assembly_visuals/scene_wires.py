@@ -329,15 +329,16 @@ def power_wires():
     # X1 to the XH socket of the SP16T at its seller-photo place (XH_Y): the red wire turns back over WAGO C (its
     # ports face +y), the black one comes straight from WAGO D; both pass under the two wires to the TMC2209 and under
     # attenuator 1, climb beside the +x edge of the shelf (clear of the shelf while it is lowered 3.5 mm further to +x, C10b)
-    # over the tall sockets of the CM4 board, and the plug goes in sideways, toward -x
+    # over the tall sockets of the CM4 board, and the plug goes in sideways, toward -x.  + is the far pin of the two (XH_PIN),
+    # so the red wire crosses over the black one on the way up
     xz = zs + 1.6 + XH_AXIS
     xm = P.SP_X[1] - XH_IN                                     # mouth of the socket
     for nm, w, k, c, low, up, park in [
             ("pw_xh", "C", 3, "red", [fz(24.3, 10.2, 7.5), fz(24.9, 7.4, 11.4), fz(26.5, 0.0, 13.2), fz(29.5, -8.0, 18.2)],
-             [(31.5, -14.5, -116.0), (31.8, -22.0, xz - 2.4), (29.3, -26.3, xz - 0.2)],
+             [(31.5, -14.5, -115.4), (32.8, -19.0, -112.6), (33.0, -25.0, xz - 1.0), (30.0, -30.2, xz)],
              [(31.5, -14.5, -116.0), (32.2, -20.5, -110.0), (33.4, -23.5, -103.5)]),
             ("pw_xhg", "D", 3, "black", [fz(25.6, 18.0, 4.3), fz(26.6, 12.0, 5.1), fz(27.7, 5.0, 9.2), fz(28.6, -1.0, 12.7), fz(31.3, -8.5, 18.2)],
-             [(33.2, -14.5, -116.0), (33.6, -23.0, xz - 2.4), (30.6, -29.2, xz - 0.2)],
+             [(33.2, -14.5, -116.4), (32.2, -19.5, -115.4), (31.2, -23.5, xz - 3.2), (28.6, -27.2, xz - 0.8)],
              [(33.2, -14.5, -116.0), (34.2, -20.0, -110.0), (35.6, -22.5, -103.5)])]:
         e = wago_entry(w, k)
         sg = P.WAGO_POS[w][2]

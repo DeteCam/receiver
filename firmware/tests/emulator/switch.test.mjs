@@ -49,6 +49,36 @@ test('starts with the motor off and all antenna ports off', () => {
   assert.deepEqual([...patterns], [ALL_OFF], 'no antenna port may open while the board starts');
 });
 
+test('reads the voltage of a loose wire and of its own supply', () => {
+  const pico = startHead();
+  pico.touch(3, 4.71 / 3);
+  for (const volts of [0, 0.4, 0.51, 3.2]) {
+    pico.touch(0, volts);
+    const seen = fields(pico.command('volt'));
+    assert.ok(Math.abs(seen.pin - volts) < 0.002, `${seen.pin} V instead of ${volts} V`);
+    assert.ok(Math.abs(seen.supply - 4.71) < 0.02, `${seen.supply} V instead of 4.71 V`);
+  }
+  pico.touch(4, 0.706);                        // the chip's own sensor at 27 degrees
+  assert.ok(Math.abs(fields(pico.command('stat')).temp - 27) < 0.5);
+});
+
+test('looks for a connection between two loose wires, and lets go of them', () => {
+  const HIGH = 26, LOW = 27;
+  const pico = startHead();
+  const held = () => [pico.level(LOW), Boolean(pico.mcu.gpio[HIGH].pullupEnabled)];
+  assert.deepEqual(held(), [null, false], 'nothing may drive the two pins before they are asked for');
+  pico.touch(0, 0.004);
+  assert.ok(fields(pico.command('touch')).pin < 0.05);
+  assert.deepEqual(held(), [0, true]);
+  pico.touch(0, 3.28);
+  assert.ok(fields(pico.command('touch')).pin > 2.5);
+  pico.command('volt');
+  assert.deepEqual(held(), [null, false], 'a voltmeter does not pull at what it measures');
+  pico.command('touch');
+  pico.run(2500);                              // the host is gone
+  assert.deepEqual(held(), [null, false]);
+});
+
 test('sets the documented control levels for all 17 states', () => {
   const documented = documentedLevels();
   assert.equal(documented.size, 17, 'truth table not found in hardware/*.md');

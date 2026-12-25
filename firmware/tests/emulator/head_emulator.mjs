@@ -258,6 +258,9 @@ export class HeadEmulator {
     };
   }
 
+  // Puts a voltage on one of the analog inputs: 0 = GP26 (pin 31), 3 = a third of the board's own supply.
+  touch(input, volts) { this.mcu.adc.channelValues[input] = Math.round((volts / 3.3) * 4096); }
+
   // A wiring fault holds the pin at `level`, whatever the firmware drives.
   short(pin, level) {
     this.shorted[pin] = level;

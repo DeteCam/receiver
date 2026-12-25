@@ -162,6 +162,18 @@ class HeadLink:
     def status(self):
         return self.command("stat")
 
+    def voltage(self):
+        """What touches pin 31 (GP26) of the Pico, 0 to 3.3 V."""
+        return self.command("volt")["pin"]
+
+    def supply(self):
+        """What the Pico gets, behind the diode that takes about 0.3 V of the 5 V of its USB socket."""
+        return self.command("volt")["supply"]
+
+    def touching(self):
+        """The voltage between pins 31 and 32: near 0 if what they touch is connected, up to 3.3 if it is not."""
+        return self.command("touch")["pin"]
+
     def clear_fault(self):
         self.command("clear")
 

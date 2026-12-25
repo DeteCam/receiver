@@ -21,7 +21,7 @@
 #include "switch_table.h"
 #include "tilt.h"
 
-#define FIRMWARE_VERSION "0.1.0"
+#define FIRMWARE_VERSION "0.2.0"
 #define PROTOCOL_VERSION 1
 #define WATCHDOG_MS 1000u
 
@@ -294,9 +294,18 @@ static void cmd_id(char **arg) {
           watchdog_enable_caused_reboot() ? "watchdog" : "power");
 }
 
+// The mean voltage at one input of the converter. The first readings after a change of input still hold some of the last
+// one. The motor may be turning, so it takes less than a sensor reading (5 ms) does.
+static float analog_volts(unsigned input) {
+    uint32_t sum = 0;
+    adc_select_input(input);
+    for (unsigned i = 0; i < 16u; i++) (void)adc_read();
+    for (unsigned i = 0; i < 256u; i++) sum += adc_read();
+    return (float)sum * 3.3f / (256.0f * 4096.0f);
+}
+
 static float chip_temperature(void) {
-    float volts = (float)adc_read() * 3.3f / 4096.0f;
-    return 27.0f - (volts - 0.706f) / 0.001721f;   // RP2040 datasheet 4.9.5
+    return 27.0f - (analog_volts(4) - 0.706f) / 0.001721f;   // RP2040 datasheet 4.9.5
 }
 
 static void cmd_stat(char **arg) {
@@ -307,6 +316,30 @@ static void cmd_stat(char **arg) {
     printf(" sensor=0x%02x", sensor_ok ? adxl345_address() : 0);
     if (angle_ready()) printf(" deg=%.2f", (double)recent_mean(RECENT_READINGS));
     printf(" fault=%s lost=%lu temp=%.1f\n", fault, (unsigned long)host_losses, (double)chip_temperature());
+}
+
+// The two loose wires that make the Pico a meter on the bench. Looking for a connection, one of them pulls down and the
+// other is pulled up by the 50 to 80 kohm in the chip: it reads near 0 V if they meet. It stays like that between two
+// readings, so that a capacitor behind them charges and does not look like a connection for longer than a moment.
+static void meter_leads(bool looking) {
+    gpio_put(PIN_METER_LOW, 0);
+    gpio_set_dir(PIN_METER_LOW, looking);
+    gpio_set_pulls(PIN_METER, looking, false);
+    if (looking) sleep_us(200);
+}
+
+static void cmd_touch(char **arg) {
+    (void)arg;
+    meter_leads(true);
+    REPLY("ok pin=%.3f", (double)analog_volts(PIN_METER - 26u));
+}
+
+// The Pico as a voltmeter: the wire on PIN_METER, and its own supply.
+static void cmd_volt(char **arg) {
+    (void)arg;
+    meter_leads(false);
+    float pin = analog_volts(PIN_METER - 26u), supply = 3.0f * analog_volts(PIN_SUPPLY - 26u);
+    REPLY("ok pin=%.3f supply=%.2f", (double)pin, (double)supply);
 }
 
 // Every change is reported once, with its time: here if the host asked for it, as "! switch" if it did not.
@@ -466,7 +499,8 @@ static const struct {
     int args;
     void (*run)(char **arg);
 } COMMANDS[] = {
-    {"ping", 0, cmd_ping}, {"id", 0, cmd_id}, {"stat", 0, cmd_stat}, {"sw", 1, cmd_sw}, {"swbits", 1, cmd_swbits},
+    {"ping", 0, cmd_ping}, {"id", 0, cmd_id}, {"stat", 0, cmd_stat}, {"volt", 0, cmd_volt}, {"touch", 0, cmd_touch},
+    {"sw", 1, cmd_sw}, {"swbits", 1, cmd_swbits},
     {"ang", 0, cmd_ang}, {"nod", 1, cmd_nod}, {"jog", 1, cmd_jog}, {"hold", 1, cmd_hold}, {"stop", 0, cmd_stop},
     {"clear", 0, cmd_clear}, {"get", 0, cmd_get}, {"set", 2, cmd_set}, {"save", 0, cmd_save},
     {"defaults", 0, cmd_defaults}, {"boot", 0, cmd_boot},
@@ -516,6 +550,7 @@ static void host_watch(uint64_t now) {
     if (stdio_usb_connected() && !quiet) return;
     host_active = false;
     host_losses++;
+    meter_leads(false);
     uint32_t before = switch_state;
     switch_off();
     job_stop();
@@ -532,7 +567,10 @@ int main(void) {
     gpio_set_dir(PIN_LED, GPIO_OUT);
     adc_init();
     adc_set_temp_sensor_enabled(true);
-    adc_select_input(4);
+    adc_gpio_init(PIN_METER);
+    adc_gpio_init(PIN_SUPPLY);
+    gpio_init(PIN_METER_LOW);
+    meter_leads(false);
     settings_saved = settings_load(&settings);
     motor_begin();
     stdio_init_all();

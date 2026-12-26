@@ -52,6 +52,20 @@ def D(a, *bs):
     return a.cut(*bs) if bs else a
 
 
+def lead_hole(x0, x1, y0, y1, z0, z1, top=None, bottom=None):
+    """Cutter of a rectangular hole through a plate z0..z1. top, bottom = (dx, dy, dz): a lead-in at that face, where the hole is
+    wider by dx on both x edges and by dy on both y edges, over a depth of dz. No sharp edge for a cable or its plug."""
+    out = [B(x0, x1, y0, y1, z0 - 1.0, z1 + 1.0)]
+    for z, up, lead in ((z1, 1.0, top), (z0, -1.0, bottom)):
+        if lead:
+            dx, dy, dz = lead
+            wires = [cq.Wire.makePolygon([cq.Vector(x, y, z + up * dz * (f - 1.0)) for (x, y) in (
+                (x0 - f * dx, y0 - f * dy), (x1 + f * dx, y0 - f * dy), (x1 + f * dx, y1 + f * dy), (x0 - f * dx, y1 + f * dy))], close=True)
+                for f in (0.0, 1.02)]
+            out.append(cq.Solid.makeLoft(wires, True))
+    return U(*out)
+
+
 def rotz(shape, deg):
     return shape.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), deg)
 

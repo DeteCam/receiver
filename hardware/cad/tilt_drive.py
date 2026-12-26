@@ -5,29 +5,58 @@ import math
 import cadquery as cq
 
 from dimensions import (
-    ANCHOR_Y, BY, CLIP_GROOVE, CORD_R, CORD_Y, CORD_Z, DRUM_ARC, DRUM_END, DRUM_R, DRUM_Y, GAUGE_T, GROOVE_R, GROOVE_Y,
-    HUB_FACE, HUB_R, HUB_S2B_DEG, KEY_DEG, KEY_R, KEY_W, NOD_MAX, PLUNGER_DEG, PLUNGER_HOLE, PLUNGER_R, PUL1, PUL2, PUL_R,
-    PUL_Y, S1_POCKET_R, S1_POCKET_Y, SLIT, SPRING, SPRING_X, TOWER_R_TOP, TRUN_END, TRUN_FLANGE_R, WIRE_SLOT, WIRE_SLOT_TOP,
-    WIRE_SLOT_Y, ZP)
+    ANCHOR_Y, BY, CLIP_GROOVE, CORD_R, CORD_Y, CORD_Z, DRUM_ARC, DRUM_END, DRUM_LEAD, DRUM_POCKET_R, DRUM_POCKET_Y,
+    DRUM_R, DRUM_Y, GAUGE_T, GROOVE_R, GROOVE_Y, HUB_FACE, HUB_FRONT_DEG, HUB_R, HUB_SCREW_DEG, KEY_DEG, KEY_R, KEY_W,
+    NOD_MAX, PLUNGER_DEG, PLUNGER_HOLE, PLUNGER_NUT, PLUNGER_R, PUL1, PUL2, PUL_R, PUL_Y, SET_NUT, SLIT, SPRING,
+    SPRING_X, TOWER_R_TOP, TRUN_END, TRUN_FLANGE_R, TRUN_SCREW_DEG, WIRE_SLOT, WIRE_SLOT_TOP, WIRE_SLOT_Y, ZP)
 from solids import B, C, D, K, U, XZ, about_axis, sector, text
 
 
+def plunger_seat(a):
+    """Cut for one ball plunger of the hub, at the angle a: hexagon for the M5 nut in the back face (a flat toward the axis,
+    0.4 mm lead-in) and the hole of the body. The hub prints on its back face, so the ceiling of the hexagon has two steps
+    of one layer: a slot as wide as the hole, then a square. Every line of them is a bridge between two walls."""
+    af, d = PLUNGER_NUT
+    x, z = PLUNGER_R, ZP
+    s = [_hexagon(x, z, af + 0.8, af, BY - 0.01, BY + 0.4), _hexagon(x, z, af, af, BY + 0.39, BY + d),
+         _hexagon(x, z, af, af, BY + d - 0.01, BY + d + 0.2).intersect(B(x - 9.0, x + 9.0, BY, HUB_FACE, z - PLUNGER_HOLE, z + PLUNGER_HOLE)),
+         B(x - PLUNGER_HOLE, x + PLUNGER_HOLE, BY + d, BY + d + 0.4, z - PLUNGER_HOLE, z + PLUNGER_HOLE),
+         C(PLUNGER_HOLE, (x, BY - 0.1, z), (x, HUB_FACE + 0.1, z))]
+    return about_axis(U(*s), a)
+
+
+def _hexagon(x, z, af0, af1, y0, y1):
+    """Hexagon round the axis (x, z) from y0 (af0 across the flats) to y1 (af1), two flats across x."""
+    def wire(y, af):
+        r = af / math.sqrt(3.0)
+        pts = [(x + r * math.cos(math.radians(30 + 60 * k)), y, z + r * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
+        return cq.Wire.makePolygon([cq.Vector(*p) for p in pts], close=True)
+    return cq.Solid.makeLoft([wire(y0, af0), wire(y1, af1)], True)
+
+
+def set_screw_seat(a, r_tip, ys):
+    """Cut for a set screw of the hub that points at the axis from the angle a: hole of 3.4 mm, slot for its M3 nut (open at the
+    face of the hub, two flats of the nut on its sides, the bottom follows the corner between them)."""
+    r0, r1 = SET_NUT
+    e, h, w = 3.175 + 0.15, 1.5875 + 0.15, 2.85
+    nut = cq.Workplane("YZ", origin=(r0, 0, 0)).polyline(
+        [(HUB_FACE + 0.1, ZP - w), (ys - h, ZP - w), (ys - e, ZP), (ys - h, ZP + w), (HUB_FACE + 0.1, ZP + w)]).close().extrude(r1 - r0).val()
+    return about_axis(U(nut, C(1.7, (r_tip, ys, ZP), (13.1, ys, ZP))), a)
+
+
 def hub_right():
-    """H4: D-shaft hub on the right wall; 4 x M3 x 12 into the nuts of the wall pad; two M3 set screws.
-    S2 on the flat is an M3 x 12: an M3 x 10 would end exactly on the flat with 0 mm to spare, so it could not clamp and
-    the D could turn about +-4.5 deg in its 0.1 mm gaps. S2b, an M3 x 10 from the front a little low (HUB_S2B_DEG),
-    presses on the round part, so that the two together push the shaft into the back of the hole.
-    A key rib for the drum ring H23 (KEY_DEG) and two through holes for M5 ball plungers (PLUNGER_*):
-    set from the back before the hub goes on the box, their balls press the tower wall, so the head is pushed toward -y
-    and the output shaft and the gearbox body rest against the wall without axial play."""
+    """H4: D-shaft hub on the right wall; 4 x M3 into the nuts of the wall pad; two M3 set screws in steel nuts.
+    The upper one, on the flat, is an M3 x 12: an M3 x 10 would end exactly on the flat with 0 mm to spare, so it could not
+    clamp and the D could turn about +-4.5 deg in its 0.1 mm gaps. The front one, an M3 x 10 a little low (HUB_FRONT_DEG),
+    presses on the round part, so that the two together push the shaft into the back of the hole. The nuts pull on 4.3 mm of
+    plastic (r 8.7 to 13).
+    A key rib for the drum ring H23 (KEY_DEG) and two M5 ball plungers (PLUNGER_*) in steel nuts, set from the back before the hub
+    goes on the box: their balls press the tower wall, so the head is pushed toward -y and the output shaft and the gearbox body
+    rest against the wall without axial play."""
     s = U(C(HUB_R, (0, BY, ZP), (0, BY + 4.0, ZP)), C(13.0, (0, BY + 4.0, ZP), (0, HUB_FACE, ZP)),
           about_axis(B(12.8, KEY_R, BY + 4.0 - 0.01, HUB_FACE, ZP - KEY_W / 2.0, ZP + KEY_W / 2.0), KEY_DEG))
-    cut = []
-    for a in PLUNGER_DEG:                                                        # M5 ball plungers, self-threading
-        x, z = PLUNGER_R * math.cos(math.radians(a)), ZP + PLUNGER_R * math.sin(math.radians(a))
-        cut.append(C(PLUNGER_HOLE, (x, BY - 0.1, z), (x, HUB_FACE + 0.1, z)))
-        cut.append(K(PLUNGER_HOLE + 0.4, PLUNGER_HOLE, (x, BY - 0.01, z), (x, BY + 0.4, z)))     # lead-in at the back
-    for a in (45, 135, 225, 315):
+    cut = [plunger_seat(a) for a in PLUNGER_DEG]
+    for a in HUB_SCREW_DEG:
         x, z = 17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, BY - 0.1, z), (x, BY + 4.1, z)))
     # D hole: 8.2 mm round with the flat 3.1 mm above the axis (shaft D8 with 7 mm across the flat), 9.3 mm deep
@@ -35,18 +64,16 @@ def hub_right():
            B(-5, 5, HUB_FACE - 9.4, HUB_FACE + 0.2, ZP + 3.1, ZP + 5))
     cut.append(dh)
     ys = (BY + 4.0 + HUB_FACE) / 2.0
-    cut.append(C(1.3, (0, ys, ZP + 2.5), (0, ys, ZP + 13.1)))                    # S2: M3 x 12 set screw, self-tapping (2.6 mm)
-    a = math.radians(HUB_S2B_DEG)                                                # S2b: M3 x 10, self-tapping (2.6 mm)
-    cut.append(C(1.3, (3.5 * math.cos(a), ys, ZP + 3.5 * math.sin(a)), (13.1 * math.cos(a), ys, ZP + 13.1 * math.sin(a))))
-    for t in (math.radians(90.0), a):                    # their pan heads are up to 6.0 mm wide: a 0.4 mm hollow in the flange
+    cut += [set_screw_seat(90.0, 2.5, ys), set_screw_seat(HUB_FRONT_DEG, 3.5, ys)]
+    for t in (math.radians(90.0), math.radians(HUB_FRONT_DEG)):    # their pan heads are up to 6.0 mm wide: a 0.4 mm hollow in the flange
         u = (math.cos(t), math.sin(t))
         cut.append(C(3.3, (13.0 * u[0], ys, ZP + 13.0 * u[1]), ((HUB_R + 1.0) * u[0], ys, ZP + (HUB_R + 1.0) * u[1])))
     return D(s, *cut)
 
 
 def drum():
-    """H23: drum ring of the bias cord, slid onto the hub boss after S1 is tight and before the head goes
-    into the towers. A C ring (DRUM_ARC) keyed on the rib of the hub; loose pockets over three S1 pan heads; the cord
+    """H23: drum ring of the bias cord, slid onto the hub boss after the four screws of the hub are tight and before the head goes
+    into the towers. A C ring (DRUM_ARC) keyed on the rib of the hub; loose pockets over three of their pan heads; the cord
     groove (floor r GROOVE_R, 45 deg roof on the +y side) ends at a block whose slit takes the cord, and the stopper knot
     of the cord sits on the 112 deg face of the block in the opening. The cord pull presses the ring onto the boss and the
     key, so it cannot rattle; along y it stays between the hub flange (0.1 mm) and the tower wall (0.9 mm)."""
@@ -58,10 +85,11 @@ def drum():
     ring = cq.Workplane("XY").polyline(prof).close().revolve(360.0, (0, 0, 0), (0, 1, 0)).val().translate(cq.Vector(0, 0, ZP))
     full = D(C(r1, (0, y0, ZP), (0, y1, ZP)), C(r0, (0, y0 - 1.0, ZP), (0, y1 + 1.0, ZP)))
     s = U(ring.intersect(sector(a0 + DRUM_END, a1, y0 - 1.0, y1 + 1.0)), full.intersect(sector(a0, a0 + DRUM_END + 0.01, y0 - 1.0, y1 + 1.0)))
-    cut = [about_axis(B(r0 - 0.3, KEY_R + 0.25, y0 - 0.1, y1 + 0.1, ZP - KEY_W / 2.0 - 0.15, ZP + KEY_W / 2.0 + 0.15), KEY_DEG)]
-    for a in (135, 225, 315):
+    cut = [about_axis(B(r0 - 0.3, KEY_R + 0.25, y0 - 0.1, y1 + 0.1, ZP - KEY_W / 2.0 - 0.15, ZP + KEY_W / 2.0 + 0.15), KEY_DEG),
+           cq.Solid.makeCone(r0 + DRUM_LEAD + 0.1, r0, DRUM_LEAD + 0.1, cq.Vector(0, y0 - 0.1, ZP), cq.Vector(0, 1, 0))]
+    for a in HUB_SCREW_DEG[1:]:
         x, z = 17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))
-        cut.append(C(S1_POCKET_R, (x, y0 - 0.1, z), (x, S1_POCKET_Y, z)))
+        cut.append(C(DRUM_POCKET_R, (x, y0 - 0.1, z), (x, DRUM_POCKET_Y, z)))
     slit = D(C(r1 + 1.0, (0, SLIT[1], ZP), (0, SLIT[2], ZP)), C(SLIT[0], (0, SLIT[1] - 0.1, ZP), (0, SLIT[2] + 0.1, ZP)))
     cut.append(slit.intersect(sector(a0 - 2.0, a0 + DRUM_END + 0.5, SLIT[1] - 0.1, SLIT[2] + 0.1)))
     return D(s, *cut)
@@ -101,9 +129,9 @@ def spring_hook_y(deg):
 
 
 def gap_gauge():
-    """T1 (tool): a GAUGE_T (0.8 mm) strip that stands between the hub face and the tower wall at x -11..-5 while S2
-    and S2b are tightened (assembly step F8), with a handle above the tower top. Clear of the ball plungers and the S2
-    head. Not part of the receiver: kept out of all_world()."""
+    """T1 (tool): a GAUGE_T (0.8 mm) strip that stands between the hub face and the tower wall at x -11..-5 while the set
+    screws of the hub are tightened (assembly step F8), with a handle above the tower top. Clear of the ball plungers and the
+    head of the upper set screw. Not part of the receiver: kept out of all_world()."""
     strip = B(-11.0, -5.0, HUB_FACE, HUB_FACE + GAUGE_T, ZP + 1.0, TOWER_R_TOP + 6.0)
     handle = B(-20.0, 4.0, HUB_FACE - 2.0, HUB_FACE + GAUGE_T, TOWER_R_TOP + 6.0 - 0.01, TOWER_R_TOP + 20.0, rz=0.0)
     s = U(strip, handle)
@@ -118,7 +146,7 @@ def trunnion_left():
     """H5: hollow trunnion on the left wall: the 6 wires (15 V, GND, motor x 4) pass inside it."""
     s = U(C(TRUN_FLANGE_R, (0, -BY, ZP), (0, -BY - 3.0, ZP)), C(9.0, (0, -BY - 3.0, ZP), (0, TRUN_END, ZP)))
     cut = [C(6.25, (0, -BY + 0.1, ZP), (0, TRUN_END - 0.1, ZP))]
-    for a in (90, 210, 330):                                                     # M3 countersunk, nuts inside the box
+    for a in TRUN_SCREW_DEG:                                                     # M3 countersunk, nuts inside the box
         x, z = 15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, -BY + 0.1, z), (x, -BY - 3.1, z)))
         cut.append(K(1.7, 3.2, (x, -BY - 1.5, z), (x, -BY - 3.05, z)))

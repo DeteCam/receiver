@@ -1,6 +1,6 @@
-"""Section C: the screws that carry the base, the hub, the feet and the column, at the sizes they are sold in. Shank,
-head and nut find their room, the tip comes through the nut, and air is left behind the tip (a tip that stands on the
-ground of its hole keeps the head off its seat). The other plastic screws of the head are in
+"""Section C: the screws that carry the base, the hub, the boards, the feet, the column and the legs of the antenna frame, at
+the sizes they are sold in. Shank, head and nut find their room, the tip comes through the nut, and air is left behind the tip
+(a tip that stands on the ground of its hole keeps the head off its seat). The other small screws of the head are in
 assembly_fit.head_screws(). Also the two lever suction cups of the wall bracket W1."""
 import itertools
 import math
@@ -11,13 +11,12 @@ import numpy as np
 import printed_parts as P
 from checks.common import NODS, bbox, nod_pts, ok, pts
 
-HEAD = {3.0: (3.0, 2.4), 2.5: (2.5, 2.1), 2.0: (1.75, 1.4)}      # largest pan head sold: radius, height
+HEAD = {3.0: (3.0, 2.4), 2.0: (1.75, 1.4)}                       # largest pan head sold: radius, height
 FLAT_R = 2.9                                                     # M3 flat head: 5.5 .. 5.8 mm wide
-CORE = {3.0: 1.19, 2.5: 0.98, 2.0: 0.75}                         # core radius of screws that cut their thread
+CORE = {3.0: 1.19, 2.0: 0.75}                                    # core radius of screws that cut their thread
 NUT_AF, NUT_H = 5.4, 2.4                                         # M3 nut (5.32 .. 5.5 mm, held by friction)
 TIP_AIR = 0.5                                                    # behind the tip and past the nut: lengths vary
 #                                                                  by +-0.35 .. 0.42 mm
-N3_TRIM = 0.5                                                    # cut off the head and the nut of N3, lid side
 
 
 def _cyl(r, p, d, a, b):
@@ -39,7 +38,8 @@ def _ring(r, degrees):
 
 def carrying_screws():
     """[name, seat of the head, direction, length, diameter, flat head?, start of the nut along the screw, its turn].
-    A screw without a nut cuts its own thread."""
+    The names give the material and the size of the screw. A screw without a nut cuts its own thread. A nut in a slot lies on
+    the side toward the head: the pull of the screw takes it there."""
     s = []
 
     def add(name, places, d, length, dia=3.0, flat=False, nut=None, spin=0.0):
@@ -48,39 +48,44 @@ def carrying_screws():
     down = (0, 0, -1)
     # hub H4 on the right wall, trunnion H5 on the left wall
     # the two upper screws of the hub are shorter: longer ones would reach into the way of the shelf H3
-    for angles, length in (((45, 135), 10.0), ((225, 315), 12.0)):
-        add("S1 hub", [(x, P.BY + 4.0, P.ZP + z) for (x, z) in _ring(17.0, angles)], (0, -1, 0), length,
+    for angles, length in ((P.HUB_SCREW_DEG[:2], 10.0), (P.HUB_SCREW_DEG[2:], 12.0)):
+        add(f"steel pan M3 x {length:.0f}, hub", [(x, P.BY + 4.0, P.ZP + z) for (x, z) in _ring(17.0, angles)], (0, -1, 0), length,
             nut=4.4 + P.WALL_T, spin=60.0)
-    add("S3 trunnion", [(x, -P.BY - 2.8, P.ZP + z) for (x, z) in _ring(15.0, (90, 210, 330))], (0, 1, 0), 10.0,
-        flat=True, nut=2.8 + P.WALL_T)
-    # set screws of the hub: their tips stand on the shaft, at r 3 on the flat and at r 4 on the round
+    add("steel flat M3 x 10, trunnion", [(x, -P.BY - 2.8, P.ZP + z) for (x, z) in _ring(15.0, P.TRUN_SCREW_DEG)], (0, 1, 0), 10.0,
+        flat=True, nut=2.8 + P.WALL_T - P.TRUN_NUT)
+    # set screws of the hub: their tips stand on the shaft, at r 3 on the flat and at r 4 on the round. The nuts lie on the outer
+    # side of their slots, a corner in the V of the bottom
     ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
-    for name, a, r, length in (("S2 set screw", 90.0, 15.0, 12.0), ("S2b set screw", P.HUB_S2B_DEG, 14.0, 10.0)):
+    for a, r, length in ((90.0, 15.0, 12.0), (P.HUB_FRONT_DEG, 14.0, 10.0)):
         (x, z), t = _ring(r, (a,))[0], math.radians(a)
-        add(name, [(x, ys, P.ZP + z)], (-math.cos(t), 0, -math.sin(t)), length)
+        add(f"steel pan M3 x {length:.0f}, set screw of the hub", [(x, ys, P.ZP + z)], (-math.cos(t), 0, -math.sin(t)), length,
+            nut=r - P.SET_NUT[1], spin=30.0)
     # boards on the floor of the box
-    add("S4 CM4 board", [(x, y, P.FLOOR + 10.6) for (x, y) in P.CARRIER_HOLES], down, 6.0, dia=2.5)
-    add("S5 Pico", [(x, y, P.FLOOR + P.PICO_SO + 1.0) for x in (42.8, 54.2) for y in (7.0, 54.0)], down, 5.0, dia=2.0)
+    top = P.CARRIER_POST[0] + 1.6                                              # of the board
+    add("steel pan M3 x 10, CM4 board", [(x, y, P.FLOOR + top) for (x, y) in P.CARRIER_HOLES], down, 10.0, nut=top - P.CARRIER_NUT[1])
+    add("steel tapping M2 x 5, Pico", [(x, y, P.FLOOR + P.PICO_SO + 1.0) for x in (42.8, 54.2) for y in (7.0, 54.0)], down, 5.0, dia=2.0)
     # deck B2 on the tray B1, tower cover B3, cap B5 on the left tower
     zs = P.DECK_Z1 - 0.3
-    add("S6 deck", [(x, y, zs) for (x, y) in P.BOSS_PTS], down, 12.0, flat=True, nut=zs - P.DECK_Z0 + 6.3)
-    add("S7 tower cover", [(x, P.COVER_Y1, z) for (x, z) in P.COVER_PTS], (0, -1, 0), 12.0)
+    add("steel flat M3 x 12, deck", [(x, y, zs) for (x, y) in P.BOSS_PTS], down, 12.0, flat=True, nut=zs - P.DECK_Z0 + 6.3)
+    add("steel pan M3 x 12, tower cover", [(x, P.COVER_Y1, z) for (x, z) in P.COVER_PTS], (0, -1, 0), 12.0,
+        nut=P.COVER_Y1 - P.COVER_NUT[1], spin=30.0)
     ym = (P.TOWER_L_Y0 + P.TOWER_L_Y1) / 2.0
-    add("S8 tower cap", [(x, ym, P.ZP + 6.0) for x in (-16.0, 16.0)], down, 20.0, nut=12.8, spin=30.0)
-    # pulleys and spring in the base
-    add("S11 pulley 1", [(P.PUL1[0], P.BAY_Y1 - P.PUL1_BOSS + 0.3, P.PUL1[2])], (0, 1, 0), 12.0, flat=True)
-    add("S12 pulley 2", [(*P.PUL2, P.CORD_Z + P.PUL_B / 2.0 + 0.5)], down, 10.0)
-    add("S13 spring", [(P.SPRING_X, y, P.ANCHOR_TOP + 2.0) for y in P.ANCHOR_Y], down, 10.0)
+    add("steel pan M3 x 20, tower cap", [(x, ym, P.ZP + 6.0) for x in (-16.0, 16.0)], down, 20.0, nut=12.8, spin=30.0)
+    # pulleys and spring in the base: these three cut their thread
+    add("steel flat M3 x 12, pulley 1", [(P.PUL1[0], P.BAY_Y1 - P.PUL1_BOSS + 0.3, P.PUL1[2])], (0, 1, 0), 12.0, flat=True)
+    add("steel pan M3 x 10, pulley 2", [(*P.PUL2, P.CORD_Z + P.PUL_B / 2.0 + 0.5)], down, 10.0)
+    add("steel pan M3 x 10, spring", [(P.SPRING_X, y, P.ANCHOR_TOP + 2.0) for y in P.ANCHOR_Y], down, 10.0)
     # foot S-1, 10 mm high; its screw hole has a hollow of 4 mm or more on the floor side, and the head lies in it
-    add("S9 foot", [(x, y, P.PL_Z0 - 6.0) for (x, y) in P.FEET], (0, 0, 1), 12.0, nut=9.1, spin=30.0)
-    # column and rails on the lid
-    under = _ring(19.0, (90, 210, 330)) + [(-45.0, -24.0), (-45.0, 1.5)]
-    add("N2 under the lid", [(x, y, P.Z_TOP + 2.5) for (x, y) in under], down, 10.0, nut=2.5 + P.LID_T)
-    add("N3 column", [(-6.1, 0.0, P.Z_TOP - 5.5)], (1, 0, 0), 20.0, nut=12.2, spin=30.0)
+    add("steel pan M3 x 12, foot", [(x, y, P.PL_Z0 - 6.0) for (x, y) in P.FEET], (0, 0, 1), 12.0, nut=9.1, spin=30.0)
+    # column and rails on the lid, legs through the lower ring plate
+    under = _ring(19.0, (90, 210, 330)) + list(P.BUTTRESS_PTS)
+    add("plastic pan M3 x 10, lid", [(x, y, P.Z_TOP + 2.5) for (x, y) in under], down, 10.0, nut=2.5 + P.LID_T)
+    add("plastic pan M3 x 10, leg", [(*P.post_screws(i)[1], P.LO_Z1 + P.POST_FOOT) for i in range(len(P.POST_PTS))], down, 10.0,
+        nut=P.POST_FOOT + P.LO_Z1 - P.LO_Z0 + P.POST_ROOF)
     return s
 
 
-def _solids(name, p, d, length, dia, flat, nut_at, spin):
+def _solids(p, d, length, dia, flat, nut_at, spin):
     """Shank, head and (if there is one) nut of a screw."""
     r = dia / 2.0 if nut_at is not None else CORE[dia]
     hr, hh = HEAD[dia]
@@ -91,9 +96,6 @@ def _solids(name, p, d, length, dia, flat, nut_at, spin):
     body = [_cyl(r, p, d, 1.5 if flat else 0.0, length), head]
     if nut_at is not None:
         body.append(_nut(p, d, nut_at, spin))
-    if name.startswith("N3"):                                    # trimmed under the lid
-        lid = P.B(-20.0, 20.0, -5.0, 5.0, p[2] + hr - N3_TRIM, p[2] + 5.0)
-        body = [b.cut(lid) for b in body]
     return body
 
 
@@ -107,7 +109,7 @@ def screw_checks(W):
         lo, hi = ends.min(axis=0) - 4.0, ends.max(axis=0) + 4.0
         block = P.B(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2])
         near = {n: block.intersect(W[n]) for n, w in boxes.items() if np.all(w[1::2] >= lo) and np.all(w[0::2] <= hi)}
-        body = _solids(name, p, d, length, dia, flat, nut_at, spin)
+        body = _solids(p, d, length, dia, flat, nut_at, spin)
         for (i, b), (n, w) in itertools.product(enumerate(body), near.items()):
             v = b.intersect(w).Volume()
             if v > (0.3 if i == 2 else 0.005):                   # a nut may be pressed in

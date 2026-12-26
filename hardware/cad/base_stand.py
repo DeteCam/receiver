@@ -6,11 +6,12 @@ import cadquery as cq
 
 from dimensions import (
     ANCHOR_TOP, ANCHOR_Y, B8_PLUG, B8_TONGUE_X, B8_TOP_PLATE, B8_TOP_PLUG, B8_TOP_TONGUE, BANK, BANK_FOOT, BANK_LEAF,
-    BANK_LEAF_X, BANK_MIDDLE, BANK_RIB, BANK_SLOPE, BANK_WALL, BANK_Y0, BAY_X, BAY_Y1, BELL_X, BELL_Z, BOSS_PTS, CORD_Z,
-    COVER_PTS, COVER_Y1, DECK_POCKET, DECK_Z0, DECK_Z1, DOOR_BUMP, DOOR_GAP, FEET, FLARE_R, FOOT_HOLE, FOOT_SEAT_D, FOOT_SEAT_R,
+    BANK_LEAF_X, BANK_MIDDLE, BANK_RIB, BANK_SLOPE, BANK_WALL, BANK_Y0, BAY_X, BAY_Y1, BELL_X, BELL_Z, BOSS_PTS, BY, CAP_NUT, CORD_Z,
+    COVER_NUT, COVER_PTS, COVER_Y1, DECK_POCKET, DECK_Z0, DECK_Z1, DOOR_BUMP, DOOR_GAP, FEET, FLARE_R, FOOT_HOLE, FOOT_SEAT_D,
+    FOOT_SEAT_R,
     GB_BOT, GB_HUB, GB_HUB_SEAT, GB_PLANE, GB_POCKET_X, GB_RIB_FLAT, GB_RIB_H, GB_RIB_Y, GB_RIB_Z, GB_ROOF_GAP, GB_TOP,
-    GRIP_C, GROOVE_Y1, MARK_CARD, MARK_Y, MARK_Z, MOTOR_CAV, MOTOR_CAV_Z, PD_ROOM, PD_TIE_Y, PEG_H, PEG_PTS, PEG_RIB_T,
-    PEG_SLOT_C, PEG_TIP, PLAN_R, PLUG_X, PLUG_Y0, PLUG_Z, PLUNGER_HOLE, PL_FLOOR, PL_WALL, PL_X, PL_Y0, PL_Y1, PL_Z0,
+    GRIP_C, GROOVE_Y1, HUB_FACE, MARK_CARD, MARK_Y, MARK_Z, MOTOR_CAV, MOTOR_CAV_Z, PD_ROOM, PD_TIE_Y, PEG_H, PEG_PTS, PEG_RIB_T,
+    PEG_SLOT_C, PEG_TIP, PLAN_R, PLUG_X, PLUG_Y0, PLUG_Z, PLUNGER_FREE, PLUNGER_HOLE, PL_FLOOR, PL_WALL, PL_X, PL_Y0, PL_Y1, PL_Z0,
     PUL1, PUL1_BOSS, PUL1_CHEEK_Y1, PUL2, PUL2_POST_R, PUL_B, PUL_D, PUL_Y, SHAFT_BRG_CH, SHAFT_BRG_R, SPRING_X,
     SW_CUT_Y, SW_CUT_Z, SW_Y, SW_Z, TIE_COIL, TIE_D, TIE_P4, TIE_W, TOWER_GROOVE_X, TOWER_L_Y0, TOWER_L_Y1, TOWER_R_RIM,
     TOWER_R_RIM_Y, TOWER_R_TOP, TOWER_R_Y0, TOWER_R_Y1, V_HALF, WAGO_E, WIRE_DROP_X, WIRE_RUN_X1, WIRE_RUN_Z, ZP)
@@ -162,7 +163,7 @@ def bias_seats(zf):
     add.append(C(2.3, (x1, yb1, z1), (x1, yb1 + 0.31, z1)))
     add.append(C(4.5, (x1, BAY_Y1 - PUL1_BOSS, z1), (x1, BAY_Y1 + 0.01, z1)))                  # boss on the bay side
     yh = BAY_Y1 - PUL1_BOSS                                                      # head face of the axle screw (81.0)
-    cut.append(K(3.3, 1.7, (x1, yh - 0.01, z1), (x1, yh + 1.6, z1)))                           # countersink (as S6)
+    cut.append(K(3.3, 1.7, (x1, yh - 0.01, z1), (x1, yh + 1.6, z1)))                           # countersink
     cut.append(C(1.7, (x1, yh - 0.1, z1), (x1, yb0 + 0.1, z1)))
     cut.append(C(1.3, (x1, yb1 - 0.1, z1), (x1, yh + 13.0, z1)))                               # pilot; the screw ends at yh + 12
     x2, y2 = PUL2
@@ -370,8 +371,10 @@ def deck_towers():
     for sx in (-1, 1):
         cut.append(XZ([(sx * 22.9, DECK_Z0 - 1), (sx * PLUG_X, DECK_Z0 - 1), (sx * PLUG_X, PLUG_Z), (sx * 22.9, PLUG_Z + PLUG_X - 22.9)],
                       PLUG_Y0, TOWER_R_Y1 + 1))
-    for (x, z) in COVER_PTS:                            # cover screws S7: M3 x 12, they cut their own thread in the tower walls
-        cut.append(C(1.4, (x, TOWER_R_Y1 - 11.0, z), (x, TOWER_R_Y1 + 0.1, z)))
+    for (x, z) in COVER_PTS:                            # cover screws: M3 x 12 into steel nuts that go in from the gearbox pocket
+        cut.append(C(1.7, (x, TOWER_R_Y1 - 11.0, z), (x, TOWER_R_Y1 + 0.1, z)))
+        near, far = math.copysign(GB_POCKET_X - 0.5, x), x + math.copysign(3.25, x)       # a nut is 3.18 mm from centre to corner
+        cut.append(B(min(near, far), max(near, far), *COVER_NUT, z - 2.85, z + 2.85))
     # the bias cord drops through the cavity 1.24 mm from its -x wall; 1 mm more room there
     cut.append(B(-24.0, MOTOR_CAV[0] + 0.01, MOTOR_CAV[2], TOWER_R_Y0 + 0.1, DECK_Z0 - 1, GB_BOT - 0.2))
     # left tower: lower half of the bearing, cap screws (nuts slid in from the front), wire channel into the front strip.
@@ -394,6 +397,11 @@ def deck_towers():
     cut.append(B(WIRE_DROP_X[0], WIRE_DROP_X[1], ya, yb, DECK_Z0 - 1, rz1))
     cut.append(B(-PLUG_X, PLUG_X, TOWER_R_Y1 - 0.01, PL_Y1 + 1, DECK_Z0 - 1, DECK_Z1 + 1))   # room for the cover B3, and the way in
                                                                                             # for the motor plug
+    # the upper set screw of the hub H4 is turned from above, between the box and this tower. The ring plates of the head stand over
+    # it, so the driver leans out over the top edge of the wall by 8 deg and more
+    ys, zs = (BY + 4.0 + HUB_FACE) / 2.0, ZP + 17.0
+    lean = math.tan(math.radians(14.0))
+    cut.append(C(3.8, (0, ys, zs), (0, ys + 20.0 * lean, zs + 20.0)))
     # deck screws (countersunk)
     for (x, y) in BOSS_PTS:
         cut.append(C(1.7, (x, y, DECK_Z0 - 1), (x, y, DECK_Z1 + 1)))
@@ -417,11 +425,11 @@ def deck_towers():
     return U(s, *ribs)
 
 
-def groove_cover():
+def groove_cover(press=True):
     """B8: cover of the wire groove on the outer face of the left tower (vertical run, horizontal run, drop to the
     deck). A 1.6 mm plate on the face and 1.5 mm plugs that press into the groove mouth (ribs 0.15 mm), no tape.
     Its top end is a tongue that stands in the opening of the clip H6 and ends 0.6 mm under the trunnion shaft; the plug of the
-    run ends 0.1 mm under the 45 deg roof."""
+    run ends 0.1 mm under the 45 deg roof. press=False: without the ribs, for clearance sweeps."""
     y0 = TOWER_L_Y0
     gx = TOWER_GROOVE_X
     rz0, rz1 = WIRE_RUN_Z
@@ -443,24 +451,27 @@ def groove_cover():
             ribs.append(C(0.5, (sx * (gx - 0.25), y0 + 0.2, z - 4), (sx * (gx - 0.25), y0 + 0.2, z + 4)))
     for xx in (15.0, 35.0):
         ribs.append(C(0.5, (xx - 4, y0 + 0.2, rz0 + 0.25), (xx + 4, y0 + 0.2, rz0 + 0.25)))
-    return U(plate, plugs, *ribs)
+    return U(plate, plugs, *ribs) if press else U(plate, plugs)
 
 
 def tower_cap():
-    """B5: upper half of the left tower (pillow-block cap); 2 x M3 x 20 down into nuts in the lower half.
-    An M5 ball plunger (body 8 or 10 mm), screwed in from the top at x 0, presses the trunnion into the V of the lower
-    half (B2), so the left bearing has no play; it can be set from above at any time (hex key)."""
+    """B5: upper half of the left tower (pillow-block cap); 2 x M3 x 20 down into nuts in the lower half. The ring plates of the
+    head stand over these two screws, so the driver leans out by 8 deg and more: their wells are open on the outside. 0.8 mm of
+    plastic stay on the side of the head; the cap prints lying on that face.
+    An M5 ball plunger at x 0 presses the trunnion into the V of the lower half (B2), so the left bearing has no play; it can be
+    set from above at any time (hex key). It turns in a steel M5 nut that is pushed into a slot through the cap (two flats on the
+    sides of the slot; its corners stand 0.6 mm out of both faces). Under the nut the body runs in a tight 5.0 mm hole."""
     s = D(U(B(-22.0, 22.0, TOWER_L_Y0, TOWER_L_Y1, ZP, ZP + 8.0), C(22.0, (0, TOWER_L_Y0, ZP), (0, TOWER_L_Y1, ZP))),
           B(-30, 30, TOWER_L_Y0 - 1, TOWER_L_Y1 + 1, ZP - 30, ZP))
     yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
     cut = [C(9.2, (0, TOWER_L_Y0 - 1, ZP), (0, TOWER_L_Y1 + 1, ZP)),
-           C(PLUNGER_HOLE, (0, yc, ZP + 8.0), (0, yc, ZP + 22.1)),
-           K(PLUNGER_HOLE + 0.4, PLUNGER_HOLE, (0, yc, ZP + 22.01), (0, yc, ZP + 21.6))]
+           C(PLUNGER_HOLE, (0, yc, ZP + 8.0), (0, yc, ZP + CAP_NUT[0] + 0.1)),
+           C(PLUNGER_FREE, (0, yc, ZP + CAP_NUT[1] - 0.1), (0, yc, ZP + 22.1)),
+           B(-CAP_NUT[2], CAP_NUT[2], TOWER_L_Y0 - 1, TOWER_L_Y1 + 1, ZP + CAP_NUT[0], ZP + CAP_NUT[1])]
     for x in (-16.0, 16.0):
         yc = (TOWER_L_Y0 + TOWER_L_Y1) / 2
         cut.append(C(1.7, (x, yc, ZP - 0.1), (x, yc, ZP + 22.0)))
-        cut.append(C(3.2, (x, yc, ZP + 6.0), (x, yc, ZP + 22.0)))                  # counterbore 6.4 mm for the pan heads (5.5 ... 6 mm):
-                                                                                   # leaves two full lines of plastic on each side
+        cut.append(B(x - 3.6, x + 3.6, TOWER_L_Y0 - 1, yc + 3.2, ZP + 6.0, ZP + 22.1))            # pan heads are 5.5 ... 6 mm wide
     return D(s, *cut)
 
 

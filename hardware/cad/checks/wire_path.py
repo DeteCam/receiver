@@ -111,8 +111,9 @@ def wire_path_checks(W):
        f"{MOTOR_PLUG[0]} x {MOTOR_PLUG[1]} x {MOTOR_PLUG[2]:.0f} mm with its long side along the path: up to {turn_m:.1f} mm turns "
        f"(plug size is a series value: measure on arrival)", warn=True)
     # groove cover B8: its plugs press into the groove (ribs only), it keeps clear of the trunnion at every nod and its
-    # tongue stands in the opening of the clip H6, so the clip does not turn with the head
-    v_ribs = b8.intersect(b2).Volume()
+    # tongue stands in the opening of the clip H6, so the clip does not turn with the head. W holds it without the ribs
+    v_plain = b8.intersect(b2).Volume()
+    v_ribs = P.groove_cover(press=True).intersect(b2).Volume() - v_plain
     d_tr, v_tr = 1e9, 0.0
     for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10):
         tr = nod(h5, deg).intersect(local)
@@ -121,7 +122,8 @@ def wire_path_checks(W):
     d_clip = b8.distance(h6)
     gx = P.TOWER_GROOVE_X
     plug = bbox(b8.intersect(P.B(-gx, gx, P.TOWER_L_Y0 + 0.5, P.TOWER_L_Y0 + P.B8_PLUG + 1.0, -129.5, -128.5)))    # between the ribs
-    ok(v_tr < 0.01 and d_tr >= 0.5 and 0.5 <= d_clip <= 1.0 and 1.0 <= v_ribs <= 12.0 and abs((plug[1] - plug[0]) - (2 * gx - 0.2)) < 0.01
+    ok(v_tr < 0.01 and d_tr >= 0.5 and 0.5 <= d_clip <= 1.0 and v_plain < 0.01 and 1.0 <= v_ribs <= 12.0
+       and abs((plug[1] - plug[0]) - (2 * gx - 0.2)) < 0.01
        and abs(plug[3] - (P.TOWER_L_Y0 + P.B8_PLUG)) < 0.01,
        "groove cover B8: presses into the groove, clear of the trunnion, keyed in the clip opening",
        f"plug {plug[1] - plug[0]:.1f} mm wide in the {2 * gx:.0f} mm groove, {P.B8_PLUG} mm deep, crush ribs overlap {v_ribs:.1f} mm3; "

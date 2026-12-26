@@ -19,6 +19,8 @@ def head_rooms():
              ("USB-C power plug U2 (right-angle)", (cx0 - 2.3 - 16.7, cx0 - 2.0, cy1 - 17.1, cy1 - 4.4, top - 2.2, top + 5.5)),
              ("USB-C power plug U2, its cable arm", (cx0 - 2.3 - 16.6, cx0 - 2.3 - 9.3, cy1 - 4.4, cy1 + 10.8, top - 1.95, top + 5.25)),
              ("DSI / CAM0 / CAM1 sockets", (cx0 + 6.6, cx0 + 58.6, cy0 + 0.5, cy0 + 6.0, top, top + 2.5)),
+             ("DISP socket", (cx0 + 0.5, cx0 + 6.0, cy1 - 38.0, cy1 - 17.0, top, top + 2.5)),
+             ("4-pin fan header (photos, +-1 mm)", (cx0 + 1.0, cx0 + 5.4, cy1 - 49.1, cy1 - 36.9, top, top + 11.0)),
              ("slide switch", (cx0 + 68.6, cx0 + 73.2, cy0, cy0 + 9.0, top, top + 3.5)),
              ("HDMI", (cx0 + 74.7, cx0 + 89.0, cy0 + 0.5, cy0 + 17.5, top, top + 6.5)),
              ("USB-A (to the Pico)", (cx0 + 68.6, cx0 + 90.0, cy1 - 35.8, cy1 - 20.3, top, top + 16.0)),
@@ -59,13 +61,16 @@ def head_rooms():
     ya, yb = cy1 - v - w / 2.0, cy1 - v + w / 2.0
     zt = F + P.M2_POST[4]
     rooms.append(("M.2 adapter (broken at 51 mm), tail on its post", (cx0 + u0 - ln, cx0 + u0, ya, yb, zt, F + 9.0 - 2.25)))
+    # microSD socket under the USB-C edge of the carrier (photo of the bought board: 14.5 mm deep, 22.5 .. 38.5 mm from the 40-pin edge) with
+    # the card, which sticks out 2.5 mm; it lies over the tail of the adapter
+    rooms.append(("microSD socket and card under the USB-C edge", (cx0 - 2.5, cx0 + 14.5, cy1 - 38.5, cy1 - 22.5, F + 9.0 - 1.9, F + 9.0)))
     rooms.append(("AX210 + MHF4 plugs under the adapter", (cx0 + u0 - 42.0, cx0 + u0 - 11.5, ya + 0.25, yb - 0.25, F - 1.3, zt - 2.0 + 1.95)))
     # buck on its pads (seller drawing): body, ears, screw heads, the wires out of the -y side
     bxc, byc = P.BUCK_C
     L, Wb, Hb, Lb, sp = P.BUCK
     zb = F + P.BUCK_PAD
     rooms += [("buck body (46 x 32 x 18)", (bxc - Lb / 2, bxc + Lb / 2, byc - Wb / 2, byc + Wb / 2, zb, zb + Hb)),
-              ("buck ears + N10 heads", (bxc - L / 2, bxc + L / 2, byc - 7.0, byc + 7.0, zb, zb + P.BUCK_EAR_T + 2.1)),
+              ("buck ears + screw heads", (bxc - L / 2, bxc + L / 2, byc - 7.0, byc + 7.0, zb, zb + P.BUCK_EAR_T + 2.1)),
               ("buck wires (out of the -y side)", (bxc - 12.0, bxc + 12.0, byc - Wb / 2 - 8.0, byc - Wb / 2, zb, zb + 6.0))]
     # the four WAGO 221-412 that join the bare motor wires with cut jumpers, two stacks of two (crush ribs excluded)
     mw, md, mh = P.MWAGO

@@ -2,18 +2,18 @@
 import math
 
 from dimensions import (
-    ADXL_HOLES, ADXL_SO, AX_POCKET, BOARD_PAD, BUCK, BUCK_C, BUCK_PAD, BUCK_ROOM, BX, BY, CARRIER_HOLES, CLIP_GAP,
-    FLOOR, LID_BOSS_CUT, LID_BOSS_H, LID_BOSS_R, LID_PIN_GAP, LID_PIN_R, LID_SX, LID_SY, LID_T, M2_POST, MWAGO,
-    MWAGO_H, MWAGO_X, MWAGO_Y0, PICO_SO, POST_PTS, RAILS, RAIL_TEN, SHELF_BLK, SHELF_BUMP, SHELF_LEDGE, SHELF_PINS,
-    SHELF_SPRINGS, SHELF_STOP, SH_NUTS, SH_X, SH_Z0, SH_Z1, SOF_PIN, SOF_TRI, SPLIT_FILLET, SPLIT_G, SPLIT_GAP,
-    SPLIT_PIL, SPLIT_SIDE, SPLIT_STOP, SPLIT_T, SPLIT_XS, SPLIT_Y, SPLIT_Z, SP_X, SP_Y, SP_Z0, TMC_LUG, TMC_RIBS,
-    TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, VENT_FLOOR, VENT_FLOOR_MID, VENT_HI, VENT_HIGH_Y,
-    VENT_LEFT_X, VENT_LO, VENT_LOW_Y, VENT_PIG, VENT_PITCH, VENT_RIB, VENT_RIB_HI, VENT_SIDE_X, VENT_W, WAGO_A_CUT,
-    WAGO_D, WAGO_POS, WAGO_W, WALL_T, WIN_CUT, WIN_HOOK, WIN_RIBS, WIN_THICK, WIN_THIN, WIN_VENT, WIN_Y, WIN_Z, ZP,
-    Z_BOT, Z_RIM, Z_TOP)
-from solids import B, C, D, K, U, XY, XZ, YZ, col_ribs, csink, hexnut
+    ADXL_HOLES, ADXL_SO, AX_POCKET, BOARD_PAD, BUCK, BUCK_C, BUCK_PAD, BUCK_ROOM, BUNDLE, BUTTRESS_PTS, BX, BY, CARRIER_HOLES,
+    CARRIER_NUT, CARRIER_POST, CLIP_GAP, FLOOR, HUB_SCREW_DEG, LID_BOSS_CUT, LID_BOSS_H, LID_BOSS_R, LID_PIN_GAP, LID_PIN_R,
+    LID_SX, LID_SY, LID_T, M2_POST, M2_STOP, MWAGO, MWAGO_H, MWAGO_X, MWAGO_Y0, PICO_SO, POST_PTS, RAILS, RAIL_TEN,
+    SHELF_BLK, SHELF_BUMP, SHELF_LEDGE, SHELF_PINS, SHELF_SPRINGS, SHELF_STOP, SH_NUTS, SH_X, SH_Z0, SH_Z1, SOF_PIN,
+    SOF_TRI, SPLIT_FILLET, SPLIT_G, SPLIT_GAP, SPLIT_PIL, SPLIT_SIDE, SPLIT_STOP, SPLIT_T, SPLIT_XS, SPLIT_Y, SPLIT_Z,
+    SP_X, SP_Y, SP_Z0, TMC_LUG, TMC_RIBS, TMC_RIB_HALF, TMC_SEAT, TMC_SINGLE, TMC_SPACER_TOP, TRUN_NUT,
+    TRUN_SCREW_DEG, VENT_FLOOR, VENT_FLOOR_MID, VENT_HI, VENT_HIGH_Y, VENT_LEFT_X, VENT_LO, VENT_LOW_Y, VENT_PIG,
+    VENT_PITCH, VENT_RIB, VENT_RIB_HI, VENT_SIDE_X, VENT_W, WAGO_A_CUT, WAGO_D, WAGO_POS, WAGO_W, WALL_T, WIN_CUT,
+    WIN_HOOK, WIN_RIBS, WIN_THICK, WIN_THIN, WIN_VENT, WIN_Y, WIN_Z, ZP, Z_BOT, Z_RIM, Z_TOP)
+from solids import B, C, D, K, U, XY, XZ, YZ, col_ribs, csink, hexnut, lead_hole
 from rf_cabling import PIG_A, PIG_B, PIG_RIB, PIG_SLOT, PIG_THREAD, PIG_TROUGH, PIG_WALL, PIG_WALL_A, PIG_WALL_B, SMA_ADP_BACK
-from antenna_ring import post_screws
+from antenna_ring import post_key_slot, post_screws
 from head_cover import soffit_pins
 
 
@@ -106,15 +106,16 @@ def box_tray():
             # closed end is 3.3 mm past the axis: a nut is 3.18 mm from its centre to a corner)
     # right wall: pad around the pivot, 4 x M3 for the D-shaft hub (nuts inside), on a 34 mm circle
     add.append(C(21.0, (0, BY - WALL_T - 3.0, ZP), (0, BY - WALL_T + 0.1, ZP)))
-    for a in (45, 135, 225, 315):
+    for a in HUB_SCREW_DEG:
         x, z = 17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, BY - 6.0, z), (x, BY + 0.1, z)))
         cut.append(hexnut(x, BY - WALL_T - 3.0 - 0.01, z, "y", 2.6))
     # left wall: 3 x M3 for the trunnion flange (countersunk from outside, nuts inside) and the wire hole
     cut.append(C(6.25, (0, -BY - 0.1, ZP), (0, -BY + WALL_T + 0.1, ZP)))
-    for a in (90, 210, 330):
+    for a in TRUN_SCREW_DEG:
         x, z = 15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, -BY - 0.1, z), (x, -BY + WALL_T + 0.1, z)))
+        cut.append(hexnut(x, -BY + WALL_T - TRUN_NUT, z, "y", TRUN_NUT + 0.1))
     # seats of the SP16T shelf: a solid rest block near each corner with a 45 deg support to the wall, and a short
     # ledge beside the +x block of the right wall. At the front of the left wall there is only a narrow ledge: the
     # CM4 board goes straight down past it. A longer ledge would meet the trunnion flange nuts, and a ledge at the
@@ -150,10 +151,15 @@ def box_tray():
                 ty0, ty1 = SHELF_SPRINGS[2][2]
                 tx = (xa - 0.5, SH_X[1] + SHELF_STOP - 0.01) if o > 0 else (SH_X[0] - SHELF_STOP + 0.01, xb + 0.5)
                 cut.append(B(tx[0], tx[1], ty0 - 0.35, ty1 + 0.35, SH_Z0 - 0.6, SH_Z0 + 0.01))
-    # carrier (CM4-IO-BASE-A) standoffs, Pi 4 pattern 58 x 49, board 9 mm above the floor, M2.5 self-tapping
+    # posts of the carrier (CM4-IO-BASE-A), Pi 4 pattern 58 x 49: M3 x 10 from above into steel nuts in side slots
+    (ztop, rn, zw), (zn0, zn1) = CARRIER_POST, CARRIER_NUT
+    rw = rn + zw - zn1
     for (x, y) in CARRIER_HOLES:
-        add.append(C(3.0, (x, y, FLOOR - 0.1), (x, y, FLOOR + 9.0)))
-        cut.append(C(1.05, (x, y, FLOOR + 2.0), (x, y, FLOOR + 9.1)))
+        add.append(C(rn, (x, y, FLOOR + zw - 0.01), (x, y, FLOOR + ztop)))
+        add.append(K(rw, rn, (x, y, FLOOR + zn1), (x, y, FLOOR + zw)))
+        add.append(C(rw, (x, y, FLOOR - 0.1), (x, y, FLOOR + zn1 + 0.01)))
+        cut.append(C(1.7, (x, y, FLOOR - 1.1), (x, y, FLOOR + ztop + 0.1)))      # room behind the tip: 1.4 mm of floor stay
+        cut.append(B(min(x - 3.3 if x < 0 else x - 6.0, x), max(x + 3.3 if x > 0 else x + 6.0, x), y - 2.85, y + 2.85, FLOOR + zn0, FLOOR + zn1))
     # Pico H (upside down, pins up) standoffs: holes 11.4 x 47 mm, M2 self-tapping. 6 mm high, so that
     # the micro-USB plug under the board (USB end at y 5) clears the floor
     for x in (42.8, 54.2):
@@ -204,7 +210,7 @@ def box_tray():
         for yy in (y0 + 5.0, y1 - 5.0):                                    # ribs 0.2 mm into the pocket on both ends
             post_add.append(C(0.6, (x0 - 0.4, yy, FLOOR), (x0 - 0.4, yy, FLOOR + 4.5)))
             post_add.append(C(0.6, (x1 + 0.4, yy, FLOOR), (x1 + 0.4, yy, FLOOR + 4.5)))
-    # buck on two 3 mm pads under its ear slots; plastic M3 x 10 (N10) through the slots into nuts pressed into the
+    # buck on two 3 mm pads under its ear slots; steel M3 x 10 through the slots into nuts pressed into the
     # pads from under the floor (the pocket stops 0.6 mm under the pad top)
     for sx in (-1, 1):
         x = BUCK_C[0] + sx * BUCK[4] / 2.0
@@ -216,6 +222,8 @@ def box_tray():
     cut.append(B(ax0, ax1, ay0, ay1, FLOOR - adp, FLOOR + 0.1))
     mx0, mx1, my0, my1, mtop = M2_POST
     post_add.append(B(mx0, mx1, my0, my1, FLOOR - 0.01, FLOOR + mtop))
+    sx, stop, lead = M2_STOP                                                    # the ridge behind the broken end of the adapter
+    post_add.append(XZ([(mx0, FLOOR), (sx, FLOOR), (sx, FLOOR + stop - lead), (sx - lead, FLOOR + stop), (mx0, FLOOR + stop)], my0, my1))
     # the two pigtail ends on the floor (see PIG_A, PIG_B): the trough in the floor first, then the slotted walls
     (axb, hzb, jyb), (trr, spans) = PIG_B, PIG_TROUGH
     for (ya, yb) in spans:
@@ -318,7 +326,7 @@ def window_cover():
 
 
 def tmc_finger():
-    """H20: clamp of the TMC2209 on the lug beside its seat; one plastic M3 x 10 into the lug nut.
+    """H20: clamp of the TMC2209 on the lug beside its seat; one steel M3 x 10 into the lug nut.
     The bought driver (MKS TMC2209 V2.0, seller photos) has two single pins with their spacer at the VM/EN edge, and small
     capacitors all along the DIR edge that nothing may press on. The clamp rests on the plastic spacers of the pins only:
     on the spacer of the two single pins (they stand in a notch) and on the inner 0.6 mm of
@@ -348,7 +356,8 @@ def tmc_finger():
 
 def box_lid(press=True):
     """H2: lid; carries the column, the two rails, the three posts and the bundle hole.
-    Post feet held by plastic flat-head screws from under the lid (countersunk, nothing hangs down), rail tenons, and two pairs of
+    Post feet in slots for their keys, held by plastic flat-head screws from under the lid (countersunk, nothing hangs down: the
+    splitters lie over these screws later, so they are tightened for good at once), rail tenons, and two pairs of
     guides underneath that take the Wilkinson splitters (slid in from the front before the lid goes on). Two crush pillars per
     rail, beside the jaw of the groove (SPLIT_GAP), press each thin board onto the jaw. press=False (clearance sweeps): the pillars
     just clear the board, and a 0.45 mm bump closes the open end of the groove."""
@@ -356,18 +365,19 @@ def box_lid(press=True):
     add, cut = [], [C(6.15, (0, 0, Z_RIM - 1), (0, 0, Z_TOP + 1))]               # column tenon
     for y0, y1 in RAILS:
         cut.append(B(RAIL_TEN[0] - 0.15, RAIL_TEN[1] + 0.15, y0 - 0.15, y1 + 0.15, Z_RIM - 1, Z_TOP + 1))
-    cut.append(B(-48.5, -41.5, -14.5, -8.0, Z_RIM - 1, Z_TOP + 1))              # cable bundle
+    # cable bundle: under the opening of the rail foot, which has the lead-in at the ends of the hole
+    cut.append(lead_hole(*BUNDLE, Z_RIM, Z_TOP, top=(0.0, 0.5, 1.0), bottom=(1.2, 0.0, 1.2)))
     for sx in (-1, 1):
         for sy in (-1, 1):
             cut.append(C(1.7, (sx * LID_SX, sy * LID_SY, Z_RIM - 1), (sx * LID_SX, sy * LID_SY, Z_TOP + 1)))
     for a in (90, 210, 330):                                                     # column sleeve, 38 mm circle
         x, y = 19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))
         cut.append(C(1.7, (x, y, Z_RIM - 1), (x, y, Z_TOP + 1)))
-    for y in (-24.0, 1.5):                                                       # rail buttress
-        cut.append(C(1.7, (-45.0, y, Z_RIM - 1), (-45.0, y, Z_TOP + 1)))
+    for x, y in BUTTRESS_PTS:                                                    # rail buttress
+        cut.append(C(1.7, (x, y, Z_RIM - 1), (x, y, Z_TOP + 1)))
     for i in range(len(POST_PTS)):                                               # post feet (flat head from below)
         fx, fy = post_screws(i)[0]
-        cut.append(csink(fx, fy, Z_RIM, down=False, depth=LID_T + 0.2))
+        cut += [csink(fx, fy, Z_RIM, down=False, depth=LID_T + 0.2), post_key_slot(i)]
     for (x, y) in soffit_pins():                                                 # pins of the soffit strips (H22), blind
         if press:                                                                # triangle, inradius SOF_TRI: the pin
             ro = 2.0 * SOF_TRI                                                   # presses on its 3 faces

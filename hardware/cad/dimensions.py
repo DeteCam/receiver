@@ -18,6 +18,16 @@ UP_Z0, UP_Z1 = TIER_DZ - 4.0, TIER_DZ - 1.0          # upper ring plate 36..39 (
 LO_Z0, LO_Z1 = -TIER_DZ - 4.0, -TIER_DZ - 1.0        # lower ring plate -44..-41 (lower-tier cables on its top)
 POST_PTS = ((12.68, 27.19), (12.68, -27.19), (-15.0, -25.98))   # three posts, r 30 at 65, 295, 240 deg (clear of the cables)
 POST_W0, POST_W1 = 6.0, 4.5                         # post 6 x 6 lid..lower plate (shoulder), 4.5 x 4.5 above
+# a post is two pieces. Its shoulder and its head are 8 mm wide and the hole in the lower plate is 4.8 mm, so a post in one piece
+# goes through the plate from neither end. The upper piece comes from above when the plate is in place: its tongue goes through
+# the hole into a socket of the lower piece, and one plastic M3 x 10 beside it holds the foot, the plate and the shoulder together
+POST_FOOT, POST_CORNER = 2.2, 3.4                   # foot of the upper piece on the lower plate, corner cut off for a cable
+POST_ROOF = 1.8                                     # plastic over the shoulder nut: foot, plate, roof and nut take 9.4 mm of the screw
+POST_BACK = 1.6                                     # the lower piece reaches this far behind the upper one: back wall of the socket
+POST_TONGUE, POST_SOCKET = 6.2, 6.6                 # length of the tongue under the plate, depth of its socket
+POST_RIB = 0.25                                     # ribs on the side walls of the socket (0.1 mm press), as COL_RIB
+POST_HEAD = 7.5                                     # head of the upper piece along x: a driver of 5 mm passes it to the foot screw
+POST_KEY = (2.4, 1.2, 0.15, 1.5)                    # key under the foot: width, height; gap round it and depth of its slot in the lid
 STRIP = (-54.0, 12.0, -21.0, 12.0)                  # centre strip x0, x1, y0, y1 (holds the centre fin and the reference cable)
 
 
@@ -31,6 +41,12 @@ def slant(k):
 
 COL_R = 9.0
 G = (-45.0, -11.25)                         # cable bundle goes down here
+# holes of the bundle, x0, x1, y0, y1. The plug at the end of an antenna cable is 3.0 x 2.1 x 4 mm, and the last of the 17 has to
+# pass beside the 16 cables that are already there. In a ring plate the six cables from the front bend down over the front edge and
+# two over the back edge, so its hole is longer: between them the 7 mm between the rails stay free for the cables from above
+BUNDLE = (-50.2, -39.2, -14.5, -8.0)        # lid, foot of the rails, centre strip
+BUNDLE_RING = (-51.0, -37.0, -14.5, -8.0)   # the two ring plates
+BUTTRESS_PTS = ((-45.0, -24.0), (-47.0, 1.5))   # screws of the rail foot H12: turned round, it does not fit on the lid
 RAILS = ((-17.25, -15.75), (-6.75, -5.25))  # y ranges of the two rails
 RAIL_X = (-48.0, -40.0)                     # not further out: an outer corner at x -50 would cut into lower fin 9
 
@@ -53,6 +69,10 @@ RELIEF = (55.0, 65.0, 1.5)  # film-side pocket in the plate slots (u0, u1, depth
 CS_R = 3.0                  # countersink radius at the surface, plastic M3 flat head (FM-3X10, head about 5.5-6 mm)
 RAIL_TEN = (-48.0, -42.0)   # x range of the rail tenons through the lid and the upper plate
 RAIL_TOP = UP_Z0            # rail shoulder touches the upper plate, so the rail cannot lift
+RAIL_RIB = 0.25             # ribs on both edges of the rail tenons: 0.1 mm press in the 0.15 mm gaps of their slots, as COL_RIB
+# clip H25 under the lid: height, outer radius, end of its arms behind the column axis, how far the two noses stand into the
+# way (they close behind the tenon), half height of its peg in the r 1.6 cross hole (0.15 mm press at the bottom)
+CLIP_H, CLIP_R, CLIP_END, CLIP_NOSE, CLIP_PEG = 6.0, 8.75, 8.0, 0.7, 1.75
 CPIN_Z = -24.0              # centre-fin cross pin (plastic M3 x 20) through the column, under the film (film ends -17.5)
 CFIN_TAIL = -28.0
 # splitters (parts list 3 and 4: 65 x 36 mm board, 3 SMA, seller picture) slide into guides under the lid
@@ -186,12 +206,13 @@ MOTOR_CAV_Z = (GB_BOT + 0.3, GB_BOT + 0.3 + (MOTOR_CAV[1] - GB_POCKET_X))   # -1
 # the roof over the gearbox is a 40.5 mm bridge that sags: 1.2 mm of room for it under a 2 mm roof
 GB_ROOF_GAP, GB_ROOF_T = 1.2, 2.0
 TOWER_R_TOP = GB_TOP + GB_ROOF_GAP + GB_ROOF_T   # -93.625: top of the right tower (B2)
-# the four cover screws S7 stand in the walls beside the gearbox pocket, 2.4 mm from the side of the tower. The first cover was
-# as wide as the tower and had 0.5 to 0.7 mm of plastic beside its holes. The open end of the tower and the cover B3 now have a
-# rim that stands TOWER_R_RIM out all round: 3.5 mm beside the holes of the cover, 3.8 mm beside those of the tower
-TOWER_R_RIM = 3.0
+# the four cover screws stand in the walls beside the gearbox pocket. The first cover was as wide as the tower and had 0.5 to
+# 0.7 mm of plastic beside its holes. The open end of the tower and the cover B3 have a rim that stands TOWER_R_RIM out all
+# round: 3.3 mm beside the holes, 1.75 mm beside the nuts
+TOWER_R_RIM = 3.4
+COVER_NUT = (134.0, 136.8)                  # slots for the steel M3 nuts of the cover screws: y range. The nuts go in from the pocket
 TOWER_R_RIM_Y = 129.0                       # the rim of the tower is full from here to TOWER_R_Y1 (the screws reach y 131.5)
-COVER_PTS = ((-22.6, -101.0), (22.6, -101.0), (-22.6, -150.0), (22.6, -150.0))   # x, z of the cover screws
+COVER_PTS = ((-23.4, -101.0), (23.4, -101.0), (-23.4, -150.0), (23.4, -150.0))   # x, z of the cover screws
 # the drive must not rattle (the gearbox and the motor weigh 0.57 kg). The wall hole is the right bearing of the nod axis: 8.2 mm
 # round, 45 deg pointed top so that it prints without a bridge, 0.4 mm entry chamfer on the gearbox side. It carries the shaft,
 # so the drive does not hang in the hub. Two crush ribs on each side wall of the pocket hold the body without a gap (0.15 mm into
@@ -203,7 +224,12 @@ GB_RIB_H = 0.4                              # rib height: tip at x +-19.85, 0.15
 GB_RIB_FLAT = 0.6                           # flat top of a rib (3 layers of 0.2 mm touch the body, 45 deg flanks)
 GB_RIB_Y = (97.0, 124.0, 128.0)             # full height from the 1st to the 2nd value, lead-in to the 3rd (insertion side);
                                             # the body itself is y 99.0..125.8
-HUB_S2B_DEG = 345.0                         # second set screw S2b in the hub (0 = +x, 90 = up): front, a little low
+HUB_FRONT_DEG = 345.0                       # second set screw in the hub (0 = +x, 90 = up): front, a little low
+# the screws of the two flanges are not evenly spaced: turned by 180 deg (hub, drum ring) or 120 deg (trunnion) a hole is 10 deg off,
+# about 3 mm, so each part goes on only one way round. 60 and 240 leave 3 mm of plastic to the M5 nuts in the hub
+HUB_SCREW_DEG = (60.0, 135.0, 240.0, 305.0)      # the four screws of the hub on r 17
+TRUN_SCREW_DEG = (100.0, 210.0, 330.0)           # the three screws of the trunnion on r 15; its wire slot must face down
+TRUN_NUT = 1.0                                   # their nuts lie this deep in the wall: they cannot turn, a finger holds them
 # bias cord. Nothing may rattle when the receiver is shaken by hand with every screw tight, or when the motor runs. The worm
 # gearbox has 0.5-2 deg of backlash, and gravity on the head changes sign near 0 deg (weight_torque_tipover.py), so the head
 # could knock from one flank of the gear to the other. A cord on a drum ring H23 on the hub boss runs down through the motor
@@ -211,7 +237,8 @@ HUB_S2B_DEG = 345.0                         # second set screw S2b in the hub (0
 # head toward -theta (top toward the wall) at every nod, so the gear always rests on the same flank. All of it is hidden in the base
 DRUM_R = (13.15, 22.5)                      # drum ring H23: bore on the hub boss (r 13, 0.15 mm), outer rim
 DRUM_Y = (BY + 4.0 + 0.1, HUB_FACE - 0.1)   # 82.85..88.4: from the hub flange to 0.9 mm before the tower wall
-DRUM_ARC = (112.0, 325.0)                   # C ring; the 147 deg opening leaves S1 (45 deg), S2 (90) and S2b (345) free
+DRUM_LEAD = 0.8                             # 45 deg chamfer at the foot of the bore: a corner of the M5 nut at 217 deg reaches r 13.5
+DRUM_ARC = (112.0, 325.0)                   # C ring; its 147 deg opening leaves a hub screw (60 deg) and both set screws free
 DRUM_END = 6.0                              # end block without groove (112..118 deg); the cord's stopper knot sits on its 112 deg face
 GROOVE_R, GROOVE_Y = 21.6, (86.0, 86.6)     # cord groove: flat floor, 45 deg roof on the +y side (prints without support)
 CORD_D = 0.33                               # PE braided line #4 (0.33 mm, about 20 kg)
@@ -219,7 +246,7 @@ CORD_R = GROOVE_R + CORD_D / 2.0                                        # 21.765
 CORD_Y = GROOVE_Y[1] + CORD_D / 2.0 - CORD_D / 2.0 * math.sqrt(2.0)     # 86.53: in the corner of the floor and the roof
 SLIT = (21.2, 86.05, 86.85)                 # slit through the end block: bottom r, y range (4 layers of 0.2 mm in the print)
 KEY_DEG, KEY_W, KEY_R = 160.0, 3.0, 15.0    # key rib on the hub boss (r 13..15); the cord pull keeps the notch on one face
-S1_POCKET_R, S1_POCKET_Y = 3.3, 85.5        # loose pockets in the drum over the S1 pan heads at 135, 225, 315 deg
+DRUM_POCKET_R, DRUM_POCKET_Y = 3.3, 85.5    # loose pockets in the drum over the heads of the hub screws at 135, 240, 305 deg
 PUL_R = 4.5 + CORD_D / 2.0 * math.sqrt(2.0)  # 4.733: cord centre radius on a 623VV (3 x 12 x 4) with a 90 deg V on 9 mm
 PUL_D, PUL_B = 12.0, 4.0                    # bearing outside diameter, width
 PUL_Y = CORD_Y                              # mid plane of pulley 1 = plane of the cord on the drum: the cord drops straight
@@ -234,14 +261,20 @@ SPRING = (10.0, 1.2, 75.0, 0.60, 5.49)      # extension spring: OD, wire, length
                                             # (MISUMI AUS10-75). 70 mm of the same wire pulls the same, the cord gets 5 mm longer
 ANCHOR_Y = (-35.0, -40.0, -45.0)            # three holes for the far hook; the first is the normal one
 ANCHOR_TOP = CORD_Z - 0.72                  # the far hook lies flat on the anchor block (wire centre on the spring axis)
-HUB_R, TRUN_FLANGE_R = 22.5, 20.5           # flanges of the hub H4 (S1 at r 17) and of the trunnion H5 (screws at r 15): 3.8 mm of
+HUB_R, TRUN_FLANGE_R = 22.5, 20.5           # flanges of the hub H4 (screws at r 17) and of the trunnion H5 (r 15): 3.8 mm of
                                             # plastic beside every screw hole; with r 20 and 19 it was only 1.3 and 2.3 mm
-PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 8.5, (30.0, 210.0), 2.25   # M5 ball plungers through the hub, set from the back. They cut
-                                            # their own thread: 4.5 mm, because 4.3 mm (a tap drill for metal) can split a 2 mm wall
+# steel nuts take the threads of the drive (a screw that cuts its own thread in PLA wears the hole out and can split a thin wall).
+# M5 ball plungers through the hub, set from the back: the nut lies in a hexagon in the back face and stands on the box wall,
+# which takes the push of the ball. In front of it the body runs in a tight 5.0 mm hole, so it cannot turn back
+PLUNGER_R, PLUNGER_DEG, PLUNGER_HOLE = 9.3, (37.0, 217.0), 2.5
+PLUNGER_NUT = (8.2, 4.2)                    # hexagon for an M5 nut (8 mm across the flats, 4 mm high): across the flats, depth
+SET_NUT = (5.9, 8.7)                        # slots for the M3 nuts of the set screws, open at the face of the hub: radii from the axis
+CAP_NUT = (13.2, 17.5, 4.1)                 # slot for the M5 nut of the plunger in the cap B5: z over the axis, half width
+PLUNGER_FREE = 2.7                          # ... and the hole over it: the plunger drops through to the nut
 PLUNGER_L = 8.0                             # their body (MISUMI C-BPK5-20P): it goes flush with the hub face, only the ball stands out
 PLUNGER_L_MAX = 10.0                        # longest body that fits the 9.75 mm thick hub: flush with its box side, 0.25 mm out of the face
 V_HALF = 45.0                               # left bearing: two flats at +-45 deg from the bottom, tangent to r 9.0
-GAUGE_T = 0.8                               # gap gauge T1 between the hub face and the tower wall while S2 / S2b are tightened:
+GAUGE_T = 0.8                               # gap gauge T1 between the hub face and the tower wall while the set screws are tightened:
                                             # the balls of the hub plungers (1.0 mm proud) go 0.2 mm in with 8 mm bodies, 0.45 with 10
 TIE_P4 = (32.0, 112.0)                      # tie point on the tray floor for the motor cable (it then runs on to the front strip)
 # press and spring features against rattle (design values, PLA; checked in checks/rattle.py). A face that sets a press across the
@@ -310,7 +343,7 @@ MWAGO_X = (-64.9, -35.6)                    # closed (back) end of the two stack
 MWAGO_H = 13.0                              # height of the pocket walls: the upper connector is held over 4.6 mm
 # potted 5 V buck (parts list 15). The seller's drawing (RCNUN WG-1224S05xx) gives 63 x 32 x 18 mm over the ears, a 46 mm body and
 # two ears at the bottom with 4 mm slots 54 mm apart; the four wires leave one long side at the bottom. The buck stands on two
-# 3 mm pads, and two plastic M3 x 10 (N10) go through the ear slots into nuts pressed into the pads from under the floor. Wires
+# 3 mm pads, and two steel M3 x 10 go through the ear slots into nuts pressed into the pads from under the floor. Wires
 # toward -y (the WAGO row)
 BUCK = (63.0, 32.0, 18.0, 46.0, 54.0)       # length over the ears, width, height, body length, slot spacing
 BUCK_C = (-31.5, 41.0)                      # centre (ears along x); its y leaves room for MWAGO
@@ -377,6 +410,11 @@ TMC_SPACER_TOP = 14.1                       # top of the pin spacers over the fl
 # power plug (U2) toward -x and the right-angle USB-A plug of the Pico cable (U1) toward +x
 CARRIER = (-39.0, 46.0, -74.0, -18.0)
 CARRIER_HOLES = ((-35.5, -70.5), (22.5, -70.5), (-35.5, -21.5), (22.5, -21.5))
+# its posts, z over the floor: M3 x 10 through the board (its holes are 3.2 to 3.5 mm wide on the bought one) into a steel nut in
+# a slot. Under the board a post has the 6 mm of the bare ring round the hole (solder and small parts start right beside it) and
+# widens at 45 deg to the slot
+CARRIER_POST = (9.0, 3.0, 7.0)              # top (underside of the board), radius of the neck, where it starts to widen
+CARRIER_NUT = (2.7, 5.5)                    # slot for the nut, open toward the middle of the board
 SHELF_BLK = ((20.0, 27.5), (-46.0, -40.0))  # x of the rest blocks of the shelf on both side walls: over CAM1 and the
                                             # slide switch, and behind the carrier screw at x -35.5 (a 9 mm driver fits)
 SHELF_LEDGE = 2.0                           # how far the front support at the left wall stands out: the CM4 board
@@ -402,7 +440,11 @@ PICO_SO = 6.0                               # Pico H standoffs (board upside dow
 # side with the parts lies 3.2 mm under the carrier at the socket, the AX210 5.0..5.5 mm, its shield 6.7 mm (9 mm to the floor).
 # The white 2-pin socket of the adapter (3 mm high) ends 22.4 mm from the 40-pin edge, 1.6 mm beside the post
 M2_U0, M2_V, M2_LEN, M2_W = 61.9, 26.6, 51.0, 22.5   # gold-finger edge u, axis v (u from the USB-C edge, v from the 40-pin edge)
-M2_POST = (-28.0, -24.0, -48.0, -42.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
+# No screw joins the adapter to the carrier: its nut (42 mm from the contacts) lies 0.7 mm beside the "2242" nut of the board (read on the
+# same photo, +-0.5 mm) and both have a thread. The short screw of the card only holds the AX210 on the adapter. So the post has a ridge
+# behind the broken end that keeps the adapter from walking out of the socket; the tail swings up in front of it when the board goes down
+M2_POST = (-31.0, -24.0, -48.0, -42.0, 4.0)          # tail post x0, x1, y0, y1, top above the floor
+M2_STOP = (-29.1, 5.8, 0.8)                          # ridge at its back end: front face x, top above the floor, 45 deg lead
 AX_POCKET = (-23.0, 14.0, -57.0, -31.0, 1.6)         # x0, x1, y0, y1, depth (0.9 mm floor left, the vents stay open)
 
 # the lid holds the shelf down with four pillars, one near each corner (SHELF_PINS), so the shelf needs no screw and can be put in
@@ -431,7 +473,7 @@ COV_STYLE = "rib"                   # "rib" (the printed one) | "round" (plain, 
 # covers the whole lid (0.5 mm proud of the box sides, 7 mm over its front and back, where the drum is wider than the box), cut by
 # a 45 deg cone that ends at the rib tips. The skirt is the same 1.2 mm shell as the drum (not a solid block): under the belt line
 # the plastic only moves away from the films (the calculation with a skirt gave the same result as the straight drum). Printed
-# upside down the cone is a 45 deg overhang. The four lid screws N1 (M3 x 15) go through bosses in its corners and hold cover +
+# upside down the cone is a 45 deg overhang. The four lid screws (plastic M3 x 15) go through bosses in its corners and hold cover +
 # lid, so the cover needs no screws or nuts of its own. All of the skirt is outside r 72.5 and below z -56.9 (the lowest film
 # tips are at z -52.4, r 61).
 COV_SK_X, COV_SK_Y, COV_SK_R = 74.5, 79.25, 15.5    # foot outline: half sizes, corner radius
@@ -440,6 +482,7 @@ COV_LIP_X = 66.5                    # under the front and back eaves a 45 deg li
 COV_LIP_Y = 72.0                    # the same along the two sides, as far as the bore r 72.5 lets it
 COV_BOSS_R = 6.0                    # corner bosses round the wells (= the plan corner radius of the lid)
 COV_WELL_R = 3.6                    # wells over the lid screws (pan heads up to 6 mm)
+COV_WELL_LEAN = 14.0                # deg: the wells open away from the drum, which stands in the way of the hand on the driver
 COV_SEAT = 0.6                      # material under the 45 deg head seat
 COV_EMB = ((21.0, 24.0), (10.5, 12.75), 4.5, 0.4)   # roof emblem: two rings, dot radius, depth (as the box front, x 1.5)
 # two soffit strips (H22) close the crescents between the lid edge (x +-67.5) and the inside of the cover (r 72.5) at

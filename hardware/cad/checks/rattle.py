@@ -26,7 +26,7 @@ def rattle_checks(W, Wc):
         for k in (range(0, 16, 2) if tier > 0 else range(1, 16, 2)):
             v.append(W[name].intersect(W[f"H10_fin_{k:02d}"]).Volume())
     other = sum(W[n].intersect(W[o]).Volume() for n in ("H17_lock_ring_upper", "H18_lock_ring_lower")
-                for o in ("H9_plate_upper", "H16_plate_lower", "H7_column", "H13_post_1", "H13_post_2", "H13_post_3"))
+                for o in ("H9_plate_upper", "H16_plate_lower", "H7_column", *(n for n in W if n.startswith("H13"))))
     ok(min(v) > 0.005 and max(v) < 1.0 and other < 0.01 and P.PEG_DZ - P.LOCK_R >= 0.15,
        "twist-ring pegs press into the fin holes (the fins cannot slide along their axis)",
        f"peg root {2 * P.PEG_DZ:.1f} mm high in the {2 * P.LOCK_R:.1f} mm hole: {P.PEG_DZ - P.LOCK_R:.2f} mm into the top and the bottom; "
@@ -128,3 +128,17 @@ def rattle_checks(W, Wc):
        f"underside, feet {bb6[4] - zf:.1f} mm over the floor; overlap with tray, deck, door {hit:.3f} mm3; the bank slides in by the door "
        f"({path:.3f} mm3 with the posts just touching); friction holds it sideways up to {fric / (mass * 9.81):.1f} g (mu 0.3, "
        f"{mass * 1000:.0f} g bank, least press)")
+    # 10. antenna frame: the upper piece of a leg in the socket of the lower one, the tenons of the rails, the clip under the column
+    legs = [W[f"H13a_post_{i + 1}"].intersect(W[f"H13b_post_{i + 1}"]).Volume() for i in range(len(P.POST_PTS))]
+    legs0 = [Wc[f"H13a_post_{i + 1}"].intersect(Wc[f"H13b_post_{i + 1}"]).Volume() for i in range(len(P.POST_PTS))]
+    rails = [W[f"H8_rail_{i + 1}"].intersect(W[n]).Volume() for i in (0, 1) for n in ("H2_box_lid", "H9_plate_upper")]
+    rails0 = [Wc[f"H8_rail_{i + 1}"].intersect(Wc[n]).Volume() for i in (0, 1) for n in ("H2_box_lid", "H9_plate_upper")]
+    clip, clip0 = W["H25_column_clip"], Wc["H25_column_clip"]
+    hold = {n: clip.intersect(W[n]).Volume() for n in ("H7_column", "H2_box_lid")}
+    free = sum(clip0.intersect(Wc[n]).Volume() for n in hold)
+    ok(min(legs) > 0.2 and max(legs) < 1.0 and min(rails) > 0.2 and max(rails) < 1.0 and hold["H7_column"] > 0.03 and hold["H2_box_lid"] > 0.5
+       and max(legs0 + rails0 + [free]) < 0.01, "legs, rails and column clip of the antenna frame pressed",
+       f"ribs {P.POST_RIB} mm in the 0.15 mm gaps of the socket: {P.POST_RIB - 0.15:.2f} mm press on each side of the tongue ({min(legs):.2f} mm3 or "
+       f"more), and a screw beside it clamps the lower plate; ribs {P.RAIL_RIB} mm on the tenons of the rails: {P.RAIL_RIB - 0.15:.2f} mm "
+       f"({min(rails):.2f} mm3 or more); the peg of the clip pulls the column down ({hold['H7_column']:.2f} mm3) against two ribs of 0.2 mm "
+       f"under the lid ({hold['H2_box_lid']:.1f} mm3). Without the press features nothing overlaps")

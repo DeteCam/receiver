@@ -69,7 +69,7 @@ def film_and_cable_gaps(W, allfilm):
     """Parts that are not the antenna frame, the posts and the film edges against the films and the antenna cables."""
     frame = {"H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2",
              "H17_lock_ring_upper", "H18_lock_ring_lower"} | \
-        {f"H10_fin_{k:02d}" for k in range(17)} | {f"H13_post_{i + 1}" for i in range(len(P.POST_PTS))}
+        {f"H10_fin_{k:02d}" for k in range(17)} | {f"H13{c}_post_{i + 1}" for c in "ab" for i in range(len(P.POST_PTS))}
     worst = []
     for n, s in W.items():
         if n in frame or n == "H21_head_cover" or P.PARTS.get(n, (None, ""))[1] in ("tool", "base", "wall"):
@@ -81,14 +81,19 @@ def film_and_cable_gaps(W, allfilm):
     near = min(worst, key=lambda w: w[1])
     ok(not bad, "head parts that are not the antenna frame keep 15 mm from the films (the cover H21: see D)",
        f"nearest {near[0]} {near[1]:.1f} mm" if not bad else ", ".join(f"{n} {d:.1f} mm" for n, d in bad))
-    # cables in the tier planes (on the plate tops) against the posts
+    # cables in the tier planes (on the plate tops) against the posts. The foot of an upper piece lies on the lower plate, like
+    # the cables: there it is enough that a cable passes
     cab = [seg_pts(M.rib(k)) for k in range(16)] + [seg_pts(M.spine(1)), seg_pts(M.spine(-1)), seg_pts(M.ref_cable())]
-    dmin = 1e9
-    for i in range(len(P.POST_PTS)):
-        pp = pts(W[f"H13_post_{i + 1}"], 0.2)
+    dmin, dfoot = 1e9, 1e9
+    for name in (f"H13{c}_post_{i + 1}" for c in "ab" for i in range(len(P.POST_PTS))):
+        pp = pts(W[name], 0.2)
         for c in cab:
-            dmin = min(dmin, float(np.min(np.linalg.norm(pp[:, None, :] - c[None, :, :], axis=2))))
-    ok(dmin >= 0.55 + 2.0, "posts clear of the cable paths", f"min {dmin:.1f} mm from a cable centre line (cable r 0.55)")
+            d = np.linalg.norm(pp[:, None, :] - c[None, :, :], axis=2).min(axis=1)
+            foot = (pp[:, 2] > P.LO_Z1 - 0.01) & (pp[:, 2] < P.LO_Z1 + P.POST_FOOT + 0.01) if "b_" in name else np.zeros(len(pp), bool)
+            dmin = min(dmin, float(d[~foot].min()))
+            dfoot = min(dfoot, float(d[foot].min())) if foot.any() else dfoot
+    ok(dmin >= 0.55 + 2.0 and dfoot >= 0.55, "posts clear of the cable paths",
+       f"min {dmin:.1f} mm from a cable centre line (cable r 0.55), the feet on the lower plate {dfoot:.2f} mm")
     # Molex application specification AS-1461530100: route the cable 5 mm or more from the film edge. A cable must start
     # at its own film, so its first 5 mm are left out; every other film counts along the whole cable
     grid = np.linspace(0.0, 1.0, 30)

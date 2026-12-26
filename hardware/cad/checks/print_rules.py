@@ -53,15 +53,15 @@ def layer_checks(W):
 def screw_edge_checks(W):
     """A screw hole too near an edge leaves a thin wall, and the pull of the screw splits it along the print layers. The
     steel M3 screws that carry the head or the tower cover need SCREW_EDGE mm of plastic all round. In the tower walls
-    of B2 only the side away from the gearbox is checked: its pocket comes to 0.95 mm from the holes on the other side."""
+    of B2 this holds on the side of the nuts that takes the pull, and away from the gearbox, whose pocket is near."""
     def flange(r, angles):
         return [(r * math.cos(math.radians(a)), P.ZP + r * math.sin(math.radians(a))) for a in angles]
 
     # part, radius of the hole, y range without countersinks, centres (x, z), outer side only
-    rows = (("H4_hub_right", 1.7, P.BY, P.BY + 4.0, flange(17.0, (45, 135, 225, 315)), False),
-            ("H5_trunnion_left", 1.7, -P.BY - 1.4, -P.BY, flange(15.0, (90, 210, 330)), False),
+    rows = (("H4_hub_right", 1.7, P.BY, P.BY + 4.0, flange(17.0, P.HUB_SCREW_DEG), False),
+            ("H5_trunnion_left", 1.7, -P.BY - 1.4, -P.BY, flange(15.0, P.TRUN_SCREW_DEG), False),
             ("B3_tower_cover", 1.7, P.TOWER_R_Y1, P.COVER_Y1, P.COVER_PTS, False),
-            ("B2_deck_towers", 1.4, P.TOWER_R_RIM_Y, P.TOWER_R_Y1, P.COVER_PTS, True))
+            ("B2_deck_towers", 1.7, P.COVER_NUT[1], P.TOWER_R_Y1, P.COVER_PTS, True))
     thin = []
     for name, r, y0, y1, holes, outer in rows:
         for x, z in holes:
@@ -116,7 +116,18 @@ def base_fix_checks(W):
        f"tray; nearest W1 to B1 over the shelf {gap:.2f} mm, tray floor over the slot at least 1.9 mm ({floor * 100:.0f} % filled)")
 
 
-def stl_files():
+def _stl_volumes(name, W):
+    """Volumes (mm3) of the parts that the STL file has to hold."""
+    fins = {"H10a_fins_upper_x8": range(0, 16, 2), "H10b_fins_lower_x8": range(1, 16, 2), "H10c_fin_centre": (16,)}
+    if name in fins:
+        return [W[f"H10_fin_{k:02d}"].Volume() for k in fins[name]]
+    same = [s.Volume() for n, s in W.items() if n.startswith(name.split("_")[0] + "_")]
+    return same or [P.PARTS[name][0]().Volume()]                                 # the gauge T1 is a tool, not in W
+
+
+def stl_files(W):
+    """Every file is closed and fits the printer, and it holds its parts: one body for each part (two parts that lie on each other
+    print as one), with the volume of the CAD part."""
     print("E. STL files")
     sd = os.path.join(CAD, "stl")
     for f in sorted(os.listdir(sd)):
@@ -124,5 +135,8 @@ def stl_files():
             continue
         m = trimesh.load(os.path.join(sd, f), force="mesh")
         ext = m.bounds[1] - m.bounds[0]
-        ok(m.is_watertight and max(ext) <= 256.0, f, f"watertight {m.is_watertight}, {ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm, "
-           f"{len(m.faces)} triangles")
+        got = sorted(b.volume for b in m.split(only_watertight=False))
+        want = sorted(_stl_volumes(f[:-4], W))
+        same = len(got) == len(want) and all(abs(a - b) <= 0.005 * b for a, b in zip(got, want))
+        ok(m.is_watertight and max(ext) <= 256.0 and same, f, f"watertight {m.is_watertight}, {ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm, "
+           f"{len(m.faces)} triangles, {len(got)} of {len(want)} parts, {sum(got) / 1000.0:.2f} cm3 (CAD {sum(want) / 1000.0:.2f})")

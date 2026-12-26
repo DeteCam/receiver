@@ -42,7 +42,7 @@ def cover_checks(W):
        f"overlap {v:.3f} mm3; {on:.0f} mm2 of its foot lie on the flat lid top, {boss:.0f} mm2 of that under the four screw bosses")
     frame = ["H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2", "H17_lock_ring_upper",
              "H18_lock_ring_lower", "H11_column_sleeve", "H12_rail_buttress"] + [f"H10_fin_{k:02d}" for k in range(17)] + \
-        [f"H13_post_{i + 1}" for i in range(len(P.POST_PTS))]
+        [f"H13{c}_post_{i + 1}" for c in "ab" for i in range(len(P.POST_PTS))]
     d = {n: plain.distance(W[n]) for n in frame}
     n0 = min(d, key=d.get)
     ok(d[n0] >= 1.0, "cover keeps 1 mm from every part of the antenna frame", f"nearest {n0} {d[n0]:.2f} mm; fins "
@@ -85,11 +85,11 @@ def cover_checks(W):
         hit += sum(mv.intersect(o).Volume() for o in others)
     ok(hit < 0.01, "cover slides on from above (finished head, films on, strips on the lid)",
        f"lifted {steps[0]}..{steps[-1]:.0f} mm in {len(steps)} steps, overlap {hit:.3f} mm3; nothing of the cover is inside r {P.COV_R_IN}")
-    # the lid screws N1 (M3 x 15) with the cover under their heads
+    # the lid screws (plastic M3 x 15) with the cover under their heads
     seat = P.COV_SEAT + (2.75 - 1.7)                       # head underside above the lid top (5.5 mm head; a 6 mm head sits 0.25 higher)
     past = [15.0 - s_ - (P.LID_T + 6.4 + 2.4 + 0.4) for s_ in (seat, seat + 0.25)]   # thread past a nut that still lies on the slot floor
     rim = (P.COV_R_IN + P.COV_WALL + P.COV_RIB_H / 2.0 + P.COV_SK_H) - (math.hypot(P.LID_SX, P.LID_SY) + P.COV_WELL_R) - (P.COV_SEAT + 1.5)
-    ok(min(past) >= 0.5 and rim >= 2.4 + 0.5, "lid screws N1 (M3 x 15) hold cover + lid",
+    ok(min(past) >= 0.5 and rim >= 2.4 + 0.5, "lid screws (plastic M3 x 15) hold cover + lid",
        f"head seat {seat:.2f} mm over the lid top: the thread ends {past[0]:.2f} mm past the nut ({past[1]:.2f} mm with a 6 mm head); "
        f"the well is {rim:.1f} mm deep at its lowest edge (head 2.1..2.4 mm high stays below the surface); screwdriver straight from "
        f"above, {math.hypot(P.LID_SX, P.LID_SY) - P.COV_R_IN - P.COV_WALL - P.COV_RIB_H / 2.0:.1f} mm outside the drum")

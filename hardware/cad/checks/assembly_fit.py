@@ -46,13 +46,12 @@ def _screw(p0, d, length, head="pan", nut_at=None, slide=None, pan=PAN_HEAD):
 
 
 def head_screws(pan=PAN_HEAD):
-    """The plastic screws of the head (posts, twist rings, centre-fin pin, buck, TMC finger, ADXL345, lid); pan: size of their pan heads."""
+    """The screws of the antenna frame, the lid and the small boards (the others: screw_rooms.py); pan: size of their pan heads."""
     screw = partial(_screw, pan=pan)
     out = []
     for i in range(len(P.POST_PTS)):
-        (fx, fy), (sx, sy), (tx, ty) = P.post_screws(i)
+        (fx, fy), _, (tx, ty) = P.post_screws(i)
         out.append((f"post {i + 1} foot", screw((fx, fy, P.Z_RIM), (0, 0, 1), 10.0, "flat", 3.0 + 3.9, 0.0)))
-        out.append((f"post {i + 1} shoulder", screw((sx, sy, P.LO_Z1), (0, 0, -1), 10.0, "flat", 3.0 + 3.9, 0.0)))
         out.append((f"post {i + 1} head", screw((tx, ty, P.UP_Z1), (0, 0, -1), 10.0, "flat", 3.0 + 3.9, 0.0)))
     for tier in (1, -1):
         zr = P.RING_TOP[tier]
@@ -60,11 +59,11 @@ def head_screws(pan=PAN_HEAD):
             x, y = P.BOSS_RAD * math.cos(math.radians(a)), P.BOSS_RAD * math.sin(math.radians(a))
             out.append((f"ring {'upper' if tier > 0 else 'lower'} {a:.1f}", screw((x, y, zr - P.RING_T), (0, 0, 1), 10.0, "pan", P.RING_T + 3.8, a)))
     out.append(("centre-fin pin", screw((-8.5, 0, P.CPIN_Z), (1, 0, 0), 20.0, "pan", 17.0 + 1.2)))
-    for a in (90, 210, 330):                    # trunnion flange (steel M3 x 10 flat head from outside, nuts inside)
+    for a in P.TRUN_SCREW_DEG:                  # trunnion flange (steel M3 x 10 flat head from outside, nuts inside)
         x, z = 15.0 * math.cos(math.radians(a)), P.ZP + 15.0 * math.sin(math.radians(a))
-        sh, _, nut = screw((x, -P.BY + P.WALL_T + 0.05, z), (0, 1, 0), 6.0, "pan", 1.25, 0.0)
-        out.append((f"trunnion flange nut {a}", (sh, None, nut)))
-    for sx in (-1, 1):                          # buck ears (N10)
+        sh, _, nut = screw((x, -P.BY + P.WALL_T - P.TRUN_NUT + 0.05, z), (0, 1, 0), 7.0, "pan", 1.25)    # in its hexagon (hexnut)
+        out.append((f"trunnion flange nut {a:.0f}", (sh, None, nut)))
+    for sx in (-1, 1):                          # buck ears
         x = P.BUCK_C[0] + sx * P.BUCK[4] / 2.0
         ztop = P.FLOOR + P.BUCK_PAD + P.BUCK_EAR_T
         out.append((f"buck ear {sx:+d}", screw((x, P.BUCK_C[1], ztop), (0, 0, -1), 10.0, "pan", ztop - (P.FLOOR + 1.19))))
@@ -72,9 +71,9 @@ def head_screws(pan=PAN_HEAD):
     out.append(("TMC finger", screw((lx0 + 3.5, ly, P.FLOOR + 14.6), (0, 0, -1), 10.0, "pan", 14.6 - 6.4, 90.0)))
     for (hx, hy) in P.ADXL_HOLES:
         out.append((f"ADXL {hx:.1f}", screw((hx, hy, P.FLOOR + P.ADXL_SO + 1.6), (0, 0, -1), 6.0, "pan", P.ADXL_SO + 1.6 + 2.5 - 1.2)))
-    for (x, y) in P.cover_wells():              # the four lid screws N1 (M3 x 15) through the cover bosses, the lid
+    for (x, y) in P.cover_wells():              # the four lid screws (M3 x 15) through the cover bosses, the lid
         zh = P.Z_TOP + P.COV_SEAT + (pan[0] - 1.7)                          # and the box bosses; head on the 45 deg seat
-        out.append((f"N1 lid + cover {x:+.1f},{y:+.1f}", screw((x, y, zh), (0, 0, -1), 15.0, "pan", zh - (P.Z_RIM - 7.8), 0.0)))
+        out.append((f"lid + cover {x:+.1f},{y:+.1f}", screw((x, y, zh), (0, 0, -1), 15.0, "pan", zh - (P.Z_RIM - 7.8), 0.0)))
     return out
 
 
@@ -109,10 +108,11 @@ def antenna_frame(W):
        if not bad else "; ".join(bad[:8]))
     # 3. fins slide in from above along their axis, film on, past the opened twist ring (upper fins: lower level done)
     ringU, ringL = P.lock_ring(1, opened=True), P.lock_ring(-1, opened=True)
+    posts = [n for n in headn if n.startswith("H13")]
     low_stage = [W[n] for n in ("H16_plate_lower", "H7_column", "H8_rail_1", "H8_rail_2", "H2_box_lid", "H11_column_sleeve",
-                                "H12_rail_buttress", "H13_post_1", "H13_post_2", "H13_post_3")] + [ringL]
+                                "H12_rail_buttress", *posts)] + [ringL]
     up_stage = [W[n] for n in ("H9_plate_upper", "H16_plate_lower", "H15_centre_strip", "H7_column", "H8_rail_1", "H8_rail_2",
-                               "H13_post_1", "H13_post_2", "H13_post_3", "H18_lock_ring_lower", "H10_fin_16")] + [ringU] + \
+                               *posts, "H18_lock_ring_lower", "H10_fin_16")] + [ringU] + \
         [W[f"H10_fin_{k:02d}"] for k in range(1, 16, 2)]
     worst = []
     for k in range(16):
@@ -149,7 +149,7 @@ def antenna_frame(W):
                 v = sum(piece.intersect(o).Volume() for o in allh)
                 if v > 0.05:
                     bad.append(f"{name} {what} {v:.2f} mm3 (pan head {2 * pan[0]:.1f} x {pan[1]:.1f})")
-    ok(not bad, "plastic screws: holes continuous, heads and nuts seated", f"{len(head_screws())} screws (posts 9, rings 6, pin 1, "
+    ok(not bad, "small screws of the head: holes continuous, heads and nuts seated", f"{len(head_screws())} screws (posts 6, rings 6, pin 1, "
        f"trunnion nuts 3, buck 2, finger 1, ADXL 2, lid + cover 4); slid-in nuts with their flats on the slot walls; pan heads tried "
        f"as 5.5 x 2.1 mm and as {2 * PAN_BIG[0]:.1f} x {PAN_BIG[1]:.1f} mm" if not bad else "; ".join(bad[:12]))
 
@@ -167,8 +167,10 @@ def head_box_parts(W, rooms):
             bad.append(f"{name} {v:.2f} mm3")
     # the carrier underside (M.2 adapter + AX210) keeps 9 mm free except the four standoffs
     under = P.B(cx0 + 0.5, cx1 - 0.5, cy0 + 0.5, cy1 - 0.5, F + 0.01, F + 8.99)
-    so = P.U(*[P.C(3.0, (x, y, F - 0.1), (x, y, F + 9.0)) for (x, y) in P.CARRIER_HOLES],
-             P.B(*P.M2_POST[:4], F - 0.1, F + P.M2_POST[4]))                # the adapter tail post is meant to be there
+    foot = P.CARRIER_POST[1] + P.CARRIER_POST[2] - P.CARRIER_NUT[1]                    # radius at the nut
+    so = P.U(*[P.C(foot, (x, y, F - 0.1), (x, y, F + 9.0)) for (x, y) in P.CARRIER_HOLES],
+             P.B(*P.M2_POST[:4], F - 0.1, F + P.M2_POST[4]),                # the adapter tail post is meant to be there ...
+             P.B(P.M2_POST[0], P.M2_STOP[0], *P.M2_POST[2:4], F - 0.1, F + P.M2_STOP[1]))        # ... and its ridge
     v = under.intersect(W["H1_box_tray"]).Volume() - under.intersect(so).Volume()
     if v > 0.01:
         bad.append(f"carrier underside {v:.2f} mm3")

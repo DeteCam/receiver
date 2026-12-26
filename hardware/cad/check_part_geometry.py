@@ -6,12 +6,13 @@ A  the frame holds the 16 film antennas, the reference antenna, the box and the 
    wires from the head to the base (checks/wire_path.py)
 B  the head swept from -40 to +40 deg keeps 3 mm from the base, except the bearings, and 10 mm from the wall
    (checks/nod_sweep.py). This section takes most of the time
-C  the head goes together without glue: no overlap, fins and twist rings go in, screws and nuts fit, bought parts find their
-   room (checks/assembly_fit.py), RF connectors and cables fit (checks/rf_fit.py), the air vents of the box go through and
-   are large enough (checks/vents.py), fit gaps on the print layers and plastic beside the loaded screws
-   (checks/print_rules.py), room for the screws that carry load and for the levers of the suction cups (checks/screw_rooms.py)
+C  every part gets to its place past all that stands there by then (checks/ways_in.py); the head goes together without glue:
+   no overlap, fins and twist rings go in, screws and nuts fit, bought parts find their room (checks/assembly_fit.py), RF
+   connectors and cables fit (checks/rf_fit.py), the air vents of the box go through and are large enough (checks/vents.py),
+   fit gaps on the print layers and plastic beside the loaded screws (checks/print_rules.py), room for the screws that carry
+   load and for the levers of the suction cups (checks/screw_rooms.py)
 D  the head cover stands on the lid only and slides on over the finished head (checks/cover_fit.py)
-E  every STL is closed and fits the printer (checks/print_rules.py)
+E  every STL is closed, fits the printer and holds all its parts (checks/print_rules.py)
 F  weight, nod torque against the motor, tipping, load on the wall bracket (checks/stability.py, weight_torque_tipover.py)
 G  presses and springs that keep every loose part from rattling (checks/rattle.py)
 
@@ -25,7 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import printed_parts as P  # noqa: E402
 from checks import (antenna_layout, assembly_fit, base_rooms, cover_fit, nod_drive, nod_sweep, print_rules, rattle,  # noqa: E402
-                    rf_fit, screw_rooms, stability, vents, wire_path)
+                    rf_fit, screw_rooms, stability, vents, ways_in, wire_path)
 from checks.bought_parts import head_rooms  # noqa: E402
 from checks.common import FAILS, WARNS, clearance_world, film_grids  # noqa: E402
 
@@ -50,6 +51,7 @@ def section_a(W):
 
 def section_c(W):
     print("C. assembly fit at nod 0 (no glue: twist rings, screws, seats)")
+    ways_in.ways_in(W)
     rooms = head_rooms()
     assembly_fit.antenna_frame(W)
     assembly_fit.head_box_parts(W, rooms)
@@ -76,7 +78,7 @@ def main():
     if "D" in secs:
         cover_fit.cover_checks(Wc)
     if "E" in secs:
-        print_rules.stl_files()
+        print_rules.stl_files(W)
     if "F" in secs:
         stability.stability_checks()
     if "G" in secs:

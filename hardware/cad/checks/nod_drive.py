@@ -20,7 +20,7 @@ def _dist(segs, solid):
 
 def drive_checks(W):
     """The nod drive must not rattle. The output shaft rests in the right bearing of the tower wall, the gearbox
-    body is held by four crush ribs, and two set screws clamp the D shaft in the hub H4 with thread to spare."""
+    body is held by four crush ribs, and two set screws in steel nuts clamp the D shaft in the hub H4."""
     b2, h4 = W["B2_deck_towers"], W["H4_hub_right"]
     # (1) right bearing: nothing inside the bore, full material under the shaft over the bearing length, D flat on top
     y1 = P.GB_PLANE - P.GB_HUB - 0.2 - P.SHAFT_BRG_CH
@@ -63,44 +63,43 @@ def drive_checks(W):
        f"({seat * 100:.0f} % backed), the round boss ({2 * P.GB_HUB_R:.1f} mm, {P.GB_HUB} mm over them) keeps {d_hub:.2f} mm in its recess, the "
        f"middle bosses {d_mid:.2f} mm; the shaft ends at y {P.GB_SHAFT_END:.1f}: {engaged:.1f} mm of it in the hub, {tip:.1f} mm before the end of "
        f"the bore")
-    # (3) hub set screws: S2 (M3 x 12, on the flat) and S2b (M3 x 10, round part) reach the shaft with thread to spare
-    ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
-    boss_r = bbox(h4.intersect(P.B(-0.2, 0.2, ys + 1.4, ys + 1.6, P.ZP, P.ZP + 30.0)))[5] - P.ZP     # beside the pilot hole
-    screws = {"S2": (90.0, 12.0, 3.0, 3.1), "S2b": (P.HUB_S2B_DEG, 10.0, 4.0, 4.1)}   # angle, length, shaft face r, hole face r
+    # (3) set screws of the hub: an M3 x 12 from above on the flat, an M3 x 10 from the front on the round part. Each goes through
+    # a steel nut in the hub. A tight screw pulls its nut on the plastic between the slot and the outside of the boss (r 13)
+    ys, boss_r = (P.BY + 4.0 + P.HUB_FACE) / 2.0, 13.0
+    screws = {"upper": (90.0, 12.0, 3.0), "front": (P.HUB_FRONT_DEG, 10.0, 4.0)}      # angle, length, shaft face r
     hk, hr = 2.1, 2.8                                                                # pan head M3: height, radius (ISO 7045 max)
-    heads, spare, grip, pilot = {}, {}, {}, 0.0
-    for n, (ang, ln, rs, rh) in screws.items():
+    heads, spare, back = {}, {}, {}
+    for n, (ang, ln, rs) in screws.items():
         a = math.radians(ang)
         u = (math.cos(a), math.sin(a))
+        at = lambda r, u=u: (r * u[0], ys, P.ZP + r * u[1])                          # noqa: E731
         spare[n] = rs - (boss_r - ln)                                                # how far the screw could still go in
-        grip[n] = boss_r - rh                                                        # thread length in the plastic
-        r0 = rs + ln                                                                 # head underside when the tip sits on the shaft
-        heads[n] = P.C(hr, (r0 * u[0], ys, P.ZP + r0 * u[1]), ((r0 + hk) * u[0], ys, P.ZP + (r0 + hk) * u[1]))
-        pilot += h4.intersect(P.C(1.25, ((rh + 0.1) * u[0], ys, P.ZP + (rh + 0.1) * u[1]),
-                                  ((boss_r - 0.1) * u[0], ys, P.ZP + (boss_r - 0.1) * u[1]))).Volume()
+        heads[n] = P.C(hr, at(rs + ln), at(rs + ln + hk))                            # its tip sits on the shaft
+        wall = P.D(P.C(2.7, at(P.SET_NUT[1] + 0.05), at(boss_r - 0.4)), P.C(1.72, at(P.SET_NUT[1]), at(boss_r)))
+        back[n] = h4.intersect(wall).Volume() / wall.Volume()
     s1 = [P.C(hr, (17.0 * math.cos(math.radians(a)), P.BY + 4.0, P.ZP + 17.0 * math.sin(math.radians(a))),
-              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + hk, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in (45, 135, 225, 315)]
+              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + hk, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in P.HUB_SCREW_DEG]
     d_s1 = min(h.distance(s) for h in heads.values() for s in s1)
     base = [W[n] for n in ("B2_deck_towers", "B3_tower_cover", "B5_tower_cap", "B1_plinth_tray")]
     d_base = min(nod(h, deg).distance(b) for h in heads.values() for deg in range(-int(P.NOD_MAX), int(P.NOD_MAX) + 1, 10) for b in base)
     gauge = P.TOWER_R_Y0 - P.HUB_FACE                                                # hub face to the tower wall (gauge T1)
-    ok(min(spare.values()) >= 0.8 and min(grip.values()) >= 6.0 and pilot < 0.001 and d_s1 >= 1.0 and d_base >= gauge,
-       "hub set screws clamp the D shaft", "; ".join(f"{n} M3 x {screws[n][1]:.0f} at {screws[n][0]:.0f} deg: {spare[n]:.1f} mm to spare, "
-       f"{grip[n]:.1f} mm of thread in the hub" for n in screws) + f"; pilot holes clear; heads {d_s1:.1f} mm from the S1 heads and "
+    ok(min(spare.values()) >= 0.8 and min(back.values()) > 0.999 and boss_r - P.SET_NUT[1] >= 4.0 and d_s1 >= 1.0 and d_base >= gauge,
+       "set screws of the hub clamp the D shaft", "; ".join(f"{n} one M3 x {screws[n][1]:.0f} at {screws[n][0]:.0f} deg: {spare[n]:.1f} mm to "
+       f"spare" for n in screws) + f"; {boss_r - P.SET_NUT[1]:.1f} mm of full plastic outside their nuts; heads {d_s1:.1f} mm from the hub screws and "
        f"{d_base:.2f} mm or more from the base at every nod (the heads stay inside the hub face, which keeps {gauge:.1f} mm to the "
        f"tower wall)")
-    # (4) a screwdriver (5 mm) reaches S2b from the front at nod 0; S2 is reported (from above, between the box and the tower)
+    # (4) a screwdriver (5 mm) reaches the front one straight at nod 0; the upper one is reported (between the box and the tower)
     reach = {}
-    for n, (ang, ln, rs, rh) in screws.items():
+    for n, (ang, ln, rs) in screws.items():
         a = math.radians(ang)
         r0 = rs + ln + hk
         tool = P.C(2.5, (r0 * math.cos(a), ys, P.ZP + r0 * math.sin(a)), (150.0 * math.cos(a), ys, P.ZP + 150.0 * math.sin(a)))
         reach[n] = sorted((round(tool.intersect(s).Volume(), 1), k) for k, s in W.items()
                           if k != "H4_hub_right" and tool.intersect(s).Volume() > 0.01)
-    ok(not reach["S2b"], "screwdriver path to S2b (front, straight)", "free over 150 mm at nod 0" if not reach["S2b"] else
-       f"hits {reach['S2b']}")
-    print(f"         S2 from straight above: " + ("free over 150 mm" if not reach["S2"] else
-          "in the way (mm3): " + ", ".join(f"{k} {v}" for v, k in reach["S2"]) + " (a slanted driver between the box and the tower "
+    ok(not reach["front"], "screwdriver path to the front set screw (straight)", "free over 150 mm at nod 0" if not reach["front"] else
+       f"hits {reach['front']}")
+    print("         the upper one from straight above: " + ("free over 150 mm" if not reach["upper"] else
+          "in the way (mm3): " + ", ".join(f"{k} {v}" for v, k in reach["upper"]) + " (a slanted driver between the box and the tower "
           "wall, as in the assembly guide F8)"))
 
 
@@ -195,21 +194,21 @@ def bias_checks(W):
     ok(marg >= 20.0, "bias forces close on the drum's own arc (no pull into the opening)",
        f"key at {P.KEY_DEG:.0f} deg takes {fk:.2f} T; the reaction of the boss stays {marg:.0f} deg or more inside the arc "
        f"{P.DRUM_ARC[0]:.0f}..{P.DRUM_ARC[1]:.0f} deg at every nod (need 20)")
-    # (4) the key, the S1 pockets and the set screws
+    # (4) the key, the pockets for the hub screws and the set screws
     h4 = W["H4_hub_right"]
     s1 = [P.C(2.8, (17.0 * math.cos(math.radians(a)), P.BY + 4.0, P.ZP + 17.0 * math.sin(math.radians(a))),
-              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + 2.1, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in (45, 135, 225, 315)]
+              (17.0 * math.cos(math.radians(a)), P.BY + 4.0 + 2.1, P.ZP + 17.0 * math.sin(math.radians(a)))) for a in P.HUB_SCREW_DEG]
     ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0
     s2 = [P.C(2.8, (r0 * math.cos(math.radians(a)), ys, P.ZP + r0 * math.sin(math.radians(a))),
               ((r0 + 2.1) * math.cos(math.radians(a)), ys, P.ZP + (r0 + 2.1) * math.sin(math.radians(a))))
-          for a, r0 in ((90.0, 3.0 + 12.0), (P.HUB_S2B_DEG, 4.0 + 10.0))]
+          for a, r0 in ((90.0, 3.0 + 12.0), (P.HUB_FRONT_DEG, 4.0 + 10.0))]
     d_s1 = min(drum.distance(h) for h in s1)
     d_s2 = min(drum.distance(h) for h in s2)
     kb = P.about_axis(P.B(13.0, P.KEY_R, P.BY + 4.0, P.HUB_FACE, P.ZP - P.KEY_W / 2.0, P.ZP + P.KEY_W / 2.0), P.KEY_DEG)
     ok(drum.intersect(h4).Volume() < 0.001 and 0.1 <= drum.distance(kb) <= 0.2 and d_s1 >= 0.2 and d_s2 >= 2.0,
-       "drum H23 on the hub: key, S1 pockets, set screws free",
+       "drum H23 on the hub: key, pockets, set screws free",
        f"bore r {P.DRUM_R[0]} on the r 13 boss, key notch {drum.distance(kb):.2f} mm from the rib at {P.KEY_DEG:.0f} deg on each side "
-       f"(the cord pull keeps it on one face); S1 pan heads {d_s1:.2f} mm from their pockets; S2 / S2b heads {d_s2:.1f} mm from the ring "
+       f"(the cord pull keeps it on one face); heads of the hub screws {d_s1:.2f} mm from their pockets, of the set screws {d_s2:.1f} mm from the ring "
        f"(they stay in its opening, the hex key reaches them)")
     # (5) the motor, the motor cable (plug toward the back or the front) and the wires of the base
     drop = _tube(dict(P.cord_path(0))["drop"], rc)
@@ -269,7 +268,7 @@ def bias_checks(W):
        f"pulley 1: M3 x 12 countersunk from the bay side, {grip1:.1f} mm of thread in the cheek; pulley 2: M3 x 10 pan + washer from "
        f"above, {grip2:.1f} mm in the post; anchor: M3 x 10 pan + large washer over the hook, {grip3:.1f} mm in the block; "
        f"with the deck off a driver reaches all three straight (overlap {v_t:.2f} mm3)")
-    # (8) ball plungers in the hub: through holes, and a flat track for the balls on the tower wall
+    # (8) ball plungers in the hub: through holes, steel nuts behind them, and a flat track for the balls on the tower wall
     track = 0.0
     for a in P.PLUNGER_DEG:
         seg = P.D(P.C(P.PLUNGER_R + 1.25, (0, P.TOWER_R_Y0 + 0.01, P.ZP), (0, P.TOWER_R_Y0 + 0.2, P.ZP)),
@@ -279,16 +278,23 @@ def bias_checks(W):
     hole = sum(h4.intersect(P.C(P.PLUNGER_HOLE - 0.05, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY - 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
                                 (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE + 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))))).Volume()
                for a in P.PLUNGER_DEG)
-    wall_ = min(h4.intersect(P.D(P.C(P.PLUNGER_HOLE + 1.2, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY + 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
-                                     (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE - 0.5, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))),
-                                 P.C(P.PLUNGER_HOLE + 0.01, (P.PLUNGER_R * math.cos(math.radians(a)), P.BY, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
-                                     (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))))).Volume()
-                / (math.pi * ((P.PLUNGER_HOLE + 1.2) ** 2 - (P.PLUNGER_HOLE + 0.01) ** 2) * (P.HUB_FACE - P.BY - 1.0)) for a in P.PLUNGER_DEG)
+    seats = [P.plunger_seat(a) for a in P.PLUNGER_DEG]
+    others = [P.set_screw_seat(90.0, 2.5, ys), P.set_screw_seat(P.HUB_FRONT_DEG, 3.5, ys), P.C(4.1, (0, P.HUB_FACE - 9.3, P.ZP), (0, P.HUB_FACE, P.ZP))]
+    others += [P.C(1.7, (x, P.BY, z), (x, P.BY + 4.0, z)) for x, z in ((17.0 * math.cos(math.radians(a)), P.ZP + 17.0 * math.sin(math.radians(a)))
+                                                                      for a in P.HUB_SCREW_DEG)]
+    thin = min(s.distance(o) for s in seats for o in others)                   # plastic left between the seats of the nuts
+    rim = 13.0 - P.PLUNGER_R - P.PLUNGER_HOLE                                  # ... and outside the hole of the body
+    nuts = [P.about_axis(P.hexnut(P.PLUNGER_R, P.BY + 0.1, P.ZP, "y", 4.0, af=8.0), a) for a in P.PLUNGER_DEG]
+    v_nut = sum(n.intersect(h4).Volume() for n in nuts)
+    d_drum = min(n.translate(cq.Vector(0, P.PLUNGER_NUT[1] - 4.1, 0)).distance(drum) for n in nuts)   # nut pushed in to the end
+    thread = P.BY + 4.0 - (P.HUB_FACE - P.PLUNGER_L)                           # of the nut on a body that ends at the hub face
     proud = max(0.0, P.PLUNGER_L_MAX - (P.HUB_FACE - P.BY))                    # end of the longest body over the hub face
-    ok(hole < 0.01 and wall_ > 0.98 and track / len(P.PLUNGER_DEG) > 0.999 and P.GAUGE_T - proud >= 0.5, "ball plungers in the hub (axial play)",
+    ok(hole < 0.01 and v_nut < 0.01 and d_drum >= 0.15 and thin >= 0.75 and rim > 1.19 and thread >= 2.0 and track / len(P.PLUNGER_DEG) > 0.999
+       and P.GAUGE_T - proud >= 0.5, "ball plungers in the hub (axial play)",
        f"two M5 at r {P.PLUNGER_R}, {P.PLUNGER_DEG[0]:.0f} / {P.PLUNGER_DEG[1]:.0f} deg in {2 * P.PLUNGER_HOLE:.1f} mm through holes, a body of "
        f"{P.PLUNGER_L_MAX:.0f} mm stands {proud:.2f} mm out of the hub face and {P.GAUGE_T - proud:.2f} mm off the tower wall (need 0.5), "
-       f"1.2 mm of full wall round each ({wall_ * 100:.0f} %); their balls run on a flat, solid part of the tower wall over +-{P.NOD_MAX:.0f} deg "
+       f"{rim:.1f} mm of plastic outside the hole; steel M5 nuts in the back face find their room and stay {d_drum:.2f} mm off the drum, {thread:.2f} mm of the body in the nut (the ball "
+       f"presses with 7 N), {thin:.2f} mm or more to the next seat; the balls run on a flat, solid part of the tower wall over +-{P.NOD_MAX:.0f} deg "
        f"({track / len(P.PLUNGER_DEG) * 100:.1f} %). Set from the back before the hub goes on the box (assembly guide C11)")
     # (9) left V bearing and the plunger in the cap. The wire slot of the trunnion turns with the head, so on each flat the
     # contact line (fixed, at r 9.0) runs over full material only beside the slot: measured with a thin probe 0.2 mm
@@ -313,17 +319,21 @@ def bias_checks(W):
     d_v = h5.distance(b2)
     gx = abs(9.0 * math.cos(math.radians(-90.0 + P.V_HALF)))
     capv = b5.intersect(P.C(P.PLUNGER_HOLE - 0.05, (0, ym, P.ZP + 9.3), (0, ym, P.ZP + 23.0))).Volume()
+    nut = P.hexnut(0, ym, P.ZP + P.CAP_NUT[1] - 4.0, "z", 4.0, af=8.0)         # the push of the ball holds it against the top
+    capv += nut.intersect(b5).Volume()
+    d_nut = min(nut.distance(W[n]) for n in ("H5_trunnion_left", "H6_trunnion_clip", "B2_deck_towers"))
     worst9 = min(contact.items(), key=lambda kv: min(sum(v) for v in kv[1]))
     ok(v_v < 0.001 and d_v < 0.01 and gx >= P.TOWER_GROOVE_X + 1.0 and ends >= 0.4
-       and min(sum(v) for lens in contact.values() for v in lens) >= 1.5 and capv < 0.01,
+       and min(sum(v) for lens in contact.values() for v in lens) >= 1.5 and capv < 0.01 and d_nut >= 0.4,
        "left bearing: trunnion in the V of B2, pressed by the plunger in the cap B5",
        f"two flats at +-{P.V_HALF:.0f} deg tangent to r 9.0 (the trunnion touches them, {v_v:.3f} mm3 overlap), contact lines at x +-{gx:.1f} "
        f"outside the wire groove (+-{P.TOWER_GROOVE_X}). The wire slot turns over the lines, so each flat carries on two pieces "
        f"{P.TOWER_L_Y1 - P.TOWER_L_Y0 - 1.0:.0f} mm apart (box side / outer end); shortest piece {ends:.1f} mm (need 0.4, and 1.5 on each flat), "
        f"least contact at {worst9[0]:+d} deg: " + " and ".join(f"{v[1]:.1f} + {v[0]:.1f} mm" for v in worst9[1])
        + f", at 0 deg: " + " and ".join(f"{v[1]:.1f} + {v[0]:.1f} mm" for v in contact[0])
-       + ". The M5 hole in the cap is open from the top to the bore (the ball presses the trunnion top; set from above with a hex key)")
-    # (10) gap gauge T1 between the hub face and the tower wall (nod 0), clear of the balls and the S2 head, and it comes out upward
+       + f". The hole in the cap is open from the top to the bore (the ball presses the trunnion top; set from above with a hex key), and its "
+       f"steel M5 nut fills the slot across the cap, {d_nut:.2f} mm from the axle, its ring and the tower")
+    # (10) gap gauge T1 between the hub face and the tower wall (nod 0), clear of the balls and the upper set screw, and it comes out upward
     t1 = P.gap_gauge()
     balls = [P.C(1.25, (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE, P.ZP + P.PLUNGER_R * math.sin(math.radians(a))),
                  (P.PLUNGER_R * math.cos(math.radians(a)), P.HUB_FACE + 1.3, P.ZP + P.PLUNGER_R * math.sin(math.radians(a)))) for a in P.PLUNGER_DEG]
@@ -333,4 +343,4 @@ def bias_checks(W):
     v_up = sum(t1.translate(cq.Vector(0, 0, dz)).intersect(W[n]).Volume() for dz in (10.0, 30.0, 60.0) for n in W)
     ok(v_g < 0.001 and max(d_g) < 0.001 and d_gb >= 1.0 and v_up < 0.001, "gap gauge T1 (tool for F8)",
        f"{P.GAUGE_T} mm strip touches the hub face and the tower wall at x -11..-5 ({v_g:.3f} mm3 overlap), {d_gb:.1f} mm from the plunger balls "
-       f"and the S2 head, and comes out straight up")
+       f"and the head of the set screw, and comes out straight up")

@@ -9,7 +9,7 @@ for every step and joins them.  1920 x 1080; 15 pictures are drawn for a second 
   $D snap:C7@7,C9@12         pictures of these steps at these times -> out/snap_*.png
   $D all                     the pieces that are missing (out/C9.mp4 ...), then join.  Stopped?  The same command goes on
   $D C3,C4                   draws these steps again;  then:
-  $D join                    out/조립_시뮬레이션.mp4 and .gif from the pieces
+  $D join                    out/조립_시뮬레이션.mp4 (720 lines; join1080 keeps 1080) and .gif from the pieces
 A second word is another folder than out/ (all /tmp/video).
 
 The files: scene_style (colours), scene_items (one thing of the scene), scene_places (fixed places), scene_wires, scene_build
@@ -29,7 +29,7 @@ from PIL import Image
 
 from assembly_cards import LIGHT, WIN_C, card_side, draw_dims, intro_card, intro_card_at, intro_pose, intro_scene, measure_card
 from assembly_overlay import (INTRO, Pen, STEP_PARTS, WIRE_ENDS, below, change_times, font, overlay, progress, project,
-                              step_parts)
+                              step_parts, wire_ends, wire_place)
 from assembly_play import apply, camera_turn, ease, State
 from assembly_steps import STEPS, measure_intro
 from assembly_views import corners, fit_view
@@ -38,6 +38,7 @@ from scene_build import build
 from scene_items import REN, SCENE
 from scene_style import DRAW_FPS, FPS, H, HERE, OUT, SCALE, SKY, W, pla
 from studio import light_up, material
+import wire_focus
 
 
 WIRE_WIN = (0.30, -0.05)      # in the steps of WIRE_ENDS the picture stands this much to the left (window centre), the list of
@@ -58,9 +59,8 @@ def framed(step):
     return (pos, foc), wc
 
 
-def win_centre(step, prev, t):
-    """Window centre of a step at time t: it glides from the centre of the step before (prev, None = a cut), like the camera."""
-    wc = framed(step)[1]
+def win_centre(wc, prev, t):
+    """Window centre of a step (wc) at time t: it glides from the centre of the step before (prev, None = a cut), like the camera."""
     f = ease(t / 1.2) if prev is not None else 1.0
     return (1 - f) * np.asarray(prev if prev is not None else wc, float) + f * wc
 
@@ -140,11 +140,11 @@ def print_bed(on):
         rows = [["B1_plinth_tray", "B2_deck_towers", "H1_box_tray", "H2_box_lid", "H21_head_cover", "H3_sp16t_bridge",
                  "H9_plate_upper", "H16_plate_lower"],
                 ["H17_lock_ring_upper", "H18_lock_ring_lower", "H10a_fins_upper_x8", "H10b_fins_lower_x8", "H10c_fin_centre",
-                 "B6_bank_sleeve", "H7_column", "H13_posts_x3", "H15_centre_strip", "H11_column_sleeve", "H12_rail_buttress",
-                 "W1_wall_bracket"],                      # W1 is high, so at the end: there is nothing behind it
+                 "B6_bank_sleeve", "H7_column", "H13a_posts_lower_x3", "H13b_posts_upper_x3", "H15_centre_strip",
+                 "H11_column_sleeve", "H12_rail_buttress", "W1_wall_bracket"],                      # W1 is high, so at the end: there is nothing behind it
                 ["B3_tower_cover", "B4_battery_door", "B8_groove_cover", "H4_hub_right", "H5_trunnion_left", "B5_tower_cap",
                  "H6_trunnion_clip", "H22_cover_soffits_x2", "H8_rails_x2", "H20_tmc_finger", "H23_drum", "T1_gap_gauge",
-                 "H24_window_cover"]]
+                 "H24_window_cover", "H25_column_clip"]]
         x, y, rowh, last = 0.0, 0.0, 0.0, 0
         for row, f in ((k, f) for k, row in enumerate(rows) for f in row):
             r = vtk.vtkSTLReader()
@@ -208,8 +208,6 @@ def pose_card(step, t):
 def pose_step(step, t, st, last_view, last_wc):
     """A step at time t: moves the parts and the camera.  Gives back what writes the words on the picture."""
     apply(st, t, step, None)
-    set_cam(framed(step)[0], last_view, t, step, extra_az=camera_turn(step, t))
-    REN.GetActiveCamera().SetWindowCenter(*win_centre(step, last_wc if last_view is not None else None, t))
     head = None
     if st.nod or st.head_dz or st.head_dx:
         def head(q, nod=math.radians(st.nod), dx=st.head_dx, dz=st.head_dz):
@@ -217,6 +215,9 @@ def pose_step(step, t, st, last_view, last_wc):
             q = np.array(q, float) - [0, 0, ZP]
             q = np.array([q[0] * math.cos(nod) + q[2] * math.sin(nod), q[1], -q[0] * math.sin(nod) + q[2] * math.cos(nod)])
             return q + [dx, 0, ZP + dz]
+    view, wc = wire_focus.camera(step, t, *framed(step), below(step)[3], lambda q, n: wire_place(n, st, head)(np.asarray(q, float)))
+    set_cam(view, last_view, t, step, extra_az=camera_turn(step, t))
+    REN.GetActiveCamera().SetWindowCenter(*win_centre(wc, last_wc if last_view is not None else None, t))
 
     def words(img):
         if any(op[0] == "print_bed" for op in step["ops"]):
@@ -228,6 +229,7 @@ def pose_step(step, t, st, last_view, last_wc):
                 d.rounded_rectangle((x - tw / 2 - 6, y - 30, x + tw / 2 + 6, y - 4), 6, fill=(255, 255, 255, 230))
                 d.text((x - tw / 2, y - 29), lab, font=f, fill=(20, 30, 50, 255))
         return overlay(img, step, t, head, st)
+    words.look = lambda img: wire_focus.step_back(img, step, t, window(), [xy for _, xy in wire_ends(step, t, st, head)])
     return words
 
 
@@ -244,7 +246,7 @@ def pictures(step, times, pose):
         drawn = moved or not fine
         if drawn:
             fine = not moved or len(times) == 1
-            bare = grab(fine)
+            bare = getattr(words, "look", lambda img: img)(grab(fine))
         if drawn or saying != said:
             full = words(bare.copy())
         scene, said = now, saying
@@ -345,20 +347,23 @@ def render(which):
         join()
 
 
-GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 1.2, 4.8), ("D12a", 2.8, 5.8), ("F4b", 0.5, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
+GIF = (("C7", 0.3, 3.8), ("C9", 14.0, 18.0), ("D9", 1.2, 4.8), ("D12a", 2.8, 5.8), ("F4b", 1.1, 5.0), ("G5", 4.0, 7.4), ("완성", 0.6, 5.6))
 
 
-def join():
-    """Joins the pieces to out/조립_시뮬레이션.mp4 (under 100 MB, the largest file GitHub takes) and cuts the short gif out of them."""
+def join(lines=720):
+    """Joins the pieces to out/조립_시뮬레이션.mp4 (under 95 MB: GitHub takes no file over 100 MB) and cuts the short gif out of them.
+
+    720 lines are what the layout of the film is made for, and every step has a page with its own moving picture (make_step_pages.py)."""
     missing = [st_["code"] for st_ in STEPS if not os.path.exists(piece(st_["code"]))]
     if missing:
         raise SystemExit("not drawn yet: " + " ".join(missing))
     lst, film = os.path.join(OUT, "list.txt"), os.path.join(OUT, "조립_시뮬레이션.mp4")
     with open(lst, "w", encoding="utf-8") as f:
         f.writelines(f"file '{os.path.basename(piece(st_['code']))}'\n" for st_ in STEPS)
-    for crf in (22, 24, 26, 28):
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-preset", "medium",
-                        "-crf", str(crf), "-pix_fmt", "yuv420p", *BT709, "-movflags", "+faststart", film], check=True)
+    for crf in (23, 25, 27):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-vf", f"scale=-2:{lines}:flags=lanczos",
+                        "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", *BT709, "-movflags", "+faststart",
+                        film], check=True)
         mb = os.path.getsize(film) / 1e6
         print(f"wrote {film}: {mb:.1f} MB (crf {crf})", flush=True)
         if mb < 95.0:
@@ -374,7 +379,7 @@ def join():
 if __name__ == "__main__":
     if len(sys.argv) > 2:
         OUT = os.path.abspath(sys.argv[2])
-    if sys.argv[1:2] == ["join"]:
-        join()
+    if sys.argv[1:2] in (["join"], ["join1080"]):
+        join(1080 if sys.argv[1] == "join1080" else 720)
     else:
         render(sys.argv[1] if len(sys.argv) > 1 else "test")

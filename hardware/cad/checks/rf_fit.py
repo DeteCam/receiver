@@ -83,7 +83,7 @@ def rf_parts():
 def rf_checks(W, rooms):
     """The RF parts must not touch the printed head parts (box walls and lid included) or another bought part."""
     printed = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H7_column", "H20_tmc_finger", "H4_hub_right",
-                              "H5_trunnion_left")]
+                              "H5_trunnion_left", "H25_column_clip")]
     rp = rf_parts()
     others = [(n, P.B(*b)) for (n, b) in rooms]
     bad = []
@@ -148,14 +148,16 @@ def cable_checks(W, rooms):
     """The RF cables of the head box with their real lengths (P.RF_CABLES, one possible lay with the lid closed), and the
     way in for the two pigtail ends. A cable may touch a part but not run through it; the points are 0.5 mm apart, so a cable
     that crossed a surface would have a point closer to it than its own radius."""
-    printed = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H7_column", "H20_tmc_finger", "H4_hub_right", "H5_trunnion_left")]
+    printed = [W[n] for n in ("H1_box_tray", "H2_box_lid", "H3_sp16t_bridge", "H7_column", "H20_tmc_finger", "H4_hub_right", "H5_trunnion_left",
+                              "H25_column_clip")]
     f = P.FLOOR
-    # what hangs or lies in the way besides the RF parts: nuts and screw tips N2 under the lid, the 17 antenna cables that come
+    # what hangs or lies in the way besides the RF parts: five nuts and screw tips under the lid, the 17 antenna cables that come
     # down through the lid, the WAGO 221-415 on the floor
-    under = [(-45.0, -24.0), (-45.0, 1.5)] + [(19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
+    under = list(P.BUTTRESS_PTS) + [(19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
     loose = [P.C(3.2, (x, y, P.Z_RIM - 2.4), (x, y, P.Z_RIM)) for (x, y) in under]
     loose += [P.C(1.5, (x, y, P.Z_TOP - 7.5), (x, y, P.Z_RIM)) for (x, y) in under]
     loose.append(P.C(2.6, (P.G[0], P.G[1], f + 31.0), (P.G[0], P.G[1], P.Z_RIM)))
+    loose.append(P.B(*P.BUNDLE, P.Z_RIM - 3.0, P.Z_RIM))                         # they leave the lid anywhere in its hole
     loose += [P.B(x0, x0 + P.WAGO_W, y0, y0 + P.WAGO_D, f, f + P.WAGO_H) for (x0, y0, _) in P.WAGO_POS.values()]
     parts = [s for (_, s) in rf_parts()] + [P.B(*b) for (n, b) in rooms if not n.startswith("splitter")]
     parts += [P.B(*b) for (n, b) in rooms if n.startswith("splitter")] + loose

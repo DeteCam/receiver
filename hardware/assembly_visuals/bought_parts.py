@@ -18,7 +18,7 @@ from parts_power import (BANK_PORTS, BUCK_LEADS, CAP_GAP, CAP_L, CAP_PITCH, CAP_
                          PD_SCREWS, PD_WIRES, PD_X0, PD_Y0, PD_Z1, SLEEVE, U2_AXIS, Z_BASE, _pd_faces, bank, bank_port, buck, cap,
                          cap_axis, cap_stripe, dip, lever_nut, motor_nut, p1_elbow, p1_straight, pdtrig, pswitch, pswitch_tabs,
                          usb_pico_ways, usb_plug_a, usb_plug_micro, usbc_plug, wago, wago_entry, wago_port)  # noqa: F401
-from power_cable import bank_at_door, cable_p1, cable_p1_out, table_bank, table_cable, tape_strips
+from power_cable import bank_at_door, cable_p1, cable_p1_in, cable_p1_out, table_bank, table_cable, tape_strips
 from parts_radio import (SP_SCREWS, adapters, att1, att2, film, jumper_plugs, sp16t, sp16t_sma, sp_jack_frames, sp_pins, splitter,
                          wilk1_adp)  # noqa: F401
 from parts_drive import (GB_M6, UP, dshaft, feet, gearbox, motor, motor_caps, octagon, suction_cup)  # noqa: F401
@@ -45,6 +45,6 @@ def parts():
     out.update({name: jumper_plugs(plugs) for name, plugs in JUMPER_PLUGS.items()})
     out.update(bank=bank(), pdtrig=pdtrig(), dip=dip(), pswitch=pswitch(), pswitch_on=pswitch(True), pswitch_tabs=pswitch_tabs(),
                gearbox=gearbox(), dshaft=dshaft(), motor=motor(), motor_caps=motor_caps(), feet=feet())
-    out.update(usbc_cable=cable_p1(), usbc_cable_out=cable_p1_out(), p1_tape=tape_strips(), test_bank_door=bank_at_door())
+    out.update(usbc_cable=cable_p1(), usbc_cable_out=cable_p1_out(), usbc_cable_in=cable_p1_in(), p1_tape=tape_strips(), test_bank_door=bank_at_door())
     out.update(test_bank=table_bank(), test_p1=table_cable(TEST_PD_AT), test_pd=moved_body(Body().put(out["pdtrig"]).put(out["dip"]), TEST_PD_AT))
     return out

@@ -65,7 +65,7 @@ def film_sheet(k, th=0.25, grow=0.0):
 
 
 def clearance_world(W):
-    """The parts without their press features: crush ribs, crush pegs, ridges, bumps and posts that are
+    """The parts without their press features: crush ribs, crush pegs, ridges, bumps and pillars that are
     meant to touch a part with interference are left out or just touch, so that the clearance sweeps of sections A-D
     see the plain gaps; section G checks the presses themselves."""
     Wc = dict(W)
@@ -74,7 +74,13 @@ def clearance_world(W):
     Wc["H9_plate_upper"] = P.upper_plate(press=False)
     Wc["H16_plate_lower"] = P.lower_plate(press=False)
     Wc["H15_centre_strip"] = P.centre_strip(press=False)
+    Wc["H25_column_clip"] = P.column_clip(press=False)
+    for i, rail in enumerate(P.rails(press=False)):
+        Wc[f"H8_rail_{i + 1}"] = rail
+    for i in range(len(P.POST_PTS)):
+        Wc[f"H13a_post_{i + 1}"] = P.post_lower(i, press=False)
     Wc["H17_lock_ring_upper"] = P.lock_ring(1, crush=False)
     Wc["H18_lock_ring_lower"] = P.lock_ring(-1, crush=False)
     Wc["B6_bank_sleeve"] = P.bank_sleeve(press=False)
+    Wc["B8_groove_cover"] = P.groove_cover(press=False)
     return Wc

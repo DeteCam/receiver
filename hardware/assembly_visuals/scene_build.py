@@ -6,14 +6,15 @@ import math
 import numpy as np
 
 from bought_parts import parts
+from fin_table import fin_table
 from loose_jumpers import LOOSE
 from parts_common import FLOOR, P, Z_ADXL, Z_CTOP, Z_PICO, ZP, Body, frame
 from parts_drive import PIN_LOCKED, PIN_UP, cup_lever, suction_cup
 from parts_power import Z_BASE
 from scene_items import SCENE, add, add_body, add_wire, cad_poly
 from scene_props import props
-from scene_places import (BUNDLE_HOLE, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_BACK, CORD_BACK_FOOT, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
-                          FEET, G, HUB_PTS, PICO_PTS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
+from scene_places import (BUNDLE_HOLE, BUNDLE_RING, BUTTRESS_PTS, BY, CARRIER_PTS, CORD_BACK, CORD_BACK_FOOT, CORD_W, CORNERS, COVER_PTS, COVER_SET, DECK_HINGE, DECK_SET,
+                          FEET, G, HUB_PTS, PICO_PTS, PLUNGERS, SLEEVE_PTS, TRUN_PTS, WRAP, YC_L, YS, Z_RIM, Z_TOP, cord_below, spine_x)
 from scene_style import CORD, GROUT, GUIDE, MARK, NYLON, PEG, STEEL, TIE, WALL, WIRE, pla
 from scene_wires import antenna_cables, base_wires, jumpers, motor_wires, pigtail_ways, power_wires, signal_wires, test_wires
 from shapes import box, cyl, hex_bolt, hexnut, lathe, merge, screw_mark, screw_pd, soft_box, sphere, unit
@@ -48,7 +49,7 @@ def printed():
 def bought():
     """The bought parts, in the look of their seller photos (bought_parts.py)."""
     drive = ("gearbox", "dshaft", "motor", "motor_caps")
-    base = ("bank", "pdtrig", "dip", "pswitch", "pswitch_on", "pswitch_tabs", "feet", "usbc_cable", "usbc_cable_out", "p1_tape", "test_bank_door",
+    base = ("bank", "pdtrig", "dip", "pswitch", "pswitch_on", "pswitch_tabs", "feet", "usbc_cable", "usbc_cable_out", "usbc_cable_in", "p1_tape", "test_bank_door",
             "test_bank", "test_p1", "test_pd")
     for n, body in parts().items():
         add_body(n, body, group="drive" if n in drive else "" if n in base else "head")
@@ -89,73 +90,80 @@ def scr(name, head, axis, length, kind, color, group="head"):
     return it
 
 
-def nut(name, c, axis, color, af=5.5, group="head"):
-    it = add(name, hexnut(c, axis, af), color, group=group, look="metal" if color is STEEL else "plastic")
+def nut(name, c, axis, color, flat, af=5.5, h=2.4, group="head", bore=2.7):
+    """A nut about c; flat = the way one of its flat sides looks: the walls of its slot, so that it does not stand in them."""
+    it = add(name, hexnut(c, axis, af, h, bore, flat), color, group=group, look="metal" if color is STEEL else "plastic")
     it.axis, it.length, it.head = unit(axis), 0.0, np.asarray(c, float)
     return it
 
 
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+
+
 def fasteners():
-    """Screws and nuts: N = nylon (near the antennas), S = steel."""
+    """Screws and nuts at the places that hardware/cad/checks/screw_rooms.py tests.  The names are only for the code: N = plastic
+    (near the antennas), S = metal; the words that people read come from assembly_tables.py."""
     for i, (x, y) in enumerate(CORNERS):
         scr(f"N1_{i}", (x, y, Z_TOP), (0, 0, -1), 15.0, "pan", NYLON)
-        scr(f"N1c_{i}", (x, y, Z_TOP + P.COV_SEAT), (0, 0, -1), 15.0, "pan", NYLON)      # the same screw through the cover (G5)
-        nut(f"N1n_{i}", (x, y, Z_RIM - 7.8), (0, 0, 1), NYLON)
+        scr(f"N1c_{i}", (x, y, Z_TOP + P.COV_SEAT + 1.05), (0, 0, -1), 15.0, "pan", NYLON)   # the same screw through the cover (G5)
+        nut(f"N1n_{i}", (x, y, Z_RIM - 7.8), Z, NYLON, Y)
     for i, (x, y) in enumerate(SLEEVE_PTS + BUTTRESS_PTS):
         scr(f"N2_{i}", (x, y, Z_TOP + 2.5), (0, 0, -1), 10.0, "pan", NYLON)
-        nut(f"N2n_{i}", (x, y, Z_RIM - 1.2), (0, 0, 1), NYLON)
-    scr("N3", (-8.0, 0.0, Z_TOP - 5.5), (1, 0, 0), 20.0, "pan", NYLON)
-    nut("N3n", (9.2, 0.0, Z_TOP - 5.5), (1, 0, 0), NYLON)
-    for i in range(3):                                                       # N4: posts (foot, shoulder, head)
+        nut(f"N2n_{i}", (x, y, Z_RIM - 1.2), Z, NYLON, Y)
+    for i in range(3):                                                       # N4: feet and heads of the posts, N11: their shoulders
         (fx, fy), (sx_, sy_), (tx, ty) = P.post_screws(i)
-        scr(f"N4f_{i}", (fx, fy, Z_RIM), (0, 0, 1), 10.0, "flat", NYLON)
-        nut(f"N4fn_{i}", (fx, fy, Z_TOP + 3.9), (0, 0, 1), NYLON)
-        scr(f"N4s_{i}", (sx_, sy_, P.LO_Z1), (0, 0, -1), 10.0, "flat", NYLON)
-        nut(f"N4sn_{i}", (sx_, sy_, P.LO_Z0 - 3.9), (0, 0, 1), NYLON)
+        scr(f"N4f_{i}", (fx, fy, Z_RIM), Z, 10.0, "flat", NYLON)
+        nut(f"N4fn_{i}", (fx, fy, Z_TOP + 3.9), Z, NYLON, Y)
+        scr(f"N11_{i}", (sx_, sy_, P.LO_Z1 + P.POST_FOOT), (0, 0, -1), 10.0, "pan", NYLON)
+        nut(f"N11n_{i}", (sx_, sy_, P.LO_Z0 - P.POST_ROOF - 1.4), Z, NYLON, Y)
         scr(f"N4h_{i}", (tx, ty, P.UP_Z1), (0, 0, -1), 10.0, "flat", NYLON)
-        nut(f"N4hn_{i}", (tx, ty, P.UP_Z0 - 3.9), (0, 0, 1), NYLON)
+        nut(f"N4hn_{i}", (tx, ty, P.UP_Z0 - 3.9), Z, NYLON, Y)
     for tier, tag in ((1, "u"), (-1, "l")):                                  # N5: twist rings
         zr = P.RING_TOP[tier]
         for i, a in enumerate(P.BOSS_A[tier]):
             x, y = P.BOSS_RAD * math.cos(math.radians(a)), P.BOSS_RAD * math.sin(math.radians(a))
             scr(f"N5{tag}_{i}", (x, y, zr - P.RING_T), (0, 0, 1), 10.0, "pan", NYLON)
-            nut(f"N5{tag}n_{i}", (x, y, zr + 3.8), (0, 0, 1), NYLON)
+            nut(f"N5{tag}n_{i}", (x, y, zr + 3.8), Z, NYLON, (-math.sin(math.radians(a)), math.cos(math.radians(a)), 0))
     scr("N6", (-8.5, 0.0, P.CPIN_Z), (1, 0, 0), 20.0, "pan", NYLON)
-    nut("N6n", (9.7, 0.0, P.CPIN_Z), (1, 0, 0), NYLON)
-    for i, sx in enumerate((-1, 1)):                                         # N10: buck ears
+    nut("N6n", (9.7, 0.0, P.CPIN_Z), X, NYLON, Y)
+    for i, sx in enumerate((-1, 1)):                                         # S15: buck ears
         x = P.BUCK_C[0] + sx * P.BUCK[4] / 2.0
-        scr(f"N10_{i}", (x, P.BUCK_C[1], FLOOR + P.BUCK_PAD + P.BUCK_EAR_T), (0, 0, -1), 10.0, "pan", NYLON)
-        nut(f"N10n_{i}", (x, P.BUCK_C[1], FLOOR + 1.2), (0, 0, 1), NYLON)
+        scr(f"S15_{i}", (x, P.BUCK_C[1], FLOOR + P.BUCK_PAD + P.BUCK_EAR_T), (0, 0, -1), 10.0, "pan", STEEL)
+        nut(f"S15n_{i}", (x, P.BUCK_C[1], FLOOR + 1.2), Z, STEEL, X)
     lx0, ly = P.TMC_LUG
-    scr("N8", (lx0 + 3.5, ly, FLOOR + 14.6), (0, 0, -1), 10.0, "pan", NYLON)
-    nut("N8n", (lx0 + 3.5, ly, FLOOR + 6.4), (0, 0, 1), NYLON)
-    for i, (x, y) in enumerate(P.ADXL_HOLES):
+    scr("S14", (lx0 + 3.5, ly, FLOOR + 14.6), (0, 0, -1), 10.0, "pan", STEEL)
+    nut("S14n", (lx0 + 3.5, ly, FLOOR + 6.4), Z, STEEL, X)
+    for i, (x, y) in enumerate(P.ADXL_HOLES):                                # plastic: parts and copper lie beside these holes
         scr(f"N9_{i}", (x, y, Z_ADXL + 1.6), (0, 0, -1), 6.0, "pan", NYLON)
-        nut(f"N9n_{i}", (x, y, P.Z_BOT + 1.25), (0, 0, 1), NYLON)
+        nut(f"N9n_{i}", (x, y, P.Z_BOT + 1.25), Z, NYLON, X)
     for i, (x, z) in enumerate(HUB_PTS):
         scr(f"S1_{i}", (x, BY + 4.0, z), (0, -1, 0), 10.0 if i < 2 else 12.0, "pan", STEEL)      # the upper two are shorter
-        nut(f"S1n_{i}", (x, 74.5, z), (0, 1, 0), STEEL)
-    scr("S2", (0.0, 85.6, ZP + 15.0), (0, 0, -1), 12.0, "pan", STEEL)              # M3 x 12, tip on the shaft flat (3.0 mm)
-    a2 = math.radians(P.HUB_S2B_DEG)                                          # S2b, M3 x 10 from the front, tip on the round (4.0 mm)
-    scr("S2b", (14.0 * math.cos(a2), 85.6, ZP + 14.0 * math.sin(a2)), (-math.cos(a2), 0, -math.sin(a2)), 10.0, "pan", STEEL)
+        nut(f"S1n_{i}", (x, BY - P.WALL_T - 1.6, z), Y, STEEL, X)
+    ys = (P.BY + 4.0 + P.HUB_FACE) / 2.0                                       # set screws: their nuts lie on the outer side of the slots
+    for n, a, r, length in (("S2", 90.0, 15.0, 12.0), ("S2b", P.HUB_FRONT_DEG, 14.0, 10.0)):      # tips on the flat and on the round
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        scr(n, (r * c, ys, ZP + r * s), (-c, 0, -s), length, "pan", STEEL)
+        nut(f"{n}n", ((P.SET_NUT[1] - 1.3) * c, ys, ZP + (P.SET_NUT[1] - 1.3) * s), (c, 0, s), STEEL, (-s, 0, c))
     for i, (x, z) in enumerate(TRUN_PTS):
-        scr(f"S3_{i}", (x, -BY - 3.0, z), (0, 1, 0), 10.0, "flat", STEEL)
-        nut(f"S3n_{i}", (x, -BY + 3.7, z), (0, 1, 0), STEEL)
+        scr(f"S3_{i}", (x, -BY - 2.8, z), (0, 1, 0), 10.0, "flat", STEEL)
+        nut(f"S3n_{i}", (x, -BY + P.WALL_T - P.TRUN_NUT + 1.2, z), Y, STEEL, X)
     for i, (x, y) in enumerate(CARRIER_PTS):
-        scr(f"S4_{i}", (x, y, Z_CTOP), (0, 0, -1), 6.0, "pan", STEEL)
+        scr(f"S4_{i}", (x, y, Z_CTOP), (0, 0, -1), 10.0, "pan", STEEL)
+        nut(f"S4n_{i}", (x, y, FLOOR + P.CARRIER_NUT[1] - 1.3), Z, STEEL, Y)
     for i, (x, y) in enumerate(PICO_PTS):
         scr(f"S5_{i}", (x, y, Z_PICO + 1.0), (0, 0, -1), 5.0, "pan", STEEL)
     for i, (x, y) in enumerate(P.BOSS_PTS):
-        scr(f"S6_{i}", (x, y, P.DECK_Z1), (0, 0, -1), 12.0, "flat", STEEL, group="")
-        nut(f"S6n_{i}", (x, y, P.DECK_Z0 - 7.65), (0, 0, 1), STEEL, group="")
+        scr(f"S6_{i}", (x, y, P.DECK_Z1 - 0.3), (0, 0, -1), 12.0, "flat", STEEL, group="")
+        nut(f"S6n_{i}", (x, y, P.DECK_Z0 - 7.65), Z, STEEL, Y, group="")
     for i, (x, z) in enumerate(COVER_PTS):
         scr(f"S7_{i}", (x, P.COVER_Y1, z), (0, -1, 0), 12.0, "pan", STEEL, group="")
+        nut(f"S7n_{i}", (x, P.COVER_NUT[1] - 1.3, z), Y, STEEL, Z, group="")
     for i, x in enumerate((-16.0, 16.0)):
         scr(f"S8_{i}", (x, YC_L, ZP + 6.0), (0, 0, -1), 20.0, "pan", STEEL, group="")
-        nut(f"S8n_{i}", (x, YC_L, ZP - 8.15), (0, 0, 1), STEEL, group="")
+        nut(f"S8n_{i}", (x, YC_L, ZP - 8.15), Z, STEEL, X, group="")
     for i, (x, y) in enumerate(FEET):                                        # S9: rubber feet
         scr(f"S9_{i}", (x, y, P.PL_Z0 - 5.0), (0, 0, 1), 12.0, "pan", STEEL, group="")
-        nut(f"S9n_{i}", (x, y, Z_BASE + 1.85), (0, 0, 1), STEEL, group="")
+        nut(f"S9n_{i}", (x, y, Z_BASE + 1.85), Z, STEEL, X, group="")
     for n in DECK_SET[1:]:                                                 # they turn with the deck (F2)
         SCENE[n].axis, SCENE[n].head, SCENE[n].length = np.array([1.0, 0.0, 0.0]), np.array(DECK_HINGE), 0.0
 
@@ -170,10 +178,11 @@ def bias_items():
         it = add(name, merge(cyl(b, b + a * n, 2.5, 16), sphere(b + a * (n + out - 1.5), 1.5)), STEEL, group=group, look="metal")
         it.axis, it.length, it.head = a, n, b
         return it
-    for i, a_ in enumerate(P.PLUNGER_DEG):                   # bodies flush with the face of the hub, balls 1.0 mm proud
-        x, z = P.PLUNGER_R * math.cos(math.radians(a_)), ZP + P.PLUNGER_R * math.sin(math.radians(a_))
+    for i, (a_, (x, z)) in enumerate(zip(P.PLUNGER_DEG, PLUNGERS)):    # bodies flush with the face of the hub, balls 1.0 mm proud
         plunger(f"BP{i + 1}", (x, P.HUB_FACE - P.PLUNGER_L, z), (0, 1, 0), 1.0, "head")
+        nut(f"BP{i + 1}n", (x, BY + 2.0, z), Y, STEEL, (math.cos(math.radians(a_)), 0, math.sin(math.radians(a_))), 8.0, 4.0, bore=4.6)
     plunger("BP3", (0.0, YC_L, ZP + 9.8 + P.PLUNGER_L), (0, 0, -1), 0.8, "")    # set back one turn: ball 0.2 mm in
+    nut("BP3n", (0.0, YC_L, ZP + sum(P.CAP_NUT[:2]) / 2.0), Z, STEEL, X, 8.0, 4.0, "", 4.6)
     add("T1_gap_gauge", cad_poly(P.gap_gauge(), tol=0.15), pla("T1"), look="matte")
     v_ = [(-2.0, 6.0), (-1.5, 6.0), (0.0, 4.5), (1.5, 6.0), (2.0, 6.0), (2.0, 2.6), (2.05, 2.6), (2.05, 1.6)]
     x1, _, z1 = P.PUL1
@@ -300,17 +309,16 @@ def guide_marks():
     def outline(x0, x1, y0, y1, z, w=1.3, h=0.7):
         return merge(box(x0 - w, x1 + w, y0 - w, y0, z, z + h), box(x0 - w, x1 + w, y1, y1 + w, z, z + h),
                      box(x0 - w, x0, y0, y1, z, z + h), box(x1, x1 + w, y0, y1, z, z + h))
-    hole = BUNDLE_HOLE
     for tag, k0 in (("lo", 1), ("up", 0)):
         zt = P.tier_z(k0)
         x1 = max(spine_x(k) for k in range(k0, 16, 2)) + 3.0
         add(f"guide_spine_{tag}", box(G[0] - 1.0, x1, YS - 2.6, YS + 2.6, zt - 0.95, zt - 0.4), GUIDE, opacity=0.7, group="head", look="matte")
-        add(f"guide_hole_{tag}", outline(*hole, zt - 0.95), GUIDE, group="head", look="matte")
-    add("guide_hole_mid", outline(*hole, -1.0), GUIDE, group="head", look="matte")
-    add("guide_hole_lid", outline(*hole, Z_TOP), GUIDE, group="head", look="matte")
-    gx, gy = G[0], YS                                       # the way the bundle goes down, through the holes and between the rails
-    add("guide_drop_lo", box(gx - 2.4, gx + 2.4, gy - 2.4, gy + 2.4, Z_TOP - 6.0, P.tier_z(1) - 1.0), GUIDE, opacity=0.4, group="head", look="matte")
-    add("guide_drop_up", box(gx - 2.4, gx + 2.4, gy - 2.4, gy + 2.4, P.tier_z(1) - 1.0, P.tier_z(0) - 1.0), GUIDE, opacity=0.4, group="head",
+        add(f"guide_hole_{tag}", outline(*BUNDLE_RING, zt - 0.95), GUIDE, group="head", look="matte")
+    add("guide_hole_mid", outline(*BUNDLE_HOLE, -1.0), GUIDE, group="head", look="matte")
+    add("guide_hole_lid", outline(*BUNDLE_HOLE, Z_TOP), GUIDE, group="head", look="matte")
+    x0, x1, gy = BUNDLE_HOLE[0] + 1.0, BUNDLE_HOLE[1] - 1.0, YS   # the way the bundle goes down, through the holes and between the rails
+    add("guide_drop_lo", box(x0, x1, gy - 2.4, gy + 2.4, Z_TOP - 6.0, P.tier_z(1) - 1.0), GUIDE, opacity=0.3, group="head", look="matte")
+    add("guide_drop_up", box(x0, x1, gy - 2.4, gy + 2.4, P.tier_z(1) - 1.0, P.tier_z(0) - 1.0), GUIDE, opacity=0.3, group="head",
         look="matte")
 
 
@@ -332,3 +340,4 @@ def build():
     wall()
     guide_marks()
     props()
+    fin_table()

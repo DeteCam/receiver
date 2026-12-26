@@ -3,8 +3,9 @@
     python3 hardware/cad/slicing/build_sd_card_files.py hardware/cad/print/gcode hardware/cad/print/plates <output folder> [--only 05,06,12]
 
 Copy everything in the output folder to the top level of the card (hardware/cad/print/README.md, section 4).
-- Names: a card file starts with the plate number used on GitHub (05판_고리판 -> 05_ring_plates). The rest is in English, because
-  the screen of the printer may not show Korean letters.
+- Names: a card file starts with the plate number used on GitHub (06판_날개 -> 06_fins). The rest is in English, because
+  the screen of the printer may not show Korean letters. A plate that changed after it was on a card gets a new name (_1226 = the
+  change of 12-26): the time on the screen does not always tell the old file from the new one.
 - Preview pictures: a file sliced without a display names /Metadata/plate_1.png and /Metadata/plate_1_small.png in _rels/.rels
   but does not hold them, and the printer leaves such a file out of its list (seen on the printer). Every entry of the file is
   copied as it is (the G-code and its .md5 stay the same byte for byte); previews made from the plate pictures (plates/) are
@@ -15,7 +16,13 @@ Copy everything in the output folder to the top level of the card (hardware/cad/
 
 --only makes just the plates with these numbers; card files already in the output folder stay as they are. Needs Pillow.
 """
-import argparse, datetime, hashlib, io, re, unicodedata, zipfile
+import argparse
+import datetime
+import hashlib
+import io
+import re
+import unicodedata
+import zipfile
 from pathlib import Path
 from PIL import Image
 
@@ -25,43 +32,51 @@ NOW, DONE, LAST, WALL = "지금 뽑아도 됨", "이미 뽑음", "맨 나중", "
 # Order, colours and conditions are those of hardware/cad/print/README.md, sections 1, 2 and 5
 PLATES = [
     ("01_base_tray", "01판_받침통", "01판 받침 통", "B1 받침 통, B4 배터리 문", DONE, ""),
-    ("02_deck_towers", "02판_덮개판과탑", "02판 덮개판과 탑",
+    ("02_deck_towers_1226", "02판_덮개판과탑", "02판 덮개판과 탑",
      "B2 덮개판과 두 탑, B5 축받이 뚜껑, H4 허브, H5 속 빈 축, H6 축 고리, H23 줄 감는 고리, T1 틈 게이지(조립 도구)", NOW,
-     "프린터에 뜨는 시간이 7시간 13분인지 먼저 봅니다. "
-     "6시간 51분이나 7시간 9분이면 나사 구멍 둘레가 얇고 몇 곳은 구멍이 얕은 옛 파일입니다.\n"
+     "프린터에 뜨는 시간이 7시간 17분인지 먼저 봅니다. "
+     "6시간 51분, 7시간 9분, 7시간 13분이면 나사산을 따로 내야 하는 옛 파일입니다.\n"
      "감속기 칸 천장이 1 mm 넘게 처졌으면 감속기를 넣기 전에 다듬습니다."),
-    ("03_box_tray", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠, H24 창 덮개", NOW,
-     "프린터에 뜨는 시간이 5시간 39분(상자 통과 창 덮개만 든 파일은 5시간 8분)인지 먼저 봅니다. "
-     "4시간 56분, 5시간 12분, 5시간 18분이면 랜선을 꽂는 창이 없는 옛 파일입니다.\n"
+    ("03_box_tray_1226", "03판_상자통", "03판 상자 통", "H1 상자 통, H3 SP16T 선반, H20 TMC2209 누름쇠, H24 창 덮개", NOW,
+     "프린터에 뜨는 시간이 5시간 41분(상자 통과 창 덮개만 든 파일은 5시간 11분)인지 먼저 봅니다. "
+     "5시간 39분이나 5시간 8분, 또는 그보다 짧으면 CM4 보드 기둥에 너트 홈이 없는 옛 파일입니다.\n"
      "네 귀퉁이 너트 홈이 막히지 않았는지, 바람구멍에 실이 걸리지 않았는지 봅니다."),
-    ("04_box_lid", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H8 레일 2개, H15 가운데 띠, H12 레일 받침", DONE, ""),
-    ("05_ring_plates", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", DONE, ""),
+    ("04_box_lid_1226", "04판_상자뚜껑", "04판 상자 뚜껑", "H2 뚜껑, H15 가운데 띠, H12 레일 받침", NOW,
+     "프린터에 뜨는 시간이 2시간 30분인지 먼저 봅니다. 2시간 33분이면 레일이 겹쳐 하나로 나오는 옛 파일입니다.\n"
+     "이미 뽑은 기둥(H7)을 가운데 구멍에 끼우고, 08판의 클립(H25)이 딸깍 걸리는지 봅니다."),
+    ("05_ring_plates_1226", "05판_고리판", "05판 고리 판", "H9 위 고리 판, H16 아래 고리 판", NOW,
+     "파일 이름이 _1226으로 끝나는지 봅니다. 다리가 안 들어가는 옛 파일과 시간이 같아(2시간 36분) 시간으로는 못 가립니다.\n"
+     "위 다리(H13b)의 가는 끝이 아래 고리 판(H16)의 네모 구멍에 들어가는지 끼워 봅니다."),
     ("06_fins", "06판_날개", "06판 날개", "H10a 위 날개 8장, H10b 아래 날개 8장, H10c 가운데 날개", DONE, ""),
     ("07_column", "07판_기둥", "07판 기둥", "H7 가운데 기둥, H11 기둥 덧대", DONE, ""),
-    ("08_legs", "08판_다리", "08판 다리", "H13 다리 3개", DONE, ""),
+    ("08_legs_rails_1226", "08판_다리_레일", "08판 다리와 레일", "H13a 아래 다리 3개, H13b 위 다리 3개, H8 레일 2개, H25 기둥 클립", NOW,
+     "프린터에 뜨는 시간이 1시간 1분인지 먼저 봅니다. 47분이면 고리 판에 안 들어가는 옛 다리입니다.\n"
+     "부품이 모두 9개인지 봅니다(다리 6, 레일 2, 클립 1)."),
     ("09_wall_bracket", "09판_벽거치대", "09판 벽 거치대", "W1 벽 거치대", WALL,
      "벽에 걸 때만 뽑습니다. 프린터에 뜨는 시간이 6시간 50분인지 먼저 봅니다. "
      "6시간 52분이면 흡착판의 레버가 걸리는 옛 파일입니다."),
     ("10_lock_rings", "10판_잠금고리", "10판 잠금 고리", "H17 위 잠금 고리, H18 아래 잠금 고리", DONE, ""),
-    ("11_bank_frame_tower_cover", "11판_배터리틀_탑덮개", "11판 배터리 틀 · 탑 덮개",
+    ("11_bank_frame_tower_cover_1226", "11판_배터리틀_탑덮개", "11판 배터리 틀 · 탑 덮개",
      "B6 보조배터리 틀, B3 탑 덮개, B8 선 홈 덮개", NOW,
-     "프린터에 뜨는 시간이 2시간 30분인지 먼저 봅니다. "
-     "1시간 51분이면 배터리 틀과 탑 덮개가 부러지기 쉬운 옛 파일입니다.\n"
+     "파일 이름이 _1226으로 끝나는지 봅니다. 옛 파일과 시간이 같아(2시간 30분) 시간으로는 못 가립니다. "
+     "1시간 51분이면 배터리 틀이 부러지기 쉬운 더 옛 파일입니다.\n"
      "배터리를 문으로 밀어 넣어, 판스프링 4개가 위에서 누르는지 봅니다(배터리 두께 27.6 ~ 28.4 mm에 맞습니다)."),
-    ("12_head_cover", "12판_머리덮개", "12판 머리 덮개", "H21 머리 덮개, H22 처마 밑 판 2장", LAST,
-     "덮개 없이 동작을 확인한 다음에 씌우므로 맨 나중에 뽑습니다. 프린터에 뜨는 시간이 3시간 51분인지 먼저 봅니다. "
-     "3시간 41분이면 옆 아래쪽이 약한 옛 파일입니다.\n"
+    ("12_head_cover_1226", "12판_머리덮개", "12판 머리 덮개", "H21 머리 덮개, H22 처마 밑 판 2장", LAST,
+     "덮개 없이 동작을 확인한 다음에 씌우므로 맨 나중에 뽑습니다. 프린터에 뜨는 시간이 3시간 52분인지 먼저 봅니다. "
+     "3시간 41분이나 3시간 51분이면 귀퉁이 나사에 드라이버를 기울일 자리가 없는 옛 파일입니다.\n"
      "첫 층이 지붕의 겉면이니, 걸기 전에 노즐에서 나오는 실이 완전히 흰지 봅니다. 처음 몇 층과 잔줄 벽이 매끈한지 지켜봅니다."),
 ]
 # printing order (plate numbers): one list per colour, so that two printers can work side by side
-ORDER_WHITE = ["03"]
+ORDER_WHITE = ["08", "05", "04", "03"]
 ORDER_BLUE = ["02", "11"]
 ORDER_LAST = ["12", "09"]
 BLUE = ["01", "02", "11", "09", "07"]                   # base and towers blue, head white
 HIDDEN = ["05", "06", "07", "08", "10"]                 # inside the head cover: the colour does not show
 # what the printer shows for the files before the last change
-OLD_TIMES = {"02": "6시간 51분이나 7시간 9분", "03": "4시간 56분, 5시간 12분, 5시간 18분", "09": "6시간 52분", "11": "1시간 51분",
-             "12": "3시간 41분"}
+OLD_TIMES = {"02": "7시간 13분 이하", "03": "5시간 39분 이하(상자 통과 창 덮개만 들었으면 5시간 8분 이하)",
+             "04": "2시간 33분", "05": "2시간 36분(새 파일과 같음)", "08": "47분", "09": "6시간 52분",
+             "11": "2시간 30분(새 파일과 같음)이나 1시간 51분", "12": "3시간 51분이나 3시간 41분"}
+SUFFIX = "_1226"                                        # ends the names of the plates changed last
 
 EXTRA_KEYS = (
     '    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>\n'
@@ -193,12 +208,15 @@ def section_files():
             "- 파일 이름 맨 앞의 번호는 GitHub의 판 번호와 같습니다(DeteCam/receiver 저장소의 hardware/cad/print/gcode/).",
             f"- 판 {len(PLATES)}개가 모두 들어 있고, 판 하나에 파일 하나입니다.",
             "- 모든 파일이 텍스처 PEI 판(Textured PEI Plate)용입니다.",
-            "- 프린터에 뜨는 시간이 2절 표의 시간과 같으면 맞는 파일입니다.",
+            f"- 12-26에 고친 판은 파일 이름이 {SUFFIX}으로 끝납니다: "
+            + ", ".join(num(card) for card, *_ in PLATES if card.endswith(SUFFIX)) + ".",
+            "  같은 번호인데 이름에 이 숫자가 없는 파일은 옛 파일이니 카드에서 지웁니다.",
+            "- 프린터에 뜨는 시간도 2절 표의 시간과 같은지 봅니다.",
             f"- {' · '.join(OLD_TIMES)}판은 고치기 전 파일을 뽑지 않습니다. "
             f"고치기 전 파일은 이렇게 뜹니다: {old}.",
-            "  02는 탑과 허브의 나사 구멍 둘레를, 11은 탑 덮개의 나사 구멍 둘레와 배터리 틀의 벽을 두껍게 고쳤습니다.",
-            "  02는 짧던 나사 구멍 여섯 개도 깊게 했습니다. 09는 흡착판의 잠금 레버가 지나갈 홈을 냈습니다.",
-            "  03은 앞벽에 랜선과 USB를 꽂는 창을 내고 뒤 벽을 두껍게 했습니다. 12는 머리 덮개의 옆 아래쪽 안에 턱을 더했습니다."]
+            "  05와 08은 다리가 고리 판에 들어가게, 04는 안테나 선 구멍을 넓게 고쳤고 레일 2개는 08로 옮겼습니다.",
+            "  02, 03, 11은 나사산을 낼 곳을 너트 자리로 바꿨습니다. 02와 12에는 드라이버를 기울일 자리를 냈습니다.",
+            "  09는 흡착판의 잠금 레버가 지나갈 홈을 냈습니다."]
 
 
 def section_list(rows, missing):
@@ -240,12 +258,17 @@ def section_filament(rows, missing):
     every = [num(card) for card, *_ in PLATES]
     left = [n for n in ORDER_WHITE + ORDER_BLUE + ORDER_LAST if n != "09"]        # still to print, without the wall bracket
     blue, white = [n for n in left if n in BLUE], [n for n in left if n not in BLUE]
+    first_white = [n for n in white if n not in ORDER_LAST]
 
     def line(text, numbers):
         sec, grams = total(rows, numbers)
         return f"- {text}: {hm(sec)}, {grams:,.0f} g"
-    g_blue = total(rows, blue)[1]
-    dense = int(round(g_blue * 1.31 / 1.24, -1))
+
+    def spool(color, numbers):                          # what the spool must hold before the first of these plates
+        g = total(rows, numbers)[1]
+        dense = int(round(g * 1.31 / 1.24, -1))
+        return (f"  {numbers[0]} 파일을 걸 때 {color}이 {dense + 10} g보다 넉넉히 남아 있어야 합니다. "
+                f"{', '.join(numbers)}에 {g:,.0f} g(밀도 1.31이면 약 {dense} g)이 듭니다.")
     heavy = sorted(sorted(left, key=lambda n: -total(rows, [n])[1])[:3])
     return out + [
         line("수신기 전체(09를 뺀 11판, 이미 뽑은 판 포함)", [n for n in every if n != "09"]),
@@ -257,8 +280,7 @@ def section_filament(rows, missing):
         "- 무게는 밀도 1.24 g/cm³로 계산했습니다. 무광 PLA는 1.31일 수 있어 약 6 % 더 들 수 있습니다(추정).",
         "- 큰 판(" + ", ".join(heavy) + ")을 걸기 전에 스풀을 저울에 답니다. 빈 스풀 무게를 뺀 남은 양이 그 판과 뒤에 남은 판에",
         "  드는 양보다 넉넉히 많아야 합니다.",
-        f"  예: {blue[0]}을 걸 때 {', '.join(blue)}에 {g_blue:,.0f} g(밀도 1.31이면 약 {dense} g)이 드니,",
-        f"  파란색이 {dense + 10} g보다 넉넉히 남아 있어야 합니다."]
+        spool("파란색", blue), spool("흰색", first_white), "  12까지 이어 뽑으면 이렇습니다.", spool("흰색", white)]
 
 
 SECTION_PRINTING = """5. 뽑을 때
@@ -282,8 +304,7 @@ SECTION_PRINTING = """5. 뽑을 때
   말립니다. 먼저 한 장만 붙여 하루 두고, 들뜨면 그 자리를 #1000, #2000 물사포로 문지른 뒤 다시 붙입니다
   (GitHub의 hardware/조립_순서.md B1).
 - 방에 바람이 통하게 하고, 뽑는 동안 프린터 바로 옆에 오래 있지 않습니다.
-- 이 파일들은 설계값으로 만든 것입니다. 지금까지 뽑아 본 것은 01, 04, 05, 06, 07, 08, 10과
-  고치기 전의 03, 11입니다."""
+- 이 파일들은 설계값으로 만든 것입니다. 지금 모양으로 뽑아 본 것은 01, 06, 07, 10과 03의 선반, 누름쇠입니다."""
 
 
 def readme(rows):

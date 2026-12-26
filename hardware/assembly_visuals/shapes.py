@@ -282,13 +282,18 @@ def plate(outline, holes, z0, z1):
     return merge(flat_face(outline, holes, z1, True), flat_face(outline, holes, z0, False), wall_face(outline, holes, z0, z1))
 
 
-def hexnut(c, axis, af=5.5, h=2.4, bore=0.0):
-    """A nut across flats af and h high about c; bore: diameter of its hole (0: none, closed by the screw anyway)."""
+def hexnut(c, axis, af=5.5, h=2.4, bore=0.0, flat=None):
+    """A nut across flats af and h high about c; bore: diameter of its hole (0: none, closed by the screw anyway);
+    flat: the way one of its flat sides looks (None: any)."""
     r = af / math.sqrt(3.0)
+    turn = 0.0
+    if flat is not None:
+        u, v = across(axis)
+        turn = math.degrees(math.atan2(np.dot(flat, v), np.dot(flat, u))) + 30.0
     e = 0.28 * (r - af / 2.0) + 0.12                      # the corners are chamfered on both faces
     body = lathe(c, axis, [(-h / 2, r - 2.2 * e), (-h / 2 + e, r), (h / 2 - e, r), (h / 2, r - 2.2 * e)] if bore <= 0 else
                  [(h / 2, bore / 2), (-h / 2, bore / 2), (-h / 2, r - 2.2 * e), (-h / 2 + e, r), (h / 2 - e, r), (h / 2, r - 2.2 * e),
-                  (h / 2, bore / 2)], n=6, angle=25.0, ends=bore <= 0)
+                  (h / 2, bore / 2)], n=6, angle=25.0, ends=bore <= 0, turn=turn)
     return body
 
 

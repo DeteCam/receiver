@@ -79,6 +79,13 @@ IN_BANK = (PD_AT, frame(bank_port(0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)), FROM_PD
 OUT_OF_DOOR = (PD_AT, frame(DOOR_PORT + [0.0, 0.0, Z_BASE], (0.0, -1.0, 0.0), (-1.0, 0.0, 0.0)), FROM_PD, TO_DOOR)
 
 
+# ... and with its elbow parked in the window of the bay wall while the power bank goes in (F10): P1 is 3.8 mm thick, more than the gap
+# beside the bank.  The elbow (15.2 x 8 mm, read on the seller photo) passes the window (11.6 x 15 mm) only along its sleeve and with
+# the shell 30 degrees off the vertical (0.45 mm all round, calculated), so it stays there, its end level with the inside of the wall
+TO_WINDOW = TO_BANK[:14] + [(63.5, -60.0, 28.0), (69.0, -70.0, 25.0), (72.6, -78.5, 21.0)]
+IN_WINDOW = (PD_AT, frame((42.8, -87.6, Z_BASE + 11.6), (0.0, -0.5, -0.866), (1.0, 0.0, 0.0)), FROM_PD, TO_WINDOW)
+
+
 def cable_p1():
     """P1 in the base, its elbow in the power bank."""
     return joined(*IN_BANK)
@@ -87,6 +94,11 @@ def cable_p1():
 def cable_p1_out():
     """P1 in the base, its elbow out of the door of the bay."""
     return joined(*OUT_OF_DOOR)
+
+
+def cable_p1_in():
+    """P1 in the base, its elbow behind the window of the bay wall."""
+    return joined(*IN_WINDOW)
 
 
 def p1_points():

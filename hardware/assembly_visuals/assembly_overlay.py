@@ -7,10 +7,11 @@ import numpy as np
 import vtk
 from PIL import Image, ImageDraw, ImageFont
 
-from assembly_play import WIRE_HOLD, apply, is_pulled, State, stretch_of, wire_events
+from assembly_play import WIRE_FOCUS, WIRE_HOLD, apply, is_pulled, State, stretch_of, wire_events, wires_now
 from assembly_steps import STEPS, STRETCH
 from scene_items import REN, SCENE
 from scene_style import FONT_B, FONT_R, H, HERE, SCALE, W, WIRE
+from wire_focus import draw_card, draw_ends, ends_at
 import web_viewer_notes as NOTES   # names of the wires and their two ends: one table for the video and the viewer
 
 
@@ -195,7 +196,8 @@ def overlay(img, step, t, head_pos=None, st=None):
         d.text((44, y_cap + 8 + 32 * i), ln, font=fb, fill=(25, 30, 40, 255))
     if rows:                                                  # what to mind (care_notes)
         care_box(d, rows, y_top)
-    if st is not None and wire_events(step):                  # what the wire colours mean, in every step that lays a wire
+    one = step["code"] in WIRE_FOCUS and not step.get("intro") and wires_now(step, t) is not None      # one wire at a time
+    if st is not None and wire_events(step) and not one:      # what the wire colours mean, in every step that lays a wire
         wire_legend(d, y_top)
     # labels: (text, point[, "base" | options]); options t0 / t1 (when shown), tag (a small chip on the point), base
     fl, ftag = font(18, True), font(16, True)
@@ -204,7 +206,8 @@ def overlay(img, step, t, head_pos=None, st=None):
     placed = []
     later = []                                                # where the labels that come later in the step will stand
     rv = next((op for op in step["ops"] if op[0] == "review"), None)
-    for lab in ([] if rv is not None and t > rv[1] else step["labels"]):     # no labels while the camera goes round the box
+    for lab in ([] if one or (rv is not None and t > rv[1]) else step["labels"]):     # none beside the wire being plugged or
+        # while the camera goes round the box
         txt, p = lab[0], lab[1]
         opt = lab[2] if len(lab) > 2 else {}
         if isinstance(opt, str):
@@ -246,7 +249,7 @@ def overlay(img, step, t, head_pos=None, st=None):
         d.text((lx + 1, ly + 1), txt, font=fl, fill=(20, 25, 35, 255))
         boxes += [(lx - 6, ly, lx + lw + 8, ly + 26), (x - 12, y - 12, x + 12, y + 12)]
     y_right, right = 100, W
-    if step.get("note"):                                      # a check list on the right: strings one by one, or (time, text)
+    if step.get("note") and not one:                          # a check list on the right: strings one by one, or (time, text)
         fn = font(22, True)
         k = int(min(len(step["note"]), max(0, (t - 1.5) / 0.75)))
         shown = [n[1] for n in step["note"] if t >= n[0]] if isinstance(step["note"][0], tuple) else step["note"][:k]
@@ -258,7 +261,7 @@ def overlay(img, step, t, head_pos=None, st=None):
                                 outline=(40, 140, 80, 255), width=2)
             d.text((W - 16 - wn, y0 + 40 * j + 3), s, font=fn, fill=(20, 90, 40, 255))
         y_right = y0 + 40 * len(step["note"]) + 8
-    elif wire_list(step):                                     # the wires of this step, each one added when it is in
+    elif wire_list(step) and not one:                         # the wires of this step, each one added when it is in
         fn = font(17, True)
         rows = wire_list(step)
         wd = max(d.textlength(s, font=fn) for _, s, _ in rows) + 46
@@ -274,6 +277,11 @@ def overlay(img, step, t, head_pos=None, st=None):
                                 outline=(60, 60, 60, 255))
             d.text((W - 30 - wd + 34, yy + hr / 2 - 12.5), s, font=fn, fill=(20, 90, 40, 255))
         y_right, right = y0 + pitch * len(rows) + 8, W - 30 - wd
+    if one:
+        if st is not None:
+            draw_card(d, font, step, t)
+            draw_ends(d, font, wire_ends(step, t, st, head_pos), boxes, y_top)
+        return img
     cards = part_rows(d, step, t)                             # the card first finds its place: the wire labels keep off it
     if cards:
         card_place(step, cards, y_right, y_top - (44 if wire_events(step) else 8), boxes + later)
@@ -290,7 +298,7 @@ def rgb255(c, a=255):
 
 WIRE_ENDS = ("C8a", "C8b", "C9", "C10b")    # steps whose wires get a label on both ends and a list on the right
 LEGEND = [("빨강 15 V · 5 V", [WIRE["red"]]), ("주황 3.3 V", [WIRE["orange"]]), ("검정 GND", [WIRE["black"]]),
-          ("그 밖의 색: 신호선", [WIRE["green"], WIRE["blue"], WIRE["purple"]]), ("검정 · 갈색 동축: RF (안테나 케이블 · 점퍼)", [WIRE["coax"], WIRE["rg316"]])]
+          ("그 밖의 색과 D1 ~ D10 띠: 신호선", [WIRE["green"], WIRE["blue"], WIRE["purple"]]), ("검정 · 갈색 동축: RF (안테나 케이블 · 점퍼)", [WIRE["coax"], WIRE["rg316"]])]
 
 
 def wire_name(n):
@@ -354,6 +362,23 @@ def wire_legend(d, y_cap):
             x += 16
         d.text((x + 2, y_cap - 33), s, font=fl, fill=(25, 30, 40, 255))
         x += d.textlength(s, font=fl) + 22
+
+
+def wire_place(n, st, head_pos):
+    """Where a point of wire n is drawn now."""
+    lift = np.array([0.0, 0.0, st.lift.get(n, 0.0)])
+    return (lambda q: head_pos(q + lift)) if head_pos is not None and SCENE[n].group == "head" else (lambda q: q + lift)
+
+
+def wire_ends(step, t, st, head_pos):
+    """[(name, (x, y))] of the two ends of the wire being plugged, where they are on the picture (wire_focus.ends_at); none in a
+    step that does not show one wire at a time (the antenna cables have no row in web_viewer_notes.WIRES)."""
+    if step["code"] not in WIRE_FOCUS:
+        return []
+
+    def risen(n, last):
+        return stretch_of(st, n) if n in STRETCH and last == STRETCH[n][1] else 0.0
+    return ends_at(step, t, project, lambda q, n: wire_place(n, st, head_pos)(np.asarray(q, float)), risen)
 
 
 def wire_overlay(d, step, t, head_pos, st, avoid=(), right=W):
@@ -423,12 +448,14 @@ STEP_PARTS = {}             # code -> [(name, photo, kind)]: bought parts put in
 def step_parts():
     """Plays the steps once without drawing and notes, for every bought part that has a photo (the cards of P3..P6),
     the step in which its first item comes into the picture."""
-    owner, done, seen, out = {}, set(), set(), {}
+    owner, again, done, seen, out = {}, {}, set(), set(), {}
     for v in INTRO.values():
         for c in v["cards"]:
             if c.get("photo") and not c.get("dims"):
                 for n in c["items"]:
                     owner.setdefault(n, c)
+                again.update({n: c for n in c.get("again", ())})
+    owner["prop_film_up"] = owner.get("film_00")              # A3 shows the film on a fin that lies on the table (fin_table.py)
     saved = {n: it.actor.GetProperty().GetOpacity() for n, it in SCENE.items()}
     st = State()
     for step in STEPS:
@@ -438,6 +465,9 @@ def step_parts():
         st.nod = 0.0
         for n in SCENE:
             c = owner.get(n) or owner.get(re.sub(r"_(park|loose|lo|drop|tail|end)$", "", n))
+            if n in st.visible and n not in seen and n in again:
+                c = again[n]
+                done.discard(id(c))
             if n in st.visible and n not in seen and c is not None and id(c) not in done:
                 done.add(id(c))
                 out.setdefault(step["code"], []).append((c["name"], c["photo"][0], c["kind"]))

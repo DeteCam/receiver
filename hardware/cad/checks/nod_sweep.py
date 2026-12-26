@@ -12,7 +12,7 @@ def section_b(W):
             "ring_up": W["H17_lock_ring_upper"], "ring_lo": W["H18_lock_ring_lower"]}
     for k in range(17):
         head[f"fin{k}"] = W[f"H10_fin_{k:02d}"]
-    head["bundle"] = P.C(3.0, (P.G[0], P.G[1], P.TIER_DZ), (P.G[0], P.G[1], P.Z_TOP))
+    head["bundle"] = P.B(*P.BUNDLE_RING, P.Z_TOP, P.TIER_DZ)      # the cables anywhere in the holes of the two ring plates
     head["dome"] = W["H21_head_cover"]              # head cover
     head["drum"] = W["H23_drum"]                    # drum ring of the bias cord on the hub boss
     # the trunnion rests in the V of B2 (two flats tangent to its r 9.0, check G (9)), so it touches B2 by

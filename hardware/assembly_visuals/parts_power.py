@@ -215,10 +215,12 @@ SLEEVE = (0.52, 0.55, 0.78)                    # the violet anodised sleeves of 
 
 
 def p1_elbow():
-    """The elbow end of P1 (USB-C to USB-C): x into the socket (origin at its mouth), the cable leaves toward +z."""
-    b = Body()
-    usb_c_shell(b, -0.8, 6.4)
-    b.add("plastic", BLACK, soft_box(-3.6, -0.6, -4.9, 4.9, -3.1, 3.1, 0.8))
+    """The elbow end of P1 (USB-C to USB-C): x into the socket (origin at its mouth), the cable leaves toward +z, which is the
+    wide side of the plug (seller photos)."""
+    b, plug = Body(), Body()
+    usb_c_shell(plug, -0.8, 6.4)
+    plug.add("plastic", BLACK, soft_box(-3.6, -0.6, -4.9, 4.9, -3.1, 3.1, 0.8))
+    b.put(plug, frame((0.0, 0.0, 0.0), X, (0.0, 1.0, 0.0)))
     b.add("cast", SLEEVE, lathe((-7.6, 0, 0), Z, [(-6.6, 3.5), (-6.1, 4.1), (15.5, 4.1), (16.0, 3.8)], n=32, angle=40.0))
     b.add("plastic", BLACK, relief_rings((-7.6, 0, 15.8), Z, 3.1, 5, 1.9))
     return b

@@ -1,15 +1,16 @@
-"""Antenna frame over the box: column H7, rails H8, ring plates H9 / H16, fins H10, twist rings H17 / H18, posts H13,
-centre strip H15, and the two stiffeners H11 / H12."""
+"""Antenna frame over the box: column H7 with its clip H25, rails H8, ring plates H9 / H16, fins H10, twist rings H17 / H18,
+posts H13 (two pieces each), centre strip H15, and the two stiffeners H11 / H12."""
 import math
 
 import cadquery as cq
 
 from dimensions import (
-    BOSS_A, BOSS_R, BOSS_RAD, CFIN_TAIL, COL_R, CPIN_Z, EAR_U, EAR_W0, EAR_W1, FIN_R0, FIN_R1, FIN_T, FIN_TAIL, FIN_Z, LOCK_R,
-    LOCK_U, LOCK_W, LO_Z0, LO_Z1, PEG_D, PEG_DZ, PEG_L, PEG_LEAD, PLATE_R, PLATE_Z0, PLATE_Z1, POST_PTS, POST_W0, POST_W1,
-    RAILS, RAIL_TEN, RAIL_TOP, RAIL_X, RELIEF, RING_R, RING_T, RING_TOP, SLOT_RIB, STRIP, TAB_GAP, TAB_W, TIER_DZ, TWIST,
-    UP_Z0, UP_Z1, Z_RIM, Z_TOP, slant, tier_z)
-from solids import B, C, D, K, U, XZ, YZ, col_ribs, csink, rotz
+    BOSS_A, BOSS_R, BOSS_RAD, BUNDLE, BUNDLE_RING, BUTTRESS_PTS, CFIN_TAIL, CLIP_END, CLIP_H, CLIP_NOSE, CLIP_PEG, CLIP_R, COL_R, CPIN_Z, EAR_U, EAR_W0, EAR_W1,
+    FIN_R0, FIN_R1, FIN_T, FIN_TAIL, FIN_Z, LOCK_R, LOCK_U, LOCK_W, LO_Z0, LO_Z1, PEG_D, PEG_DZ, PEG_L, PEG_LEAD, PLATE_R,
+    PLATE_Z0, PLATE_Z1, POST_BACK, POST_CORNER, POST_FOOT, POST_HEAD, POST_KEY, POST_PTS, POST_RIB, POST_ROOF, POST_SOCKET, POST_TONGUE,
+    POST_W0, POST_W1, RAILS, RAIL_RIB, RAIL_TEN, RAIL_TOP, RAIL_X, RELIEF, RING_R, RING_T, RING_TOP, SLOT_RIB, STRIP, TAB_GAP,
+    TAB_W, TIER_DZ, TWIST, UP_Z0, UP_Z1, Z_RIM, Z_TOP, slant, tier_z)
+from solids import B, C, D, K, U, XY, XZ, YZ, col_ribs, csink, lead_hole, rotz
 
 
 def column():
@@ -27,14 +28,22 @@ def column():
     return D(s, *cut)
 
 
-def rails():
+def rails(press=True):
     """H8: two cable rails 8 x 1.5 mm, from the lid through the lower plate and the centre strip to the upper plate. 6 mm tenons at
-    both ends; the shoulders sit on the lid and touch the upper plate from below (caught, no glue)."""
+    both ends; the shoulders sit on the lid and touch the upper plate from below (caught, no glue). Small ribs on both edges of a
+    tenon press in its slot, so the rail does not rattle. press=False: without the ribs, for clearance sweeps."""
     out = []
+    e, h = RAIL_RIB, 0.8                                                         # how far a rib stands out, half its length
     for y0, y1 in RAILS:
-        out.append(U(B(RAIL_X[0], RAIL_X[1], y0, y1, Z_TOP, RAIL_TOP),
-                     B(RAIL_TEN[0], RAIL_TEN[1], y0, y1, Z_RIM, Z_TOP + 0.01),
-                     B(RAIL_TEN[0], RAIL_TEN[1], y0, y1, RAIL_TOP - 0.01, UP_Z1)))
+        s = [B(RAIL_X[0], RAIL_X[1], y0, y1, Z_TOP, RAIL_TOP),
+             B(RAIL_TEN[0], RAIL_TEN[1], y0, y1, Z_RIM, Z_TOP + 0.01),
+             B(RAIL_TEN[0], RAIL_TEN[1], y0, y1, RAIL_TOP - 0.01, UP_Z1)]
+        if press:
+            for zc in ((Z_RIM + Z_TOP) / 2.0, (UP_Z0 + UP_Z1) / 2.0):
+                for xr, sg in ((RAIL_TEN[0], -1.0), (RAIL_TEN[1], 1.0)):
+                    s.append(XZ([(xr - sg * 0.1, zc - h - 0.35), (xr + sg * e, zc - h), (xr + sg * e, zc + h),
+                                 (xr - sg * 0.1, zc + h + 0.35)], y0, y1))
+        out.append(U(*s))
     return out
 
 
@@ -90,8 +99,10 @@ def _slot_ribs(ks, z0, z1):
     return out
 
 
-def _common_holes(z0, z1, tenon=False):
-    cut = [B(-48.5, -41.5, -14.5, -8.0, z0 - 1, z1 + 1)]                              # cable bundle
+def _common_holes(z0, z1, tenon=False, bundle=BUNDLE_RING):
+    """Cable bundle and rails. The hole of the bundle has a lead-in on both faces; 0.5 mm of it goes into the 1.1 mm walls that
+    guide the rails, 0.6 mm of them stay at the face."""
+    cut = [lead_hole(*bundle, z0, z1, top=(1.5, 0.5, 1.5), bottom=(1.0, 0.5, 1.0))]
     for y0, y1 in RAILS:
         if tenon:
             cut.append(B(RAIL_TEN[0] - 0.15, RAIL_TEN[1] + 0.15, y0 - 0.15, y1 + 0.15, z0 - 1, z1 + 1))
@@ -205,7 +216,7 @@ def centre_strip(press=True):
     x0, x1, y0, y1 = STRIP
     s = B(x0, x1, y0, y1, PLATE_Z0, PLATE_Z1, rz=4.0)
     cut = [C(8.15, (0, 0, PLATE_Z0 - 1), (0, 0, PLATE_Z1 + 1)),
-           B(-1.05, 1.05, -7.15, 7.15, PLATE_Z0 - 1, PLATE_Z1 + 1)] + _common_holes(PLATE_Z0, PLATE_Z1)
+           B(-1.05, 1.05, -7.15, 7.15, PLATE_Z0 - 1, PLATE_Z1 + 1)] + _common_holes(PLATE_Z0, PLATE_Z1, bundle=BUNDLE)
     s = D(s, *cut)
     return U(s, *col_ribs(8.15, PLATE_Z0 + 0.5, PLATE_Z1)) if press else s
 
@@ -233,31 +244,101 @@ def post_box(i, part, grow=0.0):
 
 
 def post_screws(i):
-    """Screw axes (x, y) of post i: foot (flat head from under the lid), shoulder (from the lower plate top),
-    head (from the upper plate top). All plastic M3 x 10 flat head (FM-3X10) into nuts slid in from +x."""
+    """Screw axes (x, y) of post i: foot (flat head from under the lid), shoulder (pan head on the foot of the upper piece, through
+    the lower plate), head (flat head from the upper plate top). All plastic M3 x 10 into nuts slid in from +x."""
     x, y = POST_PTS[i]
     x0 = x - POST_W0 / 2
     return (x0 + 4.4, y), (x0 + 10.5, y), (x0 + 4.4, y)
 
 
-def post(i):
-    """H13: post i (3 posts): carries the lower plate on its shoulder (z -44) and the upper plate on its top (z 36).
-    Foot, shoulder and head blocks have nut slots for three flat-head screws (no glue)."""
+def post_lower(i, press=True):
+    """H13a: lower piece of post i, lid .. lower plate. The lower plate lies on its shoulder (z LO_Z0); the tongue of the upper
+    piece stands in the socket of the shoulder, held by two crush ribs. The key under the back edge of its foot stands in a slot of
+    the lid (post_key_slot): one screw holds the foot, and without the key the post could turn on it or be put on back to front.
+    It prints lying on its -x face, POST_BACK behind that of the upper piece: floor and roof of the socket lie on 0.2 mm layers,
+    and the key starts on the bed. press=False: without the ribs, for clearance sweeps."""
     x, y = POST_PTS[i]
     x0 = x - POST_W0 / 2
-    (fx, fy), (sx, sy), (tx, ty) = post_screws(i)
-    s = U(B(x0, x0 + POST_W0, y - 3.0, y + 3.0, Z_TOP, LO_Z0),
-          B(x0, x0 + POST_W1, y - 2.25, y + 2.25, LO_Z0 - 0.01, UP_Z0),
-          B(x0, x0 + 8.0, y - 4.0, y + 4.0, Z_TOP, Z_TOP + 9.0),
-          B(x0, x0 + 14.0, y - 4.0, y + 4.0, LO_Z0 - 10.0, LO_Z0),
-          B(x0, x0 + 8.0, y - 4.0, y + 4.0, UP_Z0 - 9.0, UP_Z0))
-    cut = [C(1.7, (fx, fy, Z_TOP - 0.1), (fx, fy, Z_TOP + 7.5)),
-           B(fx - 3.3, x0 + 8.1, fy - 2.85, fy + 2.85, Z_TOP + 2.5, Z_TOP + 5.3),
-           C(1.7, (sx, sy, LO_Z0 + 0.1), (sx, sy, LO_Z0 - 7.5)),
-           B(sx - 3.3, x0 + 14.1, sy - 2.85, sy + 2.85, LO_Z0 - 5.3, LO_Z0 - 2.5),
-           C(1.7, (tx, ty, UP_Z0 + 0.1), (tx, ty, UP_Z0 - 7.5)),
-           B(tx - 3.3, x0 + 8.1, ty - 2.85, ty + 2.85, UP_Z0 - 5.3, UP_Z0 - 2.5)]
+    xb = x0 - POST_BACK
+    (fx, fy), (sx, sy), _ = post_screws(i)
+    s = U(B(xb, xb + POST_W0, y - 3.0, y + 3.0, Z_TOP, LO_Z0),
+          B(xb, x0 + 8.0, y - 4.0, y + 4.0, Z_TOP, Z_TOP + 9.0),
+          B(xb, xb + POST_KEY[0], y - 4.0, y + 4.0, Z_TOP - POST_KEY[1], Z_TOP + 0.01),
+          B(xb, x0 + 14.0, y - 4.0, y + 4.0, LO_Z0 - 10.0, LO_Z0))
+    w = POST_W1 / 2 + 0.15                                                       # half width of the socket
+    zn = LO_Z0 - POST_ROOF                                                       # top of the nut slot
+    s = D(s, C(1.7, (fx, fy, Z_TOP - 0.1), (fx, fy, Z_TOP + 7.5)),
+          B(fx - 3.3, x0 + 8.1, fy - 2.85, fy + 2.85, Z_TOP + 2.5, Z_TOP + 5.3),
+          C(1.7, (sx, sy, LO_Z0 + 0.1), (sx, sy, LO_Z0 - 7.5)),
+          B(sx - 3.3, x0 + 14.1, sy - 2.85, sy + 2.85, zn - 2.8, zn),
+          B(x0 - 0.2, x0 + 4.8, y - w, y + w, LO_Z0 - POST_SOCKET, LO_Z0 + 0.1))
+    z0, z1 = LO_Z0 - POST_SOCKET - 0.01, LO_Z0 - 1.0
+    ribs = [B(x0 - 0.21, x0, y - 0.8, y + 0.8, z0, z1)]                          # one layer on the floor: the tongue lies on it
+    if press:
+        for sg in (-1.0, 1.0):                                                   # side walls: two layers touch the tongue, lead-in
+            a, b = y + sg * (w + 0.01), y + sg * (w - POST_RIB)                  # at the top
+            lead = YZ([(a, z0), (b, z0), (b, z1 - 0.5), (a, z1)], x0 + 1.0, x0 + 3.4)
+            ribs.append(XY([(x0 + 1.74, a), (x0 + 2.0, b), (x0 + 2.4, b), (x0 + 2.66, a)], z0, z1).intersect(lead))
+    return U(s, *ribs)
+
+
+def post_key_slot(i):
+    """Slot in the lid top for the key of post i, one layer wider at the face (that face prints on the bed)."""
+    x, y = POST_PTS[i]
+    w, _, g, d = POST_KEY
+    xb = x - POST_W0 / 2 - POST_BACK
+    return U(B(xb - g, xb + w + g, y - 4.0 - g, y + 4.0 + g, Z_TOP - d, Z_TOP + 1.0),
+             B(xb - g - 0.2, xb + w + g + 0.2, y - 4.2 - g, y + 4.2 + g, Z_TOP - 0.2, Z_TOP + 1.0))
+
+
+def post_upper(i):
+    """H13b: upper piece of post i, lower plate .. upper plate. The tongue goes through the hole of the lower plate into H13a, the
+    foot lies on the plate and is screwed down beside the tongue, the head carries the upper plate (z UP_Z0). One corner of the
+    foot is cut off: the cable of element 13 runs past the rear leg there (all three legs are the same, so none can be mixed
+    up). It prints lying on its -x face, which all sections share."""
+    x, y = POST_PTS[i]
+    x0 = x - POST_W0 / 2
+    _, (sx, sy), (tx, ty) = post_screws(i)
+    h, zf = POST_W1 / 2, LO_Z1 + POST_FOOT
+    zt = LO_Z0 - POST_TONGUE
+    s = U(XZ([(x0, zt), (x0 + POST_W1 - 0.6, zt), (x0 + POST_W1, zt + 0.6), (x0 + POST_W1, UP_Z0), (x0, UP_Z0)], y - h, y + h),
+          B(x0, x0 + 14.0, y - 4.0, y + 4.0, LO_Z1, zf),
+          B(x0, x0 + POST_HEAD, y - 4.0, y + 4.0, UP_Z0 - 9.0, UP_Z0),
+          YZ([(y - 4.0, zf - 0.01), (y + 4.0, zf - 0.01), (y + h, zf + 5.0), (y - h, zf + 5.0)], x0, x0 + POST_W1),      # the root of
+          XZ([(x0 + POST_W1 - 0.01, zf - 0.01), (x0 + 7.2, zf - 0.01), (x0 + POST_W1 - 0.01, zf + 6.0)], y - h, y + h))  # the body
+    cut = [YZ([(y + sg * (h + 0.1), zt - 0.1), (y + sg * (h - 0.6), zt - 0.1), (y + sg * (h - 0.6), zt), (y + sg * h, zt + 0.6),
+               (y + sg * (h + 0.1), zt + 0.6)], x0 - 0.1, x0 + POST_W1 + 0.1) for sg in (-1.0, 1.0)]     # lead-in of the tongue
+    e = x0 + 14.1, y + 4.1
+    cut += [XY([e, (e[0] - POST_CORNER - 0.2, e[1]), (e[0], e[1] - POST_CORNER - 0.2)], LO_Z1 - 0.1, zf + 0.1),
+            C(1.7, (sx, sy, LO_Z1 - 0.1), (sx, sy, zf + 0.1)),
+            C(1.7, (tx, ty, UP_Z0 + 0.1), (tx, ty, UP_Z0 - 7.5)),
+            B(tx - 3.3, x0 + POST_HEAD + 0.1, ty - 2.85, ty + 2.85, UP_Z0 - 5.3, UP_Z0 - 2.5)]
     return D(s, *cut)
+
+
+def column_clip(press=True):
+    """H25: clip under the lid that keeps the column down. It is pushed on from the side (+x), without a screw: its peg goes into the
+    cross hole of the column tenon and two noses close behind the tenon. The tenon ends 5 mm under the lid and the hole is only
+    2.5 mm under it, less than the half width of a screw head. The clip pulls the column down on the lid without a gap: the lower
+    edge of the peg stands 0.15 mm into the hole, and two ribs of one 0.2 mm layer press on the lid (they take up its thickness).
+    press=False: without both, for clearance sweeps. It prints as it lies; the peg rises toward its tip, so it needs no support."""
+    zc, r = Z_TOP - 5.5, 6.0                                                     # axis of the cross hole, radius of the tenon
+    z1, z0 = Z_RIM, Z_RIM - CLIP_H
+    outer = U(C(CLIP_R, (0, 0, z0), (0, 0, z1)), B(-CLIP_END, 0.0, -CLIP_R, CLIP_R, z0, z1))
+    bore = U(C(r + 0.15, (0, 0, z0 - 1), (0, 0, z1 + 1)), B(-CLIP_END - 1.0, 0.0, -r - 0.15, r + 0.15, z0 - 1, z1 + 1))
+    s = D(outer, bore)
+    xn = -math.sqrt((r + 0.1) ** 2 - (r + 0.15 - CLIP_NOSE) ** 2)                # the noses touch the tenon behind its widest part
+    noses = [XY([(-CLIP_END, sg * (r + 0.25)), (-CLIP_END, sg * (r + 0.15)), (xn - 1.2, sg * (r + 0.15 - CLIP_NOSE)),
+                 (xn, sg * (r + 0.15 - CLIP_NOSE)), (xn + 1.6, sg * (r + 0.15)), (xn + 1.6, sg * (r + 0.25))], z0, z1) for sg in (-1.0, 1.0)]
+
+    def dia(x, hy, hz):
+        return cq.Wire.makePolygon([cq.Vector(x, -hy, zc), cq.Vector(x, 0, zc - hz), cq.Vector(x, hy, zc), cq.Vector(x, 0, zc + hz)],
+                                   close=True)
+    hz = CLIP_PEG if press else 1.6
+    w0, w1, w2 = dia(r + 0.6, 1.5, hz), dia(r - 1.4, 1.5, hz), dia(r - 3.0, 0.7, 0.6)
+    peg = U(cq.Solid.makeLoft([w0, w1], True), cq.Solid.makeLoft([w1, w2], True))
+    ribs = [B(-6.0, 1.5, min(sg * 7.2, sg * 7.7), max(sg * 7.2, sg * 7.7), z1 - 0.01, z1 + 0.2) for sg in (-1.0, 1.0)] if press else []
+    return U(s, peg, *noses, *ribs)
 
 
 def column_sleeve():
@@ -272,15 +353,17 @@ def column_sleeve():
 
 
 def rail_buttress():
-    """H12: removable stiffener at the foot of the rails, z -88.9..-70; the bundle stays free between the rails."""
+    """H12: removable stiffener at the foot of the rails, z -88.9..-70; the bundle stays free between the rails. Its opening is as long
+    as the hole in the lid, with a lead-in at the front. Its two screws are 2 mm out of line, so it cannot go on back to front."""
     side = lambda y0, y1: XZ([(-54.0, Z_TOP), (-36.0, Z_TOP), (-39.0, -70.0), (-51.0, -70.0)], y0, y1)  # noqa: E731
     s = U(side(-20.25, -17.4), side(-5.1, -2.25),
           XZ([(-54.0, Z_TOP), (-50.2, Z_TOP), (-50.2, -70.0), (-51.0, -70.0)], -20.25, -2.25),
           B(-56.0, -34.0, -28.0, 5.5, Z_TOP, Z_TOP + 2.5, rz=3.0))
-    cut = [B(-48.5, -41.5, -14.5, -8.0, Z_TOP - 1, Z_TOP + 4),
-           B(-50.2, -39.8, -17.4, -5.1, Z_TOP - 1, -69.0)]                          # rails + bundle space
-    for y in (-24.0, 1.5):
-        cut.append(C(1.7, (-45.0, y, Z_TOP - 1), (-45.0, y, Z_TOP + 3.5)))
+    x1, zb = BUNDLE[1], Z_TOP + 2.5
+    cut = [B(BUNDLE[0], x1, -17.4, -5.1, Z_TOP - 1, -69.0),                              # rails + bundle space
+           XZ([(x1 - 0.01, zb - 1.2), (x1 + 1.25, zb + 0.06), (x1 - 0.01, zb + 0.06)], -17.4, -5.1)]
+    for x, y in BUTTRESS_PTS:
+        cut.append(C(1.7, (x, y, Z_TOP - 1), (x, y, Z_TOP + 3.5)))
     return D(s, *cut)
 
 

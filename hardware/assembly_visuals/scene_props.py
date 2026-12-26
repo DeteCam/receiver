@@ -8,7 +8,7 @@ import numpy as np
 
 from parts_common import CX0, CY1, P, Z_CTOP, ZP, Body, frame
 from scene_items import SCENE, add, add_body, add_wire
-from scene_places import WRAP, Z_RIM, Z_TOP, ring_pt
+from scene_places import CORNERS, WRAP, Z_RIM, Z_TOP, ring_pt
 from shapes import box, cyl, lathe, merge, smooth_pts, soft_box, tube, unit
 
 STEEL_BLUE, THREAD, COPPER_TOP, CELL = (0.36, 0.55, 0.78), (0.0, 0.6, 0.65), (0.80, 0.50, 0.22), (0.16, 0.17, 0.19)
@@ -19,25 +19,39 @@ CELL_AT = [(sx * 63.0, sy * 74.5) for sx in (1, -1) for sy in (1, -1)]          
 THREAD_Y = (P.BY - 2.5 - 26.25, -(P.BY - 2.5 - 16.25))                           # 26 mm from the right wall, 16 mm from the left one
 
 # the tools: name -> (radius and length of the shaft that has to reach the screw, the way it points)
-TILT = math.radians(6.0)                                                         # N3, N2: the handle leans away from the lid, from the rails
-_A2 = math.radians(P.HUB_S2B_DEG)
+_A2 = math.radians(P.HUB_FRONT_DEG)
+
+
+def _lean(deg, x, y):
+    """The way a driver points whose handle leans deg toward (x, y): the hand passes the plate or the wall beside the screw."""
+    s, r = math.sin(math.radians(deg)), math.hypot(x, y)
+    return (-x / r * s, -y / r * s, -math.cos(math.radians(deg)))
+
+
 TOOLS = {"prop_driver_down": (2.5, 100.0, (0, 0, -1)), "prop_driver_up": (2.5, 100.0, (0, 0, 1)),
          "prop_driver_left": (2.5, 100.0, (0, -1, 0)), "prop_driver_right": (2.5, 100.0, (0, 1, 0)),
-         "prop_driver_front": (2.5, 100.0, (1, 0, 0)), "prop_driver_n3": (2.5, 100.0, (math.cos(TILT), 0, math.sin(TILT))),
+         "prop_driver_front": (2.5, 100.0, (1, 0, 0)),
          "prop_driver_s2b": (2.5, 100.0, (-math.cos(_A2), 0, -math.sin(_A2))), "prop_thin_down": (1.75, 100.0, (0, 0, -1)),
-         "prop_driver_n2_3": (2.5, 100.0, (0, math.sin(TILT), -math.cos(TILT))),
-         "prop_driver_n2_4": (2.5, 100.0, (0, -math.sin(TILT), -math.cos(TILT))),
-         "prop_key_right": (1.25, 60.0, (0, 1, 0)), "prop_key_down": (1.25, 60.0, (0, 0, -1))}
+         "prop_key_right": (1.25, 60.0, (0, 1, 0)), "prop_key_down": (1.25, 60.0, (0, 0, -1)),
+         "prop_driver_lean_left": (2.5, 100.0, _lean(10, 0, -1)), "prop_driver_lean_right": (2.5, 100.0, _lean(10, 0, 1)),
+         "prop_driver_lean_front": (2.5, 100.0, _lean(5, 1, 0)), "prop_thin_lean_back": (2.0, 100.0, _lean(10, -1, 0)),
+         **{f"prop_driver_corner_{i}": (2.5, 100.0, _lean(10, x, y)) for i, (x, y) in enumerate(CORNERS)}}
 THIN = ("S4_0", "S5_0", "S5_1", "S5_2", "S5_3")                                  # a shaft thinner than 4 mm
+# the screws that only a leaning driver reaches with the hand on it (D6, D12a, F3b, F5, F8, G5)
+LEAN = {**{f"N11_{i}": "prop_driver_lean_front" for i in range(3)}, "S8_0": "prop_driver_lean_left", "S8_1": "prop_driver_lean_left",
+        "S2": "prop_driver_lean_right", "S6_3": "prop_thin_lean_back",
+        **{f"{n}_{i}": f"prop_driver_corner_{i}" for n in ("N1", "N1c") for i in range(4)}}
 
 
-def tool_for(name):
-    """The tool that turns a screw (None: it is turned by hand or its cup is)."""
+def tool_for(name, in_hand=False):
+    """The tool that turns a screw (None: it is turned by hand or its cup is); in_hand: the part is still on the table."""
     it = SCENE[name]
+    if name in LEAN and not in_hand:
+        return LEAN[name]
     if name.startswith("S10"):
         return None
-    if name in ("N3", "S2b", "N2_3", "N2_4"):
-        return "prop_driver_" + name.lower()
+    if name == "S2b":
+        return "prop_driver_s2b"
     kind = "prop_key_" if name.startswith("BP") else "prop_thin_" if name in THIN else "prop_driver_"
     way = [w for w, a in (("down", (0, 0, -1)), ("up", (0, 0, 1)), ("left", (0, -1, 0)), ("right", (0, 1, 0)), ("front", (1, 0, 0)))
            if np.dot(a, it.axis) > 0.99]
@@ -88,7 +102,8 @@ def arrow(tail, tip, r=2.6):
 
 
 def arrows():
-    """How to hold the box: not by its walls (a crossed red arrow on the back and on the front wall), but under its floor (green)."""
+    """How to hold the box: not by its walls (a crossed red arrow on the back and on the front wall), but under its floor (green).
+    And the two blue arrows that show the front of the box and of the lid."""
     parts = []
     for s in (-1.0, 1.0):
         x0, x1, z = s * 108.0, s * (P.BX + 2.0), -112.0
@@ -97,6 +112,8 @@ def arrows():
         parts += [tube(np.array([(c - 8.0, -8.0 * k, z - 8.0), (c + 8.0, 8.0 * k, z + 8.0)]), 1.6) for k in (-1.0, 1.0)]
     add("prop_no_push", merge(*parts), RED, look="matte")
     add("prop_hold_floor", merge(*[arrow((x, y, P.Z_BOT - 42.0), (x, y, P.Z_BOT - 2.0)) for x in (-42.0, 42.0) for y in (-50.0, 50.0)]), GREEN, look="matte")
+    for name, y, z in (("prop_front_box", 0.0, Z_RIM + 4.0), ("prop_front_lid", 0.0, Z_TOP + 1.5)):        # which side looks into the room
+        add(name, merge(arrow((P.BX + 8.0, y, z), (P.BX + 44.0, y, z))), (0.10, 0.35, 0.75), look="matte")
 
 
 def lan_plug():
@@ -144,7 +161,8 @@ def tag_at(k, back=20.0):
 
 
 def cables_and_tags():
-    """The cables of a plate before they are gathered (prop_cables_up, prop_cables_lo) and a flag of masking tape on each."""
+    """The cables of a plate before they are gathered (prop_cables_up, prop_cables_lo) and a number tag of masking tape on each: 12 mm of
+    tape wound tightly round the cable, because a flag would not pass the holes beside the other cables."""
     for name, k0 in (("prop_cables_up", 0), ("prop_cables_lo", 1)):
         b = Body()
         for k in range(k0, 16, 2):
@@ -152,7 +170,7 @@ def cables_and_tags():
             b.add("matte", COAX, tube(pts, 0.8))
             b.add("metal", GOLD, cyl(pts[-1] - [0.0, 0.0, 1.0], pts[-1] + [0.0, 0.0, 1.4], 2.0, 20))
             at, way = tag_at(k)
-            flag = Body().add("matte", TAPE, soft_box(-6.0, 6.0, -1.4, 13.0, -1.1, 1.1, 0.3))
+            flag = Body().add("matte", TAPE, cyl((-6.0, 0.0, 0.0), (6.0, 0.0, 0.0), 1.25, 20))
             add_body(f"prop_tag_{k:02d}", Body().put(flag, frame(tuple(at), tuple(way), (0, 0, 1))))
         add_body(name, b)
 
@@ -166,6 +184,11 @@ def weight():
     add_body("prop_weight", b)
 
 
+def block():
+    """F4 to F7: what holds the right side of the head box up until the shaft of the gearbox is in the hub."""
+    add_body("prop_block", Body().add("matte", (0.80, 0.68, 0.50), box(-26.0, 26.0, 30.0, 66.0, P.DECK_Z1, P.Z_BOT - 0.3)))
+
+
 def props():
     tools()
     pick()
@@ -175,3 +198,4 @@ def props():
     lan_plug()
     cables_and_tags()
     weight()
+    block()

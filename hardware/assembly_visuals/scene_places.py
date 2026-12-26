@@ -17,10 +17,11 @@ def ring_pt(k, r):
 
 
 CORNERS = [(sx * P.LID_SX, sy * P.LID_SY) for sx in (-1, 1) for sy in (-1, 1)]
-HUB_PTS = [(17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))) for a in (45, 135, 225, 315)]
-TRUN_PTS = [(15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
+HUB_PTS = [(17.0 * math.cos(math.radians(a)), ZP + 17.0 * math.sin(math.radians(a))) for a in P.HUB_SCREW_DEG]
+PLUNGERS = [(P.PLUNGER_R * math.cos(math.radians(a)), ZP + P.PLUNGER_R * math.sin(math.radians(a))) for a in P.PLUNGER_DEG]   # BP1, BP2
+TRUN_PTS = [(15.0 * math.cos(math.radians(a)), ZP + 15.0 * math.sin(math.radians(a))) for a in P.TRUN_SCREW_DEG]
 SLEEVE_PTS = [(19.0 * math.cos(math.radians(a)), 19.0 * math.sin(math.radians(a))) for a in (90, 210, 330)]
-BUTTRESS_PTS = [(-45.0, -24.0), (-45.0, 1.5)]
+BUTTRESS_PTS = list(P.BUTTRESS_PTS)
 CARRIER_PTS = [tuple(p) for p in P.CARRIER_HOLES]          # 3 mm further to -x
 PICO_PTS = [(42.8, 7.0), (54.2, 7.0), (42.8, 54.0), (54.2, 54.0)]
 COVER_PTS = P.COVER_PTS
@@ -40,7 +41,7 @@ def fin_axis(k):
 
 
 # ---------------------------------------------------------------- where things stand while the receiver is being put together
-LID_HELD = 70.0                            # the lid in the hand over the box while it is put together (D1-D6)
+LID_HELD = 340.0                            # the lid in the hand over the box while it is put together (D1-D6)
 LIFT = 50.0                                # ... and on the four batteries (D7a-D11), with the SP16T shelf under it from D7c on
 HEAD_FRONT = (150.0, P.PL_Z0 - 10.0 - P.Z_BOT)  # F1-F3: head offset (x, z) when it stands on the table in front of the base
                                            # (box bottom on the table, its wall-side face 0.7 mm from the front face of the base)
@@ -52,7 +53,7 @@ OUT_END = np.array([0.0, -86.5, ZP - 11.0])     # the 6 wires leave the hollow t
 SP_CTRL = {1: (2, "L"), 2: (4, "R"), 3: (3, "R"), 4: (3, "L"), 5: (2, "R"), 6: (4, "L"), 7: (5, "R"), 8: (5, "L"), 9: (6, "R")}
 XH_PIN = {"pw_xh": XH_Y - 1.25, "pw_xhg": XH_Y + 1.25}     # + is the pin next to the letters "+5V" on the board, on the side of RF1 to RF4
 YS, G = -11.25, (-45.0, -11.25)               # spine line and the bundle (as in hardware/cad/printed_parts.py)
-BUNDLE_HOLE = (-48.5, -41.5, -14.5, -8.0)     # bundle hole in the plates, the centre strip and the lid
+BUNDLE_HOLE, BUNDLE_RING = P.BUNDLE, P.BUNDLE_RING     # bundle hole in the lid and the centre strip, and in the two ring plates
 PMAP = [2, 6, 3, 12, 4, 9, 5, 13, 10, 15, 7, 11, 0, 14, 1, 8]     # element -> port index (simulation/results/cable_length_budget_XT40W40.txt)
 PORT_NAME = [f"B{i + 1}" for i in range(8)] + ["R1", "L1", "R2", "L2", "R3", "L3", "R4", "L4"]   # hardware/배선표.md section 6
 SWEEP = ["R4", "R3", "R2", "R1"] + [f"B{i + 1}" for i in range(8)] + ["L1", "L2", "L3", "L4"]   # around the shelf, -y side first

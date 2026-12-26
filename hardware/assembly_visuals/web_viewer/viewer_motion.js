@@ -47,6 +47,12 @@ function interp(tr, t, out, disc) {
 function wiresNow(s, t) {
   if (!s.wev || t < s.w0 || t >= s.w1) return null;
   const now = new Set();
+  if (s.one) {                    // one wire, or the leads of one plug, until the next one starts
+    let last = -1;
+    for (const e of s.wev) if (e[0] <= t && e[0] > last) last = e[0];
+    for (const e of s.wev) if (e[0] <= t && e[0] > last - WIRES.together) now.add(e[2]);
+    return now;
+  }
   for (const e of s.wev) if (t >= e[0] && t < e[1] + WIRES.hold) now.add(e[2]);
   return now;
 }

@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from parts_common import P
-from scene_places import BX, LIFT, Z_TOP
+from scene_places import BX, LID_HELD, LIFT, Z_RIM, Z_TOP
 from scene_style import H, W
 
 
@@ -54,15 +54,17 @@ V_NOD = fit_view(corners((-125.0, RX_LO[1], RX_LO[2]), (125.0, RX_HI[1], RX_HI[2
 V_DONE = fit_view(ring((3.0, 25.0), 147.0, RX_LO[2], RX_HI[2]), 32, 20, (40, 92, 1240, 552))                    # 완성: all of it, all the way round
 V_TEST = fit_view(corners(*TEST_BANK) + corners((-BX - 3.0, -94.0, P.Z_BOT), (BX + 3.0, 100.0, Z_TOP + 4.0)), 10, 45,
                   (40, 92, 935, 490))                                       # C14: power bank, PD trigger and the open box in one picture
-V_RING = cam((0, 0, 0), 28, 26, 440)
-V_FINS = fit_view(ring((0.0, 0.0), 70.0, -56.0, 56.0), 28, 26, (40, 92, 1240, 553))   # B1: all 17 fins over the caption of three lines
+V_FIN1 = fit_view(corners((-86.0, -31.0, -1.0), (-30.0, 24.0, 6.0)), -90, 74, (60, 110, 900, 570))      # A3: one fin on the table, seen from above
+V_FINS = fit_view(corners((-84.0, -38.0, -1.0), (71.0, 35.0, 6.0)), -90, 74, (30, 92, 1250, 545))       # B1: one fin of each kind on the table
 V_TAGS = fit_view(ring((0.0, 0.0), 180.0, -46.0, 46.0), 0, 62)                    # B6: a plate with its loose cables, the bundle hole at the far side
-V_RING5 = fit_view(ring((0.0, 0.0), 70.0, -70.0, 56.0), 28, 26)             # B5: both plates, and the lock ring under the lower one over the caption
+V_RINGNUT = cam((6.0, 0.0, 4.0), 22, -13, 350)                 # B2: from a little below the plate: the slots of the bosses, the ring and the screws
+V_RING5 = cam((6.0, 0.0, -78.0), 28, 20, 400)                  # B5: the lower plate alone, the screws under it over the caption
 V_BOX = cam((0, -5, -132), 205, 68, 440)
+V_NUTS = fit_view(corners((-BX, -P.BY, P.Z_BOT - 10.0), (BX + 40.0, P.BY, Z_RIM)), 205, 60, (40, 92, 1240, 540))   # C1a: the box over the caption
 V_HOLD = cam((0.0, 0.0, -140.0), 212, 9, 560)                  # C1b: the back wall with its slots and the arrows under the floor
 V_BOXLOW = cam((5, 5, -128), 205, 60, 330)
 V_CARDLOW = cam((-30.0, -46.0, P.FLOOR + 56.0), 215, -42, 285)                 # C2a: the CM4 board from below, with the AX210 on it
-V_BOARDFRONT = cam((24.0, -46.0, P.FLOOR + 63.0), -32, 34, 250)                # C2b, C2c: from the room side, microSD and LAN jack in front
+V_BOARDFRONT = cam((24.0, -46.0, P.FLOOR + 63.0), -32, 34, 250)                # C2b, C2c: from the room side, the LAN jack in front; the microSD comes out at the far edge (USB-C)
 V_BOARDBACK = cam((-8.0, -52.0, P.FLOOR + 62.0), 222, 38, 360)                 # C3a: from the back, both pigtails in front
 V_BOARDIN = cam((-46.0, -48.0, P.FLOOR + 24.0), 205, 58, 380)                  # C3b: into the box from the back, over the slots of the pigtails
 V_PICO = cam((42, 40, -132), 205, 64, 250)
@@ -75,8 +77,11 @@ V_POWER = fit_view(corners((-66.0, -34.0, P.FLOOR), (62.0, 78.0, P.FLOOR + 24.0)
 V_SPUP = cam((-6, 0, -44), 205, 50, 330)                       # C10a: the shelf held 70 mm above the box
 V_SP10 = cam((-13, 0, -114), 205, 58, 340)                   # C10b: 40 px higher, so that the catch lip by the wall is over the caption
 V_HUBF = cam((10, 86, -114), 14, 26, 185)                       # hub from the front, right and above (S2 from above, S2b from the front)
-V_TRUN = cam((0, -86, -117), -75, 15, 230)
+V_CAP = cam((0, -86, -98), -75, 15, 300)                        # F5: the left axle with the bearing cap in hand over it
 V_LID = cam((0, -10, -15), 30, 24, 560)
+V_LIDUP = cam((0, -10, LID_HELD - 85.0), 30, 24, 560)              # D2, D6: the lid in hand over the box, which is out of the picture
+V_RAILS = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + LID_HELD - 4.0), (P.LID_SX, P.LID_SY, 42.0 + LID_HELD)), 30, 24, (40, 92, 935, 540))
+#          D4: ... with the rails up to their upper ends, over the caption
 V_LIDTOP = fit_view(corners((-P.LID_SX, -P.LID_SY, Z_TOP + LIFT), (P.LID_SX, P.LID_SY, Z_TOP + LIFT)) + ring((0.0, 0.0), 70.0, 15.0 + LIFT, 62.0 + LIFT),
                     30, 24)
 #          D9: the lifted lid up to the fins of the upper plate and the screws above it
@@ -118,9 +123,9 @@ V_CORD = fit_view(corners((_WALL, _YC - 130.0, CUP_Z[1] - 60.0), (69.0, _YC + 13
 V_WALL = fit_view(corners((_WALL, RX_LO[1], CUP_Z[1] - 60.0), (RX_HI[0], RX_HI[1], 125.0)), 38, 10, (40, 92, 1240, 540))
 V_PRINT = cam((210, 150, 0), 30, 55, 900)
 V_RINGLOW = cam((20, 0, 14), 25, -32, 330)                   # twist ring seen from below
-V_LIDLOW = cam((0, 0, -32), 30, -28, 440)                    # lid underside (lid group lifted 70 mm)
-V_LEGS = fit_view(corners((-67.5, -78.8, Z_TOP + 67.0), (67.5, 78.8, Z_TOP + 70.0)) + ring((0.0, 0.0), 32.0, Z_TOP + 40.0, 108.0), 30, -28)
-#          D1: from below, the three legs up to their heads and the screws that come from below
-V_LIDUNDER = fit_view(corners((-30.0, -50.0, Z_TOP + 58.0), (67.5, 50.0, Z_TOP + 67.0)), 12, -36, (40, 92, 930, 560))
-#          D2: from below, along the gap between the two splitters, where N3 goes through the foot of the column
+V_LIDLOW = cam((0, 0, LID_HELD - 102.0), 30, -28, 440)       # D5: the underside of the lid in hand
+V_LEGS = cam((-2.0, -14.0, Z_TOP + LID_HELD + 26.0), -122, 22, 400)
+#          D3: from the left behind, over the lid: the key at the back of each foot, its slot in the lid, and the driver that comes from below
+V_LIDUNDER = fit_view(corners((-30.0, -50.0, Z_TOP + LID_HELD - 12.0), (BX + 46.0, 50.0, Z_TOP + LID_HELD - 3.0)), 12, -36, (40, 110, 930, 480))
+#          D1: from below, along the gap between the two splitters, where the clip goes through the foot of the column
 V_MARK = cam((65, 12, -218), 0, 8, 340)                       # front face of the base, AR marker cards

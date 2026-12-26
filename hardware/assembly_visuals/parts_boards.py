@@ -99,9 +99,9 @@ def carrier():
     for n in range(1, 41):
         x, y, _ = hdr40_pin(n)
         header(b, [(x, y)], Z_CTOP, HDR40[n])
-    fan = [(CX0 + 2.6, CY1 - 41.2 - 2.54 * i) for i in range(4)]                        # 4-pin fan header in the corner
-    b.add("plastic", CREAM, soft_box(CX0 + 1.0, CX0 + 5.4, CY1 - 50.2, CY1 - 39.8, Z_CTOP, Z_CTOP + 3.2, 0.3),
-          soft_box(CX0 + 4.4, CX0 + 5.4, CY1 - 48.0, CY1 - 42.0, Z_CTOP + 2.8, Z_CTOP + 10.5, 0.3))
+    fan = [(CX0 + 2.6, CY1 - 39.1 - 2.54 * i) for i in range(4)]     # 4-pin fan header, 4.4 mm from the corner hole (photos)
+    b.add("plastic", CREAM, soft_box(CX0 + 1.0, CX0 + 5.4, CY1 - 48.1, CY1 - 37.9, Z_CTOP, Z_CTOP + 3.2, 0.3),
+          soft_box(CX0 + 4.4, CX0 + 5.4, CY1 - 45.9, CY1 - 39.9, Z_CTOP + 2.8, Z_CTOP + 10.5, 0.3))
     b.add("metal", PIN, *[pin((x, y, Z_CTOP + 11.0), 8.5) for (x, y) in fan])
     # what stands on the underside, its photo lifted
     low.raised(b, 19.5, 25.0, 15.5, 37.5, 5.6, BLACK)      # M.2 socket
@@ -207,8 +207,8 @@ def adapter_tail():
 
 
 def microsd():
-    """The microSD card in its socket under the front edge of the CM4 board."""
-    x1, z = CX0 + 88.5, Z_CARRIER - 1.4
+    """The microSD card in its socket under the USB-C edge of the CM4 board; its end stands 2.5 mm out of that edge."""
+    x1, z = CX0 + 12.5, Z_CARRIER - 1.4
     return Body().add("plastic", BLACK, soft_box(x1 - 15.0, x1, CY1 - 36.0, CY1 - 25.0, z, z + 0.8, 0.2))
 
 
@@ -244,7 +244,7 @@ def pico():
     c.add("metal", SILVER, soft_box(44.75, 52.25, 3.7, 9.3, z0 - 2.7, z0, 0.35))
     c.add("matte", HOLE, box(45.4, 51.6, 3.62, 3.9, z0 - 2.3, z0 - 0.6))
     c.add("plastic", BLACK, soft_box(45.0, 52.0, 25.5, 32.5, z0 - 0.9, z0, 0.1))
-    c.add("plastic", NYLON, soft_box(50.8, 54.2, 14.6, 19.2, z0 - 1.9, z0, 0.2))
+    c.add("plastic", NYLON, soft_box(43.2, 46.6, 14.6, 19.2, z0 - 1.9, z0, 0.2))      # on the side of pins 1 to 20
     c.add("plastic", CREAM, soft_box(45.4, 51.6, 51.5, 55.8, z0 - 2.9, z0, 0.2))
     return b.put(c)
 

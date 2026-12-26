@@ -43,8 +43,8 @@ import assembly_views as VIEWS  # noqa: E402
 import web_viewer_notes as I  # noqa: E402
 from assembly_cards import CARD_X0, KIND_COL, WIN_C, card_box, intro_pose, intro_scene  # noqa: E402
 from assembly_overlay import INTRO, LEGEND, STEP_PARTS, lab_point, loose_text, step_parts, wire_list  # noqa: E402
-from assembly_steps import DRIVE, STEPS, STRETCH, measure_intro  # noqa: E402
-from assembly_tables import SCREW_RE, VARIANT_RE, base_name, build_info, docs, intro_cards, sd_files  # noqa: E402
+from assembly_steps import DESK, DRIVE, MOTOR_WAGOS, STEPS, STRETCH, measure_intro  # noqa: E402
+from assembly_tables import SCREW_RE, VARIANT_RE, base_name, build_info, docs, intro_cards, sd_files, together  # noqa: E402
 from parts_common import ZP  # noqa: E402
 from scene_build import build  # noqa: E402
 from scene_items import FITTINGS, SCENE, stretch_w  # noqa: E402
@@ -296,17 +296,18 @@ def actions(step, info, of):
             elif fs > 1.0 and fe == 1.0:                   # ... and one turn back
                 how = "back"
             else:
-                how = "out" if fe < fs else ("part" if fe < 1.0 else ("finish" if fs > 0 else "full"))
+                how = "out" if fe < fs else (("snug" if fs > 0 else "part") if fe < 1.0 else ("finish" if fs > 0 else "full"))
             acts.append(dict(k="screw", items=[op[1]], t0=op[2], t1=op[3], how=how))
         elif k == "carry":                                 # parts held aside, then put in place (C11a, H1, H2)
-            text = op[6] if len(op) > 6 else f"제자리에 대기: {names_text(list(op[1]), info, of)}"
+            text = op[6] if len(op) > 6 else f"제자리에 맞추기: {names_text(list(op[1]), info, of)}"
             acts.append(dict(k="move", items=list(op[1]), t0=op[4], t1=op[5], text=text))
         elif k == "lever":                                 # levers of the suction cups: 0 stands up, 1 lies flat (H1, H2)
             who = info[of[op[1][0]]]["name"] if len(op[1]) == 1 else "흡착판 2개의 레버"
             acts += [dict(k="move", items=list(op[1]), t0=t0, t1=t1, text=f"{who} {'눕히기' if v1 > v0 else '세우기'}")
                      for (t0, v0), (t1, v1) in zip(op[2], op[2][1:]) if v0 != v1]
         elif k == "screw_carry":                           # ... a ball plunger turned into it while it is held
-            acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how="flush"))
+            how = "flush" if len(op) < 8 or op[7] >= 1.0 else "part"   # ... or a set screw, only started
+            acts.append(dict(k="screw", items=[op[1]], t0=op[3], t1=op[4], how=how))
         elif k == "fly_out":                               # ... a part taken away again (the power bank in F3, T1 in F8)
             acts.append(dict(k="move", items=[op[1]], t0=op[3], t1=op[4], text=f"{names_text([op[1]], info, of)} 빼내기"))
         elif k == "unhook":                                # ... the window cover pulled open and taken away (LAN cable)
@@ -321,13 +322,14 @@ def actions(step, info, of):
         elif k == "reshape":                               # ... the cord laid another way (F3: up to the tower top, G1b: tied)
             if op[2][0] not in I.RESHAPE_TEXT:
                 raise SystemExit(f"no words for the cord shape {op[2][0]} ({step['code']}): add it to web_viewer_notes.RESHAPE_TEXT")
-            acts.append(dict(k="wire", items=list(op[2]), t0=op[3], t1=op[3] + 0.4, text=I.RESHAPE_TEXT[op[2][0]]))
+            acts.append(dict(k="wire" if info[of[op[2][0]]]["kind"] == "선" else "move", items=list(op[2]),
+                             t0=op[3], t1=op[3] + 0.4, text=I.RESHAPE_TEXT[op[2][0]]))
         elif k == "fly":
             acts.append(dict(k=kind_of_fly(op[1]), items=[op[1]], t0=op[3], t1=op[4]))
         elif k == "hook":                                  # ... the window cover hooked in and swung home (D12)
             acts.append(dict(k="part", items=[op[1]], t0=op[5], t1=op[7]))
         elif k == "path":                                  # ... parts taken round something to their place (C3, C7)
-            acts.append(dict(k="part" if len(op) < 4 else "move", items=list(op[1]), t0=op[2][0][0], t1=op[2][-1][0],
+            acts.append(dict(k=kind_of_fly(op[1][0]) if len(op) < 4 else "move", items=list(op[1]), t0=op[2][0][0], t1=op[2][-1][0],
                              **(dict(text=op[3]) if len(op) > 3 else {})))
         elif k == "pull":                                  # ... the loose end of a jumper plugged (D7a)
             acts.append(dict(k="plug", items=[base_name(op[1])], t0=op[2][0][0], t1=op[2][-1][0]))
@@ -379,12 +381,19 @@ def actions(step, info, of):
         elif k not in STATE_OPS and k != "swap":
             raise SystemExit(f"op '{k}' in step {step['code']} is new to export_web_viewer_data.py: say what the viewer shows for it")
     acts.sort(key=lambda a: (a["t0"], a["t1"]))
+
+    def detail(a):
+        return a["k"] == "part" and all(n in I.SUB for n in a["items"])
     merged = []
     for a in acts:                                         # e.g. a fin and its film, a board and its pins, a cable bundle
         b = merged[-1] if merged else None
         if b and b["k"] == a["k"] and a["k"] in ("part", "move", "wire") and abs(b["t0"] - a["t0"]) < 1e-6 \
                 and abs(b["t1"] - a["t1"]) < 1e-6 and b.get("seg") == a.get("seg") and (a["k"] != "wire" or a.get("seg")):
             b["items"] += [n for n in a["items"] if n not in b["items"]]
+        elif b and a["t0"] < b["t1"] and detail(a) != detail(b) and a["k"] == b["k"] == "part":     # the plugs of a pigtail
+            whole, part = (b, a) if detail(a) else (a, b)
+            merged[-1] = dict(whole, items=whole["items"] + part["items"], t0=min(a["t0"], b["t0"]),
+                              t1=max(a["t1"], b["t1"]))
         else:
             merged.append(a)
     # the n-th screw or nut of the same symbol in this step
@@ -392,7 +401,7 @@ def actions(step, info, of):
 
     def group(a):
         m = SCREW_RE.match(a["items"][0])
-        return (a["k"], m.group(1) + m.group(2) + m.group(3)) if m else (a["k"], a["text"] if "text" in a else of[a["items"][0]])
+        return (a["k"], of[a["items"][0]] + m.group(2)) if m else (a["k"], a["text"] if "text" in a else of[a["items"][0]])
     for a in merged:                                       # count items, not actions (BP3 is turned in, then back)
         if a["k"] in ("screw", "nut") and a["items"][0] not in count.setdefault(group(a), []):
             count[group(a)].append(a["items"][0])
@@ -411,6 +420,7 @@ def actions(step, info, of):
             who = d["label"] if len(a["items"]) == 1 else f"안테나 케이블 {len(a['items'])}가닥 묶음"
             a["text"] = f"{who} · {I.SEG_TEXT[tuple(a['seg'])].format(**d)}"
         a["text"] = a.get("text") or action_text(a, info, of)
+    merged = joined_leads(merged, info, of)
     same = {}
     for a in merged:
         if a["k"] == "part":
@@ -422,17 +432,33 @@ def actions(step, info, of):
     return merged
 
 
+def joined_leads(acts, info, of):
+    """Leads that move at once and have the same said of them are one action: the four of the motor cable (C9, F1, F6)."""
+    out = []
+    for a in acts:
+        b = out[-1] if out else None
+        words = a["text"].partition(" · ")[2]
+        lead = words and a["k"] in ("wire", "plug") and not a.get("seg")
+        if b and lead and (a["k"], a["t0"], a["t1"], words) == (b["k"], b["t0"], b["t1"], b["text"].partition(" · ")[2]):
+            b["items"] += a["items"]
+            b["text"] = f"{together([info[of[n]]['label'] for n in b['items']])} · {words}"
+        else:
+            out.append(a)
+    return out
+
+
 def action_text(a, info, of):
     n = a["items"][0] if a["items"] else None
     d = info[of[n]] if n else {}
     k = a["k"]
     if k == "screw":
-        how = {"part": "2~3바퀴만 넣어 둡니다", "finish": "마저 조입니다", "out": "풉니다", "full": "조입니다",
+        how = {"part": "2~3바퀴만 넣어 둡니다", "snug": "살짝 조입니다", "finish": "마저 조입니다", "out": "풉니다", "full": "조입니다",
                "flush": "몸 끝이 면과 같아질 때까지 돌려 넣습니다", "bottom": "볼이 닿아 렌치가 무거워질 때까지 돌려 넣습니다",
                "back": "한 바퀴 되돌려 풉니다"}[a["how"]]
-        return f"{d['name']} {a['i']}/{a['of']} · {d['spec']} · {how}"
+        return f"{d['name']} · {a['i']}/{a['of']} · {how}"
     if k == "nut":
-        return f"{d['name']} {a['i']}/{a['of']} 넣기 · {d['spec']}"
+        m = SCREW_RE.match(n)
+        return f"{d['name']} · {a['i']}/{a['of']} · {I.NUT_TEXT[m.group(1) + m.group(2)]}"
     if k == "wire":
         if n.endswith("_park"):
             if base_name(n) in I.PARK_TEXT:                 # where its free end waits (P2 · P3, C9)
@@ -453,7 +479,7 @@ def action_text(a, info, of):
         return f"{d['label']} · 빼 둔 끝을 {d['b']}에 꽂기"
     if k == "turn":
         if n.startswith("cup_"):
-            return "흡착판을 거치대 뒤에서 돌려 S10에 끝까지 끼우기(레버는 세운 채)"
+            return "흡착판을 거치대 뒤에서 돌려 볼트에 끝까지 끼우기(레버는 세운 채)"
         if n.startswith("H17"):
             return "위 잠금 고리를 위에서 볼 때 시계 방향으로 끝까지 돌려 잠그기(핀 8개가 날개 꼬리 구멍에)"
         return "아래 잠금 고리를 위에서 볼 때 반시계 방향으로 돌려 잠그기"
@@ -479,16 +505,25 @@ def names_text(ns, info, of):
     return f"{shown[0]} 묶음({', '.join(shown[1:])})"
 
 
-def uses(acts, info, of):
-    """What the step needs: info key -> number of items."""
-    cnt = {}
-    for a in acts:
-        for n in a["items"]:
-            if n in I.SUB:
-                continue
-            key = of[n]
-            cnt.setdefault(key, set()).add(re.sub(r"^N1c_", "N1_", base_name(n) if key == base_name(n) else n))
-    return {k: len(v) for k, v in cnt.items()}
+def thing(n, of):
+    """(info key, thing) of an item: a cable is one thing in all its places (parked, loose, plugged) and under both its
+    names; of printed parts, screws and nuts there is one for each item (N1c: the screw N1 once more)."""
+    key = I.SAME_THING.get(of[n], of[n])
+    return key, key if key in I.WIRES or key in I.ITEMS or key != of[n] else re.sub(r"^N1c_", "N1_", n)
+
+
+def in_hand(code, acts, of):
+    """What a step takes in hand: {(info key, thing)}, without what hangs on another part anyway (I.SUB, I.ATTACHED)."""
+    names = [n for a in acts for n in a["items"]] + DESK.get(code, [])
+    return {thing(n, of) for n in names if n not in I.SUB and of[n] not in I.ATTACHED}
+
+
+def uses(things):
+    """info key -> number of things."""
+    out = {}
+    for key, _ in sorted(things):
+        out[key] = out.get(key, 0) + 1
+    return out
 
 
 # ---------------------------------------------------------------- the parts introduction (P1..P6) and measuring (M1..M6)
@@ -583,7 +618,7 @@ def step_row(step, mo, info, of, names, cards):
     e = dict(code=step["code"], title=step["title"], text=step["text"], dur=num(step["dur"], 3),
              view=[[num(x) for x in pos], [num(x) for x in foc]],
              orbit=orbit([op[1] for op in step["ops"] if op[0] == "orbit"]),
-             labels=labels(step, mo["points"]), care=list(step.get("care", ())), note=notes(step), acts=acts, uses=uses(acts, info, of), tracks=mo["tracks"], rig=mo["rig"])
+             labels=labels(step, mo["points"]), care=list(step.get("care", ())), note=notes(step), acts=acts, tracks=mo["tracks"], rig=mo["rig"])
     if has_op(step, "print_bed"):                         # the list of the print plates
         e["plates"] = 1
     if has_op(step, "show_final"):                        # the finished receiver: the first picture and the last but the wall
@@ -598,6 +633,8 @@ def step_row(step, mo, info, of, names, cards):
     wev = [[num(t0, 3), num(t1, 3), names.index(n)] for t0, t1, n in PLAY.wire_events(step)]
     if wev:                                               # when each electric wire goes in, the list of those plugged
         e["wev"] = wev
+        if step["code"] in PLAY.WIRE_FOCUS:               # ... one wire at a time, the rest of the picture pale
+            e["one"] = 1
         rows = wire_list(step)
         if rows and not e["note"]:
             e["wl"] = [[num(t, 3), txt, [num(x, 3) for x in c]] for t, txt, c in rows]
@@ -626,12 +663,18 @@ def main():
     names = list(SCENE)
     motion = sample_steps()
     cards = intro(info, names)                           # after the sampling: intro_scene() changes the actors
-    steps, first = [], {}
+    # put together before the first step, in the tests on the desk (hardware/처음_켜기와_점검.md 3): the wires on the motor WAGOs
+    steps, first, seen = [], {}, {thing(n, of) for n in MOTOR_WAGOS + DESK["C7"]}
     for step, mo in zip(STEPS, motion):
         e = step_row(step, mo, info, of, names, cards)
+        things = in_hand(step["code"], e["acts"], of)
+        e["uses"] = uses(things)
         if not (e.get("final") or e.get("plates") or e.get("intro")):
-            for key in e["uses"]:
-                first.setdefault(key, step["code"])
+            e["had"] = uses(things & seen)                # put together in an earlier step: nothing to take out of the bag
+            if step["code"] not in I.TEST_STEPS:          # ... what a test brings goes away again
+                seen |= {x for x in things if info[x[0]]["kind"] != "시험"}
+            for n in (n for a in e["acts"] for n in a["items"] if n not in I.SUB):
+                first.setdefault(of[n], step["code"])     # where it is seen for the first time
         steps.append(e)
     for key, code in first.items():
         info[key]["first"] = code
@@ -646,7 +689,7 @@ def main():
         plate_list.append(e)
     video = dict(w=W, h=H, win=[num(x, 4) for x in WIN_C], card=CARD_X0, kinds={k: "#%02x%02x%02x" % tuple(v) for k, v in KIND_COL.items()})
     wires = dict(fit={k: [[u0, u1, hw, sides, [num(x, 3) for x in c]] for u0, u1, hw, sides, c in v] for k, v in FITTINGS.items()},
-                 dim=[num(x, 3) for x in WIRE_DIM], dimf=WIRE_DIM_F, hold=PLAY.WIRE_HOLD,
+                 dim=[num(x, 3) for x in WIRE_DIM], dimf=WIRE_DIM_F, hold=PLAY.WIRE_HOLD, together=PLAY.TOGETHER,
                  legend=[[txt, [[num(x, 3) for x in c] for c in cs]] for txt, cs in LEGEND])
     mesh = pack.finish()
     data = dict(made=datetime.date.today().isoformat(), rate=RATE, zp=num(ZP, 3), fov=30, video=video, wires=wires, items=items,

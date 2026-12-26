@@ -132,6 +132,12 @@ function setLook(it, op, lit) {
     g.visible = true;
   } else if (it.ghost) it.ghost.visible = false;
 }
+// a step that plugs one wire at a time: all but this wire stands behind a veil of the same paleness at every distance
+const VEIL = new THREE.Fog(0xe9edf5, -1.0e6, 0.73e6);
+ghostMat.fog = false;
+function setVeil(it, on) {
+  for (const m of it.mats) if (m.fog !== on) { m.fog = on; m.needsUpdate = true; }
+}
 // the table under the receiver (or under the box while it is wired): only the shadow on it is drawn
 function setTable(stand) {
   table.visible = !!stand;
@@ -215,6 +221,8 @@ function update(now) {
   const cf = !isA1 && ui.follow ? camFocus(tl, ui.x) : null;
   const occ = cf && cf.f > 0.01 ? occluders(tl, cf.i) : null;
   const wnow = isA1 ? null : wiresNow(s, t);   // the wire being plugged thicker, the wires plugged before paler (as in the video)
+  const calm = !!(s.one && wnow);
+  scene.fog = calm ? VEIL : null;
   for (let i = 0; i < NI; i++) {
     const it = items[i];
     let st = S[i];
@@ -231,6 +239,7 @@ function update(now) {
     worldMatrix(it, st, R, it.mesh.matrix);
     it.mesh.matrixWorldNeedsUpdate = true;
     if (it.pts) setShape(it, st[2], st[7], wnow ? (wnow.has(i) ? 1 : 2) : 0);
+    if (calm || !it.mats[0].fog) setVeil(it, !(calm && wnow.has(i)));
     // an electric wire keeps its own colour while it is plugged (its thickness marks it); other things glow
     setLook(it, op, (focusSet.has(i) && !(it.elec && wnow)) || hl.has(i) || (plateSet && plateSet.has(i)));
   }
@@ -252,7 +261,7 @@ function update(now) {
     const hm = rigMatrix('head', R, new THREE.Matrix4()), cam = camera.position;
     const round = s.rv && t >= s.rv[0] && t < s.rv[1];   // no labels while the camera goes round the wires
     for (const lab of s.labels) {
-      if (round || t < lab.t0 || (lab.t1 != null && t >= lab.t1)) continue;
+      if (round || calm || t < lab.t0 || (lab.t1 != null && t >= lab.t1)) continue;
       const p = lab.k ? V(interp(lab.k, t, [0, 0, 0], 0)) : V(lab.p);
       if (!lab.base) p.applyMatrix4(hm);
       if (lab.n && lab.n[0] * (cam.x - p.x) + lab.n[1] * (cam.y - p.y) + lab.n[2] * (cam.z - p.z) <= 0) continue;

@@ -57,11 +57,13 @@ function renderAct(a, i) {
   const tl = ui.tl;
   box.append(el('div', 'k', `동작 ${i + 1} / ${tl.acts.length} · ${KIND_TAG[a.k] || ''}`));
   const m = el('div', 'm');
-  const first = a.items.length ? items[nameIndex[a.items[0]]] : null;
-  if (first && first.elec && (a.k === 'wire' || a.k === 'plug')) {   // the wire being plugged, in its colour
-    const sw = el('i', 'sw');
-    sw.style.background = css(first.d.c);
-    m.append(sw);
+  if (a.k === 'wire' || a.k === 'plug') {   // the wire being plugged, in its colour (the leads that go in together: each once)
+    const elec = a.items.map((n) => items[nameIndex[n]]).filter((it) => it && it.elec);
+    for (const c of new Set(elec.map((it) => css(it.d.c)))) {
+      const sw = el('i', 'sw');
+      sw.style.background = c;
+      m.append(sw);
+    }
   }
   m.append(document.createTextNode(a.text));
   box.append(m);
@@ -258,7 +260,8 @@ function renderPlates(p) {
 function infoRows(key) {
   const n = info[key], rows = [];
   if (n.count) rows.push(['수량', n.count]);
-  if (n.spec) rows.push(['규격', n.spec]);
+  if (n.total && n.kind === '너트') rows.push(['모두', `${n.total}개`]);
+  if (n.mate) rows.push(['같이 쓰는 것', n.mate]);
   if (n.kind === '선') {
     rows.push(['잇는 곳', `${n.a} → ${n.b}`]);
     if (n.cable) rows.push(['선', n.cable]);
@@ -303,25 +306,38 @@ function useRows(map) {
   Object.keys(map).forEach((key) => { const n = info[key]; if (n) (groups[n.kind] = groups[n.kind] || []).push(key); });
   return KIND_ORDER.filter((k) => groups[k]).map((k) => [k, groups[k]]);
 }
+/* "SMA–U.FL 어댑터 16개" is one thing in the scene, and 16 on the table */
+function counted(name, n) {
+  const m = n === 1 && name.match(/^(.*?) (\d+)(?:개|가닥)(\(.*\))?$/);
+  return m ? [m[1] + (m[3] || ''), m[2]] : [name, n];
+}
 function renderUses() {
   const p = $('#p-use'), s = steps[ui.si];
   p.textContent = '';
   if (s.plates) { p.append(el('p', 'hint', '출력 판은 "이 단계" 탭에 있습니다.')); return; }
   if (s.measure) { p.append(el('p', 'hint', '안 맞으면 잴 곳 단계입니다. 부품은 "이 단계" 탭에 있고, 줄을 누르면 그 부품으로 갑니다. 조립하다 안 맞는 부품이 있을 때만 자로 재 봅니다.')); return; }
   if (s.intro) { p.append(el('p', 'hint', '부품 소개 단계입니다. 부품 목록은 "이 단계" 탭에 있고, 줄을 누르면 그 부품 카드로 갑니다.')); return; }
-  const g = useRows(s.uses);
-  if (!g.length) { p.append(el('p', 'hint', s.code === '0' ? '완성품입니다. 부품 사전 탭에서 모든 부품을 볼 수 있습니다.' : '이 단계에서 새로 쓰는 부품이 없습니다.')); return; }
-  p.append(el('p', 'hint', '이 단계에서 손에 드는 것들입니다. 누르면 장면에서 빛나고 설명이 나옵니다.'));
+  // what an earlier step has put together comes in as one piece; its screws and nuts are in it already
+  const had = s.had || {}, fresh = {}, ready = {};
+  for (const [key, n] of Object.entries(s.uses)) {
+    if (n > (had[key] || 0)) fresh[key] = n - (had[key] || 0);
+    else if (info[key] && !['나사', '너트'].includes(info[key].kind)) ready[key] = n;
+  }
+  const g = useRows(fresh), old = useRows(ready).flatMap(([, keys]) => keys);
+  if (!g.length && !old.length) { p.append(el('p', 'hint', s.code === '0' ? '완성품입니다. 부품 사전 탭에서 모든 부품을 볼 수 있습니다.' : '이 단계에서 새로 쓰는 부품이 없습니다.')); return; }
+  p.append(el('p', 'hint', (g.length ? '이 단계에서 새로 꺼내는 것들입니다.' : '이 단계에서 새로 꺼내는 부품은 없습니다.') + ' 누르면 장면에서 빛나고 설명이 나옵니다.'));
+  if (old.length) g.push(['앞에서 조립해 둔 것', old]);
   for (const [kind, keys] of g) {
-    p.append(el('h4', '', kind === '출력' ? '출력 부품' : kind === '선' ? '선' : kind));
+    p.append(el('h4', '', kind === '출력' ? '출력 부품' : kind));
     const ul = el('ul', 'rows');
     for (const key of keys) {
       const n = info[key];
       const b = el('button', 'row');
       b.type = 'button';
-      b.append(el('span', 'no', '×' + s.uses[key]));
-      const tx = el('span', 'tx', n.name);
-      const sub = n.spec || (n.kind === '선' ? `${n.a} → ${n.b}` : '') || '';
+      const [name, count] = counted(n.name, fresh[key] || ready[key]);
+      b.append(el('span', 'no', '×' + count));
+      const tx = el('span', 'tx', name);
+      const sub = n.kind === '선' ? `${n.a} → ${n.b}` : n.kind === '나사' || n.kind === '너트' ? (n.note || '').split('. ')[0] : '';
       if (sub) tx.append(el('small', '', sub));
       b.append(tx, el('span', 'end', ''));
       b.addEventListener('click', () => showInfo(key, { flash: false }));
@@ -343,7 +359,7 @@ function renderDic() {
     if (n.kind === '안내') return false;             // marks drawn only to show where the cables run, not parts
     if (dicKind !== '전체' && n.kind !== dicKind) return false;
     if (!q) return true;
-    return (n.name + ' ' + k + ' ' + (n.spec || '') + ' ' + (n.note || '') + ' ' + (n.a || '') + ' ' + (n.b || '') + ' ' + (n.label || '')).toLowerCase().includes(q);
+    return (n.name + ' ' + k + ' ' + (n.mate || '') + ' ' + (n.note || '') + ' ' + (n.a || '') + ' ' + (n.b || '') + ' ' + (n.label || '')).toLowerCase().includes(q);
   });
   const g = useRows(Object.fromEntries(keys.map((k) => [k, 1])));
   if (!g.length) { box.append(el('p', 'hint', '찾는 부품이 없습니다.')); return; }
@@ -357,7 +373,7 @@ function renderDic() {
       b.type = 'button';
       b.append(el('span', 'no', ''));
       const tx = el('span', 'tx', n.name);
-      const sub = n.spec || (n.kind === '선' ? `${n.a} → ${n.b}` : (n.note || '').split('. ')[0]);
+      const sub = n.kind === '선' ? `${n.a} → ${n.b}` : (n.note || '').split('. ')[0];
       if (sub) tx.append(el('small', '', sub.length > 90 ? sub.slice(0, 89) + '…' : sub));
       b.append(tx);
       const end = el('span', 'end');

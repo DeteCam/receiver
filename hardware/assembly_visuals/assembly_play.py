@@ -139,15 +139,18 @@ def apply(st, t, step, frames_t):
                 if t >= ts:
                     st.visible.add(n)
                     extras[n] = (1 - f) * np.array(off, float)
-        elif k == "screw_carry":              # ... a screw turned into such a held part (t0..t1), then carried in with it (tm0..tm1)
-            _, n, off, t0, t1, tm0, tm1 = op[:7]
+        elif k == "screw_carry":              # ... a screw turned into such a held part (t0..t1), then carried in with it (tm0..tm1);
+            _, n, off, t0, t1, tm0, tm1 = op[:7]                  # with a last number below 1 it stays that far in (like screw_part)
+            frac_end = op[7] if len(op) > 7 else 1.0
             it = SCENE[n]
             if t >= t0:
                 st.visible.add(n)
-            f = ease((t - t0) / max(1e-6, t1 - t0))
+            f = frac_end * ease((t - t0) / max(1e-6, t1 - t0))
             g = ease((t - tm0) / max(1e-6, tm1 - tm0))
             extras[n] = -it.axis * (it.length + 18.0) * (1.0 - f) + (1 - g) * np.array(off, float)
             spins[n] = -720.0 * f if f > 0.4 else 0.0
+            if frac_end < 1.0:
+                st.persist[n] = extras[n]
         elif k == "path":                     # ... parts taken through (t, offset) points; they stay where the last one is
             _, ns, way = op[:3]
             if t >= way[0][0]:
@@ -337,7 +340,7 @@ def apply(st, t, step, frames_t):
         if op[0] in ("screw", "screw_part", "screw_carry"):
             n = op[1]
             t0, t1 = (op[3], op[4]) if op[0] == "screw_carry" else (op[2], op[3])
-            tool = tool_for(n)
+            tool = tool_for(n, op[0] == "screw_carry")
             if tool and t0 <= t <= t1:
                 st.visible.add(tool)
                 extras[tool] = SCENE[n].head + extras[n] + [0.0, 0.0, st.lift.get(n, 0.0)]
@@ -370,7 +373,7 @@ WIRE_HOLD = 0.6                                    # a wire stays "the wire bein
 
 
 def wire_events(step):
-    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_back / grow_seg / swap / press_in ops."""
+    """When each electric wire of a step goes in: [(t0, t1, name)], from its grow / grow_back / grow_seg / swap ops."""
     if "_wev" not in step:
         ev = []
         for op in step["ops"]:
@@ -382,8 +385,6 @@ def wire_events(step):
                 ev.append((op[2][0][0], op[2][-1][0], op[1]))
             elif op[0] == "swap" and not is_pulled(step, op[1]):
                 ev.append((op[3], op[3] + 0.3, op[2]))
-            elif op[0] == "press_in":
-                ev += [(op[3], op[4], n) for n in op[1]]
         step["_wev"] = [e for e in ev if SCENE[e[2]].wcol is not None]
     return step["_wev"]
 
@@ -393,12 +394,31 @@ def is_pulled(step, n):
     return any(op[0] == "pull" and op[1] == n for op in step["ops"])
 
 
+WIRE_FOCUS = ("C8a", "C8b", "C9", "C10b", "E3")     # steps that show one wire at a time: all the rest steps back (wire_focus.py)
+TOGETHER = 0.25                                    # wires that start within this time go in together (the leads of one plug)
+
+
+def wire_groups(step):
+    """The wires of a step in the order in which they go in, those of one plug together: [(t0, t1, [names])]."""
+    if "_wgr" not in step:
+        out = []
+        for t0, t1, n in sorted(wire_events(step)):
+            if out and t0 < out[-1][0] + TOGETHER:
+                out[-1] = (out[-1][0], max(t1, out[-1][1]), out[-1][2] + [n])
+            else:
+                out.append((t0, t1, [n]))
+        step["_wgr"] = out
+    return step["_wgr"]
+
+
 def wires_now(step, t):
     """The electric wires being plugged at time t of a step; None before the first and after the last one (then every wire
-    is drawn as it is)."""
+    is drawn as it is).  In the steps of WIRE_FOCUS only the ones that started last, until the next ones start."""
     ev = wire_events(step)
     if not ev or not min(e[0] for e in ev) <= t < max(e[1] for e in ev) + WIRE_HOLD:
         return None
+    if step["code"] in WIRE_FOCUS:
+        return set([g for g in wire_groups(step) if g[0] <= t][-1][2])
     return {e[2] for e in ev if e[0] <= t < e[1] + WIRE_HOLD}
 
 
@@ -410,6 +430,8 @@ def stretch_of(st, n):
         return PER_SHAPE * st.pull.get(n, 0.0)
     if n not in STRETCH:
         return 0.0
+    if STRETCH[n][0] == "@drive":                 # the motor cable: how far the motor stands from its place (F6, F7)
+        return st.drive_dy
     if STRETCH[n][0] == "@nod":
         return P.spring_stretch(st.nod) if "cord_tied" in st.visible else 0.0
     return st.lift.get(STRETCH[n][0], 0.0) - st.lift.get(n, 0.0)

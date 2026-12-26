@@ -10,8 +10,9 @@ from loose_jumpers import LOOSE, key_shapes
 from parts_common import FLOOR, P, XH_AXIS, XH_IN, Z_SHELF, ZP, adxl_pin, pico_pin, sp_pin, sp_ports, tmc_pin
 from parts_power import (BUCK_LEADS, CAP_PITCH, CAP_PORTS, MOTOR_NUTS, PD_WIRES, U2_AXIS, cap_axis, motor_nut, usb_pico_ways,
                          wago_entry)
+from parts_radio import film_cable_end
 from power_cable import R_P1, p1_points, switch_lead, switch_lead_desk, switch_lead_free
-from scene_items import add, add_wire
+from scene_items import SCENE, add, add_wire
 from scene_places import DECK_HINGE, G, HEAD_FRONT, OUT_END, PMAP, SP_CTRL, XH_PIN, YS, ring_pt, spine_x
 from scene_style import HOUSING, TIE, WIRE
 from shapes import merge, polyline_len, soft_box
@@ -153,19 +154,31 @@ def motor_tails(zf0, z_start):
 UFL_LANE = -107.1                  # height of the antenna cables in the box: under the plugs and rails on the lid, over the SP16T's jacks
 
 
+# where each antenna cable goes down through the hole of the bundle: x, and y from the spine line. The lower ones that come from the
+# front bend over the front edge of the hole, 7 and 9 over its back edge; the middle stays free for the upper ones and the reference
+DROP = {15: (-39.9, 0.0), 1: (-39.9, 1.3), 13: (-39.9, -1.3), 3: (-39.9, 2.6), 11: (-39.9, -2.6), 5: (-41.1, 1.9), 7: (-49.5, 0.8), 9: (-49.5, -0.8),
+        0: (-43.0, 0.9), 14: (-43.0, -0.9), 2: (-44.6, 1.7), 16: (-44.6, 0.0), 12: (-44.6, -1.7), 4: (-46.2, 1.9), 10: (-46.2, -1.9),
+        6: (-46.6, 0.6), 8: (-47.6, -0.7)}
+
+
 def antenna_cables():
     """Film -> spine in its tier plane -> bundle -> box -> port of the SP16T (cable layout "back2" of the simulation)."""
     ports, zs = sp_ports(), Z_SHELF + 0.8
     for k in range(17):
         zt = 0.0 if k == 16 else P.tier_z(k)           # the cable lies on its plate (upper +40, lower -40, centre 0)
+        gx, gy = DROP[k][0], YS + DROP[k][1]
         if k == 16:
-            pts = [(1.0, -5.0, 0.0), (0.0, YS, 0.0)]
+            pts = [film_cable_end(k), (0.0, YS, 0.0)]
         else:
             x, y = ring_pt(k, 53.0)
-            pts = [(x, y, zt), (spine_x(k), YS, zt)]
+            pts = [film_cable_end(k), (spine_x(k), gy, zt)]        # from the solder of the film, over the plate to the spine
             if k % 2 and spine_x(k) < -40.0:           # the lower plate: the bundle lies between two rails, open toward +x and -x
-                pts[1:] = [(-51.5 if x < -40.0 else -36.0, YS + math.copysign(8.5, y), zt), (-50.0 if x < -40.0 else -37.5, YS, zt)]
-        pts += [(G[0], YS, zt), (G[0], YS, zt - 1.0), (G[0], YS, P.Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, UFL_LANE + 3.0)]
+                pts[1:] = [(-52.5 if x < -40.0 else -34.5, YS + math.copysign(8.5, y), zt)]
+        if k % 2:                                      # down over the front or the back edge of the hole in the lower plate
+            pts += [(gx + (3.0 if gx > G[0] else -2.4), gy, zt), (gx, gy, zt - 3.6)]
+        else:
+            pts += [(gx, gy, zt), (gx, gy, zt - 1.0)]
+        pts += [(gx, gy, P.Z_TOP - 4.0), (G[0] + 0.5 * (k % 4), YS, UFL_LANE + 3.0)]
         if k < 16:                                     # the plug snaps on along the axis of the adapter, the cable leaves upward
             (p, d) = ports[PMAP[k]]
             d = np.array([d[0], d[1], 0.0])
@@ -197,16 +210,17 @@ UNDER_SHELF = P.SH_Z0 - 1.2        # height of a wire that passes under the SP16
 def signal_wires():
     """The Dupont wires in the box: Pico -> SP16T, TMC2209, ADXL345."""
     dup = []
-    # signal wires are never red, orange or black (hardware/배선표.md 0절: red = 15 V or 5 V, orange = 3.3 V, black = GND);
-    # every Dupont end leaves its 14 mm housing 8 mm above the pin top, so the wire goes straight up that far
-    cols = ["yellow", "green", "blue", "purple", "white", "grey", "brown"]
+    # D1..D10 are ten strands of the 40-strand ribbon, torn off in one piece at its black end: the order of the colours is the
+    # order of the pins on the Pico (black on pin 3, white on 4 ... brown on 14; hardware/배선표.md 1.1).  Only there red and
+    # orange are signals.  Every Dupont end leaves its 14 mm housing 8 mm above the pin top, so the wire goes straight up that far
+    cols = ["white", "grey", "purple", "blue", "green", "yellow", "orange", "red", "brown"]
     up = np.array([0.0, 0.0, 9.0])
     dd = ("dupont", "dupont")
     pico_sp = [(4, 1), (5, 2), (6, 3), (7, 4), (9, 5), (10, 6), (11, 7), (12, 8), (14, 9)]
     for i, (pn, ct) in enumerate(pico_sp):
         a = pico_pin(pn)
         b = sp_pin(*SP_CTRL[ct])
-        dup.append((f"dup_sp{ct}", a, b, cols[i % 7]))
+        dup.append((f"dup_sp{ct}", a, b, cols[i]))
     dup.append(("dup_spgnd", pico_pin(3), sp_pin(8, "L"), "black"))
     for i, (nm, a, b, c) in enumerate(dup):                  # flat over the SP16T, under the rails of the lid and the column
         over = np.array([0.0, 0.0, 9.9 if b[0] < -27.5 else 8.7])          # the outer row passes over the plugs of the inner row
@@ -217,8 +231,8 @@ def signal_wires():
         f = (a[1] - 26.05) / 2.54                             # standing up in a loose fan (a row of colours), the far plug free
         park = [a, a + up, a + [-1.5, 0.5 * f, 23], a + [-3.5, 1.3 * f, 38]]
         add_wire(nm + "_park", park, WIRE[c], r=0.65, group="head", ends=dd)
-    tmc_w = [("dup_en", 15, "EN", "yellow"), ("dup_step", 16, "STEP", "green"), ("dup_dir", 17, "DIR", "blue"),
-             ("dup_tgnd", 18, "GND_L", "black")]
+    tmc_w = [("dup_en", 15, "EN", "purple"), ("dup_step", 16, "STEP", "grey"), ("dup_dir", 17, "DIR", "white"),
+             ("dup_tgnd", 18, "GND_L", "black")]             # four strands of the 10 cm ribbon in one piece, on pins side by side
     for nm, pn, tp, c in tmc_w:
         a, b = pico_pin(pn), tmc_pin(tp)
         add_wire(nm, [a, a + up, [(a[0] + b[0]) / 2 - 3, (a[1] + b[1]) / 2, b[2] + 12.5], b + up, b], WIRE[c], 0.65, "head", ends=dd)
@@ -232,7 +246,7 @@ def signal_wires():
     add_wire("dup_3v3", [a, a + up, y, b1 + up, b1], WIRE["orange"], 0.65, "head", ends=dd)
     add_wire("dup_3v3b", [y, (45.0, 20.5, -112.8), (36.0, 28.0, -115.5), (28.5, 34.5, UNDER_SHELF), (15.0, 45.0, UNDER_SHELF - 0.4), b2 + low, b2],
              WIRE["orange"], 0.65, "head", ends=(None, "dupont"))
-    for nm, pn, ap, c in [("dup_sda", 19, "SDA", "green"), ("dup_scl", 20, "SCL", "yellow"), ("dup_agnd", 38, "GND", "black")]:
+    for nm, pn, ap, c in [("dup_sda", 19, "SDA", "green"), ("dup_scl", 20, "SCL", "blue"), ("dup_agnd", 38, "GND", "black")]:
         a, b = pico_pin(pn), adxl_pin(ap)
         if nm == "dup_agnd":
             way = [(48.0, 17.0, -113.5), (36.0, 25.5, -115.5), (27.5, 32.0, UNDER_SHELF), (12.0, 44.0, UNDER_SHELF - 0.4)]
@@ -262,18 +276,22 @@ def follow(it, reach, at_end=True):
 def pigtail_ways():
     """The thin coax of the two pigtails while their SMA ends go into the slots of the holder and the CM4 board is still in
     the hand (C3b): pigtails_lo is A, pigtails_out B, pigtails_on B with its end held PIG_ASIDE beside the slot.  Their last point is
-    on the AX210 and rides with the board (assembly_steps.STRETCH)."""
-    for name, nm, aside in (("pigtails_lo", "A", (0.0, 0.0)), ("pigtails_out", "B", (0.0, 0.0)), ("pigtails_on", "B", PIG_ASIDE)):
+    on the AX210 and rides with the board (assembly_steps.STRETCH).  While B goes in, the board is held BOARD_FWD to the front, off the
+    slot (pigtails_on, pigtails_fwd_on); pigtails_mid_on is half way back."""
+    for name, nm, aside, fwd in (("pigtails_lo", "A", (0.0, 0.0), 0.0), ("pigtails_out", "B", (0.0, 0.0), 0.0), ("pigtails_on", "B", PIG_ASIDE, BOARD_FWD),
+                                 ("pigtails_fwd_on", "B", (0.0, 0.0), BOARD_FWD), ("pigtails_mid_on", "B", (0.0, 0.0), BOARD_FWD / 2.0)):
         pts = np.asarray(P.rf_cable(nm), float)[::3].copy()
         s = polyline_len(pts)
         u = np.clip(1.0 - s / 35.0, 0.0, 1.0)
         pts[:, :2] += np.outer(u * u * (3.0 - 2.0 * u), aside)
+        pts[:, 0] += s / s[-1] * fwd
         it = add_wire(name, pts, (0.05, 0.05, 0.06), P.PIG_CABLE_R + 0.05, "head")
         s = polyline_len(it.curve)
         it.sw = s / s[-1]                                                       # evenly: the coax gets as little longer as it can
 
 
 PIG_ASIDE = (3.0, 8.0)              # B is let down this far to the front and to the right of its slot, round the corner post
+BOARD_FWD = 15.0                    # the board over the box is held this far to the front meanwhile: the plug of U2 hides the slot
 
 
 def power_wires():
@@ -282,6 +300,10 @@ def power_wires():
     two wires to the TMC2209 run above them, U2 comes over WAGO A and B."""
     down, rest = usb_pico_ways()
     follow(add_wire("usb_pico", down, WIRE["black"], 1.75, "head", ends=(None, None)), 80.0, at_end=False)
+    fwd = SCENE["usb_pico"].curve.copy()                                    # ... while the board is held BOARD_FWD to the front (C3b):
+    u = np.clip(1.0 - polyline_len(fwd) / 34.0, 0.0, 1.0)                   # only what is over the rim of the box goes with its plug
+    fwd[:, 0] += u * u * (3.0 - 2.0 * u) * BOARD_FWD
+    follow(add_wire("usb_pico_fwd_on", fwd[::2], WIRE["black"], 1.75, "head", ends=(None, None)), 80.0, at_end=False)
     follow(add_wire("usb_pico_end", rest, WIRE["black"], 1.75, "head", ends=(None, None)), 50.0)
     red, blk, bare = WIRE["red"], WIRE["black"], (None, "strip")
     # the bought buck: red + in, black - in, black - out, yellow + out, 5 mm apart in the middle of its long side
@@ -417,7 +439,8 @@ def motor_wires():
     add_wire("tie_bundle", [(-48, -16, -100), (-41, -16, -100), (-41, -6, -100), (-48, -6, -100), (-48, -16, -100)], TIE, 0.6, "head")
 
 
-LOOSE_X0, LOOSE_Y0 = 27.5, 47.0                # where the housings of D19..D22 lie on the floor beside the TMC2209 (C7 to C14)
+LOOSE_X0, LOOSE_Y0 = 26.82, 47.8               # where the housings of D19..D22 lie on the floor beside the TMC2209 (C7 to C14), between
+                                               # the lip of the Pico and the frame
 
 
 def base_wires():
@@ -479,8 +502,11 @@ def base_wires():
     for i in range(4):
         y, (xc, zc) = motor_pin_y(i), MOTOR_CONN
         base_wire(f"bmot{i}", [tuple(q) for q in p4_wires[i]], WIRE[MOTOR_COLOURS[i]], 0.55)
-        add_wire(f"bmot{i}_end", [(MOTOR_DROP_X, y, P.DECK_Z0 - 6.0), (MOTOR_DROP_X, y, zc - 3.5), (MOTOR_DROP_X + 2.0, y, zc), (xc, y, zc)],
-                 WIRE[MOTOR_COLOURS[i]], 0.55, k=0.5, ends=(None, "ph"))
+        it = add_wire(f"bmot{i}_end", [(MOTOR_DROP_X, y, P.DECK_Z0 - 6.0), (MOTOR_DROP_X, y, zc - 3.5), (MOTOR_DROP_X + 2.0, y, zc), (xc, y, zc)],
+                      WIRE[MOTOR_COLOURS[i]], 0.55, k=0.5, ends=(None, "ph"))
+        # the plug goes with the motor (F6, F7): what stands over the deck follows it, the rest stays in the pocket
+        it.sw, it.sdir = np.clip((it.curve[:, 2] - (P.DECK_Z1 + 0.6)) / (zc - 0.3 - (P.DECK_Z1 + 0.6)), 0.0, 1.0), np.array([0.0, 1.0, 0.0])
+        it.sw[-2:] = 1.0
     for nm, pts in p4_ties.items():
         add_wire(nm, pts, TIE, 0.6)
 
